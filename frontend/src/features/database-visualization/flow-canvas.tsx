@@ -21,6 +21,12 @@ import { ExternalLink } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
 import { Badge } from "@/components/querylane-ui/badge";
 import type { VisualizationDirection } from "@/features/database-visualization/database-visualization-store";
+import {
+  FLOW_DIMENSIONS,
+  type FlowCanvasDensity,
+  type PositionedVisualizationNode,
+  positionVisualizationNodes,
+} from "@/features/database-visualization/flow-layout";
 import type {
   VisualizationEdge,
   VisualizationNavigation,
@@ -31,7 +37,6 @@ import { cn } from "@/lib/utils";
 
 const MAX_LAYOUT_CACHE_ENTRIES = 100;
 
-type FlowCanvasDensity = "compact" | "default";
 type ReactFlowControlsStyle = CSSProperties & {
   "--xy-controls-button-background-color": string;
   "--xy-controls-button-background-color-hover": string;
@@ -61,20 +66,11 @@ interface FlowNodeData extends Record<string, unknown>, VisualizationNodeData {
 
 type FlowNode = Node<FlowNodeData, "visualization">;
 
-interface PositionedVisualizationNode {
-  node: VisualizationNode;
-  position: { x: number; y: number };
-}
-
 interface GraphLayout {
+  ariaLabels: string[];
   flowEdges: Edge[];
   positionedNodes: PositionedVisualizationNode[];
-}
-
-interface RankGraph {
-  incomingCounts: Map<string, number>;
-  outgoing: Map<string, string[]>;
-  ranks: Map<string, number>;
+  viewportKey: string;
 }
 
 const layoutIdentityCache = new WeakMap<object, string>();
@@ -90,9 +86,19 @@ const EDGE_LABEL_PADDING: [number, number] = [
   EDGE_LABEL_PADDING_X,
   EDGE_LABEL_PADDING_Y,
 ];
+const EDGE_LABEL_BG_STYLE = {
+  fill: "var(--background)",
+  fillOpacity: EDGE_LABEL_BACKGROUND_OPACITY,
+};
+const EDGE_LABEL_STYLE = {
+  fill: "var(--foreground)",
+  fontSize: EDGE_LABEL_FONT_SIZE,
+};
+const EDGE_MARKER_END = {
+  type: MarkerType.ArrowClosed,
+};
 const FIT_VIEW_DURATION_MS = 180;
 const FIT_VIEW_PADDING = 0.18;
-const FIRST_RANK = 0;
 const FLOW_MIN_ZOOM = {
   compact: 0.04,
   default: 0.08,
@@ -105,35 +111,6 @@ const REACT_FLOW_CONTROLS_STYLE = {
   "--xy-controls-button-color": "var(--foreground)",
   "--xy-controls-button-color-hover": "var(--accent-foreground)",
 } satisfies ReactFlowControlsStyle;
-
-const FLOW_DIMENSIONS = {
-  compact: {
-    baseNodeHeight: 70,
-    lineHeight: 16,
-    maxVisibleLines: 2,
-    nodesep: 72,
-    nodeWidth: 176,
-    ranksep: 132,
-  },
-  default: {
-    baseNodeHeight: 112,
-    lineHeight: 22,
-    maxVisibleLines: 8,
-    nodesep: 64,
-    nodeWidth: 260,
-    ranksep: 128,
-  },
-} satisfies Record<
-  FlowCanvasDensity,
-  {
-    baseNodeHeight: number;
-    lineHeight: number;
-    maxVisibleLines: number;
-    nodeWidth: number;
-    nodesep: number;
-    ranksep: number;
-  }
->;
 
 const NODE_KIND_CLASS = {
   capability: "border-negative-500/35 bg-negative-500/5",
@@ -152,24 +129,6 @@ const NODE_KIND_CLASS = {
   trigger: "border-fuchsia-500/35 bg-fuchsia-500/5",
   view: "border-cyan-500/35 bg-cyan-500/5",
 } satisfies Record<VisualizationNode["kind"], string>;
-
-const NODE_KIND_LAYOUT_ORDER = {
-  capability: 14,
-  column: 7,
-  constraint: 9,
-  database: 0,
-  default: 13,
-  index: 10,
-  key: 8,
-  object: 5,
-  policy: 11,
-  public: 6,
-  role: 2,
-  schema: 1,
-  table: 3,
-  trigger: 12,
-  view: 4,
-} satisfies Record<VisualizationNode["kind"], number>;
 
 function flowSourcePosition(direction: VisualizationDirection): Position {
   return direction === "LR" ? Position.Right : Position.Bottom;
@@ -203,18 +162,6 @@ function rememberGraphLayout(key: string, value: GraphLayout): GraphLayout {
 
 function flowDimensions(density: FlowCanvasDensity) {
   return FLOW_DIMENSIONS[density];
-}
-
-function nodeHeight(
-  node: VisualizationNode,
-  density: FlowCanvasDensity
-): number {
-  const dimensions = flowDimensions(density);
-  return (
-    dimensions.baseNodeHeight +
-    Math.min(node.data.lines.length, dimensions.maxVisibleLines) *
-      dimensions.lineHeight
-  );
 }
 
 function flowNodeClass({
@@ -362,245 +309,30 @@ function AutoFitView() {
   return null;
 }
 
-function childRank(
-  ranks: Map<string, number>,
-  source: string,
-  target: string
-): number {
-  return Math.max(
-    ranks.get(target) ?? FIRST_RANK,
-    (ranks.get(source) ?? 0) + 1
-  );
-}
-
-function createRankGraph({
-  edges,
-  nodes,
-}: {
-  edges: VisualizationEdge[];
-  nodes: VisualizationNode[];
-}): RankGraph {
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  const incomingCounts = new Map<string, number>();
-  const outgoing = new Map<string, string[]>();
-  const ranks = new Map<string, number>();
-
-  for (const node of nodes) {
-    incomingCounts.set(node.id, 0);
-    outgoing.set(node.id, []);
-    ranks.set(node.id, FIRST_RANK);
-  }
-
-  for (const edge of edges) {
-    if (!(nodeIds.has(edge.source) && nodeIds.has(edge.target))) {
-      continue;
+function buildFlowEdges(edges: readonly VisualizationEdge[]): Edge[] {
+  return edges.map((edge) => {
+    const accessibleLabel = edge.description ?? edge.label;
+    const flowEdge: Edge = {
+      animated: edge.id.startsWith("fk:") || edge.label === "owns",
+      data: { description: edge.description },
+      id: edge.id,
+      labelBgBorderRadius: EDGE_LABEL_BORDER_RADIUS,
+      labelBgPadding: EDGE_LABEL_PADDING,
+      labelBgStyle: EDGE_LABEL_BG_STYLE,
+      labelStyle: EDGE_LABEL_STYLE,
+      markerEnd: EDGE_MARKER_END,
+      source: edge.source,
+      target: edge.target,
+      type: "step",
+    };
+    if (isNonEmptyString(accessibleLabel)) {
+      flowEdge.ariaLabel = accessibleLabel;
     }
-    outgoing.get(edge.source)?.push(edge.target);
-    incomingCounts.set(edge.target, (incomingCounts.get(edge.target) ?? 0) + 1);
-  }
-
-  return { incomingCounts, outgoing, ranks };
-}
-
-function applyAcyclicRanks({
-  incomingCounts,
-  nodes,
-  outgoing,
-  ranks,
-}: {
-  incomingCounts: Map<string, number>;
-  nodes: VisualizationNode[];
-  outgoing: Map<string, string[]>;
-  ranks: Map<string, number>;
-}) {
-  const queue: string[] = [];
-  for (const node of nodes) {
-    if ((incomingCounts.get(node.id) ?? 0) === 0) {
-      queue.push(node.id);
+    if (isNonEmptyString(edge.label)) {
+      flowEdge.label = edge.label;
     }
-  }
-
-  for (const source of queue) {
-    applyOutgoingRanks({ incomingCounts, outgoing, queue, ranks, source });
-  }
-}
-
-function applyOutgoingRanks({
-  incomingCounts,
-  outgoing,
-  queue,
-  ranks,
-  source,
-}: {
-  incomingCounts: Map<string, number>;
-  outgoing: Map<string, string[]>;
-  queue: string[];
-  ranks: Map<string, number>;
-  source: string;
-}) {
-  const targets = outgoing.get(source) ?? [];
-  for (const target of targets) {
-    ranks.set(target, childRank(ranks, source, target));
-    incomingCounts.set(target, (incomingCounts.get(target) ?? 1) - 1);
-    if ((incomingCounts.get(target) ?? 0) === 0) {
-      queue.push(target);
-    }
-  }
-}
-
-function computeNodeRanks({
-  edges,
-  nodes,
-}: {
-  edges: VisualizationEdge[];
-  nodes: VisualizationNode[];
-}): Map<string, number> {
-  const graph = createRankGraph({ edges, nodes });
-  applyAcyclicRanks({ ...graph, nodes });
-  return graph.ranks;
-}
-
-function firstIncomingOrder({
-  edges,
-  nodeId,
-  orderById,
-}: {
-  edges: VisualizationEdge[];
-  nodeId: string;
-  orderById: Map<string, number>;
-}) {
-  return edges
-    .filter((edge) => edge.target === nodeId)
-    .reduce(
-      (minOrder, edge) =>
-        Math.min(minOrder, orderById.get(edge.source) ?? minOrder),
-      Number.POSITIVE_INFINITY
-    );
-}
-
-function incomingSortOrder({
-  edges,
-  node,
-  orderById,
-}: {
-  edges: VisualizationEdge[];
-  node: VisualizationNode;
-  orderById: Map<string, number>;
-}) {
-  const parentOrder = firstIncomingOrder({ edges, nodeId: node.id, orderById });
-  return Number.isFinite(parentOrder)
-    ? parentOrder
-    : (orderById.get(node.id) ?? 0);
-}
-
-function positionRankNodes({
-  density,
-  direction,
-  nodes,
-  rankOffset,
-}: {
-  density: FlowCanvasDensity;
-  direction: VisualizationDirection;
-  nodes: VisualizationNode[];
-  rankOffset: number;
-}): PositionedVisualizationNode[] {
-  const dimensions = flowDimensions(density);
-  const crossAxisSpan =
-    nodes.reduce(
-      (span, node) =>
-        span +
-        (direction === "LR" ? nodeHeight(node, density) : dimensions.nodeWidth),
-      0
-    ) +
-    Math.max(0, nodes.length - 1) * dimensions.nodesep;
-  let crossAxisCursor = -crossAxisSpan / 2;
-
-  return nodes.map((node) => {
-    const height = nodeHeight(node, density);
-    const crossAxisSize = direction === "LR" ? height : dimensions.nodeWidth;
-    const position =
-      direction === "LR"
-        ? { x: rankOffset, y: crossAxisCursor }
-        : { x: crossAxisCursor, y: rankOffset };
-    crossAxisCursor += crossAxisSize + dimensions.nodesep;
-    return { node, position };
+    return flowEdge;
   });
-}
-
-function rankAxisSize({
-  density,
-  direction,
-  nodes,
-}: {
-  density: FlowCanvasDensity;
-  direction: VisualizationDirection;
-  nodes: VisualizationNode[];
-}): number {
-  const dimensions = flowDimensions(density);
-  if (direction === "LR") {
-    return dimensions.nodeWidth;
-  }
-  return nodes.reduce(
-    (maxHeight, node) => Math.max(maxHeight, nodeHeight(node, density)),
-    0
-  );
-}
-
-function positionNodes({
-  density,
-  direction,
-  edges,
-  nodes,
-}: {
-  density: FlowCanvasDensity;
-  direction: VisualizationDirection;
-  edges: VisualizationEdge[];
-  nodes: VisualizationNode[];
-}): PositionedVisualizationNode[] {
-  const dimensions = flowDimensions(density);
-  const ranks = computeNodeRanks({ edges, nodes });
-  const orderById = new Map(nodes.map((node, index) => [node.id, index]));
-  const nodesByRank = new Map<number, VisualizationNode[]>();
-
-  for (const node of nodes) {
-    const rank = ranks.get(node.id) ?? FIRST_RANK;
-    nodesByRank.set(rank, [...(nodesByRank.get(rank) ?? []), node]);
-  }
-
-  const positionedNodes: PositionedVisualizationNode[] = [];
-  let rankOffset = 0;
-  const orderedRanks = [...nodesByRank.keys()].toSorted(
-    (left, right) => left - right
-  );
-  for (const rank of orderedRanks) {
-    const rankNodes = nodesByRank.get(rank) ?? [];
-    rankNodes.sort((left, right) => {
-      const leftParentOrder = incomingSortOrder({
-        edges,
-        node: left,
-        orderById,
-      });
-      const rightParentOrder = incomingSortOrder({
-        edges,
-        node: right,
-        orderById,
-      });
-      return (
-        leftParentOrder - rightParentOrder ||
-        NODE_KIND_LAYOUT_ORDER[left.kind] -
-          NODE_KIND_LAYOUT_ORDER[right.kind] ||
-        (orderById.get(left.id) ?? 0) - (orderById.get(right.id) ?? 0)
-      );
-    });
-    positionedNodes.push(
-      ...positionRankNodes({ density, direction, nodes: rankNodes, rankOffset })
-    );
-    rankOffset +=
-      rankAxisSize({ density, direction, nodes: rankNodes }) +
-      dimensions.ranksep;
-  }
-
-  return positionedNodes;
 }
 
 function computeGraphLayout({
@@ -619,34 +351,21 @@ function computeGraphLayout({
   if (cached) {
     return cached;
   }
-  const positionedNodes = positionNodes({ density, direction, edges, nodes });
-  const flowEdges: Edge[] = edges.map((edge) => {
-    const accessibleLabel = edge.description ?? edge.label;
-    return {
-      animated: edge.id.startsWith("fk:") || edge.label === "owns",
-      data: { description: edge.description },
-      id: edge.id,
-      labelBgBorderRadius: EDGE_LABEL_BORDER_RADIUS,
-      labelBgPadding: EDGE_LABEL_PADDING,
-      labelBgStyle: {
-        fill: "var(--background)",
-        fillOpacity: EDGE_LABEL_BACKGROUND_OPACITY,
-      },
-      labelStyle: {
-        fill: "var(--foreground)",
-        fontSize: EDGE_LABEL_FONT_SIZE,
-      },
-      markerEnd: { type: MarkerType.ArrowClosed },
-      source: edge.source,
-      target: edge.target,
-      type: "step",
-      ...(isNonEmptyString(accessibleLabel)
-        ? { ariaLabel: accessibleLabel }
-        : {}),
-      ...(isNonEmptyString(edge.label) ? { label: edge.label } : {}),
-    };
+  const positionedNodes = positionVisualizationNodes({
+    density,
+    direction,
+    edges,
+    nodes,
   });
-  return rememberGraphLayout(cacheKey, { flowEdges, positionedNodes });
+  const ariaLabels = positionedNodes.map(({ node }) => flowNodeAriaLabel(node));
+  const flowEdges = buildFlowEdges(edges);
+  const viewportKey = flowViewportKey({ density, direction, edges, nodes });
+  return rememberGraphLayout(cacheKey, {
+    ariaLabels,
+    flowEdges,
+    positionedNodes,
+    viewportKey,
+  });
 }
 
 function layoutGraph({
@@ -662,34 +381,48 @@ function layoutGraph({
   nodes: VisualizationNode[];
   selectedNodeId: string | null | undefined;
 }) {
-  const { flowEdges, positionedNodes } = computeGraphLayout({
-    density,
-    direction,
-    edges,
-    nodes,
-  });
-  const flowNodes: FlowNode[] = positionedNodes.map(({ node, position }) => ({
-    ariaLabel: flowNodeAriaLabel(node),
-    data: {
-      ...node.data,
+  const { ariaLabels, flowEdges, positionedNodes, viewportKey } =
+    computeGraphLayout({
       density,
       direction,
-      kind: node.kind,
-      selected: selectedNodeId === node.id,
-    },
-    id: node.id,
-    position: { ...position },
-    sourcePosition: flowSourcePosition(direction),
-    targetPosition: flowTargetPosition(direction),
-    type: "visualization",
-  }));
-  return { flowEdges, flowNodes };
+      edges,
+      nodes,
+    });
+  const sourcePosition = flowSourcePosition(direction);
+  const targetPosition = flowTargetPosition(direction);
+  const flowNodes: FlowNode[] = positionedNodes.map(
+    ({ node, position }, index) => ({
+      ariaLabel: ariaLabels[index] ?? flowNodeAriaLabel(node),
+      data: {
+        ...node.data,
+        density,
+        direction,
+        kind: node.kind,
+        selected: selectedNodeId === node.id,
+      },
+      id: node.id,
+      position: { ...position },
+      sourcePosition,
+      targetPosition,
+      type: "visualization",
+    })
+  );
+  return { flowEdges, flowNodes, viewportKey };
 }
 
 function flowNodeAriaLabel(node: VisualizationNode): string {
-  return [node.data.title, node.data.subtitle, `${node.kind} node`]
-    .filter(Boolean)
-    .join(", ");
+  const kindLabel = `${node.kind} node`;
+  const { subtitle, title } = node.data;
+  if (isNonEmptyString(title) && isNonEmptyString(subtitle)) {
+    return `${title}, ${subtitle}, ${kindLabel}`;
+  }
+  if (isNonEmptyString(title)) {
+    return `${title}, ${kindLabel}`;
+  }
+  if (isNonEmptyString(subtitle)) {
+    return `${subtitle}, ${kindLabel}`;
+  }
+  return kindLabel;
 }
 
 function FlowCanvas({
@@ -703,8 +436,7 @@ function FlowCanvas({
   onSelectNode,
   selectedNodeId,
 }: FlowCanvasProps) {
-  const viewportKey = flowViewportKey({ density, direction, edges, nodes });
-  const { flowEdges, flowNodes } = layoutGraph({
+  const { flowEdges, flowNodes, viewportKey } = layoutGraph({
     density,
     direction,
     edges,
