@@ -362,7 +362,9 @@ test("roles: empty list renders role-specific empty state", {
   await expect(
     page.getByText("0 roles · 0 can log in · 0 groups · 0 built-in")
   ).toBeVisible();
-  await expect(page.getByText("No roles found")).toBeVisible();
+  await expect(
+    page.getByText("No roles available.", { exact: true })
+  ).toBeVisible();
 });
 
 test("roles: backend error renders retryable route error", {
@@ -392,6 +394,86 @@ test("roles: backend error renders retryable route error", {
     "href",
     BUG_REPORT_URL_RE
   );
+});
+
+test("roles: retry recovers both summary and matching metadata with a search", async ({
+  page,
+}) => {
+  await mockReadyAppWithInstance(page);
+  await mockRpcError({
+    page,
+    method: "RoleService/ListRoles",
+    message: "roles metadata offline",
+  });
+  await page.goto("/instances/production/roles?q=replicator");
+  await expect(page.getByText("roles metadata offline")).toBeVisible();
+
+  await mockRoles(page);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+
+  await expect(page.getByPlaceholder("Search roles…")).toHaveValue(
+    "replicator"
+  );
+  await expect(
+    page.getByRole("cell", { name: REPLICATOR_ROLE_RE })
+  ).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Could not load matching roles.")).toHaveCount(0);
+});
+
+test("roles: held loading retains focused search input and keyboard sorting resets pagination", async ({
+  page,
+}) => {
+  await mockReadyAppWithInstance(page);
+  const roles = Array.from({ length: 31 }, (_, index) => ({
+    attributes: {
+      canLogin: index % 2 === 0,
+      connectionLimit: index,
+    },
+    name: `instances/production/roles/member_${String(index).padStart(2, "0")}`,
+    roleName: `member_${String(index).padStart(2, "0")}`,
+  }));
+  const releaseRoles = Promise.withResolvers<void>();
+  await page.route("**.RoleService/ListRoles", async (route) => {
+    await releaseRoles.promise;
+    await route.fulfill({
+      body: JSON.stringify({ nextPageToken: "", roles }),
+      contentType: "application/json",
+      status: 200,
+    });
+  });
+
+  await page.goto("/instances/production/roles");
+  const search = page.getByRole("textbox", { name: "Search roles…" });
+  await expect(search).toBeVisible();
+  await search.focus();
+  const initialHandle = await search.elementHandle();
+  expect(initialHandle).not.toBeNull();
+
+  releaseRoles.resolve();
+  await expect(page.getByText("member_00", { exact: true })).toBeVisible();
+  const sameAndFocused = await search.evaluate(
+    (element, initial) =>
+      element === initial &&
+      element.isConnected &&
+      document.activeElement === element,
+    initialHandle
+  );
+  expect(sameAndFocused).toBe(true);
+
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect(page.getByText("Page 2 of 4")).toBeVisible();
+
+  const roleSortButton = page.getByRole("button", {
+    name: "Role, sorted ascending",
+  });
+  await roleSortButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Page 1 of 4")).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("sort"))
+    .toBe("roleName:desc");
+  await expect(page.getByText("member_30", { exact: true })).toBeVisible();
 });
 
 test("roles: renders permissions, special attributes, and memberships", {
