@@ -14,12 +14,20 @@ import {
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
 import { actSynchronous } from "@/test/async-act";
 
+const ROLE_HEADER_PATTERN = /Role/u;
+const ZERO_ROLES_PATTERN = /0 roles/u;
+const PAGE_ONE_LABEL_PATTERN = /Page 1 of/u;
+
 const mocks = rs.hoisted(
   (): {
     accessMapPending: boolean;
     accessMapRoleNames: string[];
     budgetSkippedRequestCount: number;
     failedRequestCount: number;
+    filteredRolesError: unknown;
+    filteredRolesPending: boolean;
+    filteredRolesRefetch: ReturnType<typeof rs.fn>;
+    flushSearch: ReturnType<typeof rs.fn<() => Promise<boolean>>>;
     navigate: ReturnType<
       typeof rs.fn<
         (options: {
@@ -31,6 +39,11 @@ const mocks = rs.hoisted(
       filter?: string;
       parent: string;
     }[];
+    rolesError: unknown;
+    rolesPending: boolean;
+    rolesRefetch: ReturnType<typeof rs.fn>;
+    setSorting: ReturnType<typeof rs.fn>;
+    sorting: { desc: boolean; id: string }[];
     tableSearch: string;
     truncatedRequestCount: number;
   } => ({
@@ -38,11 +51,20 @@ const mocks = rs.hoisted(
     accessMapRoleNames: [] as string[],
     budgetSkippedRequestCount: 0,
     failedRequestCount: 0,
-    navigate: rs.fn(),
+    filteredRolesError: null,
+    filteredRolesPending: false,
+    filteredRolesRefetch: rs.fn(() => Promise.resolve(undefined)),
+    flushSearch: rs.fn(() => Promise.resolve(true)),
+    navigate: rs.fn(() => Promise.resolve(undefined)),
     roleQueryInputs: [] as {
       filter?: string;
       parent: string;
     }[],
+    rolesError: null,
+    rolesPending: false,
+    rolesRefetch: rs.fn(() => Promise.resolve(undefined)),
+    setSorting: rs.fn(),
+    sorting: [{ desc: false, id: "roleName" }],
     tableSearch: "",
     truncatedRequestCount: 0,
   })
@@ -53,7 +75,13 @@ rs.mock("@tanstack/react-router", () => ({
 }));
 
 rs.mock("@/lib/url-search-state", () => ({
-  useUrlTableSearch: () => [mocks.tableSearch, rs.fn()] as const,
+  useUrlTableSearch: () =>
+    [
+      mocks.tableSearch,
+      rs.fn(() => Promise.resolve()),
+      mocks.flushSearch,
+    ] as const,
+  useUrlTableSorting: () => [mocks.sorting, mocks.setSorting] as const,
 }));
 
 rs.mock("@/hooks/api/role", () => ({
@@ -62,51 +90,64 @@ rs.mock("@/hooks/api/role", () => ({
   }),
   useListAllRolesQuery: (input: { filter?: string; parent: string }) => {
     mocks.roleQueryInputs.push(input);
+    const isFiltered = input.filter !== undefined;
+    const isPending = isFiltered
+      ? mocks.filteredRolesPending
+      : mocks.rolesPending;
+    const error = isFiltered ? mocks.filteredRolesError : mocks.rolesError;
+    const refetch = isFiltered
+      ? mocks.filteredRolesRefetch
+      : mocks.rolesRefetch;
     return {
-      data: {
-        roles: [
-          create(RoleSchema, {
-            attributes: create(RoleAttributesSchema, { canLogin: true }),
-            memberOf: [
-              create(RoleMembershipSchema, {
-                role: "instances/prod/roles/app_group",
-                roleName: "app_group",
-              }),
-            ],
-            name: "instances/prod/roles/app_user",
-            roleName: "app_user",
-          }),
-          create(RoleSchema, {
-            attributes: create(RoleAttributesSchema, { canLogin: false }),
-            name: "instances/prod/roles/app_group",
-            roleName: "app_group",
-          }),
-          create(RoleSchema, {
-            attributes: create(RoleAttributesSchema, {
-              canLogin: true,
-              canReplicate: true,
-            }),
-            name: "instances/prod/roles/replicator",
-            roleName: "replicator",
-          }),
-          create(RoleSchema, {
-            attributes: create(RoleAttributesSchema, {
-              canLogin: true,
-              isSuperuser: true,
-            }),
-            name: "instances/prod/roles/postgres",
-            roleName: "postgres",
-          }),
-          create(RoleSchema, {
-            isSystemRole: true,
-            name: "instances/prod/roles/pg_read_all_data",
-            roleName: "pg_read_all_data",
-          }),
-        ],
-      },
-      error: null,
-      isPending: false,
-      refetch: rs.fn(() => Promise.resolve(undefined)),
+      data:
+        isPending || Boolean(error)
+          ? undefined
+          : {
+              nextPageToken: "",
+              roles: [
+                create(RoleSchema, {
+                  attributes: create(RoleAttributesSchema, { canLogin: true }),
+                  memberOf: [
+                    create(RoleMembershipSchema, {
+                      role: "instances/prod/roles/app_group",
+                      roleName: "app_group",
+                    }),
+                  ],
+                  name: "instances/prod/roles/app_user",
+                  roleName: "app_user",
+                }),
+                create(RoleSchema, {
+                  attributes: create(RoleAttributesSchema, { canLogin: false }),
+                  name: "instances/prod/roles/app_group",
+                  roleName: "app_group",
+                }),
+                create(RoleSchema, {
+                  attributes: create(RoleAttributesSchema, {
+                    canLogin: true,
+                    canReplicate: true,
+                  }),
+                  name: "instances/prod/roles/replicator",
+                  roleName: "replicator",
+                }),
+                create(RoleSchema, {
+                  attributes: create(RoleAttributesSchema, {
+                    canLogin: true,
+                    isSuperuser: true,
+                  }),
+                  name: "instances/prod/roles/postgres",
+                  roleName: "postgres",
+                }),
+                create(RoleSchema, {
+                  isSystemRole: true,
+                  name: "instances/prod/roles/pg_read_all_data",
+                  roleName: "pg_read_all_data",
+                }),
+              ],
+            },
+      error,
+      isFetching: isPending,
+      isPending,
+      refetch,
     };
   },
   useRolesAccessMapResourcesQuery: (input: {
@@ -173,9 +214,15 @@ afterEach(() => {
   mocks.accessMapRoleNames = [];
   mocks.budgetSkippedRequestCount = 0;
   mocks.failedRequestCount = 0;
+  mocks.filteredRolesError = null;
+  mocks.filteredRolesPending = false;
   mocks.roleQueryInputs = [];
+  mocks.rolesError = null;
+  mocks.rolesPending = false;
+  mocks.sorting = [{ desc: false, id: "roleName" }];
   cleanup();
   rs.clearAllMocks();
+  mocks.flushSearch.mockResolvedValue(true);
   mocks.tableSearch = "";
   mocks.truncatedRequestCount = 0;
 });
@@ -274,7 +321,11 @@ describe("instance roles page", () => {
     expect(
       navigateCall.search({ q: "app", tab: "map", type: "login" })
     ).toEqual({
+      columnOrder: undefined,
+      columns: undefined,
+      listSort: undefined,
       q: "app",
+      sort: undefined,
       tab: undefined,
       type: "login",
     });
@@ -300,5 +351,79 @@ describe("instance roles page", () => {
 
     expect(canvas.textContent).toContain("pg_read_all_data");
     expect(mocks.accessMapRoleNames).toContain("pg_read_all_data");
+  });
+
+  test("pending roles keep the search input mounted and focused across pending to loaded transition", () => {
+    mocks.rolesPending = true;
+    const { rerender } = render(
+      <InstanceRolesPage
+        instanceId="prod"
+        searchRoute="/instances/$instanceId/roles/"
+        tab={undefined}
+        type={undefined}
+      />
+    );
+    const search = screen.getByRole("textbox", { name: "Search roles…" });
+    search.focus();
+    expect(
+      screen.getByRole("columnheader", { name: ROLE_HEADER_PATTERN })
+    ).toBeTruthy();
+    expect(screen.queryByText(ZERO_ROLES_PATTERN)).toBeNull();
+    expect(screen.queryByText(PAGE_ONE_LABEL_PATTERN)).toBeNull();
+
+    mocks.rolesPending = false;
+    rerender(
+      <InstanceRolesPage
+        instanceId="prod"
+        searchRoute="/instances/$instanceId/roles/"
+        tab={undefined}
+        type={undefined}
+      />
+    );
+
+    expect(screen.getByRole("textbox", { name: "Search roles…" })).toBe(search);
+    expect(search.isConnected).toBe(true);
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByText("app_user")).toBeTruthy();
+  });
+
+  test("retry on roles error refetches both summary and filtered queries", async () => {
+    const user = userEvent.setup();
+    mocks.tableSearch = "app";
+    mocks.rolesError = new Error("roles backend down");
+    mocks.filteredRolesError = new Error("roles backend down");
+
+    render(
+      <InstanceRolesPage
+        instanceId="prod"
+        searchRoute="/instances/$instanceId/roles/"
+        tab={undefined}
+        type={undefined}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mocks.rolesRefetch).toHaveBeenCalledTimes(1);
+    expect(mocks.filteredRolesRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("inline filtered roles error offers retry while keeping the search input mounted", async () => {
+    const user = userEvent.setup();
+    mocks.tableSearch = "app";
+    mocks.filteredRolesError = new Error("filtered query offline");
+
+    render(
+      <InstanceRolesPage
+        instanceId="prod"
+        searchRoute="/instances/$instanceId/roles/"
+        tab={undefined}
+        type={undefined}
+      />
+    );
+
+    expect(screen.getByRole("textbox", { name: "Search roles…" })).toBeTruthy();
+    expect(screen.getByText("Could not load matching roles.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mocks.filteredRolesRefetch).toHaveBeenCalledTimes(1);
   });
 });

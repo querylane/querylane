@@ -1,5 +1,6 @@
 import { en } from "zod/locales";
 import { z } from "zod/mini";
+import { rolesSortSchema } from "@/lib/metadata-table-search";
 import type { RoleKind } from "@/lib/role-display";
 
 z.config(en());
@@ -29,6 +30,7 @@ const instanceRolesTypeSchema = z.pipe(
 type InstanceRolesTab = z.infer<typeof instanceRolesTabSchema>;
 interface InstanceRolesSearch {
   q?: string | undefined;
+  sort?: string | undefined;
   tab?: InstanceRolesTab | undefined;
   type?: RoleKind | undefined;
 }
@@ -50,12 +52,18 @@ function normalizeInstanceRolesTab(
 const instanceRolesSearchSchema = z.pipe(
   z.object({
     q: z.optional(z.string()),
+    sort: rolesSortSchema,
     tab: z.optional(instanceRolesSearchTabSchema),
     type: z.optional(instanceRolesTypeSchema),
   }),
-  z.transform(({ q, tab, type }): InstanceRolesSearch => {
+  z.transform((parsed): InstanceRolesSearch => {
+    const { q, sort, tab, type } = parsed;
     const search: InstanceRolesSearch = {};
     const normalizedTab = normalizeInstanceRolesTab(tab);
+
+    if (Object.hasOwn(parsed, "sort")) {
+      search.sort = sort;
+    }
 
     if (q !== undefined) {
       search.q = q;

@@ -35,6 +35,25 @@ import { SQLSTATE_SCENARIOS } from "@/visual-harness/sqlstate-scenarios";
 
 rs.mock("@tanstack/react-router", () => {
   const linkExportName = "Link";
+  let cachedLocation: {
+    hash: string;
+    href: string;
+    pathname: string;
+    search: Record<string, unknown>;
+    searchStr: string;
+    state: Record<string, unknown>;
+  } | null = null;
+  function mockLocation() {
+    cachedLocation ??= {
+      hash: "",
+      href: `/instances/${ROLE_FIXTURE_INSTANCE_ID}/roles`,
+      pathname: `/instances/${ROLE_FIXTURE_INSTANCE_ID}/roles`,
+      search: {},
+      searchStr: "",
+      state: {},
+    };
+    return cachedLocation;
+  }
   return {
     ...actualRouter,
     [linkExportName]: ({
@@ -53,20 +72,16 @@ rs.mock("@tanstack/react-router", () => {
     useLocation: ({
       select,
     }: {
-      select?: (location: {
-        hash: string;
-        pathname: string;
-        searchStr: string;
-      }) => unknown;
+      select?: (location: ReturnType<typeof mockLocation>) => unknown;
     } = {}) => {
-      const location = {
-        hash: "",
-        pathname: `/instances/${ROLE_FIXTURE_INSTANCE_ID}/roles`,
-        searchStr: "",
-      };
+      const location = mockLocation();
       return select ? select(location) : location;
     },
-    useNavigate: () => () => undefined,
+    useNavigate: () => () => Promise.resolve(undefined),
+    useRouter: () => ({
+      history: { subscribe: () => () => undefined },
+      state: { location: mockLocation() },
+    }),
     useSearch: ({
       select,
     }: {
