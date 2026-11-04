@@ -67,6 +67,7 @@ interface DataTableState {
 
 interface DataTableFilterProps {
   onChange: (value: string) => void;
+  onCommit?: (() => void) | undefined;
   placeholder?: string;
   value: string;
 }
@@ -81,12 +82,15 @@ interface DataTableProps<Row extends RowData> {
   columnSelection?: ReturnType<typeof useListColumnSelection>;
   columns: DataTableColumnDef<Row>[];
   data: Row[];
+  distinguishEmpty?: boolean;
   emptyResourceName?: string;
   filterColumn?: string;
   filterPlaceholder?: string;
   filterValue?: string;
   getRowProps?: (row: Row) => DataTableRowProps;
+  hasActiveFilters?: boolean;
   initialSorting?: SortingState;
+  isPending?: boolean;
   /**
    * When set, renders a refresh button + last-fetched label on the right of the
    * toolbar. The quicksearch (if `filterColumn` is set) moves to the left to
@@ -97,8 +101,11 @@ interface DataTableProps<Row extends RowData> {
   onFilterChange?: (value: string) => void;
   onRefresh?: () => Promise<unknown> | undefined;
   onRowClick?: (row: Row) => void;
+  onSortingChange?: (sorting: SortingState) => void;
   pageSize?: PageSize | undefined;
+  pendingMessage?: string;
   renderToolbarFilters?: (() => React.ReactNode) | undefined;
+  sorting?: SortingState;
   tableClassName?: string | undefined;
   tableKey?: string;
   toolbarFilters?: React.ReactNode;

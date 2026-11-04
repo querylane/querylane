@@ -83,11 +83,14 @@ interface InstanceUpdateInput {
 const BLOCKED_ACTIVITY_TABLE_ROW_NAME = /4302/u;
 const LOCK_WAIT_HINT_PATTERN = /held by another session/u;
 const REPLICATION_WARNING_ROW_NAME = /Warning: Replication/u;
+const DATABASE_NAME_HEADER = /Name/u;
+const PAGE_ONE_LABEL = /Page 1 of/u;
 
 const state = rs.hoisted(
   (): {
     activityQueryOptions: Record<string, unknown> | undefined;
     databases: PostgresDatabase[];
+    databasesPending: boolean;
     deleteInstance: ReturnType<typeof rs.fn>;
     extensionData: ListExtensionsResponse | undefined;
     extensionInput:
@@ -121,6 +124,7 @@ const state = rs.hoisted(
   } => ({
     activityQueryOptions: undefined as Record<string, unknown> | undefined,
     databases: [] as PostgresDatabase[],
+    databasesPending: false,
     deleteInstance: rs.fn(() => Promise.resolve(undefined)),
     extensionData: undefined as ListExtensionsResponse | undefined,
     extensionInput: undefined as
@@ -168,19 +172,26 @@ function MockCatchBoundary({ children }: { children: ReactNode }) {
   return children;
 }
 
+const testLocation = rs.hoisted(() => ({
+  hash: "",
+  href: "/",
+  pathname: "/",
+  search: {},
+  searchStr: "",
+  state: {},
+}));
+
 rs.mock("@tanstack/react-router", () => ({
   CatchBoundary: MockCatchBoundary,
   Link: MockLink,
-  useLocation: ({
-    select,
-  }: {
-    select: (location: {
-      hash: string;
-      pathname: string;
-      searchStr: string;
-    }) => unknown;
-  }) => select({ hash: "", pathname: "/", searchStr: "" }),
+  useLocation: (options?: {
+    select?: (location: typeof testLocation) => unknown;
+  }) => (options?.select ? options.select(testLocation) : testLocation),
   useNavigate: () => state.navigate,
+  useRouter: () => ({
+    history: { subscribe: () => () => undefined },
+    state: { location: testLocation },
+  }),
   useSearch: ({
     select,
   }: {
@@ -317,9 +328,9 @@ rs.mock("@/lib/db-context-state", () => ({
       databases: {
         error: null,
         hasData: true,
-        hasResolved: true,
-        isFetching: false,
-        isPending: false,
+        hasResolved: !state.databasesPending,
+        isFetching: state.databasesPending,
+        isPending: state.databasesPending,
         isSuppressed: false,
         status: "success",
         suppressedReason: null,
@@ -578,6 +589,7 @@ function paginatedActivityHealthResponse() {
 beforeEach(() => {
   state.activityQueryOptions = undefined;
   state.databases = [];
+  state.databasesPending = false;
   state.deleteInstance.mockReset();
   state.deleteInstance.mockResolvedValue(undefined);
   state.extensionData = undefined;
@@ -1239,5 +1251,20 @@ describe("backend instance database list", () => {
         name: "postgres postgres UTF8 C System",
       })
     ).toBeTruthy();
+  });
+
+  test("database pending state retains its search toolbar and sortable headers without empty data claims", () => {
+    state.selectedInstanceStatus = "connected";
+    state.databasesPending = true;
+    renderInstanceOverview();
+    expect(
+      screen.getByRole("textbox", { name: "Search databases…" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("columnheader", { name: DATABASE_NAME_HEADER })
+    ).toBeTruthy();
+    expect(screen.getByText("Loading databases…")).toBeTruthy();
+    expect(screen.queryByText("No databases available.")).toBeNull();
+    expect(screen.queryByText(PAGE_ONE_LABEL)).toBeNull();
   });
 });

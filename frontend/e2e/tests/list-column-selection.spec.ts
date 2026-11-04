@@ -60,16 +60,30 @@ interface ColumnJourney {
   columnsPopover?: boolean;
   index?: number;
   key: string;
+  metadataSort?: string;
   openView?: () => Promise<void>;
   role?: "table" | "grid";
   skipNavigation?: boolean;
   url: string;
 }
 
+async function expectBookmarkedSorting(
+  page: Page,
+  key: string,
+  metadataSort: string | undefined
+) {
+  const parameter = metadataSort === undefined ? "listSort" : "sort";
+  const expected = metadataSort ?? expect.stringContaining(key);
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get(parameter) ?? "")
+    .toEqual(expected);
+}
+
 async function bookmarkColumns(
   page: Page,
   {
     key,
+    metadataSort,
     url,
     index = 0,
     role = "table",
@@ -106,9 +120,7 @@ async function bookmarkColumns(
       .first()
       .click();
   }
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get("listSort") ?? "")
-    .toContain(key);
+  await expectBookmarkedSorting(page, key, metadataSort);
   expect(new URL(page.url()).pathname).toBe(original.pathname);
   for (const [name, value] of original.searchParams) {
     expect(new URL(page.url()).searchParams.get(name)).toBe(value);
@@ -119,6 +131,7 @@ async function bookmarkColumns(
       defaultHeaders,
       headers,
       key,
+      metadataSort,
       openView,
     });
     return table;
@@ -188,12 +201,14 @@ async function expectEveryListColumn(
     defaultHeaders,
     headers,
     key,
+    metadataSort,
     openView,
   }: {
     afterReload?: (() => Promise<void>) | undefined;
     defaultHeaders: string[];
     headers: Locator;
     key: string;
+    metadataSort?: string | undefined;
     openView?: (() => Promise<void>) | undefined;
   }
 ) {
@@ -207,15 +222,14 @@ async function expectEveryListColumn(
   await afterReload?.();
   await expect(headers).toHaveCount(defaultHeaders.length);
   await expect.poll(() => headers.allTextContents()).toEqual(defaultHeaders);
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get("listSort") ?? "")
-    .toContain(key);
+  await expectBookmarkedSorting(page, key, metadataSort);
 }
 
 for (const entry of [
   { key: "instance-applications", url: INSTANCE_URL },
   {
     key: "instance-databases",
+    metadataSort: "name:asc",
     url: INSTANCE_URL,
     index: 1,
   },
@@ -287,6 +301,7 @@ test("bookmarked columns: roles", async ({ page }) => {
   await mockRolesScreen(page, accessMapFixture({ roles: ROLES_TABLE_ROLES }));
   const table = await bookmarkColumns(page, {
     key: "instance-roles",
+    metadataSort: "roleName:desc",
     url: "/instances/production/roles",
   });
   await expect(table).toBeVisible();

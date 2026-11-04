@@ -46,32 +46,49 @@ const state = rs.hoisted(
   })
 );
 
-rs.mock("@tanstack/react-router", () => ({
-  CatchBoundary: MockCatchBoundary,
-  Link: MockLink,
-  useLocation: ({
-    select,
-  }: {
-    select?: (location: {
-      hash: string;
-      pathname: string;
-      searchStr: string;
-    }) => unknown;
-  } = {}) => {
-    const location = {
+rs.mock("@tanstack/react-router", () => {
+  let cachedLocation: {
+    hash: string;
+    href: string;
+    pathname: string;
+    search: Record<string, unknown>;
+    searchStr: string;
+    state: Record<string, unknown>;
+  } | null = null;
+  function mockLocation() {
+    cachedLocation ??= {
       hash: "",
+      href: `/instances/${CONSOLE_INSTANCE_ID}`,
       pathname: `/instances/${CONSOLE_INSTANCE_ID}`,
+      search: {},
       searchStr: "",
+      state: {},
     };
-    return select ? select(location) : location;
-  },
-  useNavigate: () => state.navigate,
-  useSearch: ({
-    select,
-  }: {
-    select?: (search: Record<string, unknown>) => unknown;
-  } = {}) => (select ? select({}) : {}),
-}));
+    return cachedLocation;
+  }
+  return {
+    CatchBoundary: MockCatchBoundary,
+    Link: MockLink,
+    useLocation: ({
+      select,
+    }: {
+      select?: (location: ReturnType<typeof mockLocation>) => unknown;
+    } = {}) => {
+      const location = mockLocation();
+      return select ? select(location) : location;
+    },
+    useNavigate: () => state.navigate,
+    useRouter: () => ({
+      history: { subscribe: () => () => undefined },
+      state: { location: mockLocation() },
+    }),
+    useSearch: ({
+      select,
+    }: {
+      select?: (search: Record<string, unknown>) => unknown;
+    } = {}) => (select ? select({}) : {}),
+  };
+});
 
 const queryState = {
   error: null,
