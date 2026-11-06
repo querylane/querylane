@@ -144,33 +144,45 @@ function buildColumn({
 }
 
 interface PageLabelArgs {
+  hasNextPage: boolean;
   pageIndex: number;
   pageSize: number;
   rowCount: { status: RowCount_Status; value: bigint } | undefined;
+  rowsReturned: number;
 }
 
 function buildPageLabel({
+  hasNextPage,
   pageIndex,
   pageSize,
   rowCount,
+  rowsReturned,
 }: PageLabelArgs): string {
   const currentPage = pageIndex + 1;
-  if (!rowCount) {
-    return `Page ${currentPage}`;
+  const label = `Page ${currentPage}`;
+  if (rowsReturned === 0) {
+    return currentPage === 1 && !hasNextPage ? "Page 1 of 1" : label;
   }
   if (
-    rowCount.status === RowCount_Status.AVAILABLE ||
-    rowCount.status === RowCount_Status.ESTIMATED
+    !rowCount ||
+    rowCount.value <= 0n ||
+    (rowCount.status !== RowCount_Status.AVAILABLE &&
+      rowCount.status !== RowCount_Status.ESTIMATED)
   ) {
-    if (rowCount.value <= 0n) {
-      return `Page ${currentPage}`;
-    }
-    const safePageSize = BigInt(Math.max(1, pageSize));
-    const totalPages = (rowCount.value + safePageSize - 1n) / safePageSize;
-    const prefix = rowCount.status === RowCount_Status.ESTIMATED ? "≈" : "";
-    return `Page ${currentPage} of ${prefix}${totalPages.toLocaleString()}`;
+    return label;
   }
-  return `Page ${currentPage}`;
+
+  // ReadRows can hit its byte limit before pageSize. Even an exact row
+  // count cannot tell us the page total when a cursor proves otherwise.
+  const safePageSize = BigInt(Math.max(1, pageSize));
+  const totalPages = (rowCount.value + safePageSize - 1n) / safePageSize;
+  const minimumPages = BigInt(hasNextPage ? currentPage + 1 : currentPage);
+  if (totalPages < minimumPages) {
+    return label;
+  }
+
+  const prefix = rowCount.status === RowCount_Status.ESTIMATED ? "≈" : "";
+  return `${label} of ${prefix}${totalPages.toLocaleString()}`;
 }
 
 export { buildColumn, buildPageLabel };
