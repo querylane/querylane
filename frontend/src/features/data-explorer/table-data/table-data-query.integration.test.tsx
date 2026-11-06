@@ -126,35 +126,191 @@ describe("useTableDataQuery", () => {
     expect(rowRefetch).not.toHaveBeenCalled();
   });
 
-  test("resets page tokens after the query shape changes", () => {
-    const { result, rerender } = renderHook(
-      ({ filterSearch }: { filterSearch?: string }) =>
-        useTableDataQuery({
-          filterSearch,
-          name: tableName,
-          onFilterSearchChange: rs.fn(),
-          onPageSizeChange: rs.fn(),
-          onSortSearchChange: rs.fn(),
-          pageSize: 25,
-          sortSearch: "created_at:desc",
-        }),
-      { initialProps: {} }
+  test("revisits the next page with an unchanged continuation token", () => {
+    const { result } = renderHook(() =>
+      useTableDataQuery({
+        name: tableName,
+        onFilterSearchChange: rs.fn(),
+        onPageSizeChange: rs.fn(),
+        onSortSearchChange: rs.fn(),
+        pageSize: 25,
+        sortSearch: "created_at:desc",
+      })
+    );
+    const indices = [result.current.controller.currentPageIndex];
+    const requestTokens = [latestReadRowsCall()[0].pageToken];
+
+    act(() => {
+      result.current.controller.goNext("T2");
+    });
+    indices.push(result.current.controller.currentPageIndex);
+    requestTokens.push(latestReadRowsCall()[0].pageToken);
+
+    act(() => {
+      result.current.controller.goPrev();
+    });
+    indices.push(result.current.controller.currentPageIndex);
+    requestTokens.push(latestReadRowsCall()[0].pageToken);
+
+    act(() => {
+      result.current.controller.goNext("T2");
+    });
+    indices.push(result.current.controller.currentPageIndex);
+    requestTokens.push(latestReadRowsCall()[0].pageToken);
+
+    expect({ indices, requestTokens }).toEqual({
+      indices: [0, 1, 0, 1],
+      requestTokens: ["", "T2", "", "T2"],
+    });
+  });
+
+  test("revisits later pages and ignores duplicate next callbacks", () => {
+    const { result } = renderHook(() =>
+      useTableDataQuery({
+        name: tableName,
+        onFilterSearchChange: rs.fn(),
+        onPageSizeChange: rs.fn(),
+        onSortSearchChange: rs.fn(),
+        pageSize: 25,
+        sortSearch: "created_at:desc",
+      })
     );
 
     act(() => {
-      result.current.controller.goNext("page-2");
+      result.current.controller.goNext("");
+      result.current.controller.goPrev();
     });
-    rerender({});
-    expect(latestReadRowsCall()[0].pageToken).toBe("page-2");
-
-    rerender({
-      filterSearch: JSON.stringify({
-        l: "and",
-        r: [{ c: "email", i: "email", o: "eq", v: "alice@example.com" }],
-      }),
-    });
-
-    expect(latestReadRowsCall()[0].pageToken).toBe("");
     expect(result.current.controller.currentPageIndex).toBe(0);
+    expect(latestReadRowsCall()[0].pageToken).toBe("");
+
+    for (const token of ["T2", "T3"]) {
+      act(() => {
+        const { goNext } = result.current.controller;
+        goNext(token);
+        goNext(token);
+      });
+    }
+    expect(result.current.controller.currentPageIndex).toBe(2);
+    expect(latestReadRowsCall()[0].pageToken).toBe("T3");
+
+    act(() => {
+      const { goPrev } = result.current.controller;
+      goPrev();
+      goPrev();
+    });
+    expect(result.current.controller.currentPageIndex).toBe(1);
+    expect(latestReadRowsCall()[0].pageToken).toBe("T2");
+
+    act(() => {
+      result.current.controller.goNext("T3");
+    });
+    expect(result.current.controller.currentPageIndex).toBe(2);
+    expect(latestReadRowsCall()[0].pageToken).toBe("T3");
+
+    act(() => {
+      result.current.controller.goPrev();
+    });
+    act(() => {
+      result.current.controller.goPrev();
+    });
+    expect(result.current.controller.currentPageIndex).toBe(0);
+    expect(latestReadRowsCall()[0].pageToken).toBe("");
+
+    act(() => {
+      result.current.controller.goNext("T2");
+    });
+    act(() => {
+      result.current.controller.goNext("T3");
+    });
+    expect(result.current.controller.currentPageIndex).toBe(2);
+    expect(latestReadRowsCall()[0].pageToken).toBe("T3");
+  });
+
+  test.each([
+    {
+      shape: "filter",
+      changes: {
+        filterSearch: JSON.stringify({
+          l: "and",
+          r: [{ c: "email", i: "email", o: "eq", v: "alice@example.com" }],
+        }),
+      },
+    },
+    { shape: "sort", changes: { sortSearch: "email:asc" } },
+    { shape: "page size", changes: { pageSize: 50 } },
+    { shape: "projection", changes: { selectedColumns: ["id"] } },
+    { shape: "table", changes: { name: `${tableName}-other` } },
+  ])(
+    "resets page tokens after the $shape changes and never resurrects them on revert",
+    ({ changes }) => {
+      const { result, rerender } = renderHook(
+        (props: Partial<Parameters<typeof useTableDataQuery>[0]>) =>
+          useTableDataQuery({
+            name: tableName,
+            onFilterSearchChange: rs.fn(),
+            onPageSizeChange: rs.fn(),
+            onSortSearchChange: rs.fn(),
+            pageSize: 25,
+            sortSearch: "created_at:desc",
+            ...props,
+          }),
+        { initialProps: {} }
+      );
+
+      act(() => {
+        result.current.controller.goNext("T2");
+      });
+      expect(latestReadRowsCall()[0].pageToken).toBe("T2");
+
+      rerender(changes);
+      expect(latestReadRowsCall()[0].pageToken).toBe("");
+      expect(result.current.controller.currentPageIndex).toBe(0);
+
+      // Reverting to the previous query shape must stay on page 1 instead of
+      // resurrecting the stale token stack from before the shape changed.
+      rerender({});
+      expect(latestReadRowsCall()[0].pageToken).toBe("");
+      expect(result.current.controller.currentPageIndex).toBe(0);
+
+      act(() => {
+        result.current.controller.goNext("new-shape-T2");
+      });
+      expect(latestReadRowsCall()[0].pageToken).toBe("new-shape-T2");
+      expect(result.current.controller.currentPageIndex).toBe(1);
+    }
+  );
+
+  test("resets pagination back to page 1 on explicit resetPagination", () => {
+    const { result } = renderHook(() =>
+      useTableDataQuery({
+        name: tableName,
+        onFilterSearchChange: rs.fn(),
+        onPageSizeChange: rs.fn(),
+        onSortSearchChange: rs.fn(),
+        pageSize: 25,
+        sortSearch: "created_at:desc",
+      })
+    );
+
+    act(() => {
+      result.current.controller.goNext("T2");
+    });
+    act(() => {
+      result.current.controller.goNext("T3");
+    });
+    expect(result.current.controller.currentPageIndex).toBe(2);
+    expect(latestReadRowsCall()[0].pageToken).toBe("T3");
+
+    act(() => {
+      result.current.controller.resetPagination();
+    });
+    expect(result.current.controller.currentPageIndex).toBe(0);
+    expect(latestReadRowsCall()[0].pageToken).toBe("");
+
+    act(() => {
+      result.current.controller.goNext("fresh-T2");
+    });
+    expect(result.current.controller.currentPageIndex).toBe(1);
+    expect(latestReadRowsCall()[0].pageToken).toBe("fresh-T2");
   });
 });

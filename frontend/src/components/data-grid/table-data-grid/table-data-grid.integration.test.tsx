@@ -35,9 +35,12 @@ import { useRefreshSettingsStore } from "@/features/user-settings/refresh-settin
 import { useTableColumnLayoutSettingsStore } from "@/features/user-settings/table-column-layout-settings";
 import type { useReadRowsQuery } from "@/hooks/api/table-data";
 import { ColumnSelectionContext } from "@/lib/list-columns";
+import { BadRequestSchema } from "@/protogen/google/rpc/error_details_pb";
 import {
   type ReadRowsResponse,
   ReadRowsResponseSchema,
+  RowCount_Status,
+  RowCountSchema,
   RowOrder_Direction,
   RowPredicate_Operator,
   TableCellSchema,
@@ -1762,6 +1765,229 @@ describe("table data grid error recovery", () => {
       expect(request).toBeDefined();
       expect(request?.filter).toBeUndefined();
     });
+  });
+
+  test("keeps Previous page enabled while disabling Next page during an in-flight fetch", async () => {
+    const user = userEvent.setup();
+    const tableName =
+      "instances/prod/databases/app/schemas/public/tables/customers";
+    let fetching = false;
+    tableApi.useListTableColumnsQuery.mockReturnValue({
+      data: create(ListTableColumnsResponseSchema, { columns: [] }),
+      error: null,
+      isError: false,
+    });
+    tableDataApi.useReadRowsQuery.mockImplementation((request) => ({
+      data: create(ReadRowsResponseSchema, {
+        nextPageToken: request.pageToken === "" ? "page-2" : "page-3",
+        resultSet: create(TableResultSetSchema, {
+          columns: [
+            create(TableResultColumnSchema, {
+              columnName: "email",
+              dataType: DataType.STRING,
+              rawType: "text",
+            }),
+          ],
+          rows: [
+            create(TableResultRowSchema, {
+              rowKey: request.pageToken || "row-1",
+              values: [
+                create(TableCellSchema, {
+                  value: create(TableValueSchema, {
+                    kind: {
+                      case: "stringValue",
+                      value: request.pageToken || "page-1@example.com",
+                    },
+                  }),
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+      dataUpdatedAt: 1,
+      error: null,
+      isFetching: fetching,
+      isLoading: false,
+      refetch: rs.fn(),
+    }));
+
+    const { rerender } = render(<TableDataGrid name={tableName} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(
+      tableDataApi.useReadRowsQuery.mock.calls.at(-1)?.[0]?.pageToken
+    ).toBe("page-2");
+
+    fetching = true;
+    rerender(<TableDataGrid name={tableName} />);
+
+    // Previous stays enabled so operators can back out of a slow page load or
+    // step backward through cached pages without losing keyboard focus.
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Previous page" })
+        .disabled
+    ).toBe(false);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Next page" })
+        .disabled
+    ).toBe(true);
+  });
+
+  test("recovers to page 1 when the server rejects a stale page token", async () => {
+    const user = userEvent.setup();
+    const tableName =
+      "instances/prod/databases/app/schemas/public/tables/customers";
+    const page1Response = create(ReadRowsResponseSchema, {
+      nextPageToken: "stale-page-2",
+      resultSet: create(TableResultSetSchema, {
+        columns: [
+          create(TableResultColumnSchema, {
+            columnName: "email",
+            dataType: DataType.STRING,
+            rawType: "text",
+          }),
+        ],
+        rows: [
+          create(TableResultRowSchema, {
+            rowKey: "row-1",
+            values: [
+              create(TableCellSchema, {
+                value: create(TableValueSchema, {
+                  kind: { case: "stringValue", value: "page-1@example.com" },
+                }),
+              }),
+            ],
+          }),
+        ],
+      }),
+    });
+    const invalidPageTokenError = new ConnectError(
+      'invalid field "page_token": invalid page token: storage generation changed',
+      Code.InvalidArgument,
+      undefined,
+      [
+        {
+          desc: BadRequestSchema,
+          value: create(BadRequestSchema, {
+            fieldViolations: [
+              {
+                description: "invalid page token: storage generation changed",
+                field: "page_token",
+              },
+            ],
+          }),
+        },
+      ]
+    );
+    const refetchSpy = rs.fn(() => Promise.resolve());
+    tableApi.useListTableColumnsQuery.mockReturnValue({
+      data: create(ListTableColumnsResponseSchema, { columns: [] }),
+      error: null,
+      isError: false,
+    });
+    tableDataApi.useReadRowsQuery.mockImplementation((request) => {
+      if (request.pageToken === "stale-page-2") {
+        return {
+          data: undefined,
+          dataUpdatedAt: 0,
+          error: invalidPageTokenError,
+          isFetching: false,
+          isLoading: false,
+          lastSuccessfulData: page1Response,
+          refetch: refetchSpy,
+        };
+      }
+      return {
+        data: page1Response,
+        dataUpdatedAt: 1,
+        error: null,
+        isFetching: false,
+        isLoading: false,
+        lastSuccessfulData: page1Response,
+        refetch: refetchSpy,
+      };
+    });
+
+    render(<TableDataGrid name={tableName} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(screen.getByText("Page cursor expired")).toBeTruthy();
+    expect(screen.queryByText("Request rejected")).toBeNull();
+    const reloadButton = screen.getByRole("button", {
+      name: "Reload from page 1",
+    });
+    await user.click(reloadButton);
+
+    await waitFor(() => {
+      expect(
+        tableDataApi.useReadRowsQuery.mock.calls.at(-1)?.[0]?.pageToken
+      ).toBe("");
+      expect(screen.queryByText("Page cursor expired")).toBeNull();
+    });
+    expect(refetchSpy).not.toHaveBeenCalled();
+  });
+
+  test("preserves the current page number without an impossible total when a later page returns zero rows alongside a row estimate", async () => {
+    const user = userEvent.setup();
+    const tableName =
+      "instances/prod/databases/app/schemas/public/tables/customers";
+    tableApi.useListTableColumnsQuery.mockReturnValue({
+      data: create(ListTableColumnsResponseSchema, { columns: [] }),
+      error: null,
+      isError: false,
+    });
+    tableDataApi.useReadRowsQuery.mockImplementation((request) => ({
+      data: create(ReadRowsResponseSchema, {
+        nextPageToken: request.pageToken === "" ? "page-2" : "",
+        resultSet: create(TableResultSetSchema, {
+          columns: [
+            create(TableResultColumnSchema, {
+              columnName: "email",
+              dataType: DataType.STRING,
+              rawType: "text",
+            }),
+          ],
+          rowCount: create(RowCountSchema, {
+            status: RowCount_Status.ESTIMATED,
+            value: 20n,
+          }),
+          rows:
+            request.pageToken === ""
+              ? [
+                  create(TableResultRowSchema, {
+                    rowKey: "row-1",
+                    values: [
+                      create(TableCellSchema, {
+                        value: create(TableValueSchema, {
+                          kind: {
+                            case: "stringValue",
+                            value: "page-1@example.com",
+                          },
+                        }),
+                      }),
+                    ],
+                  }),
+                ]
+              : [],
+        }),
+      }),
+      dataUpdatedAt: 1,
+      error: null,
+      isFetching: false,
+      isLoading: false,
+      refetch: rs.fn(),
+    }));
+
+    render(<TableDataGrid name={tableName} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(screen.getByText("Page 2")).toBeTruthy();
+    expect(screen.queryByText("Page 1 of 1")).toBeNull();
+    expect(screen.queryByText("Page 2 of ≈1")).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Previous page" })
+        .disabled
+    ).toBe(false);
   });
 });
 

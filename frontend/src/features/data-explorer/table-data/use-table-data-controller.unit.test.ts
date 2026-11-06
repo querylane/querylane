@@ -1,12 +1,16 @@
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, rs, test } from "@rstest/core";
 import * as reactActual from "react" with { rstest: "importActual" };
 import type { SortColumn } from "react-data-grid";
 import {
+  isInvalidPageTokenError,
   MAX_SORT_COLUMNS,
+  pushPageToken,
   useTableDataController,
 } from "@/features/data-explorer/table-data/use-table-data-controller";
 import { isRecord } from "@/lib/value-guards";
+import { BadRequestSchema } from "@/protogen/google/rpc/error_details_pb";
 import {
   CellValueMode,
   RowCountMode,
@@ -166,6 +170,7 @@ describe("useTableDataController", () => {
     const filteredShape = filteredState["queryShapeKey"];
     expect(filteredShape).not.toBe("table-a\u0000\u0000\u000025");
 
+    const staleSetter = rs.fn();
     useStateMock.mockReset();
     setStateMocks.length = 0;
     useStateMock.mockImplementationOnce(() => [
@@ -174,7 +179,7 @@ describe("useTableDataController", () => {
         queryShapeKey: filteredShape,
         tokens: ["", "page-2", "page-3"],
       },
-      rs.fn(),
+      staleSetter,
     ]);
 
     const changedController = useTableDataController({
@@ -189,6 +194,12 @@ describe("useTableDataController", () => {
     expect(changedController.currentPageIndex).toBe(0);
     expect(changedController.request.pageToken).toBe("");
     expect(changedController.request.filter).toBe(nextFilter);
+    expect(staleSetter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentPageIndex: 0,
+        tokens: [""],
+      })
+    );
   });
 
   test("clamps multi-sort changes and resets page tokens", () => {
@@ -238,7 +249,7 @@ describe("useTableDataController", () => {
     expect(onPageSizeChange).toHaveBeenCalledWith(100);
   });
 
-  test("pushes next tokens and clamps previous page at zero", () => {
+  test("pushes next tokens and ignores goPrev at page zero", () => {
     const controller = useTableDataController({
       name: "table-a",
       onPageSizeChange: rs.fn(),
@@ -254,6 +265,7 @@ describe("useTableDataController", () => {
     if (!pageTokenSetter) {
       throw new Error("expected page token setter");
     }
+    expect(pageTokenSetter).toHaveBeenCalledTimes(1);
     const pushUpdater = pageTokenSetter.mock.calls[0]?.[0];
     expectPageTokenUpdater(pushUpdater);
     expect(
@@ -267,23 +279,110 @@ describe("useTableDataController", () => {
       queryShapeKey: "table-a\u0000\u0000\u000025",
       tokens: ["", "page-2"],
     });
+  });
 
-    const prevUpdater = pageTokenSetter.mock.calls[1]?.[0];
+  test("moves back one page and ignores duplicate goPrev callbacks from the same render", () => {
+    const pageTokenSetter = rs.fn<(value: unknown) => void>();
+    const shapeKey = "table-a\u0000\u0000\u000025";
+    const pageThreeState: PageTokenState = {
+      currentPageIndex: 2,
+      queryShapeKey: shapeKey,
+      tokens: ["", "page-2", "page-3"],
+    };
+    useStateMock.mockReset();
+    useStateMock.mockImplementationOnce(() => [
+      pageThreeState,
+      pageTokenSetter,
+    ]);
+
+    const controller = useTableDataController({
+      name: "table-a",
+      onPageSizeChange: rs.fn(),
+      onSortColumnsChange: rs.fn(),
+      pageSize: 25,
+      sortColumns: [],
+    });
+
+    controller.goPrev();
+    const prevUpdater = pageTokenSetter.mock.calls[0]?.[0];
     expectPageTokenUpdater(prevUpdater);
-    expect(
-      prevUpdater({
-        currentPageIndex: 0,
-        queryShapeKey: "table-a\u0000\u0000\u000025",
-        tokens: [""],
-      })
-    ).toEqual({
+
+    const pageTwoState = prevUpdater(pageThreeState);
+    expect(pageTwoState).toEqual({
+      currentPageIndex: 1,
+      queryShapeKey: shapeKey,
+      tokens: ["", "page-2", "page-3"],
+    });
+    expect(prevUpdater(pageTwoState)).toBe(pageTwoState);
+  });
+
+  test("ignores stale goNext updates after pagination resets to a newer query shape", () => {
+    const pageTokenSetter = rs.fn<(value: unknown) => void>();
+    const oldShape = "table-a\u0000\u0000\u000025";
+    const newShape = "table-a\u0000\u0000\u000050";
+    useStateMock.mockReset();
+    useStateMock.mockImplementationOnce(() => [
+      {
+        currentPageIndex: 1,
+        queryShapeKey: oldShape,
+        tokens: ["", "page-2"],
+      },
+      pageTokenSetter,
+    ]);
+
+    const controller = useTableDataController({
+      name: "table-a",
+      onPageSizeChange: rs.fn(),
+      onSortColumnsChange: rs.fn(),
+      pageSize: 25,
+      sortColumns: [],
+    });
+
+    controller.goNext("page-3");
+    const pushUpdater = pageTokenSetter.mock.calls[0]?.[0];
+    expectPageTokenUpdater(pushUpdater);
+
+    const resetForNewShape: PageTokenState = {
+      currentPageIndex: 0,
+      queryShapeKey: newShape,
+      tokens: [""],
+    };
+    expect(pushUpdater(resetForNewShape)).toBe(resetForNewShape);
+  });
+
+  test("resets pagination cleanly and stays referentially stable when already on page one", () => {
+    const controller = useTableDataController({
+      name: "table-a",
+      onPageSizeChange: rs.fn(),
+      onSortColumnsChange: rs.fn(),
+      pageSize: 25,
+      sortColumns: [],
+    });
+
+    controller.resetPagination();
+
+    const [pageTokenSetter] = setStateMocks;
+    if (!pageTokenSetter) {
+      throw new Error("expected page token setter");
+    }
+    const resetUpdater = pageTokenSetter.mock.calls[0]?.[0];
+    expectPageTokenUpdater(resetUpdater);
+
+    const pagedState: PageTokenState = {
+      currentPageIndex: 2,
+      queryShapeKey: "table-a\u0000\u0000\u000025",
+      tokens: ["", "page-2", "page-3"],
+    };
+    const resetState = resetUpdater(pagedState);
+    expect(resetState).toEqual({
       currentPageIndex: 0,
       queryShapeKey: "table-a\u0000\u0000\u000025",
       tokens: [""],
     });
+    expect(resetUpdater(resetState)).toBe(resetState);
   });
 
-  test("keeps token state when pushing the existing next token", () => {
+  test("advances the page while reusing the existing next token", () => {
     const controller = useTableDataController({
       name: "table-a",
       onPageSizeChange: rs.fn(),
@@ -306,6 +405,54 @@ describe("useTableDataController", () => {
       tokens: ["", "page-2"],
     };
 
-    expect(pushUpdater(previous)).toBe(previous);
+    const next = pushUpdater(previous);
+    expect(next.currentPageIndex).toBe(1);
+    expect(next.tokens).toBe(previous.tokens);
+    expect(pushUpdater(next)).toBe(next);
+  });
+});
+
+describe("table-data pagination helpers", () => {
+  test("truncates obsolete forward tokens when the continuation changes", () => {
+    const tokens = ["", "T2", "T3"];
+    expect(pushPageToken(tokens, 0, "new-T2")).toEqual(["", "new-T2"]);
+    expect(pushPageToken(tokens, 1, "new-T3")).toEqual(["", "T2", "new-T3"]);
+    expect(pushPageToken(tokens, 0, "T2")).toBe(tokens);
+    expect(tokens).toEqual(["", "T2", "T3"]);
+  });
+
+  test("identifies invalid page_token Connect errors accurately", () => {
+    const buildViolationError = (code: Code, field: string) =>
+      new ConnectError("invalid field", code, undefined, [
+        {
+          desc: BadRequestSchema,
+          value: create(BadRequestSchema, {
+            fieldViolations: [{ description: "invalid page token", field }],
+          }),
+        },
+      ]);
+
+    expect(
+      isInvalidPageTokenError(
+        buildViolationError(Code.InvalidArgument, "page_token")
+      )
+    ).toBe(true);
+    expect(
+      isInvalidPageTokenError(
+        buildViolationError(Code.InvalidArgument, "pageToken")
+      )
+    ).toBe(true);
+    expect(
+      isInvalidPageTokenError(
+        buildViolationError(Code.InvalidArgument, "filter")
+      )
+    ).toBe(false);
+    expect(
+      isInvalidPageTokenError(
+        buildViolationError(Code.Unavailable, "page_token")
+      )
+    ).toBe(false);
+    expect(isInvalidPageTokenError(new Error("page_token"))).toBe(false);
+    expect(isInvalidPageTokenError(null)).toBe(false);
   });
 });
