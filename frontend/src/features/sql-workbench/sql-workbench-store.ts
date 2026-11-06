@@ -1,4 +1,5 @@
 import { toast } from "@ui-sdk/react/toast";
+import { useSyncExternalStore } from "react";
 import { en } from "zod/locales";
 import { type ZodMiniType, z } from "zod/mini";
 import { create } from "zustand";
@@ -8,7 +9,7 @@ import {
   type StorageValue,
 } from "zustand/middleware";
 import { captureException } from "@/lib/diagnostics";
-import { isNonEmptyString } from "@/lib/value-guards";
+import { isNonEmptyString, isRecord } from "@/lib/value-guards";
 
 z.config(en());
 
@@ -154,8 +155,87 @@ const STORAGE_KEY = "querylane.sql-workbench.v1";
 // Every keystroke updates the tab text; writing the whole workbench to
 // localStorage once typing pauses keeps serialization off the keystroke path.
 const PERSIST_DELAY_MS = 250;
+const RECOVERY_BLOCKED_TOAST_ID = "sql-workbench-recovery-blocked";
+const WRITE_FAILURE_TOAST_ID = "sql-workbench-write-failed";
+const IN_MEMORY_SQL_TITLE = "SQL changes are only stored in memory";
 const MAX_HISTORY_ENTRIES = 100;
 const DEFAULT_TAB_TITLE_PREFIX = "Query";
+
+type StorageFailureReason = "quota" | "unavailable" | "unknown";
+type PersistenceWarningReason = StorageFailureReason | "recovery-blocked";
+
+interface SqlPersistenceWarning {
+  description: string;
+  reason: PersistenceWarningReason;
+}
+
+const RECOVERY_BLOCKED_DESCRIPTION =
+  "Keep this browser tab open and copy your SQL elsewhere. Browser storage could not keep a recovery copy.";
+
+const WRITE_FAILURE_DESCRIPTIONS: Record<StorageFailureReason, string> = {
+  quota:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage is full — clear query history or close unused query tabs to save again.",
+  unavailable:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage is blocked or unavailable in this browser context.",
+  unknown:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage could not save your latest SQL changes.",
+};
+
+let activePersistenceWarning: SqlPersistenceWarning | null = null;
+const persistenceWarningListeners = new Set<() => void>();
+
+function setPersistenceWarning(next: SqlPersistenceWarning | null) {
+  if (
+    activePersistenceWarning?.reason === next?.reason &&
+    activePersistenceWarning?.description === next?.description
+  ) {
+    return;
+  }
+  activePersistenceWarning = next;
+  for (const listener of persistenceWarningListeners) {
+    listener();
+  }
+}
+
+function subscribePersistenceWarning(listener: () => void): () => void {
+  persistenceWarningListeners.add(listener);
+  return () => {
+    persistenceWarningListeners.delete(listener);
+  };
+}
+
+function getPersistenceWarningSnapshot(): SqlPersistenceWarning | null {
+  return activePersistenceWarning;
+}
+
+function useSqlPersistenceWarning(): SqlPersistenceWarning | null {
+  return useSyncExternalStore(
+    subscribePersistenceWarning,
+    getPersistenceWarningSnapshot,
+    getPersistenceWarningSnapshot
+  );
+}
+
+function storageErrorName(error: unknown): string | undefined {
+  if (error instanceof Error) {
+    return error.name;
+  }
+  if (isRecord(error) && typeof error["name"] === "string") {
+    return error["name"];
+  }
+  return undefined;
+}
+
+function classifyStorageError(error: unknown): StorageFailureReason {
+  const name = storageErrorName(error);
+  if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
+    return "quota";
+  }
+  if (name === "SecurityError") {
+    return "unavailable";
+  }
+  return "unknown";
+}
 
 const ID_RADIX = 36;
 const ID_RANDOM_START = 2;
@@ -231,63 +311,175 @@ function nextActiveTabAfterClose({
   return neighbour?.id ?? activeTabId;
 }
 
+function parseStoredWorkbench(
+  raw: string
+): StorageValue<PersistedSqlWorkbench> {
+  const parsed: unknown = JSON.parse(raw);
+  const { state, version } = storedWorkbenchSchema.parse(parsed);
+  return version === undefined ? { state } : { state, version };
+}
+
 /**
  * localStorage, written once updates pause. A pending write is flushed when
  * the page is hidden so closing the tab mid-typing keeps the draft.
  */
 function debouncedLocalStorage(): PersistStorage<PersistedSqlWorkbench> {
   let recoveryWriteBlocked = false;
+  let recoveryBlockedReported = false;
+  let readFailureError: unknown;
+  let writeFailureReason: StorageFailureReason | undefined;
+  let reportedExceptionReason: StorageFailureReason | undefined;
   let pending:
     | { name: string; value: StorageValue<PersistedSqlWorkbench> }
     | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function flush() {
-    clearTimeout(timer);
-    if (recoveryWriteBlocked) {
-      pending = undefined;
-      reportInMemorySqlWork();
-      return;
-    }
-    if (pending) {
-      localStorage.setItem(pending.name, JSON.stringify(pending.value));
-      pending = undefined;
+  function clearWriteFailure() {
+    reportedExceptionReason = undefined;
+    setPersistenceWarning(null);
+    if (writeFailureReason !== undefined) {
+      writeFailureReason = undefined;
+      toast.dismiss(WRITE_FAILURE_TOAST_ID);
     }
   }
 
-  if (typeof globalThis !== "undefined") {
+  function reportWriteFailure(error: unknown) {
+    const reason = classifyStorageError(error);
+    const description = WRITE_FAILURE_DESCRIPTIONS[reason];
+    setPersistenceWarning({ description, reason });
+    if (reportedExceptionReason !== reason) {
+      reportedExceptionReason = reason;
+      captureException(error);
+    }
+    if (writeFailureReason === reason) {
+      return;
+    }
+    writeFailureReason = reason;
+    toast.error(IN_MEMORY_SQL_TITLE, {
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      id: WRITE_FAILURE_TOAST_ID,
+      onDismiss: () => {
+        if (writeFailureReason === reason) {
+          writeFailureReason = undefined;
+        }
+      },
+    });
+  }
+
+  function clearRecoveryBlocked() {
+    recoveryWriteBlocked = false;
+    if (activePersistenceWarning?.reason === "recovery-blocked") {
+      setPersistenceWarning(null);
+    }
+    if (recoveryBlockedReported) {
+      recoveryBlockedReported = false;
+      toast.dismiss(RECOVERY_BLOCKED_TOAST_ID);
+    }
+  }
+
+  function reportRecoveryBlocked() {
+    setPersistenceWarning({
+      description: RECOVERY_BLOCKED_DESCRIPTION,
+      reason: "recovery-blocked",
+    });
+    if (recoveryBlockedReported) {
+      return;
+    }
+    recoveryBlockedReported = true;
+    toast.error(IN_MEMORY_SQL_TITLE, {
+      description: RECOVERY_BLOCKED_DESCRIPTION,
+      duration: Number.POSITIVE_INFINITY,
+      id: RECOVERY_BLOCKED_TOAST_ID,
+      onDismiss: () => {
+        recoveryBlockedReported = false;
+      },
+    });
+  }
+
+  function flush() {
+    clearTimeout(timer);
+    timer = undefined;
+    if (readFailureError !== undefined) {
+      pending = undefined;
+      reportWriteFailure(readFailureError);
+      return;
+    }
+    if (recoveryWriteBlocked) {
+      pending = undefined;
+      reportRecoveryBlocked();
+      return;
+    }
+    if (!pending) {
+      return;
+    }
+    try {
+      localStorage.setItem(pending.name, JSON.stringify(pending.value));
+    } catch (error) {
+      reportWriteFailure(error);
+      return;
+    }
+    pending = undefined;
+    clearWriteFailure();
+  }
+
+  if (
+    typeof globalThis !== "undefined" &&
+    typeof globalThis.addEventListener === "function"
+  ) {
     globalThis.addEventListener("pagehide", flush);
   }
   return {
     getItem: (name) => {
-      const raw = localStorage.getItem(name);
+      let raw: string | null;
+      try {
+        raw = localStorage.getItem(name);
+      } catch (error) {
+        readFailureError = error;
+        reportWriteFailure(error);
+        return null;
+      }
+      readFailureError = undefined;
       if (raw === null) {
-        recoveryWriteBlocked = false;
+        clearRecoveryBlocked();
+        clearWriteFailure();
         return null;
       }
       try {
-        const parsed: unknown = JSON.parse(raw);
-        const { state, version } = storedWorkbenchSchema.parse(parsed);
-        recoveryWriteBlocked = false;
-        return version === undefined ? { state } : { state, version };
+        const value = parseStoredWorkbench(raw);
+        clearRecoveryBlocked();
+        clearWriteFailure();
+        return value;
       } catch (error) {
         // A mounted workbench creates a fresh workspace automatically. Keep the
         // rejected bytes separately before that first write can replace them.
         recoveryWriteBlocked = true;
         localStorage.setItem(`${name}.recovery`, raw);
-        recoveryWriteBlocked = false;
+        clearRecoveryBlocked();
         throw error;
       }
     },
     removeItem: (name) => {
       pending = undefined;
       clearTimeout(timer);
-      localStorage.removeItem(name);
-      recoveryWriteBlocked = false;
+      timer = undefined;
+      try {
+        localStorage.removeItem(name);
+      } catch (error) {
+        reportWriteFailure(error);
+        return;
+      }
+      readFailureError = undefined;
+      clearRecoveryBlocked();
+      clearWriteFailure();
     },
     setItem: (name, value) => {
+      if (readFailureError !== undefined) {
+        reportWriteFailure(readFailureError);
+        return;
+      }
       if (recoveryWriteBlocked) {
-        reportInMemorySqlWork();
+        reportRecoveryBlocked();
         return;
       }
       pending = { name, value };
@@ -295,15 +487,6 @@ function debouncedLocalStorage(): PersistStorage<PersistedSqlWorkbench> {
       timer = setTimeout(flush, PERSIST_DELAY_MS);
     },
   };
-}
-
-function reportInMemorySqlWork() {
-  toast.error("SQL changes are only stored in memory", {
-    id: "sql-workbench-recovery-blocked",
-    duration: Number.POSITIVE_INFINITY,
-    description:
-      "Keep this tab open and copy your SQL elsewhere. Browser storage could not keep a recovery copy.",
-  });
 }
 
 const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
@@ -511,7 +694,13 @@ export type {
   HistoryStatus,
   SavedQuery,
   SqlHistoryEntry,
+  SqlPersistenceWarning,
   SqlTab,
   SqlWorkspace,
 };
-export { MAX_HISTORY_ENTRIES, scopeKey, useSqlWorkbenchStore };
+export {
+  MAX_HISTORY_ENTRIES,
+  scopeKey,
+  useSqlPersistenceWarning,
+  useSqlWorkbenchStore,
+};
