@@ -1,10 +1,13 @@
 "use client";
 
-import { Bookmark, LoaderCircle, Plus, X } from "lucide-react";
+import { AlertTriangle, Bookmark, LoaderCircle, Plus, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/querylane-ui/button";
 import { TabsList, TabsTrigger } from "@/components/querylane-ui/tabs";
-import type { SqlTab } from "@/features/sql-workbench/sql-workbench-store";
+import type {
+  SqlPersistenceWarning,
+  SqlTab,
+} from "@/features/sql-workbench/sql-workbench-store";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 function TabIcon({ isRunning, tab }: { isRunning: boolean; tab: SqlTab }) {
@@ -31,12 +34,14 @@ function SqlTabStrip({
   activeTabId,
   onAdd,
   onClose,
+  persistenceWarning,
   runningTabIds,
   tabs,
 }: {
   activeTabId: string;
   onAdd: () => void;
   onClose: (tabId: string) => void;
+  persistenceWarning?: SqlPersistenceWarning | null | undefined;
   runningTabIds: ReadonlySet<string>;
   tabs: SqlTab[];
 }) {
@@ -74,6 +79,16 @@ function SqlTabStrip({
         </TabsList>
       </div>
       <div className="flex shrink-0 items-center gap-1 px-1">
+        {persistenceWarning ? (
+          <output
+            aria-label={persistenceWarning.description}
+            className="mr-1 inline-flex items-center gap-1 rounded-sm border border-destructive/40 bg-background px-2 py-0.5 text-xs font-medium text-destructive"
+            title={persistenceWarning.description}
+          >
+            <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+            <span>In memory only</span>
+          </output>
+        ) : null}
         {activeTab ? (
           <Button
             aria-label={`Close ${activeTab.title}`}
