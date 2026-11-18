@@ -356,21 +356,19 @@ function useSqlExecution({
       }));
     } catch (error) {
       const cancelled = isCancellation(error) || controller.signal.aborted;
-      setExplains((current) => ({
-        ...current,
-        [tabId]: cancelled
-          ? { ...base, status: "cancelled" }
-          : {
-              ...base,
-              error: describeSqlExecutionError(
-                normalizeAppUiError(error, {
-                  ...SQL_WORKBENCH_ERROR_CONTEXT,
-                  action: "explain",
-                })
-              ),
-              status: "error",
-            },
-      }));
+      const failure: (typeof explains)[string] = cancelled
+        ? { ...base, status: "cancelled" }
+        : {
+            ...base,
+            error: describeSqlExecutionError(
+              normalizeAppUiError(error, {
+                ...SQL_WORKBENCH_ERROR_CONTEXT,
+                action: "explain",
+              })
+            ),
+            status: "error",
+          };
+      setExplains((current) => ({ ...current, [tabId]: failure }));
     } finally {
       if (controllersRef.current.get(explainKey(tabId)) === controller) {
         controllersRef.current.delete(explainKey(tabId));

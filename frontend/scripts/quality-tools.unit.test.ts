@@ -103,6 +103,50 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
 
 test.each([
   {
+    name: "explicit buffer creation",
+    rule: "noBufferConstructor",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { Buffer } from "node:buffer";\nexport const bytes = new Buffer("abc");\n',
+    valid:
+      'import { Buffer } from "node:buffer";\nexport const bytes = Buffer.from("abc");\n',
+  },
+  {
+    name: "set operations without redundant copies",
+    rule: "noUselessSetConstruction",
+    suffix: "unit.test.ts",
+    invalid:
+      "const left = new Set([1]);\nconst right = new Set([2]);\nexport const joined = left.union(new Set(right));\n",
+    valid:
+      "const left = new Set([1]);\nconst right = new Set([2]);\nexport const joined = left.union(right);\nexport const defensiveCopy = new Set(right);\n",
+  },
+  {
+    name: "dense array removal",
+    rule: "noArrayDelete",
+    suffix: "unit.test.ts",
+    invalid:
+      "export function remove() { const items = [1, 2]; delete items[0]; return items; }\n",
+    valid:
+      "export function remove() { const items = [1, 2]; items.shift(); return items; }\n",
+  },
+  {
+    name: "event target across suspension",
+    rule: "noLateCurrentTargetAccess",
+    suffix: "unit.test.ts",
+    invalid:
+      'export function listen(onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) { document.addEventListener("click", async (event) => { await work(); onTarget(event.currentTarget); }); }\n',
+    valid:
+      'export function listen(onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) { document.addEventListener("click", async (event) => { const target = event.currentTarget; await work(); onTarget(target); }); }\n',
+  },
+  {
+    name: "spreading resolved values",
+    rule: "noMisusedSpread",
+    suffix: "unit.test.ts",
+    invalid: "export const result = { ...Promise.resolve({ id: 1 }) };\n",
+    valid:
+      'export async function read(input: Promise<{ id: number }>) { return { ...(await input), status: "ready" }; }\n',
+  },
+  {
     name: "named iterable selection",
     rule: "noUnreadableForOfExpression",
     suffix: "unit.test.ts",
@@ -920,6 +964,13 @@ test.each([
 });
 
 test.each([
+  {
+    rule: "no-unsafe-class-instance-assignment",
+    invalid:
+      'class Label { readonly value: string; constructor(value: string) { this.value = value; } }\nexport const label: Label = { value: "ready" };\n',
+    valid:
+      'class Label { readonly value: string; constructor(value: string) { this.value = value; } }\nexport const label = new Label("ready");\n',
+  },
   {
     rule: "no-floating-promises",
     invalid:
