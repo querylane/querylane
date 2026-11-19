@@ -31,10 +31,11 @@ const draftRevisions = Object.assign(
   definePrimitive({
     name: "draft-revisions",
     options: optionsSchema,
-    state: (options: DraftRevisionsOptions): DraftRevisionsState => ({
-      value: options.value ?? options.defaultValue ?? options.first ?? "0",
-      focused: null,
-    }),
+    state: (options: DraftRevisionsOptions) =>
+      ({
+        value: options.value ?? options.defaultValue ?? options.first ?? "0",
+        focused: null,
+      }) satisfies DraftRevisionsState,
     sync: (options) =>
       options.value === undefined ? {} : { value: options.value },
     api: (context) => {

@@ -14,7 +14,6 @@ const MAX_LIST_KEY_LENGTH = 512;
 const MAX_SELECTED_COLUMNS = 2000;
 const MAX_SORT_COLUMNS = 8;
 
-// Stable table keys, not mount order, identify independent lists on one page.
 const listColumnsSearchSchema = z.object({
   columnOrder: catchSchema(
     z.optional(
@@ -100,7 +99,6 @@ function useListColumns(key: string | undefined) {
   };
 }
 
-// Lists show every column; only their order (header drag) is user-adjustable.
 function useListColumnSelection(
   key: string | undefined,
   columns: readonly ListColumnOption[]
@@ -186,7 +184,6 @@ function useListSorting(
   };
 }
 
-// Stale bookmarks fall back to the defaults instead of rendering an empty list.
 function resolveListColumns(
   selection: readonly string[] | undefined,
   available: readonly string[],

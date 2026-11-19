@@ -1,5 +1,6 @@
 import path from "node:path";
 import { pluginReact } from "@rsbuild/plugin-react";
+import type { RstestConfig } from "@rstest/core";
 
 export const RSTEST_TIMEOUTS = {
   browser: 10_000,
@@ -33,18 +34,19 @@ export function createQuerylaneRstestBuildConfig() {
   };
 }
 
+export const RSTEST_DOM_POOL = {
+  execArgv: ["--no-experimental-webstorage"],
+  maxWorkers: 4,
+  type: "vmThreads",
+} satisfies NonNullable<RstestConfig["pool"]>;
+
 export function createQuerylaneRstestDomConfig() {
   return {
     ...createQuerylaneRstestBuildConfig(),
-    pool: {
-      execArgv: ["--no-experimental-webstorage"],
-      maxWorkers: 4,
-      type: "vmThreads" as const,
-    },
+    pool: RSTEST_DOM_POOL,
     setupFiles: ["./rstest.setup.ts"],
     testEnvironment: {
       name: "happy-dom" as const,
-      // Rstest's auto prebundle only covers Happy DOM 20, not our pinned 21.
       prebundle: true,
     },
   };

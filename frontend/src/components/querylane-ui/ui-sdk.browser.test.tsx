@@ -4,8 +4,6 @@ import { expect, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
 import { toast } from "@ui-sdk/react/toast";
 import { useState } from "react";
-import { ScreenshotFrame } from "@/__tests__/browser-test-utils";
-import { render } from "@/__tests__/render-ui";
 import { TextPreview } from "@/components/data-grid/table-data-grid/data-cell-text-preview";
 import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/data-grid-popover-content";
 import { Button } from "@/components/ui/button";
@@ -25,10 +23,12 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { Toaster } from "@/components/ui/toast";
+import { BrowserSurface } from "@/test/browser-surface.test-utils";
+import { render } from "@/test/render-ui.test-utils";
 
 test("submenu opens with arrows and restores focus to its trigger", async () => {
   await render(
-    <ScreenshotFrame>
+    <BrowserSurface>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button type="button">Actions</Button>} />
         <DropdownMenuContent aria-label="Actions">
@@ -42,7 +42,7 @@ test("submenu opens with arrows and restores focus to its trigger", async () => 
           </DropdownMenuSub>
         </DropdownMenuContent>
       </DropdownMenu>
-    </ScreenshotFrame>
+    </BrowserSurface>
   );
   await page.getByRole("button", { name: "Actions" }).press("Enter");
   const more = page.getByRole("menuitem", { name: "More actions" });
@@ -55,7 +55,7 @@ test("submenu opens with arrows and restores focus to its trigger", async () => 
 
 test("vertical resizable panels lay out vertically and respond to the keyboard", async () => {
   await render(
-    <ScreenshotFrame>
+    <BrowserSurface>
       <div className="size-96">
         <ResizablePanelGroup orientation="vertical">
           <ResizablePanel defaultSize={50} minSize={20}>
@@ -67,7 +67,7 @@ test("vertical resizable panels lay out vertically and respond to the keyboard",
           </ResizablePanel>
         </ResizablePanelGroup>
       </div>
-    </ScreenshotFrame>
+    </BrowserSurface>
   );
   const editor = getByRole(document.body, "region", { name: "Editor" });
   const results = getByRole(document.body, "region", { name: "Results" });
@@ -88,9 +88,9 @@ test("vertical resizable panels lay out vertically and respond to the keyboard",
 test("notifications invoke their action and dismiss", async () => {
   let reported = false;
   await render(
-    <ScreenshotFrame>
+    <BrowserSurface>
       <Toaster />
-    </ScreenshotFrame>
+    </BrowserSurface>
   );
   await act(() => {
     toast.error("Connection failed", {
@@ -119,7 +119,7 @@ test("notifications invoke their action and dismiss", async () => {
 function BoundedPopup() {
   const [boundary, setBoundary] = useState<HTMLDivElement | null>(null);
   return (
-    <ScreenshotFrame>
+    <BrowserSurface>
       <div
         className="m-20 h-9 w-64 border"
         data-testid="popup-boundary"
@@ -140,7 +140,7 @@ function BoundedPopup() {
           </DataGridPopoverContent>
         </Popover>
       </div>
-    </ScreenshotFrame>
+    </BrowserSurface>
   );
 }
 
@@ -169,14 +169,14 @@ test("grid popups respect toolbar width and stay actionable below it", async () 
 
 test("closing a lazily opened value dialog restores its cell trigger", async () => {
   await render(
-    <ScreenshotFrame>
+    <BrowserSurface>
       <TextPreview
         columnName="notes"
         isTruncated={false}
         raw="Private notes"
         rawType="text"
       />
-    </ScreenshotFrame>
+    </BrowserSurface>
   );
   const trigger = page.getByRole("button", {
     name: "View full text for notes",

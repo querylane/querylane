@@ -23,7 +23,6 @@ interface DefinitionSection {
   title: string;
 }
 
-/** Always quotes identifiers used in copy-paste DDL. */
 function formatSqlIdentifier(identifier: string) {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
@@ -204,10 +203,6 @@ function triggerSql(triggers: TableTrigger[], qualifiedTableName: string) {
           )};`,
         ];
       }
-      // The backend returns pg_get_triggerdef output, so this branch only
-      // sees unexpected data. A statement cannot be reconstructed faithfully
-      // from the remaining metadata (row vs statement level is not exposed),
-      // so surface that instead of guessing FOR EACH ROW.
       return [
         `-- Trigger ${formatSqlIdentifier(trigger.triggerName)}: full definition unavailable`,
       ];
@@ -254,7 +249,7 @@ function hasUnknownGeneration(column: TableColumn) {
 
 function createTableDefinitionSection(
   params: Parameters<typeof createTableSql>[0]
-): DefinitionSection {
+) {
   if (params.tableType === Table_TableType.EXTERNAL) {
     return {
       content:
@@ -263,7 +258,7 @@ function createTableDefinitionSection(
       id: "create-table",
       kind: "note",
       title: "Foreign table",
-    };
+    } satisfies DefinitionSection;
   }
   if (params.columns.some(hasUnknownGeneration)) {
     return {
@@ -273,7 +268,7 @@ function createTableDefinitionSection(
       id: "create-table",
       kind: "note",
       title: "Create table",
-    };
+    } satisfies DefinitionSection;
   }
   return {
     content: createTableSql(params),
@@ -281,7 +276,7 @@ function createTableDefinitionSection(
     id: "create-table",
     kind: "code",
     title: "Create table",
-  };
+  } satisfies DefinitionSection;
 }
 
 function deriveDefinitionSections({
@@ -304,7 +299,7 @@ function deriveDefinitionSections({
   tableComment: string;
   tableType: Table_TableType;
   triggers: TableTrigger[];
-}): DefinitionSection[] {
+}) {
   const { backingConstraintNames } = deriveConstraintKeyRows(constraints);
   const sections: DefinitionSection[] = [
     createTableDefinitionSection({

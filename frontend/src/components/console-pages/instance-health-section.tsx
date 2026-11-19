@@ -130,25 +130,31 @@ function HealthRowsSkeleton() {
   );
 }
 
-function healthSummary(rows: HealthRowModel[]): {
-  label: string;
-  tone: StatusTone;
-} {
+function healthSummary(rows: HealthRowModel[]) {
   const errors = rows.filter((row) => row.tone === "error").length;
   const warnings = rows.filter((row) => row.tone === "warning").length;
   if (errors > 0) {
     return {
       label: errors === 1 ? "1 issue" : `${errors} issues`,
       tone: "error",
+    } satisfies {
+      label: string;
+      tone: StatusTone;
     };
   }
   if (warnings > 0) {
     return {
       label: warnings === 1 ? "1 warning" : `${warnings} warnings`,
       tone: "warning",
+    } satisfies {
+      label: string;
+      tone: StatusTone;
     };
   }
-  return { label: "All clear", tone: "ok" };
+  return { label: "All clear", tone: "ok" } satisfies {
+    label: string;
+    tone: StatusTone;
+  };
 }
 
 /**

@@ -195,27 +195,6 @@ test("aborting permission clears the prompt and cannot apply a late approval", a
   expect(useAgentAccessStore.getState().approval).toBeNull();
 });
 
-test("an approval cannot follow the agent onto another route", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  const originalHref = globalThis.location.href;
-  const routeHref = rs.spyOn(globalThis.location, "href", "get");
-  try {
-    const result = requestAgentApproval(
-      { ref: "name", component: "input", action: "setValue", args: ["Stale"] },
-      new AbortController().signal
-    );
-    const { approval } = useAgentAccessStore.getState();
-    expect(approval).not.toBeNull();
-    routeHref.mockReturnValue(new URL("/another-instance", originalHref).href);
-    expect(globalThis.location.href).not.toBe(originalHref);
-    approval?.decide(true);
-    expect(await result).toBe(false);
-    expect(useAgentAccessStore.getState().approval).toBeNull();
-  } finally {
-    routeHref.mockRestore();
-  }
-});
-
 test("a draft value guard is rechecked after the person approves", async () => {
   useAgentAccessStore.getState().setEnabled(true);
   let current = "Preview";

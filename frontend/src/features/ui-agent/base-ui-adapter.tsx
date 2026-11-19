@@ -59,10 +59,7 @@ function adapterAvailable(
   );
 }
 
-function reflectionSource(
-  pending: boolean,
-  source: ChangeSource
-): ChangeSource {
+function reflectionSource(pending: boolean, source: ChangeSource) {
   return pending ? "agent" : source;
 }
 
@@ -78,16 +75,19 @@ function adapter(name: string, actions: string[], closed = false) {
     definePrimitive({
       name: `base-${name}`,
       options,
-      state: (): AdapterState => ({
-        pending: false,
-        error: null,
-        disabled: false,
-        required: false,
-        available: true,
-        ...(hasValue(name) ? { value: undefined } : {}),
-        ...(hasChecked(name) ? { checked: false } : {}),
-        ...(hasOpen(name) ? { open: false } : {}),
-      }),
+      state: () => {
+        const initial: AdapterState = {
+          pending: false,
+          error: null,
+          disabled: false,
+          required: false,
+          available: true,
+          ...(hasValue(name) ? { value: undefined } : {}),
+          ...(hasChecked(name) ? { checked: false } : {}),
+          ...(hasOpen(name) ? { open: false } : {}),
+        };
+        return initial;
+      },
       api: (context) => {
         const change = createChange(context);
         function refresh(

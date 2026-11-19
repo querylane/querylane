@@ -24,14 +24,14 @@ interface SqlValidator {
   scopeKey: string;
 }
 
-function toSqlProblem(diagnostic: QueryDiagnostic): SqlProblem {
+function toSqlProblem(diagnostic: QueryDiagnostic) {
   return {
     detail: diagnostic.detail,
     hint: diagnostic.hint,
     message: diagnostic.message,
     position: diagnostic.position,
     sqlstate: diagnostic.sqlstate,
-  };
+  } satisfies SqlProblem;
 }
 
 function useSqlValidator({
@@ -43,27 +43,22 @@ function useSqlValidator({
   /** Validate the way the statement will run: same search_path. */
   defaultSchema?: string | undefined;
   instanceId: string;
-}): SqlValidator {
+}) {
   const transport = useTransport();
   const parent = buildDatabaseName(instanceId, databaseId);
   return {
-    check: async (statement, signal) => {
-      try {
-        const { diagnostic } = await createClient(
-          SQLService,
-          transport
-        ).validateQuery(
+    check: (statement, signal) =>
+      createClient(SQLService, transport)
+        .validateQuery(
           { defaultSchema: defaultSchema ?? "", parent, statement },
           { signal }
-        );
-        return diagnostic ? toSqlProblem(diagnostic) : null;
-      } catch {
-        // A failed check tells us nothing about the statement.
-        return undefined;
-      }
-    },
+        )
+        .then(({ diagnostic }) =>
+          diagnostic ? toSqlProblem(diagnostic) : null
+        )
+        .catch(() => undefined),
     scopeKey: defaultSchema ?? "",
-  };
+  } satisfies SqlValidator;
 }
 
 export type { SqlValidator };

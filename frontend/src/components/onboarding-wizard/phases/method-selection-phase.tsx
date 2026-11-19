@@ -50,9 +50,7 @@ const METHOD_CONTENT: Record<
   },
 };
 
-function getConfigMethods(
-  availableMethods: readonly SetupMethod[]
-): ConfigMethod[] {
+function getConfigMethods(availableMethods: readonly SetupMethod[]) {
   return availableMethods.reduce<ConfigMethod[]>((methods, setupMethod) => {
     const method = formatSetupMethod(setupMethod);
     if (method) {

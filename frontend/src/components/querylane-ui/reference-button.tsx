@@ -2,9 +2,6 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/querylane-ui/button";
 import { cn } from "@/lib/utils";
 
-// Querylane-specific look for buttons that jump to another catalog resource
-// (e.g. foreign key values in the data grid): a dotted underline in the shared
-// --reference token. The variant lives with Querylane-specific compositions.
 function ReferenceButton({
   className,
   ...props

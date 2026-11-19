@@ -63,7 +63,9 @@ test("configuration consumers retain cloning, concatenation, replacement and all
     import { resolve } from 'node:path';
     for (const entry of ['ultracite', 'shadcn', '@shadcn/registry']) {
       const require = createRequire(resolve('node_modules', entry, 'package.json'));
-      const { default: merge } = await import(pathToFileURL(require.resolve('deepmerge')));
+      const merge = require('deepmerge');
+      const { default: importedMerge } = await import(pathToFileURL(require.resolve('deepmerge')));
+      assert.equal(importedMerge, merge, entry);
       const target = { theme: { colors: { primary: 'blue' } }, plugins: [{ name: 'old' }] };
       const source = { theme: { colors: { secondary: 'green' } }, plugins: [{ name: 'new' }] };
       const output = merge(target, source);

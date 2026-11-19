@@ -135,7 +135,7 @@ function columnLabel<Row extends RowData>(
 
 function listColumnDefinitions<Row extends RowData>(
   columns: readonly DataTableColumnDef<Row>[]
-): ListColumnOption[] {
+) {
   const definitions: ListColumnOption[] = [];
   for (const column of columns) {
     if ("columns" in column) {

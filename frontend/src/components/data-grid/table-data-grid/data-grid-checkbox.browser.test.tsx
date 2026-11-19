@@ -1,8 +1,8 @@
 import { page } from "@rstest/browser";
 import { expect, rs, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
-import { render } from "@/__tests__/render-ui";
 import { DataGridCheckbox } from "@/components/data-grid/table-data-grid/data-grid-checkbox";
+import { render } from "@/test/render-ui.test-utils";
 
 test("renders the select-all indeterminate state without a tooltip layer", async () => {
   await render(

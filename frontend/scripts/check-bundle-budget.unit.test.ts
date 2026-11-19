@@ -399,8 +399,6 @@ function payloadForGzipBytes(targetBytes: number) {
   ).join("");
   let start = 0;
   let end = source.length;
-  // gzip implementations differ across platforms; target compressed bytes,
-  // rather than assuming a fixed number of hashes crosses the budget.
   while (start < end) {
     const middle = Math.floor((start + end) / 2);
     const size = gzipSync(source.slice(0, middle)).byteLength;
@@ -417,7 +415,6 @@ function coreBudgetFixture(targetKiB: number) {
   const distDir = createDistDir();
   writeAsset(distDir, "index.html", "<main></main>");
   const payload = payloadForGzipBytes(Math.floor((targetKiB * 1024) / 16));
-  // Many sub-limit chunks exercise total core size, not the async-file cap.
   for (let index = 0; index < 16; index += 1) {
     writeAsset(distDir, `static/js/async/core-${index}.js`, payload);
   }

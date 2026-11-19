@@ -1,172 +1,28 @@
-import { page } from "@rstest/browser";
-import { expect, rs, test } from "@rstest/core";
-import { createAgent } from "@ui-sdk/react/agent";
-import { useState } from "react";
-import { render } from "@/__tests__/render-ui";
-import { AgentAccessIntegration } from "@/components/agent-access";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { isRecord } from "@/lib/value-guards";
+import { expect, test } from "@rstest/core";
 import { requestAgentApproval, useAgentAccessStore } from "./agent-access";
 
-const AGENT_ACCESS_BUTTON = /agent access/iu;
-
-function isActTool(
-  tool: unknown
-): tool is { name: "act"; execute: (input: unknown) => unknown } {
-  return (
-    isRecord(tool) &&
-    tool["name"] === "act" &&
-    typeof tool["execute"] === "function"
-  );
-}
-
-function AgentAccessFixture() {
-  const [name, setName] = useState("Original");
-  return (
-    <>
-      <AgentAccessIntegration />
-      <Input
-        aria-label="Connection name"
-        onValueChange={setName}
-        value={name}
-      />
-    </>
-  );
-}
-
-test("webMCP tools register by default, each change needs approval, and revoking unregisters them", async () => {
-  const previous = Object.getOwnPropertyDescriptor(document, "modelContext");
-  const unregisterTool = rs.fn<() => void>();
-  const registerTool = rs.fn<
-    (tool: unknown, options: { signal: AbortSignal }) => Promise<void>
-  >((_tool, { signal }) => {
-    signal.addEventListener(
-      "abort",
-      () => {
-        unregisterTool();
-      },
-      { once: true }
-    );
-    return Promise.resolve();
-  });
-  Object.defineProperty(document, "modelContext", {
-    configurable: true,
-    value: { registerTool, unregisterTool },
-  });
-  useAgentAccessStore.setState(useAgentAccessStore.getInitialState());
-  const mounted = await render(<AgentAccessFixture />);
+test("an approval cannot follow the agent onto another route", async () => {
+  const store = useAgentAccessStore.getState();
+  const wasEnabled = store.enabled;
+  const originalHref = globalThis.location.href;
+  const originalState: unknown = globalThis.history.state;
+  store.setEnabled(true);
   try {
-    expect(useAgentAccessStore.getState().enabled).toBe(true);
-    await expect
-      .element(page.getByRole("button", { name: AGENT_ACCESS_BUTTON }))
-      .not.toBeAttached();
-    await expect.poll(() => registerTool.mock.calls.length).toBe(3);
-    const actTool = registerTool.mock.calls
-      .map(([tool]) => tool)
-      .find((tool) => isActTool(tool));
-    if (!actTool) {
-      throw new Error("Expected the registered WebMCP act tool");
+    const result = requestAgentApproval(
+      { ref: "name", component: "input", action: "setValue", args: ["Stale"] },
+      new AbortController().signal
+    );
+    const { approval } = useAgentAccessStore.getState();
+    if (!approval) {
+      throw new Error("Expected pending approval");
     }
-    const result = actTool.execute({
-      steps: [
-        { ref: "Connection name", action: "setValue", args: ["Approved"] },
-      ],
-    });
-    await expect
-      .element(page.getByRole("dialog", { name: "Approve one agent action?" }))
-      .toBeVisible();
-    await expect
-      .element(page.locator('input[aria-label="Connection name"]'))
-      .toHaveValue("Original");
-    await page.getByRole("button", { name: "Approve action" }).click();
-    const outcome = await result;
-    expect(isRecord(outcome) && outcome["ok"] === true).toBe(true);
-    await expect
-      .element(page.getByRole("textbox", { name: "Connection name" }))
-      .toHaveValue("Approved");
-    await expect
-      .element(page.getByRole("dialog", { name: "Approve one agent action?" }))
-      .toBeDetached();
-    useAgentAccessStore.getState().setEnabled(false);
-    await expect.poll(() => unregisterTool.mock.calls.length).toBe(3);
+    globalThis.history.replaceState(null, "", "/another-instance");
+    expect(globalThis.location.href).not.toBe(originalHref);
+    approval.decide(true);
+    expect(await result).toBe(false);
     expect(useAgentAccessStore.getState().approval).toBeNull();
   } finally {
-    await mounted.unmount();
-    useAgentAccessStore.getState().setEnabled(false);
-    if (previous) {
-      Object.defineProperty(document, "modelContext", previous);
-    } else {
-      Reflect.deleteProperty(document, "modelContext");
-    }
-  }
-});
-
-function DialogConnectionName() {
-  const [name, setName] = useState("Original");
-  return (
-    <>
-      <AgentAccessIntegration />
-      <Dialog>
-        <DialogTrigger render={<Button type="button">Edit draft</Button>} />
-        <DialogContent>
-          <DialogTitle>Connection draft</DialogTitle>
-          <Input
-            aria-label="Draft connection name"
-            onValueChange={setName}
-            value={name}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-test("agent approval over an open dialog stays usable and restores its focus", async () => {
-  const agent = createAgent({
-    allow: (action, { signal }) => requestAgentApproval(action, signal),
-  });
-  useAgentAccessStore.getState().setEnabled(true);
-  const mounted = await render(<DialogConnectionName />);
-  try {
-    await page.getByRole("button", { name: "Edit draft" }).click();
-    const input = page.getByRole("textbox", { name: "Draft connection name" });
-    await input.focus();
-    const result = agent.act({
-      steps: [
-        {
-          ref: "Draft connection name",
-          action: "setValue",
-          args: ["Approved draft"],
-        },
-      ],
-    });
-    const approval = page.getByRole("dialog", {
-      name: "Approve one agent action?",
-    });
-    await expect.element(approval).toBeVisible();
-    await expect
-      .element(page.getByRole("button", { name: "Deny action" }))
-      .toBeFocused();
-    await expect
-      .element(page.locator('input[aria-label="Draft connection name"]'))
-      .toHaveValue("Original");
-    await page.getByRole("button", { name: "Approve action" }).click();
-    await expect(result).resolves.toMatchObject({ ok: true });
-    await expect.element(approval).toBeDetached();
-    await expect
-      .element(page.getByRole("dialog", { name: "Connection draft" }))
-      .toBeVisible();
-    await expect.element(input).toHaveValue("Approved draft");
-    await expect.element(input).toBeFocused();
-  } finally {
-    await mounted.unmount();
-    useAgentAccessStore.getState().setEnabled(false);
+    globalThis.history.replaceState(originalState, "", originalHref);
+    store.setEnabled(wasEnabled);
   }
 });

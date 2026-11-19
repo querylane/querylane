@@ -82,8 +82,6 @@ function DatabaseOverviewHeader({
   instanceId: string;
   onViewQueryInsights: () => void;
 }) {
-  // Counts and sizes live in the cards below; the subtitle only carries
-  // properties no card repeats.
   const insightsDenied = usePermissions().unavailableReason(
     Permission.INSIGHTS_READ,
     "Viewing query insights"
@@ -214,22 +212,14 @@ function catalogIsPartial(
 
 function catalogObjectsArePartial(
   catalog: ReturnType<typeof useDatabaseCatalogQuery>["data"]
-): boolean {
+) {
   return Boolean(catalog?.coverage.objectsPartial);
 }
 
-function seriesFor(
-  series: MetricSeries[] | undefined,
-  metric: MetricId
-): MetricSeries | undefined {
+function seriesFor(series: MetricSeries[] | undefined, metric: MetricId) {
   return series?.find((candidate) => candidate.metric === metric);
 }
 
-/**
- * The overview grid: three KPI tiles, the storage-by-schema hero beside the
- * largest tables, then query performance beside the instance's other
- * databases. Every card owns one fact; nothing repeats.
- */
 function DatabaseOverviewGrid({
   catalog,
   catalogPending,
@@ -268,7 +258,7 @@ function DatabaseOverviewGrid({
           MetricId.DATABASE_LIVE_TUPLES
         )}
       />
-      {/* Two independent stacks, so a tall hero never leaves a hole beside it. */}
+
       <div className="flex min-w-0 flex-col gap-3 md:col-span-12 xl:col-span-8">
         <StorageBySchemaCard
           catalog={catalog}
@@ -333,9 +323,6 @@ function BackendDatabasePage({
   const [queryInsightsDatabaseName, setQueryInsightsDatabaseName] = useState<
     string | null
   >(null);
-  // The sparklines cover a trailing 24h window anchored at page load;
-  // mirroring the instance page, an explicit catalog retry advances the
-  // window so recovered charts show the newest data.
   const [metricsAnchorMs, setMetricsAnchorMs] = useState(
     quantizedMetricsAnchor
   );

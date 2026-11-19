@@ -1,7 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
-import { observeTask } from "@/lib/background-task";
 import { cn } from "@/lib/utils";
 
 interface RefreshControlProps {
@@ -26,15 +25,9 @@ function RefreshControl({
   lastFetchedLabel,
   onRefresh,
 }: RefreshControlProps) {
-  // disabled tracks the real in-flight state; the spin visual is held for a
-  // minimum duration so fast refreshes are still visibly acknowledged.
   const isSpinning = useMinimumSpin(isRefreshing);
   return (
     <span className={cn("flex shrink-0 items-center gap-1", className)}>
-      {/* Default sr-only keeps the polite live region in the a11y tree so the
-          refresh result is announced; callers reveal it visually at their own
-          breakpoint via labelClassName (e.g. "sm:not-sr-only"). A display:none
-          (`hidden`) live region would never be announced. */}
       <span
         aria-live="polite"
         className={cn("sr-only max-w-48 truncate", labelClassName)}
@@ -45,9 +38,7 @@ function RefreshControl({
         aria-label={ariaLabel}
         disabled={isRefreshing}
         onClick={() => {
-          // Failures are surfaced via the caller-controlled isRefreshing state;
-          // swallow the rejection here so it isn't an unhandled promise.
-          observeTask(onRefresh(), () => undefined);
+          onRefresh()?.catch(() => undefined);
         }}
         size="icon-xs"
         type="button"

@@ -1,17 +1,17 @@
 import { type ComponentProps, lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Keep the chart runtime out of the initial bundle by splitting the
-// chart internals into their own lazily loaded chunks.
-const MetricTimeChart = lazy(async () => {
-  const module = await import("@/components/charts/metric-time-chart");
-  return { default: module.MetricTimeChart };
-});
+const MetricTimeChart = lazy(() =>
+  import("@/components/charts/metric-time-chart").then((module) => ({
+    default: module.MetricTimeChart,
+  }))
+);
 
-const SparklineChart = lazy(async () => {
-  const module = await import("@/components/charts/sparkline-chart");
-  return { default: module.SparklineChart };
-});
+const SparklineChart = lazy(() =>
+  import("@/components/charts/sparkline-chart").then((module) => ({
+    default: module.SparklineChart,
+  }))
+);
 
 /**
  * Lazy boundary around the full time-series chart. Fills its parent, so the

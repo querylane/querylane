@@ -26,7 +26,6 @@ import {
   formatTableCell,
 } from "@/features/data-explorer/table-data/table-value-format";
 import { useReadCellValueMutation } from "@/hooks/api/table-data";
-import { observeTask } from "@/lib/background-task";
 import { parseTableQualifiedName } from "@/lib/console-resources";
 import { downloadBlob } from "@/lib/download-blob";
 import { cn } from "@/lib/utils";
@@ -62,7 +61,7 @@ function RecordField({
   const isEmptyString = formatted.kind === "text" && formatted.display === "";
   const canCopy = !(formatted.isNull || isEmptyString);
   const canDownload = column.dataType === DataType.BINARY && !formatted.isNull;
-  async function fetchFullCell(): Promise<TableCell> {
+  async function fetchFullCell() {
     const token = effectiveCell?.fullValueToken ?? "";
     const response = await fullValueMutation.mutateAsync(
       create(ReadCellValueRequestSchema, {
@@ -97,28 +96,26 @@ function RecordField({
     const fullPromise = cellNeedsFullValue(effectiveCell)
       ? fetchFullCell()
       : Promise.resolve(effectiveCell);
-    async function downloadValue() {
-      const full = await fullPromise;
-      const kind = full.value?.kind;
-      if (kind?.case !== "bytesValue") {
-        return;
-      }
-      const filename = buildByteaDownloadFilename({
-        columnName: column.columnName,
-        rowIdentifier,
-        table: parseTableQualifiedName(tableName).table,
-      });
-      // Copy into a fresh ArrayBuffer-backed view: protobuf-es types its
-      // bytes as Uint8Array<ArrayBufferLike>, which BlobPart rejects.
-      downloadBlob(
-        filename,
-        new Uint8Array(kind.value),
-        "application/octet-stream"
-      );
-    }
-    observeTask(downloadValue(), () =>
-      toast.error("Couldn't download the value")
-    );
+    fullPromise
+      .then((full) => {
+        const kind = full.value?.kind;
+        if (kind?.case !== "bytesValue") {
+          return undefined;
+        }
+        const filename = buildByteaDownloadFilename({
+          columnName: column.columnName,
+          rowIdentifier,
+          table: parseTableQualifiedName(tableName).table,
+        });
+        downloadBlob(
+          filename,
+          new Uint8Array(kind.value),
+          "application/octet-stream"
+        );
+
+        return undefined;
+      })
+      .catch(() => toast.error("Couldn't download the value"));
   }
   function handleLoadFullValue() {
     if (!(effectiveCell && canExpand)) {
@@ -356,7 +353,7 @@ function JsonValue({ raw }: { raw: string }) {
     try {
       pretty = JSON.stringify(JSON.parse(raw), null, 2);
     } catch {
-      // not valid JSON — fall back to raw string
+      pretty = raw;
     }
   }
   return (

@@ -69,10 +69,8 @@ const buttonPresentations = cva("", {
         "gap-1 px-1.5 text-xs font-normal text-muted-foreground",
       query: "p-0 font-normal hover:bg-transparent",
       "overview-tab": "gap-1.5 rounded-none px-6 py-3 font-normal",
-      /** Overview card footer action, pinned flush to the card's bottom edge. */
       "overview-footer":
         "mt-auto -mb-(--card-spacing) h-10 w-full justify-between rounded-none border-0 border-t border-border px-(--card-spacing) font-normal text-(length:--text-caption) text-muted-foreground hover:text-foreground",
-      /** A clickable list row inside an overview card. */
       "overview-row":
         "-mx-2 h-auto w-[calc(100%+1rem)] flex-col items-stretch gap-1.5 rounded-lg p-2 text-left font-normal whitespace-normal",
       "resource-row":
@@ -94,9 +92,6 @@ const buttonPresentations = cva("", {
         "text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 group-data-[active=true]:opacity-100",
       "sql-list-row": "gap-1 rounded-md px-3 py-2",
       "sql-plan-node": "px-0 py-1.5 font-normal hover:bg-transparent",
-      // A filled button that leads a ButtonGroup: registry buttons carry a
-      // transparent 1px border with a padding-box background, so at the
-      // join the page shows through as a white line. Drop that edge.
       "group-lead": "border-r-0",
       "sql-relation-row":
         "gap-2 px-1.5 py-0 font-normal text-(length:--text-caption) hover:bg-accent/60",

@@ -18,15 +18,9 @@ import { cn } from "@/lib/utils";
 
 import type { FacetedFilterOption } from "./data-table-faceted-filter-types";
 
-// Beyond this many selected values the trigger collapses the chips into a
-// single "{n} selected" badge so the button stays compact.
 const MAX_INLINE_BADGES = 2;
-// Show the search box only when the option set is large enough to warrant it.
-// Bounded facets of 6 or fewer items scan faster by eye than by typing.
 const SEARCH_MIN_OPTIONS = 6;
 
-// Facets are toggle actions, so a filterable menu exposes their checked state
-// without pretending that the highlighted option is the selected value.
 function nextFacetSelection(
   selected: Set<string>,
   value: string,

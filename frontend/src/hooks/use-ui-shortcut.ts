@@ -28,8 +28,6 @@ function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
   return element ? modal.contains(element) : false;
 }
 
-// SDK still owns key matching, IME/typing guards and registration lifetime.
-// Base UI owns its modal stack; this predicate bridges that stack, without a second layer manager.
 function useUiShortcut(
   keys: Parameters<typeof useShortcut>[0],
   handler: Parameters<typeof useShortcut>[1],

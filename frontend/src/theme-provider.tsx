@@ -30,7 +30,6 @@ function ThemeProvider({
   const resolvedTheme: ResolvedTheme =
     preference.resolved === "dark" ? "dark" : "light";
 
-  // sync theme with system/DOM
   useEffect(
     function applyThemeToDom() {
       const root = globalThis.window.document.documentElement;

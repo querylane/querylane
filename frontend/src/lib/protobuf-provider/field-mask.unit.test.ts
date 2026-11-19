@@ -18,9 +18,6 @@ import {
 import { InstanceSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { createUpdateMask, dirtyFieldsFromValues } from "./field-mask";
 
-// Independent protobuf wire fixtures for repeated google.api.field_behavior
-// (extension 1052): OUTPUT_ONLY=3, IMMUTABLE=5, IDENTIFIER=8. Both encodings
-// must be readable even though the local descriptor specifies packed:false.
 test.each([
   {
     encoding: "unpacked",

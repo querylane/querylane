@@ -33,10 +33,6 @@ export function RetryActionButton({
   const retryErrorId = useId();
   const mountedRef = useRef(true);
 
-  // track mounted state so late-settling retries don't set
-  // state after unmount. Setting the ref true on mount is required: under
-  // StrictMode the effect runs mount → cleanup → mount, and without this the
-  // cleanup would leave the ref permanently false, wedging the pending state.
   useEffect(function trackMountedState() {
     mountedRef.current = true;
     return () => {
@@ -45,29 +41,28 @@ export function RetryActionButton({
   }, []);
 
   function handleRetry() {
-    if (retryPending) {
-      return;
-    }
-    setRetryPending(true);
-    setRetryError(null);
-    handleAsyncAction(runRetry)();
-  }
+    handleAsyncAction(() => {
+      if (retryPending) {
+        return undefined;
+      }
 
-  async function runRetry() {
-    try {
-      await Promise.resolve();
-      await onRetry();
-    } catch {
-      if (mountedRef.current) {
-        setRetryError(
-          "Retry failed. Review the error details or try again in a moment."
-        );
-      }
-    } finally {
-      if (mountedRef.current) {
-        setRetryPending(false);
-      }
-    }
+      setRetryPending(true);
+      setRetryError(null);
+      return Promise.resolve()
+        .then(() => onRetry())
+        .catch(() => {
+          if (mountedRef.current) {
+            setRetryError(
+              "Retry failed. Review the error details or try again in a moment."
+            );
+          }
+        })
+        .finally(() => {
+          if (mountedRef.current) {
+            setRetryPending(false);
+          }
+        });
+    })();
   }
 
   return (

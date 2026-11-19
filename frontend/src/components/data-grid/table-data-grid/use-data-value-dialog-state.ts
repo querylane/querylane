@@ -22,21 +22,19 @@ function useDataValueDialogState() {
   const open = setOpenDialogId ? openDialogId === dialogId : localOpen;
 
   useEffect(
-    function clearOwnedDataValueDialogOnUnmount(): (() => void) | undefined {
+    function clearOwnedDataValueDialogOnUnmount() {
       if (!setOpenDialogId) {
         return undefined;
       }
 
       return function clearOwnedDataValueDialog() {
         setOpenDialogId((current) => (current === dialogId ? null : current));
-      };
+      } satisfies (() => void) | undefined;
     },
     [dialogId, setOpenDialogId]
   );
 
   function openDialog() {
-    // Create SDK dialogs lazily, but keep an opened controller mounted while
-    // it closes so the SDK can restore focus. Unvisited cells stay lightweight.
     setMounted(true);
     if (!setOpenDialogId) {
       setLocalOpen(true);

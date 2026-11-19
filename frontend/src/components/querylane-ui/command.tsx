@@ -99,8 +99,6 @@ function CommandDialog({
   showCloseButton = false,
   ...props
 }: ComponentProps<typeof BaseCommandDialog>) {
-  // Keep the title and description in the SDK content so they name only
-  // the open palette.
   return (
     <Dialog {...props}>
       <DialogContent

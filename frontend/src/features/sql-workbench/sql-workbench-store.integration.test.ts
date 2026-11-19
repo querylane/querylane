@@ -1,8 +1,10 @@
-import { afterEach, expect, rs, test } from "@rstest/core";
+import { afterEach, expect, test } from "@rstest/core";
+import { $ZodError } from "zod/v4/core";
 import {
   scopeKey,
   useSqlWorkbenchStore,
 } from "@/features/sql-workbench/sql-workbench-store";
+import { consumeObservedConsoleError } from "../../../test.console-guard";
 
 const STORAGE_KEY = "querylane.sql-workbench.v1";
 
@@ -14,8 +16,6 @@ afterEach(async () => {
 
 test("recovers a workspace whose active tab is missing and persists new drafts without losing recovery data", async () => {
   const scope = scopeKey("local", "postgres");
-  const report = rs.fn();
-  rs.stubGlobal("reportError", report);
   const rejected = JSON.stringify({
     version: 0,
     state: {
@@ -69,15 +69,16 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
     }
   );
   expect(localStorage.getItem(`${STORAGE_KEY}.recovery`)).toBe(rejected);
-  expect(report).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      issues: [
-        {
-          code: "custom",
-          message: "The active SQL tab is missing",
-          path: ["state", "workspaces", scope],
-        },
-      ],
-    })
-  );
+  expect(
+    consumeObservedConsoleError(
+      (error) =>
+        error instanceof $ZodError &&
+        error.issues.some(
+          (issue) =>
+            issue.code === "custom" &&
+            issue.message === "The active SQL tab is missing" &&
+            issue.path.join(".") === `state.workspaces.${scope}`
+        )
+    )
+  ).toBe(true);
 });

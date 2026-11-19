@@ -21,9 +21,7 @@ const INSTANCE_ROLES_TYPES = [
 const instanceRolesTypeValueSchema = z.enum(INSTANCE_ROLES_TYPES);
 const instanceRolesTypeSchema = z.pipe(
   z.optional(z.string()),
-  z.transform((value): RoleKind | undefined =>
-    isInstanceRolesType(value) ? value : undefined
-  )
+  z.transform((value) => (isInstanceRolesType(value) ? value : undefined))
 );
 
 type InstanceRolesTab = z.infer<typeof instanceRolesTabSchema>;
@@ -35,7 +33,7 @@ interface InstanceRolesSearch {
 
 function normalizeInstanceRolesTab(
   value: z.infer<typeof instanceRolesSearchTabSchema> | undefined
-): InstanceRolesTab | undefined {
+) {
   if (value === "access-map") {
     return "map";
   }
@@ -53,7 +51,7 @@ const instanceRolesSearchSchema = z.pipe(
     tab: z.optional(instanceRolesSearchTabSchema),
     type: z.optional(instanceRolesTypeSchema),
   }),
-  z.transform(({ q, tab, type }): InstanceRolesSearch => {
+  z.transform(({ q, tab, type }) => {
     const search: InstanceRolesSearch = {};
     const normalizedTab = normalizeInstanceRolesTab(tab);
 
