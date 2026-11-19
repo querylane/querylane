@@ -15,14 +15,6 @@ import type { FormattedTrend } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-/**
- * The overview kit: one card language shared by the instance and database
- * overview pages. Cards are separate soft tiles on a grid (16px inset,
- * rounded-2xl), headed by an icon + sentence-case title with quiet meta on
- * the right. Numbers are Geist sans with tabular figures; Geist Mono is kept
- * for identifiers (schema.table, host:port, SQL).
- */
-
 const MIN_SPARKLINE_POINTS = 2;
 const PERCENT = 100;
 
@@ -227,7 +219,6 @@ function KpiTile({
   sparklineValues?: number[] | undefined;
   value: ReactNode;
 }) {
-  // A flat series carries no trend; drawing it reads as a stray border.
   const hasSparkline =
     sparklineValues !== undefined &&
     sparklineValues.length >= MIN_SPARKLINE_POINTS &&

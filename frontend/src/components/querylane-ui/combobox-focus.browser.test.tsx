@@ -1,7 +1,6 @@
 import { page } from "@rstest/browser";
 import { expect, test } from "@rstest/core";
 import { useState } from "react";
-import { render } from "@/__tests__/render-ui";
 import {
   Combobox,
   ComboboxContent,
@@ -12,6 +11,7 @@ import {
 } from "@/components/querylane-ui/combobox";
 import { createComboboxItems } from "@/components/querylane-ui/combobox-items";
 import { Input } from "@/components/ui/input";
+import { render } from "@/test/render-ui.test-utils";
 
 const DATABASE_ITEMS = createComboboxItems(["appdb", "warehouse"], {
   getLabel: (item) => item,
@@ -80,8 +80,7 @@ test("outside dismissal leaves focus and subsequent typing in the chosen field",
 test("escape and selection still restore the database trigger", async () => {
   await render(<DatabasePicker />);
   const trigger = page.getByRole("combobox", { name: "Database", exact: true });
-  // Base UI owns focus return after Escape and selection, including after
-  // a previously focused outside control.
+
   await page.getByRole("textbox", { name: "Search columns" }).click();
   await trigger.click();
   await page

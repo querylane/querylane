@@ -45,9 +45,6 @@ interface DatabaseParams {
   instanceId: string;
 }
 
-// ————————————————————————————————————————————————————————————————
-// Category cards
-
 const CATEGORY_ICONS: Partial<Record<OtherObjectCategory, LucideIcon>> = {
   collations: Languages,
   cronJobs: CalendarClock,
@@ -187,9 +184,6 @@ function ExtensionsCard({
     </OverviewCard>
   );
 }
-
-// ————————————————————————————————————————————————————————————————
-// Section
 
 interface DatabaseObjectsPanelProps {
   error?: unknown;

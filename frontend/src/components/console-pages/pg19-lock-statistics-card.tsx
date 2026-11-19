@@ -85,8 +85,6 @@ function Pg19LockStatisticsCard({
 }: {
   statistics: LockStatistics | undefined;
 }) {
-  // Older backends omit this field; older servers explicitly report unsupported.
-  // Neither should add an empty PG19-only card to an otherwise healthy page.
   if (
     !statistics ||
     statistics.availability === ObservationAvailability.UNSUPPORTED

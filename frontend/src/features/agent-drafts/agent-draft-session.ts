@@ -137,10 +137,10 @@ function createAgentDraftSession(
       emit();
     }
   }
-  function changesFor(position: number): StagedChange[] {
+  function changesFor(position: number) {
     const ref = currentRef();
     if (ref === undefined) {
-      return [];
+      return [] satisfies StagedChange[];
     }
     return DRAFT_KEYS.flatMap((key) => {
       const first = history

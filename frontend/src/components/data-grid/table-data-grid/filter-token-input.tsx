@@ -9,12 +9,12 @@ import {
 import { X } from "lucide-react";
 import { useState } from "react";
 
-function filterToken(raw: string): Token[] {
+function filterToken(raw: string) {
   const value = raw.trim();
   return value ? [{ type: "filter-value", value, label: value }] : [];
 }
 
-function tokenize(values: TokenInputValue, commit: boolean): TokenInputValue {
+function tokenize(values: TokenInputValue, commit: boolean) {
   return values.flatMap<string | Token>((segment) => {
     if (typeof segment !== "string") {
       return [segment];
@@ -28,7 +28,7 @@ function tokenize(values: TokenInputValue, commit: boolean): TokenInputValue {
   });
 }
 
-function serialize(values: TokenInputValue): string {
+function serialize(values: TokenInputValue) {
   return values
     .map((segment) => (typeof segment === "string" ? segment : segment.value))
     .join(",");
@@ -36,7 +36,7 @@ function serialize(values: TokenInputValue): string {
 
 const filterCodec = {
   format: (token: Token) => `${token.value},`,
-  parse: (value: string): TokenInputValue => [value],
+  parse: (value: string) => [value] satisfies TokenInputValue,
 };
 
 function FilterTokenInput({

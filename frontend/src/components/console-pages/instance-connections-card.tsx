@@ -7,10 +7,7 @@ import {
   OverviewFooterLinkContent,
   StatusChip,
 } from "@/components/console-pages/overview-kit";
-import {
-  OVERVIEW_FOOTER_LINK_CLASS,
-  type StatusTone,
-} from "@/components/console-pages/overview-kit-classes";
+import { OVERVIEW_FOOTER_LINK_CLASS } from "@/components/console-pages/overview-kit-classes";
 import { EmptyState } from "@/components/empty-state";
 import { ListCells } from "@/components/list-view/list-cells";
 import { ListSortHeader } from "@/components/list-view/list-sort-header";
@@ -47,11 +44,6 @@ interface InstanceConnectionsCardProps {
   isPending: boolean;
 }
 
-/**
- * The disjoint pg_stat_activity states the ledger has a column for. Lock
- * waiters are NOT a state — they are a subset of active backends — so they
- * surface as a signal row instead of a column.
- */
 const CONNECTION_STATES = [
   {
     className: "bg-chart-1",
@@ -75,9 +67,7 @@ const CONNECTION_STATES = [
 
 const PERCENT = 100;
 const MS_PER_SECOND = 1000;
-/** Rows beyond this fold into a "more on the Activity page" line. */
 const MAX_APPLICATION_ROWS = 10;
-/** Sentinel the backend emits for backends that set no application_name. */
 const UNNAMED_APPLICATION = "(unnamed)";
 const LEDGER_COLUMNS = [
   { id: "application", label: "Application", required: true },
@@ -85,7 +75,7 @@ const LEDGER_COLUMNS = [
   { id: "total", label: "Total" },
 ] satisfies ListColumnOption[];
 
-function widthPercent(count: number, denominator: number): string {
+function widthPercent(count: number, denominator: number) {
   return denominator <= 0 ? "0%" : `${(count / denominator) * PERCENT}%`;
 }
 
@@ -101,26 +91,16 @@ function Swatch({ className }: { className: string }) {
   );
 }
 
-/**
- * The live total against max_connections, with the bar split by state so
- * the composition reads at a glance before the per-application ledger.
- */
-// Mirrors the backend's connection health grading (server_info.go).
 const CAPACITY_WARNING_RATIO = 0.8;
 const CAPACITY_CRITICAL_RATIO = 0.9;
 
-function capacityTone(ratio: number): StatusTone {
+function capacityTone(ratio: number) {
   if (ratio >= CAPACITY_CRITICAL_RATIO) {
     return "error";
   }
   return ratio >= CAPACITY_WARNING_RATIO ? "warning" : "muted";
 }
 
-/**
- * Headroom first: what people check here is how close the instance is to
- * max_connections, so the limit sits in the headline, the bar spans the full
- * limit, and the free slots are spelled out.
- */
 function CapacityLine({ activity }: { activity: ConnectionActivityHealth }) {
   const { maxConnections, totalConnections } = activity;
   const ratio = maxConnections > 0 ? totalConnections / maxConnections : 0;
@@ -178,7 +158,7 @@ interface ActivitySignal {
   toneClassName: string;
 }
 
-function collectSignals(activity: ConnectionActivityHealth): ActivitySignal[] {
+function collectSignals(activity: ConnectionActivityHealth) {
   const signals: ActivitySignal[] = [];
 
   const waiting = activity.waitingForLockConnections;
@@ -213,10 +193,6 @@ function collectSignals(activity: ConnectionActivityHealth): ActivitySignal[] {
   return signals;
 }
 
-/**
- * Lock waits and long-running transactions overlap the state counts, so they
- * render as tinted rows — loud when present, absent when healthy.
- */
 function ActivitySignals({ activity }: { activity: ConnectionActivityHealth }) {
   const signals = collectSignals(activity);
   if (signals.length === 0) {
@@ -241,7 +217,6 @@ function ActivitySignals({ activity }: { activity: ConnectionActivityHealth }) {
   );
 }
 
-/** Names the swatch-only column headers below. */
 function StateLegend({ visible }: { visible: ReadonlySet<string> }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -290,10 +265,6 @@ function Count({ bold = false, value }: { bold?: boolean; value: number }) {
   );
 }
 
-/**
- * Swatch-only state headers: at the card's fixed column width, text headers
- * left no room for application names.
- */
 function LedgerHeader({
   order,
   sortState,
@@ -474,7 +445,7 @@ function ApplicationLedger({
             ))
           )}
         </TableBody>
-        {/* With one application the total row would repeat it exactly. */}
+
         {shown.length > 1 ? (
           <LedgerFooter
             activity={activity}
@@ -486,13 +457,6 @@ function ApplicationLedger({
   );
 }
 
-/**
- * The card's one call to action, pinned to its bottom edge as a footer so it
- * reads as "where this leads" rather than a stray control in the title row.
- * Applications cut from the ledger are mentioned here, where the reader can
- * act on them. The focus ring is inset because the link bleeds to the card
- * edge and the card clips overflow.
- */
 function SessionsFooterLink({
   activity,
   instanceId,
@@ -537,9 +501,6 @@ function ConnectionsCardBody({
     );
   }
 
-  // The card only renders for connected instances, so a missing payload means
-  // the health check failed or pg_stat_activity was unreadable — never that
-  // the instance is disconnected.
   if (!activity) {
     return (
       <EmptyState

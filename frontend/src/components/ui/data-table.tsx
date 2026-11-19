@@ -240,8 +240,6 @@ function useDataTableState<Row extends RowData>({
         pagination: { pageIndex: 0, pageSize },
         sorting: initialSorting ?? [],
       },
-      // Override TanStack's desc-first default for numeric columns so every
-      // column's first click sorts ascending (cycle: asc → desc → unsorted).
       sortDescFirst: false,
     },
     (state) => ({

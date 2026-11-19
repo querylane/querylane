@@ -1,7 +1,6 @@
 import { page } from "@rstest/browser";
 import { expect, test } from "@rstest/core";
 import { useState } from "react";
-import { render } from "@/__tests__/render-ui";
 import { KeyboardShortcutsProvider } from "@/components/keyboard-shortcuts";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
+import { render } from "@/test/render-ui.test-utils";
 
 function RegisteredCommands({ onRun }: { onRun: () => void }) {
   useKeyboardShortcut("palette.open", onRun);
@@ -94,15 +94,15 @@ test("page shortcuts pause for a modal and resume after dismissal", async () => 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Dialog draft" });
   await input.press(primaryShortcut());
-  // Base UI correctly makes the background counter inaccessible while modal.
+
   await expect
     .element(page.locator('output[aria-label="Commands run"]'))
     .toHaveText("0");
-  // Even a chord started outside a text field must not navigate behind a modal.
+
   await page.getByRole("heading", { name: "Settings" }).click();
   await page.locator("body").press("g");
   await page.locator("body").press("d");
-  // Base UI correctly makes the background counter inaccessible while modal.
+
   await expect
     .element(page.locator('output[aria-label="Commands run"]'))
     .toHaveText("0");

@@ -1,0 +1,250 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { EXPLAIN_ANALYZE_FIXTURE } from "../fixtures/explain-plan.fixture";
+import {
+  readWorkbenchExecution,
+  workbenchQueryMessages,
+} from "../fixtures/sql-workbench.fixture";
+import { connectStreamResponse } from "../visual/connect-rpc.test-utils";
+import {
+  DATABASE_URL,
+  mockConsoleResources,
+} from "../visual/console-resource.fixture";
+import { expect, test } from "./browser.test-utils";
+import {
+  mockRpc,
+  mockRpcResponse,
+  mockRpcStream,
+} from "./rpc-network.test-utils";
+
+const SHIPMENTS_NODE_NAME = /^(?:Inspect )?Seq Scan\b.*\bshipments\b/u;
+
+const RUN_BUTTON_NAME_RE = /^Run/u;
+const DEFAULT_SCHEMA_NAME = /^Default schema/u;
+const WORKBENCH_STORAGE_KEY = "querylane.sql-workbench.v1";
+
+test("invalid saved SQL work stays recoverable after creating a new draft", async ({
+  page,
+}) => {
+  const raw = JSON.stringify({
+    version: 0,
+    state: { workspaces: "broken", history: {}, savedQueries: {} },
+  });
+  await mockConsoleResources(page);
+  await page.addInitScript(
+    ({ key, value }) => {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, value);
+      }
+    },
+    { key: WORKBENCH_STORAGE_KEY, value: raw }
+  );
+  await page.goto(`${DATABASE_URL}/workbench`);
+  await expect(
+    page.getByText("Saved SQL work could not be loaded", { exact: true })
+  ).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "SQL editor" })
+    .fill("SELECT 'new draft';");
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "SQL editor" })).toContainText(
+    "SELECT 'new draft';"
+  );
+  const recovered = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    `${WORKBENCH_STORAGE_KEY}.recovery`
+  );
+  expect(recovered).toBe(raw);
+});
+
+test("keeps saved SQL intact when Chromium cannot fit a recovery copy", async ({
+  page,
+}) => {
+  const key = WORKBENCH_STORAGE_KEY;
+  const recoveryKey = `${key}.recovery`;
+  const raw = JSON.stringify({
+    state: { workspaces: "broken".padEnd(3 * 1024 * 1024) },
+    version: 0,
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+  await mockConsoleResources(page);
+  await page.addInitScript(
+    ({ storageKey, value }) => {
+      localStorage.setItem(storageKey, value);
+    },
+    { storageKey: key, value: raw }
+  );
+  await page.goto(`${DATABASE_URL}/workbench`);
+
+  await test.step("edit SQL after recovery runs out of storage", async () => {
+    await page
+      .getByRole("textbox", { name: "SQL editor" })
+      .fill("SELECT 'keep this in memory';");
+    await expect(
+      page.getByText("SQL changes are only stored in memory", { exact: true })
+    ).toBeVisible();
+  });
+
+  expect(pageErrors).toEqual([
+    `Failed to execute 'setItem' on 'Storage': Setting the value of '${recoveryKey}' exceeded the quota.`,
+  ]);
+  const stored = await page.evaluate(
+    ({ expected, original, recovery }) => ({
+      originalIntact: localStorage.getItem(original) === expected,
+      recovery: localStorage.getItem(recovery),
+    }),
+    { expected: raw, original: key, recovery: recoveryKey }
+  );
+  expect(stored).toEqual({ originalIntact: true, recovery: null });
+});
+
+test("workbench recovers from an error and inspects the live execution plan", async ({
+  page,
+  checkAccessibility,
+}) => {
+  await mockConsoleResources(page);
+  await mockRpc(page, "SQLService/ValidateQuery", {});
+  const executeMethod = "SQLService/ExecuteQuery";
+  const rowLimits: number[] = [];
+  await mockRpcStream(page, executeMethod, {
+    respond: async (request) => {
+      const { rowLimit } = await readWorkbenchExecution(request);
+      rowLimits.push(rowLimit);
+      return connectStreamResponse(workbenchQueryMessages({ truncated: true }));
+    },
+  });
+  await mockRpcStream(page, executeMethod, {
+    once: true,
+    respond: () =>
+      connectStreamResponse(
+        [],
+        new ConnectError("query connection interrupted", Code.Aborted)
+      ),
+  });
+  await mockRpc(page, "SQLService/ExplainQuery", {
+    plan: EXPLAIN_ANALYZE_FIXTURE,
+  });
+  const url = `${DATABASE_URL}/workbench`;
+  await page.goto(url);
+  const limit = page.getByRole("combobox", { name: "Row limit", exact: true });
+  await expect(limit).toContainText("1,000 rows");
+  await limit.click();
+  await page.getByRole("option", { name: "5,000 rows", exact: true }).click();
+  await expect(limit).toContainText("5,000 rows");
+  await expect(limit).toBeFocused();
+
+  await page
+    .getByRole("textbox", { name: "SQL editor" })
+    .fill("SELECT * FROM shipping.shipments;");
+  await page.getByRole("button", { name: RUN_BUTTON_NAME_RE }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByText("ML-2026-048292", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Stopped at the 5,000 row limit", { exact: true })
+  ).toBeVisible();
+  expect(rowLimits).toEqual([5000]);
+  await page.getByRole("button", { name: "More ways to run" }).click();
+  await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+  await expect(
+    page.getByRole("tab", { name: "Map", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await page
+    .getByRole("button", { name: SHIPMENTS_NODE_NAME, exact: true })
+    .click();
+  const inspector = page.getByRole("complementary", {
+    name: "Plan node details",
+  });
+  await expect(
+    inspector.getByText("100× more rows", { exact: true })
+  ).toBeVisible();
+  await expect(
+    inspector.getByText("(status = 'customs_hold'::text)", { exact: true })
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Operators", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse Hash Join branch" }).click();
+  await expect(
+    page.getByRole("button", {
+      name: SHIPMENTS_NODE_NAME,
+      exact: true,
+    })
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Find hotspot" }).click();
+  await expect(
+    page.getByRole("button", {
+      name: SHIPMENTS_NODE_NAME,
+      exact: true,
+    })
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("combobox", { name: "Plan metric" }).click();
+  await page
+    .getByRole("option", { name: "Shared buffers", exact: true })
+    .click();
+  await expect(
+    page.getByRole("columnheader", { name: "Shared blocks" })
+  ).toBeVisible();
+  await checkAccessibility();
+  await expect(page).toHaveURL(url);
+});
+
+test("schema search retries its failed query and applies context without executing SQL", async ({
+  page,
+  checkAccessibility,
+}) => {
+  await mockConsoleResources(page);
+  const filters: string[] = [];
+  let executions = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/ExecuteQuery")) {
+      executions += 1;
+    }
+  });
+  await mockRpcResponse(
+    page,
+    "SchemaService/ListSchemas",
+    ({ filter, pageSize }) => {
+      if (pageSize === 50) {
+        filters.push(typeof filter === "string" ? filter : "");
+        if (filters.length === 2) {
+          return Response.json(
+            {
+              code: "unavailable",
+              message: "Schema search temporarily unavailable",
+            },
+            { status: 503 }
+          );
+        }
+      }
+
+      return Response.json({
+        schemas: [
+          {
+            name: `${DATABASE_URL.slice(1)}/schemas/public`,
+            displayName: "public",
+            isSystemSchema: false,
+          },
+        ],
+      });
+    }
+  );
+  await page.goto(`${DATABASE_URL}/workbench`);
+  const trigger = page.getByRole("button", { name: DEFAULT_SCHEMA_NAME });
+  await trigger.click();
+  const search = page.getByRole("combobox", { name: "Search schemas…" });
+  const popup = page.getByRole("dialog").filter({ has: search });
+  const option = popup.getByRole("option", { name: "public", exact: true });
+  const status = popup.getByRole("status", { name: "Schema search status" });
+  await expect(option).toBeVisible();
+  await search.fill("public");
+  await expect(status).toHaveText("Couldn't load schemas.");
+  await popup.getByRole("button", { name: "Retry schema search" }).click();
+  await expect(status).toHaveText("1 schema loaded.");
+  await checkAccessibility();
+  await option.click();
+  await expect(popup).toBeHidden();
+  await expect(trigger).toContainText("public");
+  await expect(trigger).toBeFocused();
+  expect(filters).toEqual(["", 'name:"public"', 'name:"public"']);
+  expect(executions).toBe(0);
+});

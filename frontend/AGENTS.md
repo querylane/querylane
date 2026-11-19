@@ -112,5 +112,12 @@ All commits must follow: `type(scope): description`
 ### Core composition and agent drafts
 
 - For a new composed primitive, read the installed SDK's `docs/core.md`, `docs/rendering.md`, and `docs/agents.md`. Keep its behavior framework-independent and its React/Tailwind facade in the existing UI layer; declare the exact agent action allowlist.
-- Verify owned primitives with SDK `checkServer`, `checkPattern`, and `checkDirection` where applicable, plus a real consumer flow. Native WebMCP coverage lives in `e2e/tests/agent-drafts.spec.ts`; only its disposable test browser enables the experimental feature.
+- Verify owned primitives with SDK `checkServer`, `checkPattern`, and `checkDirection` where applicable, plus a real consumer flow. Native WebMCP coverage lives in `e2e/journeys/agent-drafts.e2e.test.ts`; only its disposable test browser enables the experimental feature.
 - WebMCP tools are on by default with no user-facing switch; preserve per-action approval and the manual-write boundary. Draft history owns only `DRAFT_KEYS` from `features/agent-drafts/instance-draft.ts`, never credentials, SQL/results, or database operations. Keep its leaf observation anchor free of unrelated controls. Bind async subscriptions to the committed primitive instance and recheck route/session/current values after approval; speculative render handles are not lifetime identities.
+
+## Test policy (all contributors and coding agents)
+
+- The shared CI lint gate runs the pinned Ultracite 8.3.2 presets and all ten Landmines rules at error. Fix the cause of a finding; do not add test allowlists, suppressions, or runner shortcuts.
+- Test an observable behavior at the strongest practical boundary. Keep one owner for each contract. Use the real implementation and SDK; use a loopback HTTP fixture only for controlled upstream responses. Await visible state, completion, or an explicit event, not a fixed delay, a recorder poll, or a retry.
+- Colocate module tests. Use `<subject>.unit.test.ts`, `<subject>.integration.test.tsx`, or `<subject>.browser.test.tsx` to choose the Rstest project; Playwright journeys use `*.e2e.test.ts`. Name support files `*.fixture.ts` and `*.test-utils.ts`.
+- Infer implementation return types. Type the receiving value or use `satisfies` where the contract needs context. Keep durable rationale in docs or the PR, not inline narration.

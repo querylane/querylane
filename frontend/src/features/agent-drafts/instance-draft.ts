@@ -84,7 +84,6 @@ const optionsSchema = {
   onSslNegotiationChange: "callback",
 } satisfies PropSchema<InstanceDraftOptions>;
 
-// Keep the SDK’s concrete schema in public metadata for exact optional-property typing.
 const instanceDraft = Object.assign(
   definePrimitive({
     name: "instance-draft",
@@ -185,7 +184,7 @@ function agentDraftChangeError(
   current: InstanceDraftValue,
   key: DraftKey,
   next: unknown
-): string | null {
+) {
   const proposed = { ...current, [key]: next };
   if (!isInstanceDraftValue(proposed)) {
     return "The proposed draft field has an invalid shape.";

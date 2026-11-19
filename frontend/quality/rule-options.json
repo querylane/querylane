@@ -33,7 +33,7 @@
       "correctness/noUndeclaredDependencies": {
         "devDependencies": [
           "**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-          "**/__tests__/**",
+          "**/*.test-utils.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "**/e2e/**",
           "**/tests/**",
           "**/scripts/**",
@@ -358,6 +358,11 @@
             "toaster",
             "selected-header-edge-fixture"
           ]
+        }
+      ],
+      "landmines-style/no-comments": [
+        {
+          "allow": ["WARNING", "SAFETY"]
         }
       ]
     },

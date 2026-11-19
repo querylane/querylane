@@ -1,8 +1,8 @@
 import { page } from "@rstest/browser";
 import { cleanup } from "@rstest/browser-react";
 import { afterEach, expect, test } from "@rstest/core";
-import { render } from "@/__tests__/render-ui";
 import { Button } from "@/components/ui/button";
+import { render } from "@/test/render-ui.test-utils";
 import { SqlCodeBlock } from "./sql-code-block";
 
 afterEach(cleanup);

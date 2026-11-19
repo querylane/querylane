@@ -18,9 +18,9 @@ const BaseUiSafetyContext = createContext<BaseUiSafetyProps>({});
 function marked(value: unknown) {
   return value !== undefined && value !== false && value !== "false";
 }
-function readSafety(props: unknown): BaseUiSafetyProps {
+function readSafety(props: unknown) {
   if (!isRecord(props)) {
-    return {};
+    return {} satisfies BaseUiSafetyProps;
   }
   return {
     "data-agent-hidden": marked(props["data-agent-hidden"]) || undefined,
@@ -29,9 +29,9 @@ function readSafety(props: unknown): BaseUiSafetyProps {
       typeof props["data-agent-confirm"] === "string"
         ? props["data-agent-confirm"]
         : undefined,
-  };
+  } satisfies BaseUiSafetyProps;
 }
-function useBaseUiSafety(props?: unknown): BaseUiSafetyProps {
+function useBaseUiSafety(props?: unknown) {
   const inherited = useContext(BaseUiSafetyContext);
   const own = readSafety(props);
   return {
@@ -45,7 +45,7 @@ function useBaseUiSafety(props?: unknown): BaseUiSafetyProps {
       undefined,
     "data-agent-confirm":
       inherited["data-agent-confirm"] ?? own["data-agent-confirm"],
-  };
+  } satisfies BaseUiSafetyProps;
 }
 
 function baseUiModal(markers: unknown, fallback: boolean) {
