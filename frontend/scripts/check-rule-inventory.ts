@@ -43,13 +43,13 @@ const ruleEntry = z
     (entry) =>
       (entry.decision === "scoped-error") === (entry.scope !== undefined),
     {
-      message: "Only scoped errors must declare their file-role scope",
+      error: "Only scoped errors must declare their file-role scope",
     }
   )
   .refine(
     (entry) => (entry.decision === "delegated") === (entry.owner !== undefined),
     {
-      message: "Only delegated rules must declare an enforcement owner",
+      error: "Only delegated rules must declare an enforcement owner",
     }
   );
 const inventorySchema = z.object({
