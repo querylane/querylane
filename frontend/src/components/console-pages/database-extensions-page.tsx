@@ -39,7 +39,6 @@ import {
   TableRow,
 } from "@/components/querylane-ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   Select,
   SelectContent,
@@ -180,7 +179,6 @@ function statusTabLabel(label: string, count: number) {
 }
 
 function LedgerToolbar({
-  actions,
   category,
   categoryOptions,
   extensions,
@@ -191,7 +189,6 @@ function LedgerToolbar({
   search,
   status,
 }: {
-  actions: React.ReactNode;
   category: string;
   categoryOptions: {
     label: string;
@@ -274,7 +271,6 @@ function LedgerToolbar({
           {filteredCount} of {extensions.length} extensions
         </span>
       </div>
-      <div className="flex h-9 shrink-0 items-center">{actions}</div>
     </div>
   );
 }
@@ -498,12 +494,6 @@ function ExtensionsLedger({
   return (
     <div className="flex flex-col gap-4">
       <LedgerToolbar
-        actions={
-          <ListColumnSelector
-            columns={EXTENSION_COLUMNS}
-            {...columnSelection}
-          />
-        }
         category={category}
         categoryOptions={categoryOptions}
         extensions={extensions}

@@ -22,6 +22,9 @@ const cardPresentations = cva("", {
       flush: "gap-0 py-0",
       bordered: "border-border",
       compact: "gap-4",
+      /** Overview pages: a softer, rounder tile; pair with size="sm". */
+      overview: "gap-3 rounded-2xl",
+      "overview-tight": "gap-2 rounded-2xl",
       split: "gap-0 py-0 md:divide-x md:divide-border",
       error: "border-destructive/30",
     },

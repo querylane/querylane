@@ -43,7 +43,6 @@ import { RetryActionButton } from "@/components/retry-action-button";
 import { SelectValue } from "@/components/select-extensions";
 import { DataTableFilterToolbar } from "@/components/ui/data-table-filter-toolbar";
 import type { DataTableFilterFacet } from "@/components/ui/data-table-filter-toolbar-types";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   Select,
   SelectContent,
@@ -982,10 +981,6 @@ function TopQueriesCard({
               onSearchChange={handleSearchChange}
               searchPlaceholder="Search queries…"
               searchValue={search}
-            />
-            <ListColumnSelector
-              columns={TOP_QUERY_COLUMNS}
-              {...columnSelection}
             />
           </div>
         ) : null}

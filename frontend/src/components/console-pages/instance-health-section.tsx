@@ -1,23 +1,27 @@
 "use client";
 
-import { ChevronDown, CircleExclamationPoint } from "lucide-react";
-import { SectionCard } from "@/components/console-pages/console-layout";
+import { ChevronDown, CircleExclamationPoint, HeartPulse } from "lucide-react";
 import type { InstanceRecord } from "@/components/console-pages/instance-config-model";
 import {
   buildConnectedEndpointRow,
   buildDisconnectedDiagnosticRows,
-  buildInstanceFacts,
   buildLiveHealthRows,
   type HealthRowModel,
   type HealthRowTone,
 } from "@/components/console-pages/instance-health-rows";
+import {
+  OverviewCard,
+  OverviewCardBody,
+  OverviewCardHeader,
+  StatusChip,
+} from "@/components/console-pages/overview-kit";
+import type { StatusTone } from "@/components/console-pages/overview-kit-classes";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/querylane-ui/collapsible";
 import { Skeleton } from "@/components/querylane-ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import type { DbConnectionStatus } from "@/lib/console-resources";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/protogen/google/rpc/status_pb";
@@ -69,11 +73,13 @@ function InstanceHealthRow({ row }: { row: HealthRowModel }) {
             />
           )}
           <span className="sr-only">{TONE_SR_LABEL[row.tone]}:</span>
-          <span className="w-32 shrink-0 truncate text-sm font-medium text-foreground sm:w-40">
-            {row.label}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-(length:--text-caption) text-muted-foreground group-data-[tone=error]/health-check:text-destructive">
-            {row.summary}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium text-foreground">
+              {row.label}
+            </span>
+            <span className="truncate text-xs text-muted-foreground group-data-[tone=error]/health-check:text-destructive">
+              {row.summary}
+            </span>
           </span>
           <ChevronDown
             aria-hidden="true"
@@ -124,44 +130,47 @@ function HealthRowsSkeleton() {
   );
 }
 
-function InstanceFactsHeader({ facts }: { facts: string[] }) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-(length:--text-caption) text-foreground/90">
-      {facts.map((fact, index) => (
-        <span className="inline-flex items-center gap-2" key={fact}>
-          {index > 0 ? (
-            <span aria-hidden="true" className="text-border">
-              ·
-            </span>
-          ) : null}
-          <span className="tabular-nums">{fact}</span>
-        </span>
-      ))}
-    </p>
-  );
+function healthSummary(rows: HealthRowModel[]): {
+  label: string;
+  tone: StatusTone;
+} {
+  const errors = rows.filter((row) => row.tone === "error").length;
+  const warnings = rows.filter((row) => row.tone === "warning").length;
+  if (errors > 0) {
+    return {
+      label: errors === 1 ? "1 issue" : `${errors} issues`,
+      tone: "error",
+    };
+  }
+  if (warnings > 0) {
+    return {
+      label: warnings === 1 ? "1 warning" : `${warnings} warnings`,
+      tone: "warning",
+    };
+  }
+  return { label: "All clear", tone: "ok" };
 }
 
 /**
  * Health section for the instance overview page.
  *
- * Connected: a slim server-facts header plus status-driven rows from the
- * CheckInstanceHealth RPC (connection confirmation, connections activity,
+ * Connected: status-driven rows from the CheckInstanceHealth RPC (connection confirmation, connections activity,
  * replication, stats access, pg_stat_statements, autovacuum).
  *
  * Disconnected/error: diagnostic rows (TCP, authentication, TLS) derived
  * from stored instance metadata that explain why the instance is down.
  */
 function InstanceHealthSection({
+  className,
   connectionStatus,
-  extensionsInstalledCount,
   health,
   healthPartialErrors,
   healthPending,
   instance,
   serverInfo,
 }: {
+  className?: string;
   connectionStatus: DbConnectionStatus;
-  extensionsInstalledCount: number | undefined;
   health: InstanceHealth | undefined;
   healthPartialErrors: Status[] | undefined;
   healthPending: boolean;
@@ -169,12 +178,6 @@ function InstanceHealthSection({
   serverInfo?: ServerInfo | undefined;
 }) {
   const isConnected = connectionStatus === "connected";
-  const facts = buildInstanceFacts({
-    extensionsInstalledCount: isConnected
-      ? extensionsInstalledCount
-      : undefined,
-    serverInfo,
-  });
   const showLiveSkeleton = isConnected && healthPending && !health;
   const rows = isConnected
     ? [
@@ -187,34 +190,40 @@ function InstanceHealthSection({
       ]
     : buildDisconnectedDiagnosticRows({ connectionStatus, instance });
 
+  const summary = showLiveSkeleton ? null : healthSummary(rows);
+
   return (
-    <section aria-label="Health checks">
-      <SectionCard
-        description={
-          isConnected
-            ? "Live checks from this instance's system catalogs."
-            : "Connection diagnostics from the saved configuration and the last connection attempt."
-        }
-        title="Health"
-      >
-        <div className="flex flex-col gap-3">
-          {facts.length > 0 ? (
-            <>
-              <InstanceFactsHeader facts={facts} />
-              <Separator />
-            </>
-          ) : null}
+    <section aria-label="Health checks" className={className}>
+      <OverviewCard className="h-full">
+        <OverviewCardHeader
+          action={
+            summary ? (
+              <StatusChip tone={summary.tone}>{summary.label}</StatusChip>
+            ) : null
+          }
+          icon={HeartPulse}
+          title="Health"
+        />
+        {isConnected ? null : (
+          <OverviewCardBody>
+            <p className="text-(length:--text-caption) text-muted-foreground">
+              Connection diagnostics from the saved configuration and the last
+              connection attempt.
+            </p>
+          </OverviewCardBody>
+        )}
+        <OverviewCardBody>
           {showLiveSkeleton ? (
             <HealthRowsSkeleton />
           ) : (
-            <ul className="-mx-2 flex flex-col">
+            <ul className="-mx-2 grid grid-cols-1 gap-x-6 xl:grid-cols-2">
               {rows.map((row) => (
                 <InstanceHealthRow key={row.id} row={row} />
               ))}
             </ul>
           )}
-        </div>
-      </SectionCard>
+        </OverviewCardBody>
+      </OverviewCard>
     </section>
   );
 }

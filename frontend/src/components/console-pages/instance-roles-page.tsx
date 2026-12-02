@@ -24,7 +24,6 @@ import {
   type DataTableColumnDef,
   listColumnDefinitions,
 } from "@/components/ui/data-table-model";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   rolesForInstanceQueryInput,
@@ -42,7 +41,7 @@ import {
   isInstanceRolesTab,
   isInstanceRolesType,
 } from "@/lib/instance-roles-search";
-import { useListColumnSelection, useListColumns } from "@/lib/list-columns";
+import { useListColumnSelection } from "@/lib/list-columns";
 import { listReadMask } from "@/lib/list-read-mask";
 import { handleNavigationResult } from "@/lib/navigation-errors";
 import {
@@ -396,9 +395,9 @@ export function InstanceRolesPage({
     "instance-roles",
     columnOptions
   );
-  const { selection: selectedColumns } = useListColumns("instance-roles");
+  // Every column is shown, so the mask covers all optional fields.
   const readMask = listReadMask(
-    selectedColumns,
+    undefined,
     {
       roleName: ["comment"],
       login: [],
@@ -615,12 +614,6 @@ export function InstanceRolesPage({
                 )}
                 singleSelect={true}
                 title="Type"
-              />
-            </div>
-            <div hidden={activeTab !== "details"}>
-              <ListColumnSelector
-                columns={columnOptions}
-                {...columnSelection}
               />
             </div>
             <TabsList className="shrink-0 basis-full group-data-horizontal/tabs:h-8 sm:basis-auto">

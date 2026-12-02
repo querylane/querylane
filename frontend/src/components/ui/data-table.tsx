@@ -11,7 +11,6 @@ import { PaginationFooter } from "@/components/querylane-ui/pagination-footer";
 import { SearchEmptyState } from "@/components/search-empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import { RefreshControl } from "@/components/ui/refresh-control";
 import {
   Table,
@@ -288,11 +287,6 @@ function useDataTableState<Row extends RowData>({
     [controlled, controlledFilterValue, filterColumn, table]
   );
 
-  const columnSelector =
-    Boolean(tableKey) && !providedColumnSelection ? (
-      <ListColumnSelector columns={definitions} {...columnSelection} />
-    ) : null;
-
   const pageCount = Math.max(1, table.getPageCount());
   const totalRows = table.getFilteredRowModel().rows.length;
   const { pageIndex, pageSize: currentPageSize } = table.state.pagination;
@@ -308,7 +302,6 @@ function useDataTableState<Row extends RowData>({
   const end = Math.min((pageIndex + 1) * currentPageSize, totalRows);
   return {
     table,
-    columnSelector,
     controlled,
     sorting,
     pageCount,
@@ -323,12 +316,10 @@ function useDataTableState<Row extends RowData>({
 function DataTableControls<Row extends RowData>({
   props,
   table,
-  columnSelector,
   controlled,
 }: {
   props: DataTableProps<Row>;
   table: DataTableInstance<Row>;
-  columnSelector: React.ReactNode;
   controlled: boolean;
 }) {
   const {
@@ -371,14 +362,11 @@ function DataTableControls<Row extends RowData>({
       </div>
     ) : null;
 
-  const hasToolbar = Boolean(
-    toolbarControls ?? refreshControl ?? columnSelector
-  );
+  const hasToolbar = Boolean(toolbarControls ?? refreshControl);
   return hasToolbar ? (
     <div className="flex min-h-8 min-w-0 items-start gap-2">
       {toolbarControls}
       <div className="ms-auto flex shrink-0 items-center gap-2">
-        {columnSelector}
         {refreshControl}
       </div>
     </div>
@@ -394,7 +382,6 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
   } = props;
   const {
     table,
-    columnSelector,
     controlled,
     sorting,
     pageCount,
@@ -440,12 +427,7 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <DataTableControls
-        columnSelector={columnSelector}
-        controlled={controlled}
-        props={props}
-        table={table}
-      />
+      <DataTableControls controlled={controlled} props={props} table={table} />
 
       <div
         className="overflow-hidden rounded-lg border border-border"

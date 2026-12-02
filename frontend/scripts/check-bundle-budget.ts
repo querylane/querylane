@@ -79,7 +79,10 @@ const MAX_INITIAL_SCRIPT_GZIP_KIB = 400;
 // 1100 (was 1090): SDK Token Input for Data Explorer list filters.
 // Paired Bun 1.4.4 builds: 1089.3 -> 1099.1 KiB core gzip.
 // All other caps and chunk accounting stay unchanged.
-const MAX_TOTAL_GZIP_KIB = 1100;
+// 1105 (was 1100): redesigned instance and database overview pages (shared
+// card kit, storage-by-schema hero, KPI tiles). Paired builds: 1097.1 ->
+// 1101.6 KiB core gzip. No new dependencies; all other caps stay unchanged.
+const MAX_TOTAL_GZIP_KIB = 1105;
 
 interface BundleBudgetAsset {
   brotli: number;

@@ -160,9 +160,8 @@ describe("database extensions page", () => {
   });
 });
 
-test("extension list columns can be selected without losing extension actions", async () => {
+test("extension list shows every column alongside extension actions", () => {
   state.extensionsQuery.data = extensionsResponse();
-  const user = userEvent.setup();
   render(
     <BackendDatabaseExtensionsPage
       databaseId="customer-events"
@@ -170,9 +169,7 @@ test("extension list columns can be selected without losing extension actions", 
       searchRoute="/instances/$instanceId/databases/$databaseId/extensions"
     />
   );
-  await user.click(screen.getByRole("button", { name: "Columns" }));
-  await user.click(screen.getByRole("menuitemcheckbox", { name: "Version" }));
-  expect(screen.queryByRole("columnheader", { name: "Version" })).toBeNull();
-  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+  expect(screen.getByRole("columnheader", { name: "Version" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "pg_trgm" })).toBeTruthy();
 });

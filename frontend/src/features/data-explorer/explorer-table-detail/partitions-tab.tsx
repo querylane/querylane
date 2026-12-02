@@ -19,7 +19,6 @@ import {
   TableRow,
 } from "@/components/querylane-ui/table";
 import { StatusBadge } from "@/components/status-badge";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   Select,
   SelectContent,
@@ -98,12 +97,10 @@ function PartitionSummaryItem({
 }
 
 function PartitionsToolbar({
-  actions,
   onSearchChange,
   partitionKey,
   search,
 }: {
-  actions: React.ReactNode;
   onSearchChange: (value: string) => void;
   partitionKey: string;
   search: string;
@@ -135,7 +132,6 @@ function PartitionsToolbar({
           </p>
         ) : null}
       </div>
-      {actions}
     </div>
   );
 }
@@ -509,12 +505,6 @@ function PartitionsTab({
   return (
     <div className="flex flex-col gap-3">
       <PartitionsToolbar
-        actions={
-          <ListColumnSelector
-            columns={PARTITION_COLUMNS}
-            {...columnSelection}
-          />
-        }
         onSearchChange={handlePartitionSearchChange}
         partitionKey={metadata.partitionKey}
         search={partitionSearch}

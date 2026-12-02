@@ -435,10 +435,10 @@ test("accepts the approved Base UI plus SDK core allowance", () => {
 });
 
 test("rejects growth beyond the approved Base UI plus SDK core allowance", () => {
-  const input = coreBudgetFixture(1100);
+  const input = coreBudgetFixture(1105);
   const stats = collectBundleBudgetStats(input);
-  expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1100 * 1024);
-  expect(stats.coreTotalGzip).toBeLessThan(1101 * 1024);
+  expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1105 * 1024);
+  expect(stats.coreTotalGzip).toBeLessThan(1106 * 1024);
   expect(() => {
     runBundleBudgetCheck(input);
   }).toThrow("core total gzip");

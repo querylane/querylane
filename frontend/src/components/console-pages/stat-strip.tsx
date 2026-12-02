@@ -39,7 +39,7 @@ function TrendSparkline({ values }: { values: number[] }) {
   return (
     <svg
       aria-hidden="true"
-      className="size-full text-chart-1 opacity-60"
+      className="size-full text-chart-1 opacity-60 dark:opacity-90"
       fill="none"
       preserveAspectRatio="none"
       viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
@@ -136,4 +136,4 @@ function StatCell({
   );
 }
 
-export { StatCell, StatStrip };
+export { StatCell, StatStrip, TrendSparkline };

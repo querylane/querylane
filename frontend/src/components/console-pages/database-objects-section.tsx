@@ -1,3 +1,16 @@
+import {
+  Boxes,
+  CalendarClock,
+  Languages,
+  ListOrdered,
+  type LucideIcon,
+  Puzzle,
+  Radio,
+  Server,
+  Shapes,
+  SquareFunction,
+  Zap,
+} from "lucide-react";
 import { useState } from "react";
 import {
   OBJECT_CATEGORIES,
@@ -12,16 +25,18 @@ import {
   CategoryBrowseDialog,
   ExtensionsBrowseDialog,
 } from "@/components/console-pages/database-objects-browse-dialog";
-import {
-  CardLoadingRows,
-  Eyebrow,
-} from "@/components/console-pages/database-overview-sections";
+import { CardLoadingRows } from "@/components/console-pages/database-overview-sections";
 import {
   type OtherObjectsSummary,
   useOtherDatabaseObjectsSummaryQuery,
 } from "@/components/console-pages/other-database-objects-query";
+import {
+  OverviewCard,
+  OverviewCardBody,
+  OverviewCardHeader,
+  OverviewFooterLinkContent,
+} from "@/components/console-pages/overview-kit";
 import { Button } from "@/components/querylane-ui/button";
-import { Card, CardContent, CardHeader } from "@/components/querylane-ui/card";
 import { RetryActionButton } from "@/components/retry-action-button";
 import type { Extension } from "@/protogen/querylane/console/v1alpha1/extension_pb";
 
@@ -32,6 +47,17 @@ interface DatabaseParams {
 
 // ————————————————————————————————————————————————————————————————
 // Category cards
+
+const CATEGORY_ICONS: Partial<Record<OtherObjectCategory, LucideIcon>> = {
+  collations: Languages,
+  cronJobs: CalendarClock,
+  eventTriggers: Zap,
+  fdwServers: Server,
+  replication: Radio,
+  routines: SquareFunction,
+  sequences: ListOrdered,
+  types: Shapes,
+};
 
 function ViewAllButton({
   label,
@@ -45,14 +71,12 @@ function ViewAllButton({
   return (
     <Button
       aria-label={`View all ${total} ${label.toLowerCase()}`}
-      className="mt-2 self-start"
       onClick={onOpen}
-      presentation="muted"
-      size="xs"
+      presentation="overview-footer"
       type="button"
       variant="ghost"
     >
-      View all {total}
+      <OverviewFooterLinkContent>View all {total}</OverviewFooterLinkContent>
     </Button>
   );
 }
@@ -72,39 +96,41 @@ function ObjectCategoryCard({
 }) {
   const [isBrowseOpen, setIsBrowseOpen] = useState(false);
   return (
-    <Card presentation="compact">
-      <CardHeader>
-        <Eyebrow right={String(total)}>{label}</Eyebrow>
-      </CardHeader>
-      <CardContent className="flex flex-col">
+    <OverviewCard>
+      <OverviewCardHeader
+        icon={CATEGORY_ICONS[category] ?? Boxes}
+        meta={total.toLocaleString()}
+        title={label}
+      />
+      <OverviewCardBody className="flex flex-col">
         {objects.map((object) => (
           <ObjectRow
             key={`${object.category}:${object.name}`}
             object={object}
           />
         ))}
-        {total > objects.length ? (
-          <ViewAllButton
-            label={label}
-            onOpen={() => {
-              setIsBrowseOpen(true);
-            }}
-            total={total}
-          />
-        ) : null}
-        {isBrowseOpen ? (
-          <CategoryBrowseDialog
-            category={category}
-            databaseId={params.databaseId}
-            instanceId={params.instanceId}
-            label={label}
-            onOpenChange={setIsBrowseOpen}
-            open={isBrowseOpen}
-            total={total}
-          />
-        ) : null}
-      </CardContent>
-    </Card>
+      </OverviewCardBody>
+      {total > objects.length ? (
+        <ViewAllButton
+          label={label}
+          onOpen={() => {
+            setIsBrowseOpen(true);
+          }}
+          total={total}
+        />
+      ) : null}
+      {isBrowseOpen ? (
+        <CategoryBrowseDialog
+          category={category}
+          databaseId={params.databaseId}
+          instanceId={params.instanceId}
+          label={label}
+          onOpenChange={setIsBrowseOpen}
+          open={isBrowseOpen}
+          total={total}
+        />
+      ) : null}
+    </OverviewCard>
   );
 }
 
@@ -125,13 +151,13 @@ function ExtensionsCard({
       ? "No extensions are installed in this database."
       : null;
   return (
-    <Card presentation="compact">
-      <CardHeader>
-        <Eyebrow right={isPending ? undefined : String(installed.length)}>
-          Extensions
-        </Eyebrow>
-      </CardHeader>
-      <CardContent className="flex flex-col">
+    <OverviewCard>
+      <OverviewCardHeader
+        icon={Puzzle}
+        meta={isPending ? undefined : String(installed.length)}
+        title="Extensions"
+      />
+      <OverviewCardBody className="flex flex-col">
         {isPending ? <CardLoadingRows label="Loading extensions" /> : null}
         {emptyText ? (
           <p className="py-2 text-(length:--text-caption) text-muted-foreground">
@@ -141,24 +167,24 @@ function ExtensionsCard({
         {visible.map((extension) => (
           <ExtensionRow extension={extension} key={extension.name} />
         ))}
-        {installed.length > visible.length ? (
-          <ViewAllButton
-            label="Extensions"
-            onOpen={() => {
-              setIsBrowseOpen(true);
-            }}
-            total={installed.length}
-          />
-        ) : null}
-        {isBrowseOpen ? (
-          <ExtensionsBrowseDialog
-            extensions={installed}
-            onOpenChange={setIsBrowseOpen}
-            open={isBrowseOpen}
-          />
-        ) : null}
-      </CardContent>
-    </Card>
+      </OverviewCardBody>
+      {installed.length > visible.length ? (
+        <ViewAllButton
+          label="Extensions"
+          onOpen={() => {
+            setIsBrowseOpen(true);
+          }}
+          total={installed.length}
+        />
+      ) : null}
+      {isBrowseOpen ? (
+        <ExtensionsBrowseDialog
+          extensions={installed}
+          onOpenChange={setIsBrowseOpen}
+          open={isBrowseOpen}
+        />
+      ) : null}
+    </OverviewCard>
   );
 }
 
@@ -181,14 +207,9 @@ function ObjectsErrorCard({
   onRetry?: (() => Promise<unknown>) | undefined;
 }) {
   return (
-    <Card presentation="compact">
-      <CardHeader>
-        <Eyebrow>Other objects</Eyebrow>
-      </CardHeader>
-      <CardContent
-        className="flex flex-col items-start"
-        presentation="compact-row"
-      >
+    <OverviewCard>
+      <OverviewCardHeader icon={Boxes} title="Other objects" />
+      <OverviewCardBody className="flex flex-col items-start gap-3">
         <p className="text-(length:--text-caption) text-muted-foreground">
           Failed to load other database objects.
         </p>
@@ -200,21 +221,19 @@ function ObjectsErrorCard({
             variant="outline"
           />
         ) : null}
-      </CardContent>
-    </Card>
+      </OverviewCardBody>
+    </OverviewCard>
   );
 }
 
 function ObjectsLoadingCard() {
   return (
-    <Card presentation="compact">
-      <CardHeader>
-        <Eyebrow>Other objects</Eyebrow>
-      </CardHeader>
-      <CardContent>
+    <OverviewCard>
+      <OverviewCardHeader icon={Boxes} title="Other objects" />
+      <OverviewCardBody>
         <CardLoadingRows label="Loading other database objects" />
-      </CardContent>
-    </Card>
+      </OverviewCardBody>
+    </OverviewCard>
   );
 }
 
@@ -269,18 +288,17 @@ function DatabaseObjectsPanel({
   summary,
 }: DatabaseObjectsPanelProps) {
   return (
-    <section className="flex flex-col gap-4">
+    <section className="mt-3 flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-sm font-medium text-foreground">
           Database objects
         </h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-(length:--text-caption) text-muted-foreground">
           Scoped to this database; roles and tablespaces live at the instance
           level.
         </p>
       </div>
-      <div className="columns-1 gap-5 md:columns-2 xl:columns-3 [&>[data-querylane-slot=card]]:mb-5 [&>[data-querylane-slot=card]]:break-inside-avoid">
-        <ExtensionsCard extensions={extensions} isPending={extensionsPending} />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CategoryCards
           error={error}
           isLoading={isLoading}
@@ -288,6 +306,7 @@ function DatabaseObjectsPanel({
           params={params}
           summary={summary}
         />
+        <ExtensionsCard extensions={extensions} isPending={extensionsPending} />
       </div>
     </section>
   );

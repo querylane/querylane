@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   CircleExclamationPoint,
   CircleOff,
+  Database as DatabaseIcon,
   FolderTree,
   Gauge,
 } from "lucide-react";
@@ -11,10 +12,10 @@ import { ResourcePageState } from "@/components/console-pages/console-layout";
 import { DatabaseObjectsSection } from "@/components/console-pages/database-objects-section";
 import { toTopObjects } from "@/components/console-pages/database-overview-model";
 import {
-  DatabaseStatStrip,
+  DatabaseKpiTiles,
   OtherDatabasesCard,
-  SchemasCard,
   SlowQueriesCard,
+  StorageBySchemaCard,
   TopTablesCard,
 } from "@/components/console-pages/database-overview-sections";
 import { DatabaseQueryInsightsDrawer } from "@/components/console-pages/database-query-insights-drawer";
@@ -48,7 +49,10 @@ import { buildDatabaseName } from "@/lib/console-resources";
 import { createResourceLoader } from "@/lib/resource-loader";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { cn } from "@/lib/utils";
-import type { Database } from "@/protogen/querylane/console/v1alpha1/database_pb";
+import type {
+  Database,
+  DatabaseQueryInsights,
+} from "@/protogen/querylane/console/v1alpha1/database_pb";
 import {
   MetricId,
   type MetricSeries,
@@ -62,7 +66,6 @@ type DatabaseCatalogData = NonNullable<
 const EXPLORER_ROUTE =
   "/instances/$instanceId/databases/$databaseId/explorer" as const;
 const METRICS_RANGE_HOURS = 24;
-const MIN_SCHEMAS_FOR_WIDE_LAYOUT = 5;
 
 function DatabaseOverviewHeader({
   database,
@@ -77,8 +80,8 @@ function DatabaseOverviewHeader({
   instanceId: string;
   onViewQueryInsights: () => void;
 }) {
-  // Schema/table/view counts live in the stat strip below; the subtitle only
-  // carries properties no card repeats.
+  // Counts and sizes live in the cards below; the subtitle only carries
+  // properties no card repeats.
   const insightsButton = (
     <Button
       disabled={insightsUnavailable}
@@ -95,23 +98,37 @@ function DatabaseOverviewHeader({
   );
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex max-w-full min-w-0 flex-col gap-1.5 [overflow-wrap:anywhere]">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <h1 className="min-w-0 font-mono text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] wrap-break-word text-foreground">
-            {database.displayName}
-          </h1>
-          {database.isSystemDatabase ? (
-            <Badge variant="secondary">system</Badge>
-          ) : null}
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex max-w-full min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+          <DatabaseIcon aria-hidden="true" className="size-5 text-foreground" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h1 className="min-w-0 font-mono text-xl font-semibold tracking-tight [overflow-wrap:anywhere] wrap-break-word text-foreground">
+              {database.displayName}
+            </h1>
+            {database.isSystemDatabase ? (
+              <Badge variant="secondary">system</Badge>
+            ) : null}
+          </div>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-(length:--text-caption) text-muted-foreground">
+            <span>
+              Owned by{" "}
+              <span className="font-mono text-foreground">
+                {database.owner || "—"}
+              </span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-foreground">
+              {database.characterSet || "—"}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-foreground">
+              {database.collation || "—"}
+            </span>
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          owned by{" "}
-          <span className="font-mono text-foreground/80">
-            {database.owner || "—"}
-          </span>
-          {` · ${database.characterSet || "—"} · ${database.collation || "—"}`}
-        </p>
       </div>
       <div className="flex items-center gap-2">
         {insightsUnavailable ? (
@@ -203,20 +220,78 @@ function seriesFor(
   return series?.find((candidate) => candidate.metric === metric);
 }
 
-function overviewGridLayout(schemaCount: number) {
-  if (schemaCount >= MIN_SCHEMAS_FOR_WIDE_LAYOUT) {
-    return {
-      schemasWide: true,
-      schemasLayout: "wide",
-      databasesLayout: "single",
-    } as const;
-  }
-
-  return {
-    schemasWide: false,
-    schemasLayout: "single",
-    databasesLayout: "double",
-  } as const;
+/**
+ * The overview grid: three KPI tiles, the storage-by-schema hero beside the
+ * largest tables, then query performance beside the instance's other
+ * databases. Every card owns one fact; nothing repeats.
+ */
+function DatabaseOverviewGrid({
+  catalog,
+  catalogPending,
+  currentDatabaseId,
+  databases,
+  databasesPending,
+  insights,
+  insightsPending,
+  metricSeries,
+  onOpenInsights,
+  params,
+}: {
+  catalog: DatabaseCatalogData | undefined;
+  catalogPending: boolean;
+  currentDatabaseId: string;
+  databases: Database[];
+  databasesPending: boolean;
+  insights: DatabaseQueryInsights | undefined;
+  insightsPending: boolean;
+  metricSeries: MetricSeries[] | undefined;
+  onOpenInsights: () => void;
+  params: { databaseId: string; instanceId: string };
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+      <DatabaseKpiTiles
+        catalog={catalog}
+        deadTuplesSeries={seriesFor(
+          metricSeries,
+          MetricId.DATABASE_DEAD_TUPLES
+        )}
+        isPending={catalogPending}
+        liveTuplesSeries={seriesFor(
+          metricSeries,
+          MetricId.DATABASE_LIVE_TUPLES
+        )}
+      />
+      {/* Two independent stacks, so a tall hero never leaves a hole beside it. */}
+      <div className="flex min-w-0 flex-col gap-3 md:col-span-12 xl:col-span-8">
+        <StorageBySchemaCard
+          catalog={catalog}
+          isPending={catalogPending}
+          params={params}
+          sizeSeries={seriesFor(metricSeries, MetricId.DATABASE_SIZE_BYTES)}
+        />
+        <SlowQueriesCard
+          insights={insights}
+          isPending={insightsPending}
+          onOpenInsights={onOpenInsights}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-3 md:col-span-12 xl:col-span-4">
+        <TopTablesCard
+          isPending={catalogPending}
+          objects={toTopObjects(catalog)}
+          params={params}
+          partial={catalogObjectsArePartial(catalog)}
+        />
+        <OtherDatabasesCard
+          currentDatabaseId={currentDatabaseId}
+          databases={databases}
+          instanceId={params.instanceId}
+          isPending={databasesPending}
+        />
+      </div>
+    </div>
+  );
 }
 
 function BackendDatabasePage({
@@ -275,7 +350,6 @@ function BackendDatabasePage({
   const extensions = extensionsQuery.data?.extensions ?? [];
   const metricSeries = metricsQuery.data?.series;
   const params = { databaseId, instanceId };
-  const overviewGrid = overviewGridLayout(catalog?.schemas.length ?? 0);
   const openQueryInsights = () => {
     setQueryInsightsDatabaseName(databaseName);
   };
@@ -291,26 +365,13 @@ function BackendDatabasePage({
       title="Loading database"
     >
       {database ? (
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3">
           <DatabaseOverviewHeader
             database={database}
             databaseId={databaseId}
             insightsUnavailable={insightsUnavailable}
             instanceId={instanceId}
             onViewQueryInsights={openQueryInsights}
-          />
-          <DatabaseStatStrip
-            catalog={catalog}
-            deadTuplesSeries={seriesFor(
-              metricSeries,
-              MetricId.DATABASE_DEAD_TUPLES
-            )}
-            isPending={catalogPending}
-            liveTuplesSeries={seriesFor(
-              metricSeries,
-              MetricId.DATABASE_LIVE_TUPLES
-            )}
-            sizeSeries={seriesFor(metricSeries, MetricId.DATABASE_SIZE_BYTES)}
           />
           <CatalogCoverageNotice catalog={catalog} />
           {catalogQuery.error ? (
@@ -319,35 +380,18 @@ function BackendDatabasePage({
               onRetry={handleCatalogRetry}
             />
           ) : null}
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            <SlowQueriesCard
-              className="md:col-span-2"
-              insights={insights}
-              isPending={insightsPending}
-              onOpenInsights={openQueryInsights}
-            />
-            <TopTablesCard
-              className="md:col-span-2 lg:col-span-1"
-              isPending={catalogPending}
-              objects={toTopObjects(catalog)}
-              params={params}
-              partial={catalogObjectsArePartial(catalog)}
-            />
-            <SchemasCard
-              catalog={catalog}
-              isPending={catalogPending}
-              layout={overviewGrid.schemasLayout}
-              params={params}
-              wide={overviewGrid.schemasWide}
-            />
-            <OtherDatabasesCard
-              currentDatabaseId={databaseId}
-              databases={databasesQuery.data?.databases ?? []}
-              instanceId={instanceId}
-              isPending={databasesQuery.isPending}
-              layout={overviewGrid.databasesLayout}
-            />
-          </div>
+          <DatabaseOverviewGrid
+            catalog={catalog}
+            catalogPending={catalogPending}
+            currentDatabaseId={databaseId}
+            databases={databasesQuery.data?.databases ?? []}
+            databasesPending={databasesQuery.isPending}
+            insights={insights}
+            insightsPending={insightsPending}
+            metricSeries={metricSeries}
+            onOpenInsights={openQueryInsights}
+            params={params}
+          />
           <DatabaseObjectsSection
             databaseId={databaseId}
             extensions={extensions}

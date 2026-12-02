@@ -1,7 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, rs, test } from "@rstest/core";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { InstanceConnectionsCard } from "@/components/console-pages/instance-connections-card";
 import { ConnectionActivityHealthSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
@@ -12,8 +11,7 @@ function FixtureLink({ children }: { children: ReactNode }) {
 rs.mock("@tanstack/react-router", () => ({ Link: FixtureLink }));
 
 afterEach(cleanup);
-test("connection columns hide matching headers, values and totals", async () => {
-  const user = userEvent.setup();
+test("connection ledger always shows every column without a selector", () => {
   render(
     <InstanceConnectionsCard
       activity={create(ConnectionActivityHealthSchema, {
@@ -34,18 +32,13 @@ test("connection columns hide matching headers, values and totals", async () => 
       isPending={false}
     />
   );
-  await user.click(screen.getByRole("button", { name: "Columns" }));
-  await user.click(screen.getByRole("menuitemcheckbox", { name: "Active" }));
-  await user.keyboard("{Escape}");
   const table = screen.getByRole("table");
-  expect(
-    within(table).queryByRole("columnheader", { name: "Active" })
-  ).toBeNull();
-  expect(within(table).queryAllByRole("cell", { name: "5" })).toHaveLength(0);
-  expect(within(table).getByRole("cell", { name: "api" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Columns" }));
-  await user.click(screen.getByRole("menuitem", { name: "Reset columns" }));
+  expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
   expect(
     within(table).getByRole("columnheader", { name: "Active" })
   ).toBeTruthy();
+  expect(
+    within(table).getAllByRole("cell", { name: "5" }).length
+  ).toBeGreaterThan(0);
+  expect(within(table).getByRole("cell", { name: "api" })).toBeTruthy();
 });

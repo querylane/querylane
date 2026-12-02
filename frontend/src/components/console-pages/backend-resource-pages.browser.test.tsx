@@ -200,6 +200,9 @@ const extensionsPage = (
   />
 );
 
+// gap-3 between stacked overview cards.
+const STACK_GAP_PX = 13;
+
 function cardRect(label: string) {
   const card = screen.getByText(label).closest('[data-querylane-slot="card"]');
   if (!(card instanceof HTMLElement)) {
@@ -508,11 +511,9 @@ test("backend database overview shows mission control stats and catalog tables",
   await expect
     .element(page.getByRole("heading", { name: "customer_events" }))
     .toBeVisible();
-  await expect.element(page.getByText("Top tables")).toBeVisible();
+  await expect.element(page.getByText("Largest tables")).toBeVisible();
   await expect.element(page.getByText("daily_rollup")).toBeVisible();
-  await expect
-    .element(page.getByText("Schemas", { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Storage by schema")).toBeVisible();
   await expect
     .element(page.getByText("Databases on this instance"))
     .toBeVisible();
@@ -521,14 +522,20 @@ test("backend database overview shows mission control stats and catalog tables",
     .element(page.getByText("Query statistics are off"))
     .toBeVisible();
 
+  // Two stacks start on one line: the hero over slowest queries beside the
+  // largest tables over the other databases, each without gaps.
+  const storage = cardRect("Storage by schema");
+  const largestTables = cardRect("Largest tables");
   const slowQueries = cardRect("Slowest queries");
-  const topTables = cardRect("Top tables");
-  const schemas = cardRect("Schemas");
   const otherDatabases = cardRect("Databases on this instance");
 
-  expect.soft(Math.abs(slowQueries.bottom - topTables.bottom)).toBeLessThan(1);
-  expect.soft(Math.abs(schemas.top - otherDatabases.top)).toBeLessThan(1);
-  expect.soft(Math.abs(schemas.bottom - otherDatabases.bottom)).toBeLessThan(1);
+  expect.soft(Math.abs(storage.top - largestTables.top)).toBeLessThan(1);
+  expect
+    .soft(slowQueries.top - storage.bottom)
+    .toBeLessThanOrEqual(STACK_GAP_PX);
+  expect
+    .soft(otherDatabases.top - largestTables.bottom)
+    .toBeLessThanOrEqual(STACK_GAP_PX);
 });
 
 test("backend database overview qualifies a bounded catalog sample", async () => {
@@ -561,18 +568,21 @@ test("dense schema inventories use the wide row without layout holes", async () 
     },
   });
 
-  await expect
-    .element(page.getByText("Schemas", { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Storage by schema")).toBeVisible();
   await expect
     .element(page.getByText("schema_11", { exact: true }))
     .toBeVisible();
 
-  const schemas = cardRect("Schemas");
+  // A tall schema hero must not open a hole in the side column: its cards
+  // stack directly under one another.
+  const storage = cardRect("Storage by schema");
+  const largestTables = cardRect("Largest tables");
   const otherDatabases = cardRect("Databases on this instance");
-  expect.soft(schemas.width).toBeGreaterThan(otherDatabases.width);
-  expect.soft(Math.abs(schemas.top - otherDatabases.top)).toBeLessThan(1);
-  expect.soft(Math.abs(schemas.bottom - otherDatabases.bottom)).toBeLessThan(1);
+  expect.soft(storage.width).toBeGreaterThan(otherDatabases.width);
+  expect.soft(Math.abs(storage.top - largestTables.top)).toBeLessThan(1);
+  expect
+    .soft(otherDatabases.top - largestTables.bottom)
+    .toBeLessThanOrEqual(STACK_GAP_PX);
 });
 
 test("disabled Insights explains why statistics are unavailable", async () => {

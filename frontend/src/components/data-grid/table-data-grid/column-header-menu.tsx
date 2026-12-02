@@ -36,12 +36,52 @@ interface ColumnHeaderMenuProps {
   columnRawType: string;
   isFrozen: boolean;
   onCopyName: () => void;
-  onHide: () => void;
+  /** Omit when the grid cannot hide columns; the item is then not shown. */
+  onHide?: (() => void) | undefined;
   onSortAsc: () => void;
   onSortDesc: () => void;
   onToggleFreeze: () => void;
   sortDirection?: "ASC" | "DESC" | undefined;
 }
+function HideColumnItem({
+  canHide,
+  onHide,
+}: {
+  canHide: boolean;
+  onHide: () => void;
+}) {
+  const hideDisabledReasonId = useId();
+  return (
+    <>
+      <Tooltip disabled={canHide}>
+        <TooltipTrigger
+          render={
+            <div
+              className={canHide ? undefined : "cursor-not-allowed"}
+              role="none"
+            />
+          }
+        >
+          <DropdownMenuItem
+            aria-describedby={canHide ? undefined : hideDisabledReasonId}
+            disabled={!canHide}
+            onClick={onHide}
+          >
+            <EyeOff className="size-3.5" />
+            Hide column
+          </DropdownMenuItem>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          At least one column must remain visible.
+        </TooltipContent>
+      </Tooltip>
+      <span className="sr-only" id={hideDisabledReasonId}>
+        At least one column must remain visible.
+      </span>
+    </>
+  );
+}
+
 function ColumnHeaderMenu({
   canHide,
   columnName,
@@ -55,7 +95,6 @@ function ColumnHeaderMenu({
   sortDirection,
 }: ColumnHeaderMenuProps) {
   const [open, setOpen] = useState(false);
-  const hideDisabledReasonId = useId();
 
   function handleSortAsc() {
     onSortAsc();
@@ -123,31 +162,9 @@ function ColumnHeaderMenu({
           )}
           {isFrozen ? "Unfreeze column" : "Freeze column"}
         </DropdownMenuItem>
-        <Tooltip disabled={canHide}>
-          <TooltipTrigger
-            render={
-              <div
-                className={canHide ? undefined : "cursor-not-allowed"}
-                role="none"
-              />
-            }
-          >
-            <DropdownMenuItem
-              aria-describedby={canHide ? undefined : hideDisabledReasonId}
-              disabled={!canHide}
-              onClick={onHide}
-            >
-              <EyeOff className="size-3.5" />
-              Hide column
-            </DropdownMenuItem>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            At least one column must remain visible.
-          </TooltipContent>
-        </Tooltip>
-        <span className="sr-only" id={hideDisabledReasonId}>
-          At least one column must remain visible.
-        </span>
+        {onHide === undefined ? null : (
+          <HideColumnItem canHide={canHide} onHide={onHide} />
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -9,7 +9,7 @@ import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { gridCell, gridColumn } from "@/visual-harness/data-grid-scenario-data";
 import "@/components/data-grid/table-data-grid/data-grid-theme.css";
 
-test("query columns are display-only and duplicate names remain independently selectable", async () => {
+test("query columns are display-only and duplicate names both stay visible", async () => {
   await render(
     <ScreenshotFrame>
       <div className="flex h-[400px] w-[800px] flex-col">
@@ -32,23 +32,24 @@ test("query columns are display-only and duplicate names remain independently se
       </div>
     </ScreenshotFrame>
   );
-  await page.getByRole("button", { name: "Columns", exact: true }).click();
-  await page
-    .getByRole("menuitemcheckbox", { name: "id#1", exact: true })
-    .click();
-  await page
-    .getByRole("menuitemcheckbox", { name: "id", exact: true })
-    .press("Escape");
   await expect.element(page.getByText("left", { exact: true })).toBeVisible();
-  await expect
-    .element(page.getByText("right", { exact: true }))
-    .not.toBeVisible();
-  await page.getByRole("button", { name: "Columns", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Reset columns" }).click();
   await expect.element(page.getByText("right", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Columns", exact: true }))
+    .not.toBeAttached();
+  await page
+    .getByRole("button", { name: "Open options for column id" })
+    .first()
+    .click();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Copy name" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Hide column" }))
+    .not.toBeAttached();
 });
 
-test("query rows sort by received values independently of column visibility", async () => {
+test("query rows sort by received values without changing the result", async () => {
   await render(
     <ScreenshotFrame>
       <div className="flex h-[400px] w-[800px] flex-col">
@@ -89,21 +90,6 @@ test("query rows sort by received values independently of column visibility", as
   await expect
     .element(grid.getByRole("row").nth(1).getByText("zebra", { exact: true }))
     .toBeVisible();
-  await page.getByRole("button", { name: "Columns", exact: true }).click();
-  await page
-    .getByRole("menuitemcheckbox", { name: "owner", exact: true })
-    .click();
-  await page
-    .getByRole("menuitemcheckbox", { name: "id", exact: true })
-    .press("Escape");
-  await expect
-    .element(grid.getByRole("row").nth(1).getByText("zebra", { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(grid.getByText("last owner", { exact: true }))
-    .not.toBeVisible();
-  await page.getByRole("button", { name: "Columns", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Reset columns" }).click();
   await expect
     .element(
       grid.getByRole("row").nth(1).getByText("last owner", { exact: true })

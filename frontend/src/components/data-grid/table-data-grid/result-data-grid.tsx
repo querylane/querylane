@@ -156,6 +156,11 @@ interface ResultDataGridProps {
 const NO_FOREIGN_KEY_REFERENCES: readonly TableForeignKeyReference[] = [];
 const NO_STATUS_ITEMS: GridStatusItem[] = [];
 const NO_SORT_COLUMNS: SortColumn[] = [];
+
+function ignoreVisibilityChange() {
+  // The layout cannot hide columns; the toolbar popover offers no change.
+}
+
 function ignoreSortChange() {
   // Results without server sort: the statement's ORDER BY decides.
 }
@@ -535,7 +540,9 @@ function ResultDataGridChrome({
               onClearSelection={onClearSelection}
               onColumnLayoutReset={handleColumnLayoutReset}
               onColumnOrderChange={handleColumnOrderChange}
-              onColumnVisibilityChange={handleColumnVisibilityChange}
+              onColumnVisibilityChange={
+                handleColumnVisibilityChange ?? ignoreVisibilityChange
+              }
               onCopySelection={onCopySelection}
               onExportSelection={onExportSelection}
               onFetchVisibleColumnsChange={handleFetchVisibleColumnsChange}
@@ -786,6 +793,7 @@ function ResultDataGrid({
 }: ResultDataGridProps) {
   const columnLayout =
     providedColumnLayout ?? staticColumnLayout(resultColumns);
+  const { setColumnVisibility } = columnLayout;
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [isDataGridExpanded, setIsDataGridExpanded] = useState(false);
   const [selectedRows, setSelectedRows] = useState<ReadonlySet<string>>(
@@ -815,9 +823,12 @@ function ResultDataGrid({
     foreignKeyReferences,
     frozenColumns,
     onFrozenColumnsChange: setFrozenColumns,
-    onHideColumn: (columnKey) => {
-      columnLayout.setColumnVisibility(columnKey, false);
-    },
+    onHideColumn:
+      setColumnVisibility === undefined
+        ? undefined
+        : (columnKey) => {
+            setColumnVisibility(columnKey, false);
+          },
     renderOpenReferencedTableLink,
     resultColumns,
     rowIdentity,

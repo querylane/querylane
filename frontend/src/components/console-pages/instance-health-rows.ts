@@ -4,13 +4,8 @@ import {
   type InstanceRecord,
 } from "@/components/console-pages/instance-config-model";
 import { observationAvailabilityLabel } from "@/components/console-pages/pg19-observation";
-import {
-  type DbConnectionStatus,
-  formatBytes,
-  formatUptime,
-} from "@/lib/console-resources";
+import { type DbConnectionStatus, formatBytes } from "@/lib/console-resources";
 import { describeInstanceConnectionError } from "@/lib/instance-connection-error";
-import { parsePostgresPlatform } from "@/lib/postgres-platform";
 import {
   formatReplicationRole,
   formatSslMode,
@@ -29,7 +24,6 @@ import type {
   PostgresConfig,
   RecoveryHealth,
   ReplicationHealth,
-  ServerInfo,
   StatsAccessHealth,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import {
@@ -805,54 +799,10 @@ function buildDisconnectedDiagnosticRows({
   ];
 }
 
-/**
- * Server facts for the section header: version, uptime, platform, installed
- * extension count, and connection limit. Unparseable or unavailable facts
- * are omitted rather than rendered as placeholders.
- */
-function buildInstanceFacts({
-  extensionsInstalledCount,
-  serverInfo,
-}: {
-  extensionsInstalledCount: number | undefined;
-  serverInfo: ServerInfo | undefined;
-}): string[] {
-  if (!serverInfo) {
-    return [];
-  }
-
-  const facts: string[] = [];
-  if (serverInfo.versionShort) {
-    facts.push(`PostgreSQL ${serverInfo.versionShort}`);
-  }
-  if (serverInfo.startedAt) {
-    const uptime = formatUptime(serverInfo.startedAt);
-    if (uptime !== "—") {
-      facts.push(`up ${uptime}`);
-    }
-  }
-  const platform = parsePostgresPlatform(serverInfo.version);
-  if (platform) {
-    facts.push(`${platform.arch} / ${platform.os}`);
-  }
-  if (extensionsInstalledCount !== undefined) {
-    facts.push(
-      extensionsInstalledCount === 1
-        ? "1 extension"
-        : `${extensionsInstalledCount} extensions`
-    );
-  }
-  if (serverInfo.maxConnections > 0) {
-    facts.push(`max ${serverInfo.maxConnections} connections`);
-  }
-  return facts;
-}
-
 export type { HealthRowDetail, HealthRowModel, HealthRowTone };
 export {
   buildConnectedEndpointRow,
   buildDisconnectedDiagnosticRows,
-  buildInstanceFacts,
   buildLiveHealthRows,
   getHealthCheckPartialReasons,
   toneFromHealthCheckStatus,

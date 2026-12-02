@@ -216,7 +216,7 @@ describe("database objects panel", () => {
       throw new Error("Expected sequences card");
     }
     // The card itself stays bounded: five rows, an exact total, no expansion.
-    expect(within(card).getByText("1234")).toBeTruthy();
+    expect(within(card).getByText("1,234")).toBeTruthy();
     expect(within(card).getByText("seq_0")).toBeTruthy();
     expect(within(card).queryByText("seq_7")).toBeNull();
 
