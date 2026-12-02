@@ -1,7 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown, Lock, Monitor, Plus } from "lucide-react";
 import React from "react";
-import { AgentAccessToggle } from "@/components/agent-access";
 import { RoleKindBadge } from "@/components/console-pages/role-kind-badge";
 import {
   Command,
@@ -782,7 +781,6 @@ function AdminHeaderActions({
           </span>
         )}
       </a>
-      <AgentAccessToggle />
       <ThemeModeMenu resolvedTheme={resolvedTheme} setTheme={setTheme} />
     </div>
   );

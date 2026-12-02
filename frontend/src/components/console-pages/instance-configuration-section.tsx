@@ -85,8 +85,8 @@ function AgentDraftUnavailable() {
       data-agent-hidden={true}
       role="alert"
     >
-      Draft review is unavailable. Disable agent access and reload to try again.
-      Existing draft fields have not been saved.
+      Draft review is unavailable. Reload the page to try again. Existing draft
+      fields have not been saved.
     </p>
   );
 }

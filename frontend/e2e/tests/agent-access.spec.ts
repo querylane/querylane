@@ -5,6 +5,9 @@ import {
 } from "../visual/console-resource-fixtures";
 import { expect, test } from "./base";
 
+// Agent access has no user-facing switch; any such button would be a regression.
+const AGENT_ACCESS_BUTTON = /agent access/iu;
+
 interface BrowserAgentTool {
   annotations: {
     consequentialHint: boolean;
@@ -77,23 +80,13 @@ test("agent access requires a person and never submits connection changes", asyn
   const name = page.getByRole("textbox", { name: "Display name", exact: true });
   await expect(name).toBeVisible();
   const original = await name.inputValue();
-  expect(
-    await page.evaluate(() => document.querylaneAgentTestTools?.size)
-  ).toBe(0);
-  const optIn = page.getByRole("button", {
-    name: "Enable agent access for this tab",
-  });
-  await optIn.evaluate((button) =>
-    button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-  );
-  await expect(optIn).toHaveAttribute("aria-pressed", "false");
-  expect(
-    await page.evaluate(() => document.querylaneAgentTestTools?.size)
-  ).toBe(0);
-  await optIn.click();
+  // Tools register on load; there is no header switch an agent could press.
   await expect
     .poll(() => page.evaluate(() => document.querylaneAgentTestTools?.size))
     .toBe(3);
+  await expect(
+    page.getByRole("button", { name: AGENT_ACCESS_BUTTON })
+  ).toHaveCount(0);
 
   expect(
     await page.evaluate(() =>
@@ -221,21 +214,13 @@ test("agent access requires a person and never submits connection changes", asyn
   await expect(batch).resolves.toMatchObject({ ok: false });
   await expect(name).toHaveValue("Approved batch step");
   expect(updates).toBe(0);
-  await page.getByRole("button", { name: "Disable agent access" }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.querylaneAgentTestTools?.size))
-    .toBe(0);
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
+  await page.reload();
+  await expect(name).toHaveValue(original);
   await expect
     .poll(() => page.evaluate(() => document.querylaneAgentTestTools?.size))
     .toBe(3);
-  await page.reload();
   await expect(
-    page.getByRole("button", { name: "Enable agent access for this tab" })
-  ).toHaveAttribute("aria-pressed", "false");
-  expect(
-    await page.evaluate(() => document.querylaneAgentTestTools?.size)
-  ).toBe(0);
+    page.getByRole("button", { name: AGENT_ACCESS_BUTTON })
+  ).toHaveCount(0);
+  expect(updates).toBe(0);
 });

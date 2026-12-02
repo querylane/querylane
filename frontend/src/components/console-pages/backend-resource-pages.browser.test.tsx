@@ -47,6 +47,7 @@ const state = rs.hoisted(
 );
 
 rs.mock("@tanstack/react-router", () => ({
+  CatchBoundary: MockCatchBoundary,
   Link: MockLink,
   useLocation: ({
     select,
@@ -769,6 +770,11 @@ test("backend instance delete navigates without waiting for catalog refresh", as
   await expect.poll(() => state.navigate.mock.calls.length).toBe(1);
   expect(state.navigate).toHaveBeenCalledWith({ replace: true, to: "/" });
 });
+
+// Agent draft review mounts behind an error boundary by default.
+function MockCatchBoundary({ children }: { children: ReactNode }) {
+  return children;
+}
 
 function MockLink({
   children,

@@ -12,6 +12,9 @@ import {
   sampleInstance,
 } from "./helpers";
 
+// Agent access has no user-facing switch; any such button would be a regression.
+const AGENT_ACCESS_BUTTON = /agent access/iu;
+
 test.use({ launchOptions: { args: ["--enable-features=WebMCP"] } });
 
 async function approve(page: Page) {
@@ -19,6 +22,19 @@ async function approve(page: Page) {
     page.getByRole("dialog", { name: "Approve one agent action?" })
   ).toBeVisible();
   await page.getByRole("button", { name: "Approve action" }).click();
+}
+// An approved agent edit through the generic Display name adapter; the first
+// one reveals the draft review section, which stays hidden from people before.
+async function agentRename(page: Page, value: string) {
+  const result = page.webmcp.callTool("act", {
+    steps: [{ ref: "Display name", action: "setValue", args: [value] }],
+  });
+  await approve(page);
+  await expect(result).resolves.toMatchObject({ ok: true });
+  await expect(draftReview(page)).toBeVisible();
+}
+function draftReview(page: Page) {
+  return page.getByRole("region", { name: "Agent draft review" });
 }
 async function agentEdit(page: Page, action: string, value: unknown) {
   const result = page.webmcp.callTool("act", {
@@ -45,18 +61,14 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
     }
   });
   await page.goto(CONFIGURATION_URL);
-  expect(agentChunks).toEqual([]);
   await expect(
     page.getByRole("textbox", { name: "Display name", exact: true })
   ).toBeVisible();
-  expect(await page.webmcp.tools()).toEqual([]);
-  expect(agentChunks).toEqual([]);
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
+  // Tools register on load with no opt-in; the header has no agent switch.
   await expect(
-    page.getByRole("region", { name: "Agent draft review" })
-  ).toBeVisible();
+    page.getByRole("button", { name: AGENT_ACCESS_BUTTON })
+  ).toHaveCount(0);
+  await expect(draftReview(page)).toBeHidden();
   await expect
     .poll(async () => {
       const tools = await page.webmcp.tools();
@@ -64,6 +76,13 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
     })
     .toEqual(["act", "query", "snapshot"]);
   expect(agentChunks.length).toBeGreaterThan(0);
+  const name = page.getByRole("textbox", { name: "Display name", exact: true });
+  await expect(draftReview(page)).toBeHidden();
+  // Hidden from people, but agents must still discover the draft primitive.
+  const beforeEdit: unknown = await page.webmcp.callTool("snapshot", {});
+  expect(JSON.stringify(beforeEdit)).toContain("instance-draft");
+  await agentRename(page, "Agent draft name");
+  await expect(name).toHaveValue("Agent draft name");
   const snapshot: unknown = await page.webmcp.callTool("snapshot", {});
   expect(JSON.stringify(snapshot)).toContain("instance-draft");
   expect(snapshot).toEqual(
@@ -79,9 +98,6 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
       }),
     ])
   );
-  const name = page.getByRole("textbox", { name: "Display name", exact: true });
-  await agentEdit(page, "setDisplayName", "Agent draft name");
-  await expect(name).toHaveValue("Agent draft name");
   await name.fill("Human draft name");
   await agentEdit(page, "setSslMode", "verify-full");
   await page
@@ -110,11 +126,16 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
     })
   ).resolves.toMatchObject({ ok: false });
   expect(writes).toBe(0);
-  await page.getByRole("button", { name: "Disable agent access" }).click();
-  await expect.poll(() => page.webmcp.tools()).toEqual([]);
-  await expect(
-    page.getByRole("region", { name: "Agent draft review" })
-  ).toBeHidden();
+  // Reloading forgets the unsaved draft history and registers tools again.
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect
+    .poll(async () => {
+      const tools = await page.webmcp.tools();
+      return tools.map((tool) => tool.name).toSorted();
+    })
+    .toEqual(["act", "query", "snapshot"]);
+  await expect(draftReview(page)).toBeHidden();
 });
 
 test.describe("animated draft review", () => {
@@ -141,18 +162,15 @@ test.describe("animated draft review", () => {
     });
     await expect(name).toBeVisible();
     const original = await name.inputValue();
-    await page
-      .getByRole("button", { name: "Enable agent access for this tab" })
-      .click();
-    const review = page.getByRole("region", { name: "Agent draft review" });
-    await expect(review).toBeVisible();
+    const review = draftReview(page);
+    await expect(review).toBeHidden();
     await page.webmcp.callTool("snapshot", {});
-    await page.webmcp.callTool("query", { text: "Instance draft" });
+    await page.webmcp.callTool("query", { text: "Display name" });
     const denied = page.webmcp.callTool("act", {
       steps: [
         {
-          ref: "Instance draft",
-          action: "setDisplayName",
+          ref: "Display name",
+          action: "setValue",
           args: ["Denied draft"],
         },
       ],
@@ -162,11 +180,8 @@ test.describe("animated draft review", () => {
       .getByRole("button", { name: "Deny action" })
       .click();
     await expect(denied).resolves.toMatchObject({ ok: false });
-    await agentEdit(
-      page,
-      "setDisplayName",
-      "Operations — Déjà vu 🌊 / 本番 / فريق"
-    );
+    await expect(review).toBeHidden();
+    await agentRename(page, "Operations — Déjà vu 🌊 / 本番 / فريق");
     await name.fill("Human checkpoint");
     await page.getByRole("radio", { name: "Start", exact: true }).click();
     await expect(
@@ -220,7 +235,9 @@ test.describe("animated draft review", () => {
       })
     ).toBeVisible();
 
-    await name.fill("Human checkpoint");
+    // Restoring Start drops the agent revision once the draft changes again,
+    // so a fresh agent edit is what keeps the review on screen.
+    await agentRename(page, "Agent checkpoint");
     await page.getByRole("radio", { name: "Start", exact: true }).click();
     await expect(
       page.getByRole("radio", { name: "Start", exact: true })
@@ -254,16 +271,16 @@ test.describe("animated draft review", () => {
   });
 });
 
-test("native observation and history exclude credentials and clear on revocation", async ({
+test("native observation and history exclude credentials and clear on reload", async ({
   page,
 }) => {
   await mockConsoleResources(page);
   await page.goto(CONFIGURATION_URL);
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
-  const review = page.getByRole("region", { name: "Agent draft review" });
-  await expect(review).toBeVisible();
+  const review = draftReview(page);
+  await expect(
+    page.getByRole("textbox", { name: "Display name", exact: true })
+  ).toBeVisible();
+  await expect(review).toBeHidden();
   await page
     .getByLabel("Password", { exact: true })
     .fill("native-history-secret");
@@ -279,19 +296,19 @@ test("native observation and history exclude credentials and clear on revocation
   expect(JSON.stringify(snapshot)).not.toContain("native-history-secret");
   expect(JSON.stringify(queried)).toContain("[redacted]");
   expect(JSON.stringify(queried)).not.toContain("native-history-secret");
-  await expect(review).not.toContainText("native-history-secret");
-  await expect(review.getByRole("radio")).toHaveCount(1);
-  await agentEdit(page, "setDisplayName", "Unsaved private-tab draft");
+  await agentRename(page, "Unsaved private-tab draft");
   await expect(review.getByRole("radio")).toHaveCount(2);
-  await page.getByRole("button", { name: "Disable agent access" }).click();
-  await expect.poll(() => page.webmcp.tools()).toEqual([]);
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
-  await expect(review).toBeVisible();
-  await expect(review.getByRole("radio")).toHaveCount(1);
+  await expect(review).not.toContainText("native-history-secret");
   await page.reload();
-  await expect.poll(() => page.webmcp.tools()).toEqual([]);
+  await expect(
+    page.getByRole("textbox", { name: "Display name", exact: true })
+  ).not.toHaveValue("Unsaved private-tab draft");
+  await expect
+    .poll(async () => {
+      const tools = await page.webmcp.tools();
+      return tools.length;
+    })
+    .toBe(3);
   await expect(review).toBeHidden();
 });
 
@@ -306,27 +323,29 @@ test("manual saves reset draft history and the review fits on a phone", async ({
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(CONFIGURATION_URL);
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
-  const review = page.getByRole("region", { name: "Agent draft review" });
-  await expect(review).toBeVisible();
-  await agentEdit(page, "setDisplayName", "Manually saved draft");
+  const review = draftReview(page);
+  await expect(
+    page.getByRole("textbox", { name: "Display name", exact: true })
+  ).toBeVisible();
+  await expect(review).toBeHidden();
+  await agentRename(page, "Manually saved draft");
   await expect(review.getByRole("radio")).toHaveCount(2);
   const before = await review.boundingBox();
   expect(before).not.toBeNull();
   expect(before?.x).toBeGreaterThanOrEqual(0);
   expect((before?.x ?? 0) + (before?.width ?? 0)).toBeLessThanOrEqual(320);
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(
-    page.getByText("Instance configuration saved.", { exact: true })
-  ).toBeVisible();
-  await expect(review.getByRole("radio")).toHaveCount(1);
   await checkAccessibility();
   await testInfo.attach("Draft review on a phone", {
     body: await review.screenshot(),
     contentType: "image/png",
   });
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(
+    page.getByText("Instance configuration saved.", { exact: true })
+  ).toBeVisible();
+  // Saving resets history to its baseline, so no agent edit remains to review.
+  await expect(review).toBeHidden();
+  await checkAccessibility();
 });
 
 test("a canceled preview revert reports refusal instead of claiming success", async ({
@@ -337,13 +356,8 @@ test("a canceled preview revert reports refusal instead of claiming success", as
   const name = page.getByRole("textbox", { name: "Display name", exact: true });
   await expect(name).toBeVisible();
   const original = await name.inputValue();
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Agent draft review" })
-  ).toBeVisible();
-  await agentEdit(page, "setDisplayName", "Agent proposal");
+  await expect(draftReview(page)).toBeHidden();
+  await agentRename(page, "Agent proposal");
   await name.fill("");
   await page.getByRole("radio", { name: "Start", exact: true }).click();
   await expect(
@@ -377,13 +391,8 @@ test("leaving the form cancels pending draft approval and forgets the history", 
   const name = page.getByRole("textbox", { name: "Display name", exact: true });
   await expect(name).toBeVisible();
   const original = await name.inputValue();
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Agent draft review" })
-  ).toBeVisible();
-  await agentEdit(page, "setDisplayName", "Unsaved previous form");
+  await expect(draftReview(page)).toBeHidden();
+  await agentRename(page, "Unsaved previous form");
   await page.getByRole("radio", { name: "Start", exact: true }).click();
   await expect(
     page.getByRole("radio", { name: "Start", exact: true })
@@ -401,9 +410,8 @@ test("leaving the form cancels pending draft approval and forgets the history", 
   ).toBeHidden();
   await page.getByRole("link", { name: "Configuration", exact: true }).click();
   await expect(name).toHaveValue(original);
-  await expect(
-    page.getByRole("region", { name: "Agent draft review" }).getByRole("radio")
-  ).toHaveCount(1);
+  // The fresh form starts with no agent history, so the review stays hidden.
+  await expect(draftReview(page)).toBeHidden();
 });
 
 test("native WebMCP discovers and edits Base UI controls through adapters without permitting saves", async ({
@@ -420,9 +428,6 @@ test("native WebMCP discovers and edits Base UI controls through adapters withou
   await expect(
     page.getByRole("textbox", { name: "Display name", exact: true })
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Enable agent access for this tab" })
-    .click();
   await expect
     .poll(async () => {
       const tools = await page.webmcp.tools();
@@ -477,6 +482,4 @@ test("native WebMCP discovers and edits Base UI controls through adapters withou
     })
   ).resolves.toMatchObject({ ok: false });
   expect(writes).toBe(0);
-  await page.getByRole("button", { name: "Disable agent access" }).click();
-  await expect.poll(() => page.webmcp.tools()).toEqual([]);
 });

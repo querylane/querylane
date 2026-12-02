@@ -13,9 +13,12 @@ interface AgentAccessState {
   setEnabled: (enabled: boolean) => void;
 }
 
+// WebMCP tools are registered by default; every agent action still needs a
+// person to approve it, and SQL and database writes stay manual. `setEnabled`
+// remains the internal kill switch when the agent tooling fails to load.
 const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
   approval: null,
-  enabled: false,
+  enabled: true,
   setEnabled(enabled) {
     get().approval?.decide(false);
     set({ enabled });
