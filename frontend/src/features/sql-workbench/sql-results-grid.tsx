@@ -3,7 +3,6 @@
 import { ResultDataGrid } from "@/components/data-grid/table-data-grid/result-data-grid";
 import type { GridEmptyMessage } from "@/components/data-grid/table-data-grid/result-data-grid-types";
 import { staticColumnLayout } from "@/components/data-grid/table-data-grid/use-table-column-layout";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   sqlResultColumnOptions,
   uniqueColumns,
@@ -19,7 +18,7 @@ import type {
 
 /**
  * Query results in the Data Explorer's grid: multi-cell selection, the cell
- * context menu, copy, the value dialog and the record drawer. Column visibility
+ * context menu, copy, the value dialog and the record drawer. Column order
  * and sorting are presentation-only: the backing result and SQL remain unchanged.
  * Filtering and paging still belong to the statement that produced the result.
  */
@@ -45,7 +44,6 @@ function SqlResultsGrid({
     options
   );
   const columnSelection = providedColumnSelection ?? fallbackColumnSelection;
-  const visible = new Set(columnSelection.visibleIds);
   const sortState = useListSorting(
     "sql-results",
     options.map((option) => option.id)
@@ -67,36 +65,15 @@ function SqlResultsGrid({
       columnSelection.setColumnOrder(
         reorderVisibleTableColumns({
           order: columnSelection.columnOrder,
-          hiddenColumns: resultColumns.flatMap((column) =>
-            visible.has(column.columnName) ? [] : [column.columnName]
-          ),
+          hiddenColumns: [],
           sourceColumnKey,
           targetColumnKey,
         })
       );
     },
-    setColumnVisibility: (id: string, shown: boolean) => {
-      const ids = options.flatMap((option) =>
-        (option.id === id ? shown : visible.has(option.id)) ? [option.id] : []
-      );
-      columnSelection.setSelection(
-        ids.length === options.length ? undefined : ids
-      );
-    },
-    hiddenColumnKeys: new Set(
-      resultColumns.flatMap((column) =>
-        visible.has(column.columnName) ? [] : [column.columnName]
-      )
-    ),
-    isCustomized: visible.size !== resultColumns.length,
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {providedColumnSelection ? null : (
-        <div className="flex justify-end py-2">
-          <ListColumnSelector columns={options} {...columnSelection} />
-        </div>
-      )}
       <ResultDataGrid
         ariaLabel="Query results"
         columnLayout={columnLayout}

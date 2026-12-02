@@ -8,7 +8,6 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import {
-  act,
   cleanup,
   render,
   screen,
@@ -73,61 +72,18 @@ function testRouter(url: string) {
   });
 }
 
-test("selections stay in the current URL, survive reload, preserve filters and isolate lists", async () => {
-  const user = userEvent.setup();
-  const router = testRouter("/lists?q=analytics");
+test("lists show every column, even with a stale column selection in the URL", async () => {
+  const router = testRouter(
+    `/lists?q=analytics&columns=${encodeURIComponent(JSON.stringify({ first: ["name"] }))}`
+  );
   render(<RouterProvider router={router} />);
   const first = await screen.findByRole("region", { name: "First" });
-  await user.click(within(first).getByRole("button", { name: "Columns" }));
-  const menu = screen.getByRole("menu");
-  expect(within(menu).getAllByRole("menuitemcheckbox")).toHaveLength(2);
-  expect(within(menu).queryByRole("button")).toBeNull();
-  await user.click(
-    within(menu).getByRole("menuitemcheckbox", { name: "Owner" })
-  );
-  expect(screen.getByRole("menu")).toBeTruthy();
-  await user.keyboard("{Escape}");
-  expect(within(first).getByRole("button", { name: "Columns" })).toBe(
-    document.activeElement
-  );
-  await waitFor(() => {
-    expect(router.state.location.search).toEqual({
-      q: "analytics",
-      columns: { first: ["name"] },
-    });
-  });
-  expect(router.state.location.pathname).toBe("/lists");
   expect(
-    within(first).queryByRole("columnheader", { name: "Owner" })
-  ).toBeNull();
-  expect(
-    within(screen.getByRole("region", { name: "Second" })).getByRole(
-      "columnheader",
-      { name: "Owner" }
-    )
-  ).toBeTruthy();
-  const url = router.state.location.href;
-  cleanup();
-  render(<RouterProvider router={testRouter(url)} />);
-  const restored = await screen.findByRole("region", { name: "First" });
-  expect(
-    within(restored).queryByRole("columnheader", { name: "Owner" })
-  ).toBeNull();
-  // An externally supplied URL (history navigation) is authoritative, not stale local state.
-  const freshRouter = testRouter(url);
-  cleanup();
-  render(<RouterProvider router={freshRouter} />);
-  await screen.findByRole("region", { name: "First" });
-  await act(async () => {
-    freshRouter.history.push("/lists?q=analytics");
-    await freshRouter.load();
-  });
-  expect(
-    within(screen.getByRole("region", { name: "First" })).getByRole(
-      "columnheader",
-      { name: "Owner" }
-    )
-  ).toBeTruthy();
+    within(first)
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent)
+  ).toEqual(["Name", "Owner"]);
+  expect(within(first).queryByRole("button", { name: "Columns" })).toBeNull();
 });
 
 test("row sorting and column order survive reload, preserve filters and isolate lists", async () => {
@@ -173,20 +129,4 @@ test("row sorting and column order survive reload, preserve filters and isolate 
       .getAllByRole("columnheader")
       .map((header) => header.textContent)
   ).toEqual(["Name", "Owner"]);
-  await user.click(within(restored).getByRole("button", { name: "Columns" }));
-  await user.click(screen.getByRole("menuitem", { name: "Reset columns" }));
-  await waitFor(() => {
-    expect(restoredRouter.state.location.search).toEqual({
-      q: "analytics",
-      listSort: { first: [{ id: "name", desc: false }] },
-    });
-  });
-  expect(
-    within(restored)
-      .getAllByRole("columnheader")
-      .map((header) => header.textContent)
-  ).toEqual(["Name", "Owner"]);
-  expect(within(restored).getAllByRole("row")[1]?.textContent).toBe(
-    "analyticspostgres"
-  );
 });

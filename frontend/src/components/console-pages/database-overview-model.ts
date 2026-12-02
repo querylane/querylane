@@ -22,15 +22,20 @@ function toTopObjects(
     .slice(0, TOP_OBJECT_ROWS);
 }
 
-/** Schemas ordered by how much of the database they occupy. */
+/**
+ * Schemas ordered by how much of the database they occupy, with system
+ * schemas (pg_catalog, information_schema) after every user schema.
+ */
 function toSortedSchemas(
   catalog: DatabaseCatalogResult | undefined
 ): CatalogSchema[] {
   if (!catalog) {
     return [];
   }
-  return catalog.schemas.toSorted((left, right) =>
-    Number(right.totalSizeBytes - left.totalSizeBytes)
+  return catalog.schemas.toSorted(
+    (left, right) =>
+      Number(left.isSystemSchema) - Number(right.isSystemSchema) ||
+      Number(right.totalSizeBytes - left.totalSizeBytes)
   );
 }
 

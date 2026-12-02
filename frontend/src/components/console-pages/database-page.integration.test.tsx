@@ -784,16 +784,15 @@ describe("backend database overview", () => {
       />
     );
 
-    for (const label of ["Total size", "Est. rows", "Dead tuples"]) {
-      // Walk up from the label to the stat tile: the nearest ancestor that
-      // contains a sparkline svg, regardless of the tile's internal layout.
-      let tile = screen.getByText(label).parentElement;
-      while (tile?.querySelector("svg") === null) {
-        tile = tile.parentElement;
-      }
-      const sparkline = tile?.querySelector("svg");
+    for (const label of ["Rows", "Dead tuples"]) {
+      // The KPI tile is the label's card; its trend band is the svg drawn
+      // in the chart colour (the tile's lucide icon is a separate svg).
+      const tile = screen
+        .getByText(label)
+        .closest("[data-querylane-slot=card]");
+      const sparkline = tile?.querySelector("svg.text-chart-1");
 
-      expect.soft(sparkline?.getAttribute("class")).toContain("text-chart-1");
+      expect.soft(sparkline).not.toBeNull();
     }
   });
 

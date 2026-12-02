@@ -85,11 +85,11 @@ function useListColumns(key: string | undefined) {
   };
 }
 
+// Lists show every column; only their order (header drag) is user-adjustable.
 function useListColumnSelection(
   key: string | undefined,
   columns: readonly ListColumnOption[]
 ) {
-  const { selection, setSelection } = useListColumns(key);
   const layout = useListLayout(key);
   const available = columns.map((column) => column.id);
   const columnOrder = resolveListColumnOrder(layout.order, available);
@@ -103,19 +103,13 @@ function useListColumnSelection(
     );
   }
   return {
-    visibleIds: resolveListColumns(
-      selection,
-      columnOrder,
-      columns.flatMap((column) => (column.required === true ? [column.id] : []))
-    ),
-    setSelection,
+    visibleIds: columnOrder,
     columnOrder,
     setColumnOrder,
     resetColumns: () => {
       if (key !== undefined && layout.resetColumns) {
         layout.resetColumns(key);
       } else {
-        setSelection(undefined);
         layout.setOrder(undefined);
       }
     },

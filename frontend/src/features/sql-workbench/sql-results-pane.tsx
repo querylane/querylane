@@ -21,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   buildExport,
   type ExportFormat,
@@ -458,15 +457,11 @@ function CountPill({ count }: { count: number }) {
 
 function ResultsToolbar({
   activeTab,
-  columnOptions,
-  columnSelection,
   execution,
   messageCount,
   onTabChange,
 }: {
   activeTab: ResultsTab;
-  columnOptions: ReturnType<typeof sqlResultColumnOptions>;
-  columnSelection: ReturnType<typeof useListColumnSelection>;
   execution: SqlExecution | undefined;
   messageCount: number;
   onTabChange: (tab: ResultsTab) => void;
@@ -510,11 +505,6 @@ function ResultsToolbar({
         {execution && activeTab !== "plan" ? (
           <ExecutionStatusLine execution={execution} />
         ) : null}
-        {execution &&
-        activeTab === "results" &&
-        execution.columns.length > 0 ? (
-          <ListColumnSelector columns={columnOptions} {...columnSelection} />
-        ) : null}
         {execution && activeTab === "results" ? (
           <ExportMenu execution={execution} />
         ) : null}
@@ -550,8 +540,6 @@ function SqlResultsPane({
     >
       <ResultsToolbar
         activeTab={activeTab}
-        columnOptions={columnOptions}
-        columnSelection={columnSelection}
         execution={execution}
         messageCount={messageCount}
         onTabChange={onTabChange}

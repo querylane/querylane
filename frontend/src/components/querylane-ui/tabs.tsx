@@ -36,6 +36,7 @@ const tabsContentPresentations = cva("", {
       "onboarding-form": "space-y-4 pt-1",
       onboarding: "pt-1",
       metrics: "pb-6",
+      overview: "pt-1",
       "object-fill": "min-h-0 flex-1 overflow-y-auto",
       "object-padded": "min-h-0 flex-1 overflow-y-auto p-4 sm:p-6",
     },
@@ -64,6 +65,7 @@ const tabsListPresentations = cva("", {
       "sql-workbench": "h-full justify-start rounded-none bg-transparent p-0",
       metrics:
         "divide-y divide-border rounded-none border-b border-border bg-transparent p-0 sm:divide-y-0",
+      overview: "gap-2 bg-transparent p-0",
     },
   },
 });
@@ -91,6 +93,8 @@ const tabsTriggerPresentations = cva("", {
         "h-auto max-w-56 flex-none gap-1.5 rounded-none border-0 border-r border-border px-3 py-2 text-xs data-selected:bg-background group-data-[variant=default]/tabs-list:data-selected:shadow-none dark:data-selected:bg-background",
       "sql-compact": "gap-1.5 px-2.5 text-xs",
       "sql-plan-mode": "px-2 text-xs",
+      "overview-metric":
+        "flex-col items-start justify-start gap-1 rounded-xl border border-transparent px-3 py-2.5 text-left hover:bg-muted/50 data-active:border-border data-active:bg-card data-active:shadow-xs dark:data-active:border-border dark:data-active:bg-card",
       metric:
         "gap-1.5 rounded-none border-0 px-4 py-3 before:bg-primary before:opacity-0 hover:bg-muted/50 data-selected:bg-transparent group-data-[variant=default]/tabs-list:data-selected:shadow-none data-selected:before:opacity-100 dark:data-selected:bg-transparent",
     },

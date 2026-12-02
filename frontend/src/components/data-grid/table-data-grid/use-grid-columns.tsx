@@ -60,7 +60,8 @@ function useGridColumns({
   foreignKeyReferences: readonly TableForeignKeyReference[];
   frozenColumns: ReadonlySet<string>;
   onFrozenColumnsChange: (next: ReadonlySet<string>) => void;
-  onHideColumn: (columnKey: string) => void;
+  /** Omit when the grid cannot hide columns. */
+  onHideColumn?: ((columnKey: string) => void) | undefined;
   renderOpenReferencedTableLink?: RenderOpenReferencedTableLink | undefined;
   resultColumns: TableResultColumn[];
   rowIdentity:
@@ -164,9 +165,12 @@ function useGridColumns({
         onCopyName: () => {
           writeClipboard(column.columnName);
         },
-        onHide: () => {
-          onHideColumn(column.columnName);
-        },
+        onHide:
+          onHideColumn === undefined
+            ? undefined
+            : () => {
+                onHideColumn(column.columnName);
+              },
         onSortAsc: () => {
           toggleColumnSort(column.columnName, "ASC");
         },

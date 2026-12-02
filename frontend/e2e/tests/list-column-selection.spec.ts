@@ -1,5 +1,5 @@
 import { fromJsonString, toJson } from "@bufbuild/protobuf";
-import type { Page } from "playwright/test";
+import type { Locator, Page } from "playwright/test";
 import {
   ExecuteQueryResponseSchema,
   SQLService,
@@ -48,7 +48,6 @@ import { expect, test } from "./base";
 import { mockRpc } from "./helpers";
 
 const RUN_BUTTON = /^Run/u;
-const RESULT_EXPORT_CONTROL = /^Export$/u;
 const AVAILABLE_EXTENSIONS_TAB = /^Available/u;
 const USERS_FILTER = /^Users(?: |$)/u;
 const GRID_COLUMN_OPTIONS = /^Open options for column/u;
@@ -57,9 +56,8 @@ const MOVE_COLUMN_FORWARD = /^Move .* (?:right|down)$/u;
 
 interface ColumnJourney {
   afterReload?: () => Promise<void>;
-  checkbox?: "checkbox" | "menuitemcheckbox";
-  filterLabel?: string | RegExp;
-  filterRole?: "button" | "textbox";
+  /** Only the Data Explorer row grid keeps a "Manage columns" popover. */
+  columnsPopover?: boolean;
   index?: number;
   key: string;
   openView?: () => Promise<void>;
@@ -68,53 +66,14 @@ interface ColumnJourney {
   url: string;
 }
 
-async function expectColumnPickerInline(
-  page: Page,
-  index: number,
-  {
-    label: filterLabel,
-    role: filterRole = "textbox",
-  }: {
-    label: string | RegExp;
-    role?: "button" | "textbox" | undefined;
-  }
-) {
-  const control = page
-    .getByRole("button", { name: "Columns", exact: true })
-    .nth(index);
-  await control.scrollIntoViewIfNeeded();
-  const search = page.getByRole(filterRole, {
-    name: filterLabel,
-    exact: true,
-  });
-  await expect
-    .poll(
-      async () => {
-        const searchTop = await search.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return box.top + box.height / 2;
-        });
-        const controlTop = await control.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return box.top + box.height / 2;
-        });
-        return Math.abs(searchTop - controlTop);
-      },
-      { message: "Column picker shares the filter row" }
-    )
-    .toBeLessThanOrEqual(1);
-}
-
 async function bookmarkColumns(
   page: Page,
   {
     key,
-    filterLabel,
-    filterRole,
     url,
     index = 0,
     role = "table",
-    checkbox = "menuitemcheckbox",
+    columnsPopover = false,
     afterReload,
     skipNavigation = false,
     openView,
@@ -150,42 +109,42 @@ async function bookmarkColumns(
   await expect
     .poll(() => new URL(page.url()).searchParams.get("listSort") ?? "")
     .toContain(key);
+  expect(new URL(page.url()).pathname).toBe(original.pathname);
+  for (const [name, value] of original.searchParams) {
+    expect(new URL(page.url()).searchParams.get(name)).toBe(value);
+  }
+  if (!columnsPopover) {
+    await expectEveryListColumn(page, {
+      afterReload,
+      defaultHeaders,
+      headers,
+      key,
+      openView,
+    });
+    return table;
+  }
   const control = page
     .getByRole("button", { name: "Columns", exact: true })
     .nth(index);
-  if (filterLabel !== undefined) {
-    await expectColumnPickerInline(page, index, {
-      label: filterLabel,
-      role: filterRole,
-    });
-  }
   await control.click();
-  if (checkbox === "checkbox") {
-    await page
-      .getByRole("dialog", { name: "Manage columns" })
-      .getByRole("button", { name: MOVE_COLUMN_FORWARD })
-      .first()
-      .click();
-  }
+  await page
+    .getByRole("dialog", { name: "Manage columns" })
+    .getByRole("button", { name: MOVE_COLUMN_FORWARD })
+    .first()
+    .click();
   await expect
-    .poll(() =>
-      (new URL(page.url()).searchParams.get("columnOrder") ?? "").includes(key)
-    )
-    .toBe(checkbox === "checkbox");
+    .poll(() => new URL(page.url()).searchParams.get("columnOrder") ?? "")
+    .toContain(key);
   await expect
     .poll(
       async () =>
         JSON.stringify(await headers.allTextContents()) !==
         JSON.stringify(defaultHeaders)
     )
-    .toBe(checkbox === "checkbox");
-  const options =
-    checkbox === "checkbox"
-      ? page
-          .getByRole("dialog", { name: "Manage columns" })
-          .getByRole("checkbox")
-      : page.getByRole("menu").getByRole("menuitemcheckbox");
-  const option = options
+    .toBe(true);
+  const option = page
+    .getByRole("dialog", { name: "Manage columns" })
+    .getByRole("checkbox")
     .and(page.locator(':not([aria-disabled="true"]):not(:disabled)'))
     .first();
   await expect(option).toBeEnabled();
@@ -196,10 +155,6 @@ async function bookmarkColumns(
   await expect
     .poll(() => new URL(page.url()).searchParams.get("columns") ?? "")
     .toContain(key);
-  expect(new URL(page.url()).pathname).toBe(original.pathname);
-  for (const [name, value] of original.searchParams) {
-    expect(new URL(page.url()).searchParams.get(name)).toBe(value);
-  }
   await page.reload();
   await openView?.();
   await afterReload?.();
@@ -210,14 +165,9 @@ async function bookmarkColumns(
     .toContain(key);
   await control.click();
   await page
-    .getByRole(checkbox === "checkbox" ? "button" : "menuitem", {
-      name: "Reset columns",
-      exact: true,
-    })
+    .getByRole("button", { name: "Reset columns", exact: true })
     .click();
-  if (checkbox === "checkbox") {
-    await page.keyboard.press("Escape");
-  }
+  await page.keyboard.press("Escape");
   await expect
     .poll(() => new URL(page.url()).searchParams.get("columnOrder") ?? "")
     .not.toContain(key);
@@ -229,28 +179,57 @@ async function bookmarkColumns(
   return table;
 }
 
+// Lists have no column selector: every column renders, a stale `columns`
+// bookmark is ignored, and the sort still survives a reload.
+async function expectEveryListColumn(
+  page: Page,
+  {
+    afterReload,
+    defaultHeaders,
+    headers,
+    key,
+    openView,
+  }: {
+    afterReload?: (() => Promise<void>) | undefined;
+    defaultHeaders: string[];
+    headers: Locator;
+    key: string;
+    openView?: (() => Promise<void>) | undefined;
+  }
+) {
+  await expect(
+    page.getByRole("button", { name: "Columns", exact: true })
+  ).toHaveCount(0);
+  const bookmark = new URL(page.url());
+  bookmark.searchParams.set("columns", JSON.stringify({ [key]: ["name"] }));
+  await page.goto(bookmark.toString());
+  await openView?.();
+  await afterReload?.();
+  await expect(headers).toHaveCount(defaultHeaders.length);
+  await expect.poll(() => headers.allTextContents()).toEqual(defaultHeaders);
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("listSort") ?? "")
+    .toContain(key);
+}
+
 for (const entry of [
   { key: "instance-applications", url: INSTANCE_URL },
   {
     key: "instance-databases",
     url: INSTANCE_URL,
     index: 1,
-    filterLabel: "Search databases…",
   },
   {
     key: "instance-activity-sessions",
     url: ACTIVITY_URL,
-    filterLabel: "Search query, user, app…",
   },
   {
     key: "database-top-queries",
     url: DATABASE_URL,
-    filterLabel: "Search queries…",
   },
   {
     key: "database-extensions",
     url: EXTENSIONS_URL,
-    filterLabel: "Search extensions…",
   },
 ]) {
   test(`bookmarked columns: ${entry.key}`, async ({ page }) => {
@@ -280,7 +259,6 @@ for (const tab of ["columns", "keys", "indexes", "constraints"]) {
     await mockExplorerSurfaces(page, { schemas: [customersSchema()] });
     const table = await bookmarkColumns(page, {
       key: `data-explorer-table-${tab}`,
-      filterLabel: `Search ${tab}…`,
       url: tableUrl("public", "customers", tab),
     });
     await expect(table).toBeVisible();
@@ -292,7 +270,6 @@ test("bookmarked columns: partitions", async ({ page }) => {
   await mockExplorerSurfaces(page, { schemas: [schema] });
   const table = await bookmarkColumns(page, {
     key: "table-partitions",
-    filterLabel: "Search partitions…",
     url: tableUrl(schema.name, "change_log", "partitions"),
   });
   await expect(table).toBeVisible();
@@ -301,7 +278,6 @@ test("bookmarked columns: schema objects", async ({ page }) => {
   await mockExplorerSurfaces(page, { schemas: [customersSchema()] });
   const table = await bookmarkColumns(page, {
     key: "schema-objects",
-    filterLabel: "Search objects…",
     url: explorerUrl({ schema: "public" }),
   });
   await expect(table).toBeVisible();
@@ -311,7 +287,6 @@ test("bookmarked columns: roles", async ({ page }) => {
   await mockRolesScreen(page, accessMapFixture({ roles: ROLES_TABLE_ROLES }));
   const table = await bookmarkColumns(page, {
     key: "instance-roles",
-    filterLabel: "Search roles…",
     url: "/instances/production/roles",
   });
   await expect(table).toBeVisible();
@@ -326,8 +301,6 @@ for (const reach of ["direct", "owns"]) {
         : "&grantsSchema=public&grantsType=tables";
     const table = await bookmarkColumns(page, {
       key: reach === "owns" ? "role-owned-objects" : "role-grants-objects",
-      filterLabel:
-        reach === "owns" ? "Search owned objects…" : "Search objects…",
       url: `/instances/production/roles/app_user?tab=grants${suffix}`,
     });
     await expect(table).toBeVisible();
@@ -373,7 +346,7 @@ test("bookmarked columns: table data", async ({ page }) => {
     key: "table-data:",
     url: DATA_GRID_TABLE_URL,
     role: "grid",
-    checkbox: "checkbox",
+    columnsPopover: true,
   });
   await expect(table).toBeVisible();
   expect(
@@ -395,13 +368,13 @@ test("bookmarked columns: materialized view data", async ({ page }) => {
       schema: "public",
     }),
     role: "grid",
-    checkbox: "checkbox",
+    columnsPopover: true,
   });
   await expect(table).toBeVisible();
 });
 
 for (const route of ["sql", "workbench"]) {
-  test(`bookmarked columns: ${route} results do not execute on selection or reload`, async ({
+  test(`bookmarked columns: ${route} results do not execute on sort or reload`, async ({
     page,
   }) => {
     await mockConsoleResources(page);
@@ -443,8 +416,6 @@ for (const route of ["sql", "workbench"]) {
     // Keep the existing result for the first action, rather than executing from a URL.
     await bookmarkColumns(page, {
       key: "sql-results",
-      filterLabel: RESULT_EXPORT_CONTROL,
-      filterRole: "button",
       url: page.url(),
       role: "grid",
       afterReload: run,
@@ -455,36 +426,19 @@ for (const route of ["sql", "workbench"]) {
 }
 
 for (const width of [390, 320]) {
-  test(`extension description follows selection at ${width}px`, async ({
-    page,
-  }) => {
+  test(`extension list keeps every column at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockConsoleResources(page, { extensions: designExtensions });
     await page.goto(EXTENSIONS_URL);
-    await expectColumnPickerInline(page, 0, { label: "Search extensions…" });
     await expect(
       page.getByRole("tab", { name: AVAILABLE_EXTENSIONS_TAB })
     ).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByRole("columnheader", { name: "Description", exact: true })
     ).toBeVisible();
-    await page.getByRole("button", { name: "Columns", exact: true }).click();
-    await page
-      .getByRole("menuitemcheckbox", { name: "Description", exact: true })
-      .click();
-    await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("columnheader", { name: "Description", exact: true })
+      page.getByRole("button", { name: "Columns", exact: true })
     ).toHaveCount(0);
-    await page.reload();
-    await page.getByRole("button", { name: "Columns", exact: true }).click();
-    await page
-      .getByRole("menuitemcheckbox", { name: "Description", exact: true })
-      .click();
-    await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("columnheader", { name: "Description", exact: true })
-    ).toBeVisible();
   });
 }
 
@@ -513,40 +467,7 @@ test("role filters retain bookmarked sorting and column order", async ({
     page.getByRole("table").getByRole("columnheader").first()
   ).toContainText("Conn limit");
   await page.setViewportSize({ width: 320, height: 900 });
-  await expectColumnPickerInline(page, 0, { label: "Search roles…" });
   await expect(
-    page.getByRole("button", { name: "Columns", exact: true })
+    page.getByRole("textbox", { name: "Search roles…", exact: true })
   ).toBeInViewport({ ratio: 1 });
 });
-
-for (const width of [480, 320]) {
-  test(`column picker stays inline at ${width}px and in RTL`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await mockConsoleResources(page);
-    await page.goto(INSTANCE_URL);
-    await expectColumnPickerInline(page, 1, { label: "Search databases…" });
-    await expect(
-      page.getByRole("textbox", { name: "Search databases…", exact: true })
-    ).toBeInViewport({ ratio: 1 });
-    await expect(
-      page.getByRole("button", { name: "Columns", exact: true }).nth(1)
-    ).toBeInViewport({ ratio: 1 });
-    await page.locator("html").evaluate((element) => {
-      element.setAttribute("dir", "rtl");
-    });
-    await expectColumnPickerInline(page, 1, { label: "Search databases…" });
-    await page
-      .getByRole("button", { name: "Columns", exact: true })
-      .nth(1)
-      .click();
-    await page
-      .getByRole("menuitemcheckbox", { name: "Owner", exact: true })
-      .click();
-    await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("table").nth(1).getByRole("columnheader")
-    ).toHaveCount(3);
-  });
-}

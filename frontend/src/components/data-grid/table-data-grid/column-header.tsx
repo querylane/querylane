@@ -11,7 +11,7 @@ interface ColumnHeaderProps {
   isFrozen: boolean;
   isPrimaryKey: boolean;
   onCopyName: () => void;
-  onHide: () => void;
+  onHide?: (() => void) | undefined;
   onSortAsc: () => void;
   onSortDesc: () => void;
   onToggleFreeze: () => void;

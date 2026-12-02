@@ -1,14 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Lock, Timer, Users } from "lucide-react";
+import { Lock, Timer, Users } from "lucide-react";
+import {
+  OverviewCard,
+  OverviewCardBody,
+  OverviewCardHeader,
+  OverviewFooterLinkContent,
+  StatusChip,
+} from "@/components/console-pages/overview-kit";
+import {
+  OVERVIEW_FOOTER_LINK_CLASS,
+  type StatusTone,
+} from "@/components/console-pages/overview-kit-classes";
 import { EmptyState } from "@/components/empty-state";
 import { ListCells } from "@/components/list-view/list-cells";
 import { ListSortHeader } from "@/components/list-view/list-sort-header";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/querylane-ui/card";
 import {
   Table,
   TableBody,
@@ -18,7 +23,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/querylane-ui/table";
-import { ListColumnSelector } from "@/components/ui/list-column-selector";
 import {
   type ListColumnOption,
   useListColumnSelection,
@@ -38,6 +42,7 @@ import type {
 
 interface InstanceConnectionsCardProps {
   activity: ConnectionActivityHealth | undefined;
+  className?: string;
   instanceId: string;
   isPending: boolean;
 }
@@ -80,10 +85,6 @@ const LEDGER_COLUMNS = [
   { id: "total", label: "Total" },
 ] satisfies ListColumnOption[];
 
-function sharePercent(count: number, total: number): number {
-  return total <= 0 ? 0 : Math.round((count / total) * PERCENT);
-}
-
 function widthPercent(count: number, denominator: number): string {
   return denominator <= 0 ? "0%" : `${(count / denominator) * PERCENT}%`;
 }
@@ -100,38 +101,72 @@ function Swatch({ className }: { className: string }) {
   );
 }
 
-/** One sentence with a meter: how much of max_connections is spoken for. */
+/**
+ * The live total against max_connections, with the bar split by state so
+ * the composition reads at a glance before the per-application ledger.
+ */
+// Mirrors the backend's connection health grading (server_info.go).
+const CAPACITY_WARNING_RATIO = 0.8;
+const CAPACITY_CRITICAL_RATIO = 0.9;
+
+function capacityTone(ratio: number): StatusTone {
+  if (ratio >= CAPACITY_CRITICAL_RATIO) {
+    return "error";
+  }
+  return ratio >= CAPACITY_WARNING_RATIO ? "warning" : "muted";
+}
+
+/**
+ * Headroom first: what people check here is how close the instance is to
+ * max_connections, so the limit sits in the headline, the bar spans the full
+ * limit, and the free slots are spelled out.
+ */
 function CapacityLine({ activity }: { activity: ConnectionActivityHealth }) {
-  const label = `${activity.totalConnections} of ${activity.maxConnections} connections in use`;
+  const { maxConnections, totalConnections } = activity;
+  const ratio = maxConnections > 0 ? totalConnections / maxConnections : 0;
+  const free = Math.max(0, maxConnections - totalConnections);
+  const label = `${totalConnections} of ${maxConnections} connections in use`;
   return (
-    <div className="flex items-center gap-3 text-xs">
-      <span className="whitespace-nowrap">
-        <span className="text-base leading-none font-semibold tabular-nums">
-          {activity.totalConnections}
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-baseline gap-1.5 tabular-nums">
+          <span className="text-2xl leading-7 font-semibold tracking-tight text-foreground">
+            {totalConnections.toLocaleString()}
+          </span>
+          <span className="text-base font-medium text-muted-foreground">
+            / {maxConnections.toLocaleString()}
+          </span>
         </span>
-        <span className="text-muted-foreground">
-          {" "}
-          of {activity.maxConnections} in use
-        </span>
-      </span>
+        <StatusChip tone={capacityTone(ratio)}>
+          {Math.round(ratio * PERCENT)}% of max
+        </StatusChip>
+      </div>
       <div
         aria-label={label}
-        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+        className="flex h-2 gap-px overflow-hidden rounded-full bg-muted"
         role="img"
       >
-        <div
-          className="h-full w-(--connection-utilization) rounded-full bg-chart-1"
-          style={{
-            "--connection-utilization": widthPercent(
-              activity.totalConnections,
-              activity.maxConnections
-            ),
-          }}
-        />
+        {CONNECTION_STATES.map((state) => (
+          <span
+            className={cn(
+              "h-full w-(--connection-share) first:rounded-l-full",
+              state.className
+            )}
+            key={state.key}
+            style={{
+              "--connection-share": widthPercent(
+                activity[state.key],
+                maxConnections
+              ),
+            }}
+          />
+        ))}
       </div>
-      <span className="text-muted-foreground tabular-nums">
-        {sharePercent(activity.totalConnections, activity.maxConnections)}%
-      </span>
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {free === 0
+          ? "No connections left: new clients will be refused"
+          : `${free.toLocaleString()} left before max_connections`}
+      </p>
     </div>
   );
 }
@@ -412,10 +447,7 @@ function ApplicationLedger({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <StateLegend visible={visible} />
-        <ListColumnSelector columns={LEDGER_COLUMNS} {...columnSelection} />
-      </div>
+      <StateLegend visible={visible} />
       <Table presentation="compact">
         <LedgerHeader
           order={columnSelection.visibleIds}
@@ -442,7 +474,13 @@ function ApplicationLedger({
             ))
           )}
         </TableBody>
-        <LedgerFooter activity={activity} order={columnSelection.visibleIds} />
+        {/* With one application the total row would repeat it exactly. */}
+        {shown.length > 1 ? (
+          <LedgerFooter
+            activity={activity}
+            order={columnSelection.visibleIds}
+          />
+        ) : null}
       </Table>
     </>
   );
@@ -467,22 +505,21 @@ function SessionsFooterLink({
     : 0;
   return (
     <Link
-      className="group -mx-6 mt-auto -mb-6 flex h-11 items-center justify-between gap-3 border-t border-border px-6 text-sm font-medium transition-colors hover:bg-foreground/3 focus-visible:relative focus-visible:z-10 focus-visible:bg-foreground/3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      className={OVERVIEW_FOOTER_LINK_CLASS}
       params={{ instanceId }}
       to="/instances/$instanceId/activity"
     >
-      <span>View live sessions</span>
-      <span className="flex items-center gap-2 text-muted-foreground">
-        {hidden > 0 ? (
-          <span className="text-xs font-normal">
-            {hidden} more {hidden === 1 ? "application" : "applications"}
-          </span>
-        ) : null}
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-        />
-      </span>
+      <OverviewFooterLinkContent
+        meta={
+          hidden > 0 ? (
+            <span className="text-xs">
+              {hidden} more {hidden === 1 ? "application" : "applications"}
+            </span>
+          ) : null
+        }
+      >
+        View live sessions
+      </OverviewFooterLinkContent>
     </Link>
   );
 }
@@ -535,18 +572,17 @@ function ConnectionsCardBody({
  */
 export function InstanceConnectionsCard({
   activity,
+  className,
   instanceId,
   isPending,
 }: InstanceConnectionsCardProps) {
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle>Connections</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col" presentation="spacious-row">
+    <OverviewCard className={className}>
+      <OverviewCardHeader icon={Users} title="Connections" />
+      <OverviewCardBody className="flex flex-col gap-4">
         <ConnectionsCardBody activity={activity} isPending={isPending} />
-        <SessionsFooterLink activity={activity} instanceId={instanceId} />
-      </CardContent>
-    </Card>
+      </OverviewCardBody>
+      <SessionsFooterLink activity={activity} instanceId={instanceId} />
+    </OverviewCard>
   );
 }

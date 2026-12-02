@@ -1,18 +1,18 @@
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  ChartNoAxesColumn,
-  Clock,
-} from "lucide-react";
+import { Activity, ChartNoAxesColumn, Clock } from "lucide-react";
 import type {
   ChartSeries,
   ChartThreshold,
 } from "@/components/charts/chart-context";
 import { ChartRangePicker } from "@/components/charts/chart-range-picker";
 import { MetricChart } from "@/components/charts/metric-chart";
+import {
+  DeltaChip,
+  OverviewCard,
+  OverviewCardBody,
+  OverviewCardHeader,
+} from "@/components/console-pages/overview-kit";
+import type { DeltaPolarity } from "@/components/console-pages/overview-kit-classes";
 import { EmptyState } from "@/components/empty-state";
-import { Card, CardContent } from "@/components/querylane-ui/card";
 import {
   Tabs,
   TabsContent,
@@ -45,15 +45,14 @@ import {
   seriesByMetric,
   shiftMetricPoints,
 } from "@/lib/metrics";
-import { cn } from "@/lib/utils";
 import {
-  MetricId,
   type MetricSeries,
   MetricUnit,
   type QueryMetricsResponse,
 } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
 
 interface InstanceMetricsPanelProps {
+  className?: string;
   /**
    * The server's max_connections; drawn as a critical threshold line on the
    * connections chart once the series climbs into its neighborhood. While
@@ -66,6 +65,8 @@ interface InstanceMetricsPanelProps {
   isPending: boolean;
   /** True while a range switch still shows the previous window's data. */
   isRefreshing: boolean;
+  /** Probe failures for metrics this card owns (connections, cache hit). */
+  notices?: string[] | undefined;
   onRangeChange: (rangeHours: number) => void;
   /**
    * The window immediately before `response`'s, drawn as a dashed muted
@@ -77,38 +78,60 @@ interface InstanceMetricsPanelProps {
   response: QueryMetricsResponse | undefined;
 }
 
+function RangeControl({
+  onRangeChange,
+  range,
+}: {
+  onRangeChange: (rangeHours: number) => void;
+  range: MetricRange;
+}) {
+  // A clock icon frames the segmented picker as a trailing time window (the
+  // Grafana/Datadog convention).
+  return (
+    <span className="flex items-center gap-1.5 text-muted-foreground">
+      <Clock aria-hidden="true" className="size-3.5" />
+      <ChartRangePicker
+        onRangeChange={onRangeChange}
+        options={METRIC_RANGES}
+        range={range}
+      />
+    </span>
+  );
+}
+
 function PanelHeader({
+  note,
   range,
   onRangeChange,
 }: {
+  /** Panel-wide caption, e.g. "no 1h comparison yet" said once. */
+  note?: string | undefined;
   range: MetricRange;
   onRangeChange: (rangeHours: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        Metrics
-      </span>
-      {/* A clock icon frames the segmented picker as a trailing time window
-          (the Grafana/Datadog convention); the comparison control lives on the
-          chart itself, next to the line it toggles, not up here. */}
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        <Clock aria-hidden="true" className="size-3.5" />
-        <ChartRangePicker
-          onRangeChange={onRangeChange}
-          options={METRIC_RANGES}
-          range={range}
-        />
-      </div>
-    </div>
+    <OverviewCardHeader
+      action={<RangeControl onRangeChange={onRangeChange} range={range} />}
+      icon={Activity}
+      meta={note}
+      title="Metrics"
+    />
   );
 }
 
+/** Whether a rise is good news for this metric (drives the chip colour). */
+const TAB_POLARITY: Record<string, DeltaPolarity> = {
+  "cache-hit": "higher-is-better",
+};
+
 function TabTrigger({
+  limit,
   tab,
   series,
   range,
 }: {
+  /** A hard ceiling shown beside the value, e.g. max_connections. */
+  limit?: number | undefined;
   tab: MetricTab;
   series: Map<number, MetricSeries>;
   range: MetricRange;
@@ -119,36 +142,28 @@ function TabTrigger({
   const trend = formatTrend(primary?.delta);
 
   return (
-    <TabsTrigger
-      className="h-auto flex-col items-start justify-start text-left before:absolute before:inset-x-0 before:top-0 before:h-0.5"
-      presentation="metric"
-      value={tab.key}
-    >
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <TabsTrigger presentation="overview-metric" value={tab.key}>
+      <span className="font-normal text-(length:--text-caption) text-muted-foreground">
         {tab.label}
       </span>
-      <span className="font-mono text-xl font-bold tracking-tight text-foreground tabular-nums">
-        {formatted}
-      </span>
-      {trend ? (
-        <span
-          className={cn(
-            "flex items-center gap-0.5 text-xs tabular-nums",
-            trend.direction === "up" && "text-success",
-            trend.direction === "down" && "text-destructive",
-            trend.direction === "flat" && "text-muted-foreground"
+      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums">
+          {formatted}
+          {limit === undefined ? null : (
+            <span className="text-sm font-normal text-muted-foreground">
+              {" "}
+              / {limit.toLocaleString()}
+            </span>
           )}
-        >
-          {trend.direction === "up" ? <ArrowUp className="size-3" /> : null}
-          {trend.direction === "down" ? <ArrowDown className="size-3" /> : null}
-          {trend.label}
-          <span className="text-muted-foreground"> · {range.shortLabel}</span>
         </span>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          {noComparisonCaption(range)}
-        </span>
-      )}
+        {trend ? (
+          <DeltaChip
+            polarity={TAB_POLARITY[tab.key] ?? "neutral"}
+            suffix={range.shortLabel}
+            trend={trend}
+          />
+        ) : null}
+      </span>
     </TabsTrigger>
   );
 }
@@ -170,11 +185,11 @@ function CollectingStat({
   const formatted = primary ? formatMetricValue(value, primary.unit) : "—";
 
   return (
-    <div className="flex flex-col items-start gap-1.5 px-4 py-3 text-left">
-      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <div className="flex flex-col items-start gap-1 rounded-lg px-3 py-2.5 text-left">
+      <span className="text-(length:--text-caption) text-muted-foreground">
         {tab.label}
       </span>
-      <span className="font-mono text-xl font-bold tracking-tight text-foreground tabular-nums">
+      <span className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums">
         {formatted}
       </span>
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -283,7 +298,7 @@ function TabChart({
   if (present.length === 0) {
     return (
       <EmptyState
-        className="h-72 min-h-0"
+        className="h-64 min-h-0"
         description="These samples require PostgreSQL 16+, or none have been collected yet for this window."
         icon={ChartNoAxesColumn}
         presentation="chart"
@@ -310,7 +325,7 @@ function TabChart({
   if (!hasRenderableSpan(mergeSeriesData(dataSeries))) {
     return (
       <EmptyState
-        className="h-72 min-h-0"
+        className="h-64 min-h-0"
         description="Charts appear once a few samples have been collected for this window."
         icon={ChartNoAxesColumn}
         presentation="chart"
@@ -336,7 +351,7 @@ function TabChart({
   // Default gutter axis: the plot reserves space for y-labels so dense series
   // never run underneath them.
   return (
-    <div className="h-72 w-full px-4 pt-4">
+    <div className="h-64 w-full pt-2">
       <MetricChart
         data={mergeSeriesData(dataSeries)}
         formatDetailedValue={(value) => formatMetricValueDetailed(value, unit)}
@@ -367,46 +382,41 @@ function TabChart({
  * domain to show it would flatten the data into a line at the bottom, and an
  * unextended domain would never include it anyway.
  */
-const CONNECTIONS_LIMIT_PROXIMITY = 0.7;
+/**
+ * max_connections as a soft max: the axis always reaches the limit (and grows
+ * past it if usage ever does), so the chart answers "how close are we?".
+ */
+function validConnectionsLimit(
+  connectionsLimit: number | undefined
+): number | undefined {
+  return connectionsLimit !== undefined &&
+    Number.isFinite(connectionsLimit) &&
+    connectionsLimit > 0
+    ? connectionsLimit
+    : undefined;
+}
 
 function connectionsThresholds(
-  series: Map<number, MetricSeries>,
   connectionsLimit: number | undefined
 ): ChartThreshold[] | undefined {
-  if (
-    !(
-      typeof connectionsLimit === "number" &&
-      connectionsLimit !== 0 &&
-      !Number.isNaN(connectionsLimit)
-    ) ||
-    connectionsLimit <= 0
-  ) {
+  const limit = validConnectionsLimit(connectionsLimit);
+  if (limit === undefined) {
     return undefined;
   }
-
-  let peak = 0;
-  const values = series.get(MetricId.CONNECTIONS_TOTAL)?.points?.values ?? [];
-  for (const value of values) {
-    if (Number.isFinite(value)) {
-      peak = Math.max(peak, value);
-    }
-  }
-  if (peak < CONNECTIONS_LIMIT_PROXIMITY * connectionsLimit) {
-    return undefined;
-  }
-
   return [
     {
       extendDomain: true,
-      label: "max",
+      label: `max_connections ${limit.toLocaleString()}`,
       tone: "critical",
-      value: connectionsLimit,
+      value: limit,
     },
   ];
 }
 
 export function InstanceMetricsPanel({
+  className,
   connectionsLimit,
+  notices,
   response,
   previousResponse,
   isError,
@@ -416,18 +426,26 @@ export function InstanceMetricsPanel({
   onRangeChange,
 }: InstanceMetricsPanelProps) {
   const series = seriesByMetric(response);
+  const notice =
+    notices && notices.length > 0 ? (
+      <OverviewCardBody>
+        <p className="text-xs leading-snug text-warning-600 dark:text-warning-400">
+          {notices.join(" · ")}
+        </p>
+      </OverviewCardBody>
+    ) : null;
   const previousSeries = seriesByMetric(previousResponse);
   const tabThresholds = new Map<string, ChartThreshold[] | undefined>([
-    ["connections", connectionsThresholds(series, connectionsLimit)],
+    ["connections", connectionsThresholds(connectionsLimit)],
   ]);
 
   if (isPending && !response) {
     return (
-      <Card presentation="bordered">
-        <CardContent>
+      <OverviewCard className={className}>
+        <OverviewCardBody>
           <div className="h-96 w-full animate-pulse rounded-lg bg-muted/40 motion-reduce:animate-none" />
-        </CardContent>
-      </Card>
+        </OverviewCardBody>
+      </OverviewCard>
     );
   }
 
@@ -435,18 +453,18 @@ export function InstanceMetricsPanel({
   // "collecting metrics" state and promise data that will never arrive.
   if (isError && !response) {
     return (
-      <Card presentation="bordered-flush">
+      <OverviewCard className={className}>
         <PanelHeader onRangeChange={onRangeChange} range={range} />
-        <div className="pb-6">
+        <OverviewCardBody>
           <EmptyState
-            className="h-72 min-h-0"
+            className="h-64 min-h-0"
             description="Querylane couldn't load metrics. Refresh to retry."
             icon={ChartNoAxesColumn}
             presentation="chart"
             title="Metrics unavailable"
           />
-        </div>
-      </Card>
+        </OverviewCardBody>
+      </OverviewCard>
     );
   }
 
@@ -454,51 +472,75 @@ export function InstanceMetricsPanel({
 
   if (coverage.nascent) {
     return (
-      <Card presentation="bordered-flush">
+      <OverviewCard className={className}>
         <PanelHeader onRangeChange={onRangeChange} range={range} />
-        <div className="grid w-full grid-cols-2 divide-y divide-border border-b border-border sm:grid-cols-4 sm:divide-y-0">
-          {METRIC_TABS.map((tab) => (
-            <CollectingStat key={tab.key} series={series} tab={tab} />
-          ))}
-        </div>
-        <div className="pb-6">
+        {notice}
+        <OverviewCardBody className="flex flex-col gap-1">
+          <div className="grid w-full grid-cols-2 gap-2 md:grid-cols-4">
+            {METRIC_TABS.map((tab) => (
+              <CollectingStat key={tab.key} series={series} tab={tab} />
+            ))}
+          </div>
           <EmptyState
-            className="h-72 min-h-0"
+            className="h-64 min-h-0"
             description={collectingDescription(coverage)}
             icon={Activity}
             presentation="chart"
             title="Collecting metrics"
           />
-        </div>
-      </Card>
+        </OverviewCardBody>
+      </OverviewCard>
     );
   }
 
+  const anyComparison = METRIC_TABS.some((tab) => {
+    const metric = tab.series[0]?.metric;
+    return (
+      metric !== undefined && formatTrend(series.get(metric)?.delta) !== null
+    );
+  });
   return (
-    <Card presentation="bordered-flush">
-      <PanelHeader onRangeChange={onRangeChange} range={range} />
-      <Tabs defaultValue={METRIC_TABS[0]?.key} presentation="flush">
-        <TabsList
-          className="grid h-auto w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:grid-cols-4"
-          presentation="metrics"
-        >
+    <OverviewCard className={className}>
+      <PanelHeader
+        note={anyComparison ? undefined : noComparisonCaption(range)}
+        onRangeChange={onRangeChange}
+        range={range}
+      />
+      {notice}
+      <OverviewCardBody>
+        <Tabs defaultValue={METRIC_TABS[0]?.key}>
+          <TabsList
+            className="grid h-auto w-full grid-cols-2 group-data-horizontal/tabs:h-auto md:grid-cols-4"
+            presentation="overview"
+          >
+            {METRIC_TABS.map((tab) => (
+              <TabTrigger
+                key={tab.key}
+                limit={
+                  tab.key === "connections"
+                    ? validConnectionsLimit(connectionsLimit)
+                    : undefined
+                }
+                range={range}
+                series={series}
+                tab={tab}
+              />
+            ))}
+          </TabsList>
           {METRIC_TABS.map((tab) => (
-            <TabTrigger key={tab.key} range={range} series={series} tab={tab} />
+            <TabsContent key={tab.key} presentation="overview" value={tab.key}>
+              <TabChart
+                isRefreshing={isRefreshing}
+                previousSeries={previousSeries}
+                series={series}
+                tab={tab}
+                thresholds={tabThresholds.get(tab.key)}
+                windowMs={metricRangeWindowMs(range)}
+              />
+            </TabsContent>
           ))}
-        </TabsList>
-        {METRIC_TABS.map((tab) => (
-          <TabsContent key={tab.key} presentation="metrics" value={tab.key}>
-            <TabChart
-              isRefreshing={isRefreshing}
-              previousSeries={previousSeries}
-              series={series}
-              tab={tab}
-              thresholds={tabThresholds.get(tab.key)}
-              windowMs={metricRangeWindowMs(range)}
-            />
-          </TabsContent>
-        ))}
-      </Tabs>
-    </Card>
+        </Tabs>
+      </OverviewCardBody>
+    </OverviewCard>
   );
 }

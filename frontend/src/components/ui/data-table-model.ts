@@ -77,7 +77,7 @@ type DataTableRowProps = Pick<
 >;
 
 interface DataTableProps<Row extends RowData> {
-  /** Externally owned selection; its picker is rendered in the caller toolbar. */
+  /** Externally owned column order, shared with the caller. */
   columnSelection?: ReturnType<typeof useListColumnSelection>;
   columns: DataTableColumnDef<Row>[];
   data: Row[];

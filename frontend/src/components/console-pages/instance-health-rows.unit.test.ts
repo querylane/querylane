@@ -4,7 +4,6 @@ import { describe, expect, test } from "@rstest/core";
 import {
   buildConnectedEndpointRow,
   buildDisconnectedDiagnosticRows,
-  buildInstanceFacts,
   buildLiveHealthRows,
   getHealthCheckPartialReasons,
   toneFromHealthCheckStatus,
@@ -25,13 +24,11 @@ import {
   RecoveryHealthSchema,
   ReplicationHealthSchema,
   ServerInfo_ReplicationRole,
-  ServerInfoSchema,
   StatsAccessHealthSchema,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ObservationAvailability } from "@/protogen/querylane/console/v1alpha1/observation_pb";
 
 const MS_PER_MINUTE = 60_000;
-const UPTIME_FACT_PATTERN = /^up /u;
 
 function instanceFixture(sslMode = PostgresConfig_SslMode.PREFER) {
   return createProto(InstanceSchema, {
@@ -391,50 +388,5 @@ describe("buildDisconnectedDiagnosticRows", () => {
 
     expect(tls?.tone).toBe("warning");
     expect(tls?.summary).toBe("Disabled in the saved configuration");
-  });
-});
-
-describe("buildInstanceFacts", () => {
-  test("builds version, uptime, platform, extension, and limit facts", () => {
-    const serverInfo = createProto(ServerInfoSchema, {
-      maxConnections: 100,
-      startedAt: timestampFromDate(new Date(Date.now() - 90 * MS_PER_MINUTE)),
-      version:
-        "PostgreSQL 17.9 on aarch64-unknown-linux-musl, compiled by gcc, 64-bit",
-      versionShort: "17.9",
-    });
-
-    const facts = buildInstanceFacts({
-      extensionsInstalledCount: 6,
-      serverInfo,
-    });
-
-    expect(facts[0]).toBe("PostgreSQL 17.9");
-    expect(facts[1]).toMatch(UPTIME_FACT_PATTERN);
-    expect(facts).toContain("aarch64 / linux");
-    expect(facts).toContain("6 extensions");
-    expect(facts).toContain("max 100 connections");
-  });
-
-  test("omits unavailable facts instead of rendering placeholders", () => {
-    const serverInfo = createProto(ServerInfoSchema, {
-      version: "PostgreSQL 16.1, compiled by Visual C++ build 1937, 64-bit",
-      versionShort: "16.1",
-    });
-
-    expect(
-      buildInstanceFacts({ extensionsInstalledCount: undefined, serverInfo })
-    ).toEqual(["PostgreSQL 16.1"]);
-    expect(
-      buildInstanceFacts({ extensionsInstalledCount: 3, serverInfo: undefined })
-    ).toEqual([]);
-  });
-
-  test("uses singular wording for one extension", () => {
-    const serverInfo = createProto(ServerInfoSchema, { versionShort: "17.0" });
-
-    expect(
-      buildInstanceFacts({ extensionsInstalledCount: 1, serverInfo })
-    ).toContain("1 extension");
   });
 });

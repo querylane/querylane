@@ -24,7 +24,7 @@ interface BuildColumnArgs {
   foreignKeyReferences?: readonly TableForeignKeyReference[] | undefined;
   isFrozen: boolean;
   onCopyName: () => void;
-  onHide: () => void;
+  onHide?: (() => void) | undefined;
   onSortAsc: () => void;
   onSortDesc: () => void;
   onToggleFreeze: () => void;

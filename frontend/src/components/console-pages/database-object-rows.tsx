@@ -35,7 +35,7 @@ function ObjectRowShell({
   tag: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border/60 py-2 last:border-0">
+    <div className="-mx-2 flex min-h-9 items-center justify-between gap-4 rounded-lg px-2">
       <code className="min-w-0 truncate font-mono text-(length:--text-caption)">
         {children}
       </code>
@@ -136,7 +136,7 @@ function ObjectRow({ object }: { object: OtherDatabaseObject }) {
 function ExtensionRow({ extension }: { extension: Extension }) {
   return (
     <div
-      className="flex items-baseline justify-between gap-3 border-b border-border/60 py-2 last:border-0"
+      className="-mx-2 flex min-h-9 items-center justify-between gap-3 rounded-lg px-2"
       title={extension.comment}
     >
       <code className="min-w-0 truncate font-mono font-medium text-(length:--text-caption) text-foreground">

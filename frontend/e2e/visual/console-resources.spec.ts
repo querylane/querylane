@@ -60,8 +60,8 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 /** Checks a passive stat sparkline stays large, decorative, and inert. */
-async function expectPassiveSparkline(page: Page, statStrip: Locator) {
-  const sparkline = statStrip.locator('[aria-hidden="true"] svg').first();
+async function expectPassiveSparkline(page: Page, tile: Locator) {
+  const sparkline = tile.locator('[aria-hidden="true"] svg').first();
   await expect(sparkline).toBeVisible();
   const box = await sparkline.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(MOBILE_SPARKLINE_MIN_WIDTH);
@@ -134,15 +134,14 @@ test.describe("instance overview", () => {
     await mockConsoleResources(page, { metrics: true });
     await page.goto(INSTANCE_URL);
 
-    const statStrip = innermost(
+    const storageTile = innermost(
       page,
-      "main div.grid",
-      "Connections",
-      "Cache hit ratio"
+      '[data-querylane-slot="card"]',
+      "Storage"
     );
-    await expectPassiveSparkline(page, statStrip);
-    await expect(statStrip).toHaveScreenshot(
-      "backend-instance-overview-stat-strip-mobile.png"
+    await expectPassiveSparkline(page, storageTile);
+    await expect(storageTile).toHaveScreenshot(
+      "backend-instance-overview-storage-tile-mobile.png"
     );
   });
 });
@@ -284,14 +283,10 @@ test.describe("database overview", () => {
     await mockConsoleResources(page, { metrics: true });
     await page.goto(DATABASE_URL);
 
-    const statStrip = innermost(
-      page,
-      '[data-querylane-slot="card"]',
-      "Total size"
-    );
-    await expectPassiveSparkline(page, statStrip);
-    await expect(statStrip).toHaveScreenshot(
-      "backend-database-overview-stat-strip-mobile.png"
+    const rowsTile = innermost(page, '[data-querylane-slot="card"]', "Rows");
+    await expectPassiveSparkline(page, rowsTile);
+    await expect(rowsTile).toHaveScreenshot(
+      "backend-database-overview-rows-tile-mobile.png"
     );
   });
 

@@ -22,7 +22,10 @@ interface TableColumnLayoutController {
   reorderColumns: (sourceColumnKey: string, targetColumnKey: string) => void;
   reset: () => void;
   setColumnOrder: (order: string[]) => void;
-  setColumnVisibility: (columnKey: string, visible: boolean) => void;
+  /** Absent when the layout cannot hide columns (no "Hide column" item). */
+  setColumnVisibility?:
+    | ((columnKey: string, visible: boolean) => void)
+    | undefined;
   /** Absent when rows are not fetched by column (no projection toggle). */
   setFetchVisibleColumns?: ((enabled: boolean) => void) | undefined;
 }
@@ -218,7 +221,6 @@ function staticColumnLayout(
     reorderColumns: ignoreLayoutChange,
     reset: ignoreLayoutChange,
     setColumnOrder: ignoreLayoutChange,
-    setColumnVisibility: ignoreLayoutChange,
   };
 }
 

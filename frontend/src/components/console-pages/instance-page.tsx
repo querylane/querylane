@@ -3,11 +3,14 @@ import { toast } from "@ui-sdk/react/toast";
 import {
   ChevronRight,
   Database,
+  HardDrive,
   RefreshCw,
+  Server,
   TriangleExclamationPoint,
 } from "lucide-react";
 import {
   type Dispatch,
+  Fragment,
   lazy,
   type SetStateAction,
   Suspense,
@@ -37,6 +40,7 @@ import {
 import { InstanceDeleteDialog } from "@/components/console-pages/instance-delete-dialog";
 import { InstanceHealthSection } from "@/components/console-pages/instance-health-section";
 import { InstanceMetricsPanel } from "@/components/console-pages/instance-metrics-panel";
+import { DeltaChip, KpiTile } from "@/components/console-pages/overview-kit";
 import { StatCell, StatStrip } from "@/components/console-pages/stat-strip";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/querylane-ui/badge";
@@ -81,12 +85,14 @@ import {
 } from "@/lib/instance-health";
 import {
   DEFAULT_METRIC_RANGE,
+  formatTrend,
   type MetricRange,
   metricRangeByHours,
   seriesByMetric,
   sparklineValues,
 } from "@/lib/metrics";
 import { handleNavigationError } from "@/lib/navigation-errors";
+import { parsePostgresPlatform } from "@/lib/postgres-platform";
 import { formatReplicationRole } from "@/lib/protobuf-enums";
 import { handleQueryActionError } from "@/lib/query-action-errors";
 import { createResourceLoader } from "@/lib/resource-loader";
@@ -394,10 +400,106 @@ function InstanceConnectionStatusBadge({
   );
 }
 
+/**
+ * The single home for server identity facts: endpoint, version, uptime,
+ * platform and extension count. Nothing below repeats them.
+ */
+/** The endpoint as a copyable mono chip at the end of the meta line. */
+function InstanceHostChip({ instance }: { instance: InstanceRecord }) {
+  const { config } = instance;
+  if (!(config && isNonEmptyString(config.host))) {
+    return null;
+  }
+  return (
+    <span className="ml-1.5 inline-flex min-w-0 items-center rounded-md bg-muted py-px pl-2 font-mono text-xs text-foreground">
+      <CopyableHost host={config.host} port={config.port} />
+    </span>
+  );
+}
+
+function InstanceMetaLine({
+  extensionsInstalledCount,
+  instance,
+  serverInfo,
+}: {
+  extensionsInstalledCount: number | undefined;
+  instance: InstanceRecord;
+  serverInfo?: ServerInfo | undefined;
+}) {
+  const platform = serverInfo
+    ? parsePostgresPlatform(serverInfo.version)
+    : null;
+  const uptime = serverInfo?.startedAt
+    ? formatUptime(serverInfo.startedAt)
+    : "—";
+  const facts: { key: string; node: React.ReactNode }[] = [];
+  if (isNonEmptyString(serverInfo?.versionShort)) {
+    facts.push({
+      key: "version",
+      node: (
+        <span>
+          PostgreSQL{" "}
+          <span className="text-foreground tabular-nums">
+            {serverInfo.versionShort}
+          </span>
+        </span>
+      ),
+    });
+  }
+  if (uptime !== "—") {
+    facts.push({
+      key: "uptime",
+      node: (
+        <span>
+          up <span className="text-foreground tabular-nums">{uptime}</span>
+        </span>
+      ),
+    });
+  }
+  if (platform) {
+    facts.push({
+      key: "platform",
+      node: (
+        <span className="text-foreground">
+          {platform.arch} / {platform.os}
+        </span>
+      ),
+    });
+  }
+  if (extensionsInstalledCount !== undefined) {
+    facts.push({
+      key: "extensions",
+      node: (
+        <span>
+          <span className="text-foreground tabular-nums">
+            {extensionsInstalledCount}
+          </span>{" "}
+          {extensionsInstalledCount === 1 ? "extension" : "extensions"}
+        </span>
+      ),
+    });
+  }
+  if (facts.length === 0 && !isNonEmptyString(instance.config?.host)) {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-(length:--text-caption) text-muted-foreground">
+      {facts.map((fact, index) => (
+        <Fragment key={fact.key}>
+          {index > 0 ? <span aria-hidden="true">·</span> : null}
+          {fact.node}
+        </Fragment>
+      ))}
+      <InstanceHostChip instance={instance} />
+    </div>
+  );
+}
+
 function InstancePageHeader({
   connectionStatus,
   databasesState,
   dependencyError,
+  extensionsInstalledCount,
   instance,
   instanceId,
   isConfigManaged,
@@ -408,10 +510,12 @@ function InstancePageHeader({
   overview,
   partialErrors,
   serverInfo,
+  showStats,
 }: {
   connectionStatus: DbConnectionStatus;
   databasesState: InstancePageHeaderDatabasesState;
   dependencyError: unknown;
+  extensionsInstalledCount: number | undefined;
   instance: InstanceRecord;
   instanceId: string;
   isConfigManaged: boolean;
@@ -422,6 +526,7 @@ function InstancePageHeader({
   overview?: InstanceOverview | undefined;
   partialErrors: Status[];
   serverInfo?: ServerInfo | undefined;
+  showStats: boolean;
 }) {
   const isSpinning = useMinimumSpin(isRefreshing);
   const lastRefreshedLabel = getLastRefreshedLabel(lastRefreshedAt);
@@ -434,16 +539,30 @@ function InstancePageHeader({
   return (
     <>
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
-          <div className="flex max-w-full min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-balance [overflow-wrap:anywhere] text-foreground">
-              {instance.displayName}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <ReplicationRoleBadge serverInfo={serverInfo} />
-              <InstanceConnectionStatusBadge
-                connectionStatus={connectionStatus}
-                dependencyUnavailable={Boolean(dependencyError)}
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex max-w-full min-w-0 flex-1 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+              <Server aria-hidden="true" className="size-5 text-foreground" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h1 className="min-w-0 text-xl font-semibold tracking-tight text-balance [overflow-wrap:anywhere] text-foreground">
+                  {instance.displayName}
+                </h1>
+                <ReplicationRoleBadge serverInfo={serverInfo} />
+                <InstanceConnectionStatusBadge
+                  connectionStatus={connectionStatus}
+                  dependencyUnavailable={Boolean(dependencyError)}
+                />
+              </div>
+              <InstanceMetaLine
+                extensionsInstalledCount={
+                  connectionStatus === "connected"
+                    ? extensionsInstalledCount
+                    : undefined
+                }
+                instance={instance}
+                serverInfo={serverInfo}
               />
             </div>
           </div>
@@ -468,36 +587,6 @@ function InstancePageHeader({
               />
             </Button>
           </div>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-(length:--text-caption) text-muted-foreground">
-          {isNonEmptyString(instance.config?.host) ? (
-            <>
-              <CopyableHost
-                host={instance.config.host}
-                port={instance.config.port}
-              />
-              <span className="text-border">|</span>
-            </>
-          ) : null}
-          {isNonEmptyString(serverInfo?.versionShort) ? (
-            <>
-              <span>
-                PostgreSQL{" "}
-                <span className="text-foreground tabular-nums">
-                  {serverInfo.versionShort}
-                </span>
-              </span>
-              <span className="text-border">|</span>
-            </>
-          ) : null}
-          {serverInfo?.startedAt ? (
-            <span>
-              Up{" "}
-              <span className="text-foreground tabular-nums">
-                {formatUptime(serverInfo.startedAt)}
-              </span>
-            </span>
-          ) : null}
         </div>
         {isNonEmptyString(serverInfoNotice) ? (
           <Alert>
@@ -535,12 +624,16 @@ function InstancePageHeader({
         ) : null}
       </div>
 
-      <CoreInstanceStatsBar
-        databasesState={databasesState}
-        metricPartialErrors={metricPartialErrors}
-        metricsResponse={metricsResponse}
-        overview={overview}
-      />
+      {/* The overview renders these numbers in its own cards; other
+          sections (configuration) keep the compact strip for context. */}
+      {showStats ? (
+        <CoreInstanceStatsBar
+          databasesState={databasesState}
+          metricPartialErrors={metricPartialErrors}
+          metricsResponse={metricsResponse}
+          overview={overview}
+        />
+      ) : null}
     </>
   );
 }
@@ -555,7 +648,7 @@ const databaseColumns: DataTableColumnDef<DatabaseRow>[] = [
             aria-hidden="true"
             className="size-3.5 shrink-0 text-muted-foreground/50"
           />
-          <span className="text-sm font-medium">{db.name}</span>
+          <span className="font-mono text-sm font-medium">{db.name}</span>
           <ChevronRight
             aria-hidden="true"
             className="ml-0.5 size-3 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground"
@@ -617,20 +710,16 @@ const databaseColumns: DataTableColumnDef<DatabaseRow>[] = [
 
 function InstanceDatabasesSectionHeader({ count }: { count: number | null }) {
   return (
-    <div className="flex items-end justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold text-foreground">Databases</h2>
-          {count === null ? null : (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {count}
-            </span>
-          )}
-        </div>
-        <p className="-mt-0.5 text-(length:--text-caption) text-muted-foreground">
-          Databases returned by the backend for this instance.
-        </p>
-      </div>
+    <div className="flex min-h-6 items-center gap-2">
+      <Database aria-hidden="true" className="size-4 text-muted-foreground" />
+      <h2 className="text-sm font-medium tracking-tight text-foreground">
+        Databases
+      </h2>
+      {count === null ? null : (
+        <span className="text-(length:--text-caption) text-muted-foreground tabular-nums">
+          {count}
+        </span>
+      )}
     </div>
   );
 }
@@ -744,7 +833,7 @@ function InstanceOverviewSection({
     );
   }
   return (
-    <section className="flex flex-col gap-3">
+    <section className="mt-3 flex flex-col gap-3">
       <InstanceDatabasesSectionHeader
         count={
           isUnavailableEmpty || isLoading ? null : filteredDatabases.length
@@ -756,64 +845,126 @@ function InstanceOverviewSection({
   );
 }
 
+/** Total storage across databases, with its trend over the selected range. */
+function StorageTile({
+  metricPartialErrors,
+  overview,
+  range,
+  response,
+}: {
+  metricPartialErrors: MetricPartialErrors;
+  overview: InstanceOverview | undefined;
+  range: MetricRange;
+  response: QueryMetricsResponse | undefined;
+}) {
+  const series = seriesByMetric(response).get(MetricId.STORAGE_TOTAL_BYTES);
+  const trend = formatTrend(series?.delta);
+  return (
+    <KpiTile
+      caption="across all databases"
+      delta={
+        trend ? <DeltaChip suffix={range.shortLabel} trend={trend} /> : null
+      }
+      icon={HardDrive}
+      label="Storage"
+      notice={getMetricNotice(metricPartialErrors, "storage")}
+      sparklineValues={sparklineValues(series)}
+      value={
+        overview?.storage ? formatBytes(overview.storage.totalSizeBytes) : "—"
+      }
+    />
+  );
+}
+
+function metricsCardNotices(partialErrors: MetricPartialErrors): string[] {
+  const notices: string[] = [];
+  const connections = getMetricNotice(partialErrors, "connections");
+  const cache = getMetricNotice(partialErrors, "cache");
+  if (connections !== null) {
+    notices.push(`Connections: ${connections}`);
+  }
+  if (cache !== null) {
+    notices.push(`Cache hit: ${cache}`);
+  }
+  return notices;
+}
+
+/**
+ * The overview composition: the metrics hero beside a rail (storage, live
+ * connections), health across the full width, then the databases table.
+ * Server facts live in the header; every card owns one fact.
+ */
 function InstanceOverviewContent({
   connectionStatus,
   databases,
-  extensionsInstalledCount,
   instance,
   instanceId,
   isUnavailable,
   liveData,
   navigateToDatabase,
+  overview,
+  partialErrors,
   queryState,
   searchRoute,
   serverInfo,
 }: {
   connectionStatus: DbConnectionStatus;
   databases: DatabaseRow[];
-  extensionsInstalledCount: number | undefined;
   instance: InstanceRecord;
   instanceId: string;
   isUnavailable: boolean;
   liveData: OverviewLiveData;
   navigateToDatabase: ReturnType<typeof useDb>["navigateToDatabase"];
+  overview: InstanceOverview | undefined;
+  partialErrors: Status[];
   queryState: ReturnType<typeof useDb>["queryStates"]["databases"];
   searchRoute: UrlTableSearchRoute;
   serverInfo?: ServerInfo | undefined;
 }) {
+  const metricPartialErrors = getMetricPartialErrors(partialErrors);
   return (
-    <>
-      {connectionStatus === "connected" ? (
-        // Fixed side-column width: the connections card keeps one internal
-        // layout at every two-column viewport instead of shrinking
-        // fractionally; below xl it stacks full-width.
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <InstanceMetricsPanel
-            connectionsLimit={liveData.connectionsMax}
-            isError={liveData.metricsError}
-            isPending={liveData.metricsPending}
-            isRefreshing={liveData.metricsRefreshing}
-            onRangeChange={liveData.handleRangeChange}
-            previousResponse={liveData.previousMetricsResponse}
-            range={liveData.metricsRange}
-            response={liveData.metricsResponse}
-          />
-          <InstanceConnectionsCard
-            activity={liveData.health?.connectionActivity}
-            instanceId={instanceId}
-            isPending={liveData.healthPending}
-          />
-        </div>
-      ) : null}
-      <InstanceHealthSection
-        connectionStatus={connectionStatus}
-        extensionsInstalledCount={extensionsInstalledCount}
-        health={liveData.health}
-        healthPartialErrors={liveData.healthPartialErrors}
-        healthPending={liveData.healthPending}
-        instance={instance}
-        serverInfo={serverInfo}
-      />
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+        {connectionStatus === "connected" ? (
+          <>
+            <InstanceMetricsPanel
+              className="xl:col-span-8"
+              connectionsLimit={liveData.connectionsMax}
+              isError={liveData.metricsError}
+              isPending={liveData.metricsPending}
+              isRefreshing={liveData.metricsRefreshing}
+              notices={metricsCardNotices(metricPartialErrors)}
+              onRangeChange={liveData.handleRangeChange}
+              previousResponse={liveData.previousMetricsResponse}
+              range={liveData.metricsRange}
+              response={liveData.metricsResponse}
+            />
+            <div className="flex min-w-0 flex-col gap-3 xl:col-span-4">
+              <StorageTile
+                metricPartialErrors={metricPartialErrors}
+                overview={overview}
+                range={liveData.metricsRange}
+                response={liveData.metricsResponse}
+              />
+              <InstanceConnectionsCard
+                activity={liveData.health?.connectionActivity}
+                className="flex-1"
+                instanceId={instanceId}
+                isPending={liveData.healthPending}
+              />
+            </div>
+          </>
+        ) : null}
+        <InstanceHealthSection
+          className="xl:col-span-12"
+          connectionStatus={connectionStatus}
+          health={liveData.health}
+          healthPartialErrors={liveData.healthPartialErrors}
+          healthPending={liveData.healthPending}
+          instance={instance}
+          serverInfo={serverInfo}
+        />
+      </div>
       <InstanceOverviewSection
         databases={databases}
         isUnavailable={isUnavailable}
@@ -822,7 +973,7 @@ function InstanceOverviewContent({
         searchRoute={searchRoute}
         unavailableMessage="Database list is unavailable while this instance is not connected."
       />
-    </>
+    </div>
   );
 }
 
@@ -1491,12 +1642,13 @@ function renderLoadedInstancePageContent({
       <InstanceOverviewContent
         connectionStatus={connectionStatus}
         databases={databases}
-        extensionsInstalledCount={extensionsInstalledCount}
         instance={instance}
         instanceId={instanceId}
         isUnavailable={databasesUnavailable}
         liveData={liveData}
         navigateToDatabase={navigateToDatabase}
+        overview={overview}
+        partialErrors={partialErrors}
         queryState={queryState}
         searchRoute={searchRoute}
         serverInfo={serverInfo}
@@ -1538,6 +1690,7 @@ function renderLoadedInstancePageContent({
               isUnavailable: databasesUnavailable,
             }}
             dependencyError={dependencyError}
+            extensionsInstalledCount={extensionsInstalledCount}
             instance={instance}
             instanceId={instanceId}
             isConfigManaged={isConfigManaged}
@@ -1548,6 +1701,7 @@ function renderLoadedInstancePageContent({
             overview={overview}
             partialErrors={partialErrors}
             serverInfo={serverInfo}
+            showStats={section !== "overview"}
           />
         )}
 

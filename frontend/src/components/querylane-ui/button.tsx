@@ -69,6 +69,12 @@ const buttonPresentations = cva("", {
         "gap-1 px-1.5 text-xs font-normal text-muted-foreground",
       query: "p-0 font-normal hover:bg-transparent",
       "overview-tab": "gap-1.5 rounded-none px-6 py-3 font-normal",
+      /** Overview card footer action, pinned flush to the card's bottom edge. */
+      "overview-footer":
+        "mt-auto -mb-(--card-spacing) h-10 w-full justify-between rounded-none border-0 border-t border-border px-(--card-spacing) font-normal text-(length:--text-caption) text-muted-foreground hover:text-foreground",
+      /** A clickable list row inside an overview card. */
+      "overview-row":
+        "-mx-2 h-auto w-[calc(100%+1rem)] flex-col items-stretch gap-1.5 rounded-lg p-2 text-left font-normal whitespace-normal",
       "resource-row":
         "gap-2 px-2 py-0 font-normal text-(length:--text-caption) hover:bg-accent/60 data-[selected=true]:bg-accent data-[selected=true]:hover:bg-accent @max-[14rem]/object-browser:gap-1.5",
       "tree-row":
