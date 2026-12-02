@@ -5,7 +5,7 @@ const setupReturnToSchema = z
   .min(1)
   .regex(/^\/(?!\/).*/u, "returnTo must be an in-app absolute path")
   .refine((value) => value !== "/setup", {
-    message: "returnTo must not point back to setup",
+    error: "returnTo must not point back to setup",
   });
 
 const setupMethodSchema = z

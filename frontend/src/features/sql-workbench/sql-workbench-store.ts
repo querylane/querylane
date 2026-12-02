@@ -108,7 +108,7 @@ const sqlWorkspaceSchema = z
     (workspace) =>
       workspace.tabs.some((tab) => tab.id === workspace.activeTabId),
     {
-      message: "The active SQL tab is missing",
+      error: "The active SQL tab is missing",
     }
   );
 const persistedWorkbenchSchema: z.ZodType<PersistedSqlWorkbench> = z.object({
