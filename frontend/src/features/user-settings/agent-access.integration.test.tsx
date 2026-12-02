@@ -3,7 +3,6 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
-import { AgentAccessToggle } from "@/components/agent-access";
 import { DataValuePreviewDialog } from "@/components/data-grid/table-data-grid/data-value-preview-dialog";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
@@ -35,21 +34,15 @@ beforeEach(() => {
   useAgentAccessStore.getState().setEnabled(false);
 });
 
-test("agent access defaults to off and an agent cannot enable it", async () => {
-  render(
-    <>
-      <AgentAccessToggle />
-      <ConnectionName />
-    </>
-  );
+test("agent access is on by default and refuses every action once switched off", async () => {
+  expect(useAgentAccessStore.getInitialState().enabled).toBe(true);
+  render(<ConnectionName />);
   const result = await agent.act(rename);
   expect(result.ok).toBe(false);
   expect(useAgentAccessStore.getState().enabled).toBe(false);
   expect(
-    agent
-      .snapshot()
-      .some((entry) => entry.label?.includes("Enable agent access") === true)
-  ).toBe(false);
+    screen.getByRole("textbox", { name: "Connection display name" })
+  ).toHaveProperty("value", "Original name");
 });
 
 test("a change waits for approval and updates application state only after approval", async () => {

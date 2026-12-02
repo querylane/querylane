@@ -159,13 +159,18 @@ const state = rs.hoisted(
   })
 );
 
+function MockLink({ children }: { children: ReactNode }) {
+  return <a href="/">{children}</a>;
+}
+
+// Agent draft review mounts behind an error boundary by default.
+function MockCatchBoundary({ children }: { children: ReactNode }) {
+  return children;
+}
+
 rs.mock("@tanstack/react-router", () => ({
-  ...Object.fromEntries([
-    [
-      "Link",
-      ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
-    ],
-  ]),
+  CatchBoundary: MockCatchBoundary,
+  Link: MockLink,
   useLocation: ({
     select,
   }: {

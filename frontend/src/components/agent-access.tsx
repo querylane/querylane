@@ -1,4 +1,3 @@
-import { BotIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,37 +10,11 @@ import {
 } from "@/components/ui/dialog";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 
-function AgentAccessToggle() {
-  const enabled = useAgentAccessStore((state) => state.enabled);
-  const setEnabled = useAgentAccessStore((state) => state.setEnabled);
-  return (
-    <div data-agent-hidden={true}>
-      <Button
-        aria-label={
-          enabled ? "Disable agent access" : "Enable agent access for this tab"
-        }
-        aria-pressed={enabled}
-        onClick={(event) => {
-          if (event.isTrusted) {
-            setEnabled(!enabled);
-          }
-        }}
-        size="icon-sm"
-        title="Agent access is off by default. Each requested action requires approval; SQL and database writes stay manual."
-        type="button"
-        variant={enabled ? "secondary" : "ghost"}
-      >
-        <BotIcon aria-hidden="true" className="size-4" />
-      </Button>
-    </div>
-  );
-}
-
 function AgentAccessIntegration() {
   const enabled = useAgentAccessStore((state) => state.enabled);
   const approval = useAgentAccessStore((state) => state.approval);
   useEffect(
-    function registerOptInAgentTools() {
+    function registerAgentToolsWhileEnabled() {
       if (!enabled) {
         return undefined;
       }
@@ -114,4 +87,4 @@ function AgentAccessIntegration() {
   );
 }
 
-export { AgentAccessIntegration, AgentAccessToggle };
+export { AgentAccessIntegration };

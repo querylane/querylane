@@ -3,10 +3,7 @@ import { expect, rs, test } from "@rstest/core";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { render } from "@/__tests__/render-ui";
-import {
-  AgentAccessIntegration,
-  AgentAccessToggle,
-} from "@/components/agent-access";
+import { AgentAccessIntegration } from "@/components/agent-access";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { isRecord } from "@/lib/value-guards";
 import { requestAgentApproval, useAgentAccessStore } from "./agent-access";
+
+const AGENT_ACCESS_BUTTON = /agent access/iu;
 
 function isActTool(
   tool: unknown
@@ -32,7 +31,6 @@ function AgentAccessFixture() {
   const [name, setName] = useState("Original");
   return (
     <>
-      <AgentAccessToggle />
       <AgentAccessIntegration />
       <Input
         aria-label="Connection name"
@@ -43,7 +41,7 @@ function AgentAccessFixture() {
   );
 }
 
-test("a person opts in, approves one change, and revokes WebMCP access", async () => {
+test("webMCP tools register by default, each change needs approval, and revoking unregisters them", async () => {
   const previous = Object.getOwnPropertyDescriptor(document, "modelContext");
   const unregisterTool = rs.fn<() => void>();
   const registerTool = rs.fn<
@@ -62,14 +60,13 @@ test("a person opts in, approves one change, and revokes WebMCP access", async (
     configurable: true,
     value: { registerTool, unregisterTool },
   });
-  useAgentAccessStore.getState().setEnabled(false);
+  useAgentAccessStore.setState(useAgentAccessStore.getInitialState());
   const mounted = await render(<AgentAccessFixture />);
   try {
-    expect(registerTool).not.toHaveBeenCalled();
-    await page
-      .getByRole("button", { name: "Enable agent access for this tab" })
-      .click();
     expect(useAgentAccessStore.getState().enabled).toBe(true);
+    await expect
+      .element(page.getByRole("button", { name: AGENT_ACCESS_BUTTON }))
+      .not.toBeAttached();
     await expect.poll(() => registerTool.mock.calls.length).toBe(3);
     const actTool = registerTool.mock.calls
       .map(([tool]) => tool)
@@ -97,8 +94,7 @@ test("a person opts in, approves one change, and revokes WebMCP access", async (
     await expect
       .element(page.getByRole("dialog", { name: "Approve one agent action?" }))
       .toBeDetached();
-    await page.getByRole("button", { name: "Disable agent access" }).click();
-    expect(useAgentAccessStore.getState().enabled).toBe(false);
+    useAgentAccessStore.getState().setEnabled(false);
     await expect.poll(() => unregisterTool.mock.calls.length).toBe(3);
     expect(useAgentAccessStore.getState().approval).toBeNull();
   } finally {
