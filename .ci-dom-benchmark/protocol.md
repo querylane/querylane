@@ -1,0 +1,6 @@
+Decision: Is the Rstest beta, a reusable VM pool, or another DOM a worthwhile compatible upgrade for Querylane?
+Primary: summed command wall time of Rstest src unit and integration suites on f30babca with the same four workers.
+Guardrail: 820 app unit + 257 integration pass with zero failed or skipped; exclude seven turbo-specific environment contract cases from every competitor's timing. Run the seven separately on turbo where relevant. No assertion changes or skips to pass qualification.
+Incumbent: 0.12.6 threads with patched turbo-dom 0.8.6. Recheck current main's historical happy-dom 21.0.4 with its locked 0.12.6 as an anchor.
+Variants: 1.0.0-beta.1 threads and both vmThreads/vmForks with turbo; same beta + happy-dom and jsdom, and ctrl-dom with stock and its own Testing Library (same app files). VM variants of other DOMs qualify separately. No arbitrary 'experimental' config; feature toggles must exist and apply.
+5 rotated measured rounds after each variant passes correctness on platform; warm-up/qualification excluded; record every failure. At least 10% and 0.5 s and larger than noise for an obvious win. Local macOS and hosted Ubuntu separate. Exclude non-UI scripts, Chromium, E2E and dependency install.
