@@ -19,6 +19,8 @@ runs = root / opts.tag
 runs.mkdir(exist_ok=True)
 cases = {
     "happy-012-threads": ("happy", "happy-dom", "threads"),
+    "happy-012-vmthreads": ("happy", "happy-dom", "vmThreads"),
+    "turbo-012-vmthreads": ("turbo", "turbo", "vmThreads"),
     "turbo-012-threads": ("turbo", "turbo", "threads"),
     "turbo-beta-threads": ("beta", "turbo", "threads"),
     "turbo-beta-vmthreads": ("beta", "turbo", "vmThreads"),
@@ -65,7 +67,7 @@ def test(variant, suite, run):
     s = next((s for s in summaries if "counts" in s), {})
     c = s.get("counts", {})
     total, files = suites[suite]
-    ok = (rc == 0 and s.get("status") == "pass" and c.get("passedTests") == total
+    ok = (rc == 0 and s.get("status") in ("pass", "passed") and c.get("passedTests") == total
           and c.get("testFiles") == files and c.get("tests") == total
           and all(c.get(k) == 0 for k in ("failedFiles", "failedTests", "skippedTests", "todoTests")))
     row = {"variant": variant, "suite": suite, "run": run, "wall_s": round(elapsed, 4), "ok": ok,

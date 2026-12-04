@@ -23,8 +23,8 @@ node --version
 bun --version
 case "${1:-}" in
   emulator) variants=(happy-012-threads turbo-012-threads happy-beta-threads jsdom-beta-threads ctrl-stock-beta-threads ctrl-rtl-beta-threads) ;;
-  runner) variants=(turbo-012-threads turbo-beta-threads turbo-beta-vmthreads turbo-beta-vmforks) ;;
-  vm-comparison) variants=(turbo-beta-threads happy-beta-vmthreads jsdom-beta-vmthreads ctrl-rtl-beta-vmthreads) ;;
+  runner) variants=(turbo-012-threads turbo-012-vmthreads turbo-beta-threads turbo-beta-vmthreads turbo-beta-vmforks) ;;
+  vm-comparison) variants=(turbo-beta-vmthreads happy-012-vmthreads happy-beta-vmthreads jsdom-beta-vmthreads ctrl-rtl-beta-vmthreads) ;;
   *) exit 2 ;;
 esac
 python3 .ci-dom-benchmark/benchmark.py --root "$root" --rounds 5 --warmups 3 --tag hosted "${variants[@]}"
