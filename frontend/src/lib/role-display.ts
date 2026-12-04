@@ -360,7 +360,7 @@ export function deriveRoleKind(role: Role): RoleKind {
   if (attributes?.canReplicate === true && attributes.canLogin) {
     return "repl";
   }
-  if (!(attributes?.canLogin === true)) {
+  if (attributes?.canLogin !== true) {
     return "group";
   }
   return "login";

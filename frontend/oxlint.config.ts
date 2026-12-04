@@ -55,7 +55,10 @@ export default defineConfig({
     "no-negated-condition": "error",
     "typescript/consistent-type-imports": "error",
     "typescript/no-unsafe-class-instance-assignment": "error",
-    "no-warning-comments": "error",
+    "no-warning-comments": [
+      "error",
+      { decoration: ["*"], terms: ["todo", "fixme", "xxx", "@todo"] },
+    ],
     "jsx-a11y/aria-role": "error",
     "querylane/no-manual-memoization": "error",
     "no-restricted-imports": "off",

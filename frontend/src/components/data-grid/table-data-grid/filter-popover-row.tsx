@@ -345,7 +345,7 @@ function FilterRow({
             aria-pressed={rule.negated ?? false}
             className="h-8"
             onClick={() => {
-              onChange({ negated: !(rule.negated === true) });
+              onChange({ negated: rule.negated !== true });
             }}
             presentation="compact"
             type="button"

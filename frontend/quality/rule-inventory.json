@@ -1262,9 +1262,13 @@
     },
     {
       "rule": "nursery/noAmd",
-      "decision": "inapplicable",
-      "reason": "Querylane does not use AMD modules.",
-      "docs": "https://biomejs.dev/linter/rules/no-amd/"
+      "decision": "delegated",
+      "reason": "Oxlint already rejects the legacy AMD module calls.",
+      "docs": "https://biomejs.dev/linter/rules/no-amd/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "import/no-amd"
+      }
     },
     {
       "rule": "nursery/noArgumentsCallerOrCallee",
@@ -1332,20 +1336,20 @@
     },
     {
       "rule": "nursery/noCanvasToImage",
-      "decision": "inapplicable",
-      "reason": "Canvas encoding has synchronous callers and no reviewed asynchronous replacement or migration in this upgrade.",
+      "decision": "error",
+      "reason": "Avoid unnecessary serialization when a canvas can be used as an image source directly.",
       "docs": "https://biomejs.dev/linter/rules/no-canvas-to-image/"
     },
     {
       "rule": "nursery/noCollectionBracketAccess",
-      "decision": "inapplicable",
-      "reason": "Review the experimental inference against indexed TypeScript types before adding a second collection check.",
+      "decision": "error",
+      "reason": "Reject bracket access to Map and other collections when it bypasses their get or set APIs.",
       "docs": "https://biomejs.dev/linter/rules/no-collection-bracket-access/"
     },
     {
       "rule": "nursery/noConfusingArraySplice",
-      "decision": "inapplicable",
-      "reason": "Do not enforce a preferred spelling for intentional array splices without reviewing the rule's admitted forms.",
+      "decision": "error",
+      "reason": "Require explicit intent where splice replaces or inserts an element; retain splice for genuine removal and grid reordering.",
       "docs": "https://biomejs.dev/linter/rules/no-confusing-array-splice/"
     },
     {
@@ -1416,8 +1420,8 @@
     },
     {
       "rule": "nursery/noDuplicateIfBranches",
-      "decision": "inapplicable",
-      "reason": "Review intentional identical branches before choosing a merge policy for conditionals.",
+      "decision": "error",
+      "reason": "Reject duplicate if and else branches that make a conditional redundant.",
       "docs": "https://biomejs.dev/linter/rules/no-duplicate-if-branches/"
     },
     {
@@ -1444,8 +1448,8 @@
     },
     {
       "rule": "nursery/noExpectToHaveBeenCalledOnce",
-      "decision": "inapplicable",
-      "reason": "Keep supported Rstest and Playwright assertion vocabulary rather than standardizing equivalent spy matchers.",
+      "decision": "error",
+      "reason": "Use an explicit count matcher for Rstest call cardinality.",
       "docs": "https://biomejs.dev/linter/rules/no-expect-to-have-been-called-once/"
     },
     {
@@ -1462,8 +1466,8 @@
     },
     {
       "rule": "nursery/noImmediateMutation",
-      "decision": "inapplicable",
-      "reason": "Do not reject immediate writes to locally owned objects and buffers; immutable React state is still checked.",
+      "decision": "error",
+      "reason": "Initialize objects, arrays, sets, maps, and variables directly when a separate immediate write adds nothing.",
       "docs": "https://biomejs.dev/linter/rules/no-immediate-mutation/"
     },
     {
@@ -1492,8 +1496,8 @@
     },
     {
       "rule": "nursery/noJasmineGlobals",
-      "decision": "inapplicable",
-      "reason": "Querylane does not use Jasmine.",
+      "decision": "error",
+      "reason": "Reject accidental Jasmine globals in tests using explicit Rstest and Playwright APIs.",
       "docs": "https://biomejs.dev/linter/rules/no-jasmine-globals/"
     },
     {
@@ -1550,20 +1554,28 @@
     },
     {
       "rule": "nursery/noMixedReturns",
-      "decision": "inapplicable",
-      "reason": "Retain explicit early returns; the compiler and existing return checks enforce typed contracts.",
-      "docs": "https://biomejs.dev/linter/rules/no-mixed-returns/"
+      "decision": "delegated",
+      "reason": "Typed Oxlint checks return consistency while allowing explicit optional return contracts.",
+      "docs": "https://biomejs.dev/linter/rules/no-mixed-returns/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/consistent-return"
+      }
     },
     {
       "rule": "nursery/noMutableExports",
-      "decision": "inapplicable",
-      "reason": "Live bindings in tooling are not subject to a new blanket export policy.",
-      "docs": "https://biomejs.dev/linter/rules/no-mutable-exports/"
+      "decision": "delegated",
+      "reason": "Oxlint already rejects reassignable module exports.",
+      "docs": "https://biomejs.dev/linter/rules/no-mutable-exports/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "import/no-mutable-exports"
+      }
     },
     {
       "rule": "nursery/noNegatedComparison",
-      "decision": "inapplicable",
-      "reason": "Keep exact comparison predicates; negations can differ for values such as NaN.",
+      "decision": "error",
+      "reason": "Use direct equality or inequality; this rule does not rewrite ordered comparisons that must preserve NaN behavior.",
       "docs": "https://biomejs.dev/linter/rules/no-negated-comparison/"
     },
     {
@@ -1646,8 +1658,8 @@
     },
     {
       "rule": "nursery/noReturnInTest",
-      "decision": "inapplicable",
-      "reason": "Do not forbid explicit early returns and async completion in Rstest or Playwright callbacks.",
+      "decision": "error",
+      "reason": "Await async test work directly instead of returning assertions or arbitrary values from test bodies.",
       "docs": "https://biomejs.dev/linter/rules/no-return-in-test/"
     },
     {
@@ -1730,14 +1742,14 @@
     },
     {
       "rule": "nursery/noTailwindConflictingClasses",
-      "decision": "inapplicable",
-      "reason": "Keep existing shadcn and Tailwind checks; review contextual overrides and responsive variants separately before enabling another class resolver.",
+      "decision": "error",
+      "reason": "Reject same-variant utilities that write the same CSS properties on the same element.",
       "docs": "https://biomejs.dev/linter/rules/no-tailwind-conflicting-classes/"
     },
     {
       "rule": "nursery/noTailwindLegacyImportant",
-      "decision": "inapplicable",
-      "reason": "Defer a Tailwind class migration; the existing Tailwind and shadcn checks stay in force.",
+      "decision": "error",
+      "reason": "Require Tailwind v4 suffix notation where an existing utility needs the important modifier.",
       "docs": "https://biomejs.dev/linter/rules/no-tailwind-legacy-important/"
     },
     {
@@ -1754,8 +1766,8 @@
     },
     {
       "rule": "nursery/noTailwindRestrictedClasses",
-      "decision": "inapplicable",
-      "reason": "This policy needs an explicit set of prohibited utilities; shadcn owns token and utility validation.",
+      "decision": "error",
+      "reason": "Reject the legacy break-words alias; its canonical Tailwind v4 replacement preserves the generated declaration.",
       "docs": "https://biomejs.dev/linter/rules/no-tailwind-restricted-classes/"
     },
     {
@@ -1770,20 +1782,20 @@
     },
     {
       "rule": "nursery/noTanstackQueryUnstableDeps",
-      "decision": "inapplicable",
-      "reason": "Review the experimental rule against the project's Connect Query wrappers and existing hook checks.",
+      "decision": "error",
+      "reason": "Depend on stable selected members rather than the changing TanStack Query hook result object.",
       "docs": "https://biomejs.dev/linter/rules/no-tanstack-query-unstable-deps/"
     },
     {
       "rule": "nursery/noTestGlobals",
-      "decision": "inapplicable",
-      "reason": "Do not ban the test globals declared by the reviewed frontend configuration.",
+      "decision": "error",
+      "reason": "Require explicit test API imports; do not apply the unsafe Jest/Vitest import fix to Rstest or Playwright.",
       "docs": "https://biomejs.dev/linter/rules/no-test-globals/"
     },
     {
       "rule": "nursery/noTestHooks",
       "decision": "inapplicable",
-      "reason": "Lifecycle hooks are required for scoped fixtures, fake timers and cleanup.",
+      "reason": "Playwright beforeEach fixtures establish routes and page state; Rstest root teardown restores mocks, timers, and the DOM.",
       "docs": "https://biomejs.dev/linter/rules/no-test-hooks/"
     },
     {
@@ -1794,8 +1806,12 @@
     },
     {
       "rule": "nursery/noTripleSlashReference",
-      "decision": "inapplicable",
-      "reason": "Authored declaration roots may use TypeScript reference directives such as Vite client types.",
+      "decision": "delegated",
+      "reason": "Oxlint enforces the same allowed lib, no path, and prefer import rules in authored TypeScript declarations.",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/triple-slash-reference"
+      },
       "docs": "https://biomejs.dev/linter/rules/no-triple-slash-reference/"
     },
     {
@@ -1868,8 +1884,12 @@
     },
     {
       "rule": "nursery/noUselessBind",
-      "decision": "inapplicable",
-      "reason": "Keep explicit callback receiver binding where preserving this across a call boundary is intentional.",
+      "decision": "delegated",
+      "reason": "Oxlint already rejects redundant receiver binding on function literals.",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "eslint/no-extra-bind"
+      },
       "docs": "https://biomejs.dev/linter/rules/no-useless-bind/"
     },
     {
@@ -1886,8 +1906,8 @@
     },
     {
       "rule": "nursery/noUselessDefaultAssignment",
-      "decision": "inapplicable",
-      "reason": "Keep explicit default assignments where binding semantics matter; no auto-rewrite is approved for this experimental rule.",
+      "decision": "error",
+      "reason": "Reject default assignments that can never take effect, while keeping meaningful defaults for optional values.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-default-assignment/"
     },
     {
@@ -1903,7 +1923,7 @@
     {
       "rule": "nursery/noUselessReExportAll",
       "decision": "inapplicable",
-      "reason": "Review project-graph coverage for declaration-only and external modules before adopting the experimental rule.",
+      "reason": "Wildcard value re-exports are already errors. A CLI probe confirmed this new rule falsely rejects a type-only star that TypeScript needs to load a global augmentation.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-re-export-all/"
     },
     {
@@ -2044,20 +2064,20 @@
     },
     {
       "rule": "nursery/noYamlEmptyMapKeys",
-      "decision": "inapplicable",
-      "reason": "Do not change YAML parser semantics with an experimental blanket ban on empty mapping keys.",
+      "decision": "error",
+      "reason": "Require explicit YAML mapping keys.",
       "docs": "https://biomejs.dev/linter/rules/no-yaml-empty-map-keys/"
     },
     {
       "rule": "nursery/noYamlEmptyMapValues",
-      "decision": "inapplicable",
-      "reason": "A blank YAML mapping value can intentionally represent null.",
+      "decision": "error",
+      "reason": "Require deliberate values instead of omitted YAML mapping values; explicit null is valid.",
       "docs": "https://biomejs.dev/linter/rules/no-yaml-empty-map-values/"
     },
     {
       "rule": "nursery/noYamlEmptySequenceEntries",
-      "decision": "inapplicable",
-      "reason": "A blank YAML sequence entry can intentionally represent null.",
+      "decision": "error",
+      "reason": "Require deliberate YAML list items; explicit null and quoted empty strings remain valid.",
       "docs": "https://biomejs.dev/linter/rules/no-yaml-empty-sequence-entries/"
     },
     {
@@ -2097,19 +2117,19 @@
     {
       "rule": "nursery/useBiomeKindSets",
       "decision": "inapplicable",
-      "reason": "The frontend does not author Biome kind sets.",
+      "reason": "No authored Biome JavaScript plugins use @biomejs/runtime/plugin. This rule can also flag ordinary kind comparisons without a runtime import.",
       "docs": "https://biomejs.dev/linter/rules/use-biome-kind-sets/"
     },
     {
       "rule": "nursery/useBiomeTopLevelTypes",
       "decision": "inapplicable",
-      "reason": "The frontend does not author Biome plugin type declarations.",
+      "reason": "No authored Biome JavaScript plugins build kind sets or unions; the Querylane lint plugin runs in Oxlint.",
       "docs": "https://biomejs.dev/linter/rules/use-biome-top-level-types/"
     },
     {
       "rule": "nursery/useCalledWith",
       "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "reason": "An occurrence check can intentionally leave arguments unspecified. This rule rejects the positive matcher produced by the safe useExpectToHaveBeenCalled fix.",
       "docs": "https://biomejs.dev/linter/rules/use-called-with/"
     },
     {
@@ -2126,9 +2146,13 @@
     },
     {
       "rule": "nursery/useConsistentBooleanProps",
-      "decision": "inapplicable",
-      "reason": "The existing JSX boolean-prop style is already enforced.",
-      "docs": "https://biomejs.dev/linter/rules/use-consistent-boolean-props/"
+      "decision": "delegated",
+      "reason": "Retain Querylane’s existing explicit JSX boolean attribute contract.",
+      "docs": "https://biomejs.dev/linter/rules/use-consistent-boolean-props/",
+      "owner": {
+        "tool": "biome",
+        "rule": "style/noImplicitBoolean"
+      }
     },
     {
       "rule": "nursery/useConsistentDefaultExportStyle",
@@ -2150,14 +2174,18 @@
     },
     {
       "rule": "nursery/useConsistentHeadingLevel",
-      "decision": "inapplicable",
-      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
+      "decision": "error",
+      "reason": "Markdown heading levels must not skip a level.",
       "docs": "https://biomejs.dev/linter/rules/use-consistent-heading-level/"
     },
     {
       "rule": "nursery/useConsistentIndexedObjectStyle",
-      "decision": "inapplicable",
-      "reason": "Index signatures and mapped types describe different API contracts; no preferred spelling is enforced.",
+      "decision": "delegated",
+      "reason": "Oxlint already enforces Record over equivalent index signatures.",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/consistent-indexed-object-style"
+      },
       "docs": "https://biomejs.dev/linter/rules/use-consistent-indexed-object-style/"
     },
     {
@@ -2199,7 +2227,7 @@
     {
       "rule": "nursery/useCustomErrorDefinition",
       "decision": "inapplicable",
-      "reason": "Preserve the current typed RPC and validation error conventions.",
+      "reason": "UnexpectedResponseError deliberately has a structured response context; native Error cause is not required by every custom constructor.",
       "docs": "https://biomejs.dev/linter/rules/use-custom-error-definition/"
     },
     {
@@ -2216,14 +2244,14 @@
     },
     {
       "rule": "nursery/useEarlyContinue",
-      "decision": "inapplicable",
-      "reason": "Guard clauses and intentional positive loop branches are both supported.",
+      "decision": "error",
+      "reason": "Use an early loop guard for multi-statement work to cut nesting without banning single-statement conditions.",
       "docs": "https://biomejs.dev/linter/rules/use-early-continue/"
     },
     {
       "rule": "nursery/useElseIf",
       "decision": "inapplicable",
-      "reason": "Do not require a blanket else-if rewrite when a nested branch is intentional.",
+      "reason": "A first branch can change the discriminant through a helper; the next independent if must still see that update.",
       "docs": "https://biomejs.dev/linter/rules/use-else-if/"
     },
     {
@@ -2234,32 +2262,32 @@
     },
     {
       "rule": "nursery/useExpectEqualityMatcher",
-      "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "decision": "error",
+      "reason": "Use direct comparison matchers so test failures show the actual operands.",
       "docs": "https://biomejs.dev/linter/rules/use-expect-equality-matcher/"
     },
     {
       "rule": "nursery/useExpectToHaveBeenCalled",
-      "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "decision": "error",
+      "reason": "Use the positive or negative Rstest call matcher instead of testing a zero call count.",
       "docs": "https://biomejs.dev/linter/rules/use-expect-to-have-been-called/"
     },
     {
       "rule": "nursery/useExpectToHaveBeenCalledTimes",
-      "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "decision": "error",
+      "reason": "Use the Rstest call count matcher instead of asserting the mock call log length.",
       "docs": "https://biomejs.dev/linter/rules/use-expect-to-have-been-called-times/"
     },
     {
       "rule": "nursery/useExpectToHaveLength",
-      "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "decision": "error",
+      "reason": "Use the shared test length matcher rather than comparing .length directly.",
       "docs": "https://biomejs.dev/linter/rules/use-expect-to-have-length/"
     },
     {
       "rule": "nursery/useExpectToStrictEqual",
       "decision": "inapplicable",
-      "reason": "Do not impose Jest matcher spelling on the reviewed Rstest and Playwright assertion APIs.",
+      "reason": "Structural equality and exact prototype, sparse-slot, and property-presence equality are distinct test contracts. Existing Rstest suites use both.",
       "docs": "https://biomejs.dev/linter/rules/use-expect-to-strict-equal/"
     },
     {
@@ -2276,8 +2304,8 @@
     },
     {
       "rule": "nursery/useFencedCodeLanguage",
-      "decision": "inapplicable",
-      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
+      "decision": "error",
+      "reason": "Declare fenced code languages so rendered examples have the correct highlighting.",
       "docs": "https://biomejs.dev/linter/rules/use-fenced-code-language/"
     },
     {
@@ -2340,9 +2368,13 @@
     },
     {
       "rule": "nursery/useNegativeIndex",
-      "decision": "inapplicable",
-      "reason": "Keep existing index expressions; no style-only conversion to negative indexes is required.",
-      "docs": "https://biomejs.dev/linter/rules/use-negative-index/"
+      "decision": "delegated",
+      "reason": "The real Biome and Oxlint CLIs report the same length-based index expressions; the existing Oxlint rule owns this contract.",
+      "docs": "https://biomejs.dev/linter/rules/use-negative-index/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "unicorn/prefer-negative-index"
+      }
     },
     {
       "rule": "nursery/useNullishCoalescing",
@@ -2356,8 +2388,8 @@
     },
     {
       "rule": "nursery/usePackageJsonValidLicense",
-      "decision": "inapplicable",
-      "reason": "The frontend manifest is private; this is not a publication policy change.",
+      "decision": "error",
+      "reason": "Validate declared package licenses as SPDX or another supported package license value.",
       "docs": "https://biomejs.dev/linter/rules/use-package-json-valid-license/"
     },
     {
@@ -2393,7 +2425,7 @@
     {
       "rule": "nursery/useSetMethods",
       "decision": "inapplicable",
-      "reason": "Do not require Set operations for callers that intentionally accept arrays or general iterables.",
+      "reason": "Set.intersection can iterate the smaller operand; persisted column order must follow the user’s original list.",
       "docs": "https://biomejs.dev/linter/rules/use-set-methods/"
     },
     {
@@ -2404,8 +2436,8 @@
     },
     {
       "rule": "nursery/useSingleTopLevelHeading",
-      "decision": "inapplicable",
-      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
+      "decision": "error",
+      "reason": "Keep at most one top-level heading per frontend Markdown document.",
       "docs": "https://biomejs.dev/linter/rules/use-single-top-level-heading/"
     },
     {
@@ -2481,37 +2513,37 @@
     {
       "rule": "nursery/useTanstackQueryExhaustiveDependencies",
       "decision": "inapplicable",
-      "reason": "Review this experimental inference against Connect Query descriptors and generated query keys before enforcing it.",
+      "reason": "Connect query factories already key by normalized resource inputs. The rule asks to add equivalent raw inputs and transport or executor functions to serializable keys.",
       "docs": "https://biomejs.dev/linter/rules/use-tanstack-query-exhaustive-dependencies/"
     },
     {
       "rule": "nursery/useTanstackQueryMutationPropertyOrder",
-      "decision": "inapplicable",
-      "reason": "Connect Query wraps mutations; no new property-order requirement is justified.",
+      "decision": "error",
+      "reason": "Keep TanStack mutation option order predictable for TypeScript contextual inference.",
       "docs": "https://biomejs.dev/linter/rules/use-tanstack-query-mutation-property-order/"
     },
     {
       "rule": "nursery/useTanstackQueryQueryOptions",
       "decision": "inapplicable",
-      "reason": "Connect Query owns generated query options and cache keys.",
+      "reason": "Connect Query owns descriptor-generated keys; inline aggregate and prefetch options are valid existing wrappers.",
       "docs": "https://biomejs.dev/linter/rules/use-tanstack-query-query-options/"
     },
     {
       "rule": "nursery/useTopLevelDescribe",
       "decision": "inapplicable",
-      "reason": "Rstest and Playwright allow readable top-level tests.",
+      "reason": "Rstest setup hooks intentionally have root scope and flat tests are valid. Mandatory wrapping changes hook scope and Playwright test title paths.",
       "docs": "https://biomejs.dev/linter/rules/use-top-level-describe/"
     },
     {
       "rule": "nursery/useTopLevelHeading",
       "decision": "inapplicable",
-      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
+      "reason": "Changesets summaries, agent instruction fragments, and Claude import stubs legitimately omit a top-level heading.",
       "docs": "https://biomejs.dev/linter/rules/use-top-level-heading/"
     },
     {
       "rule": "nursery/useTopLevelRequire",
-      "decision": "inapplicable",
-      "reason": "Do not force tool-time require calls out of guarded Node compatibility branches.",
+      "decision": "error",
+      "reason": "Keep statically analyzable literal requires at module scope in CommonJS tooling such as lighthouserc.cjs.",
       "docs": "https://biomejs.dev/linter/rules/use-top-level-require/"
     },
     {
@@ -2522,8 +2554,8 @@
     },
     {
       "rule": "nursery/useValidNamespaceImports",
-      "decision": "inapplicable",
-      "reason": "TypeScript validates namespace members against module exports; avoid a second project-resolution rule for that contract.",
+      "decision": "error",
+      "reason": "Validate namespace uses through re-exports and bindings that native Oxlint import/namespace does not follow.",
       "docs": "https://biomejs.dev/linter/rules/use-valid-namespace-imports/"
     },
     {
