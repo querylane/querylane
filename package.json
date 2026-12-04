@@ -12,7 +12,7 @@
   "private": true,
   "scripts": {
     "docs:api:generate": "buf generate --template buf.openapi.gen.yaml && bun scripts/finalize-openapi.ts",
-    "docs:audit": "blume audit",
+    "docs:audit": "blume audit --strict",
     "docs:build": "blume build --strict",
     "docs:check": "blume check --strict",
     "docs:dev": "blume dev",
