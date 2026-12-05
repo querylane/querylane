@@ -67,3 +67,6 @@ frontend/e2e/test-results
 
 # Rstest browser failure screenshots
 /frontend/.rstest/
+
+# Frontend copied in for embedded release builds (GoReleaser, Dockerfile)
+/backend/frontend/dist/

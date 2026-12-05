@@ -1,0 +1,107 @@
+# GoReleaser: release binaries, Linux packages, and checksums for a tag.
+#
+# Runs from .github/workflows/release.yml after Changesets pushes vX.Y.Z.
+# Docker images are built separately by _docker-build.yml; the Homebrew
+# formula is rendered from dist/checksums.txt by
+# .github/scripts/render-homebrew-formula.sh.
+#
+# Local dry run (no publishing):
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: querylane
+
+before:
+  hooks:
+    # A developer's frontend/.env points the UI at a dev backend, and the build
+    # config loads it unconditionally; refuse instead of shipping that URL.
+    # (CI checkouts and the Docker context never contain it.)
+    - sh -c 'for f in frontend/.env frontend/.env.local frontend/.env.production frontend/.env.production.local; do if [ -e "$f" ]; then echo "$f would be baked into the release UI; move it aside for this build." >&2; exit 1; fi; done'
+    # One frontend build, embedded into every binary via -tags embed_frontend.
+    - sh -c "cd frontend && bun install --frozen-lockfile --ignore-scripts && bun run build"
+    - rm -rf backend/frontend/dist
+    - cp -R frontend/dist backend/frontend/dist
+
+builds:
+  - id: querylane
+    dir: backend
+    main: .
+    binary: querylane
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    tags: [embed_frontend]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: querylane
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+nfpms:
+  - id: packages
+    package_name: querylane
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: Querylane
+    homepage: https://docs.querylane.net
+    maintainer: Querylane <weeco91@gmail.com>
+    description: Self-hosted PostgreSQL admin UI for managing multiple servers.
+    license: Apache-2.0
+    section: database
+    formats: [deb, rpm]
+    bindir: /usr/bin
+    contents:
+      - src: packaging/linux/querylane.service
+        dst: /usr/lib/systemd/system/querylane.service
+        file_info:
+          mode: 0644
+      - src: packaging/linux/querylane.yaml
+        dst: /etc/querylane/querylane.yaml
+        type: config|noreplace
+        file_info:
+          mode: 0640
+      - dst: /var/lib/querylane
+        type: dir
+        file_info:
+          mode: 0750
+    scripts:
+      preinstall: packaging/linux/preinstall.sh
+      postinstall: packaging/linux/postinstall.sh
+      preremove: packaging/linux/preremove.sh
+      postremove: packaging/linux/postremove.sh
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: querylane
+    name: querylane
+  name_template: "v{{ .Version }}"
+  footer: |
+    ## Install
+
+    **Docker:** `docker pull ghcr.io/querylane/querylane:{{ .Version }}`, or try the quick start:
+    `curl -fsSL https://raw.githubusercontent.com/querylane/querylane/main/deploy/quick-start/compose.yaml | docker compose -f - up`
+
+    **Homebrew (macOS, Linux):** `brew install querylane/tap/querylane`
+
+    **Debian/Ubuntu:** `sudo apt install ./querylane_{{ .Version }}_amd64.deb`
+    **Fedora/RHEL:** `sudo dnf install ./querylane-{{ .Version }}-1.x86_64.rpm`
+
+    **Helm:** `helm install querylane oci://ghcr.io/querylane/charts/querylane`
+
+    Verify a download: `gh attestation verify <file> --repo querylane/querylane`

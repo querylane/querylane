@@ -1,0 +1,12 @@
+# Querylane configuration. Full reference:
+# https://docs.querylane.net/get-started/configure-querylane
+#
+# With no metadata database configured, Querylane starts a setup wizard at
+# http://localhost:8080 and writes your choices back to this file.
+#
+# Querylane has no built-in authentication. Keep it on loopback, or put it
+# behind an authenticating reverse proxy before listening on 0.0.0.0.
+
+http:
+  host: "127.0.0.1"
+  port: 8080
