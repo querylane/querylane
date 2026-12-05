@@ -86,25 +86,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          before_tags="$(mktemp)"
-          after_tags="$(mktemp)"
-          trap 'rm -f "$before_tags" "$after_tags"' EXIT
+          # changeset git-tag creates annotated tags, which need a committer
+          # identity. changesets/action v2 no longer configures one (v1 did via
+          # setupGitUser), and changeset ignores git's exit code, so without this
+          # it prints "Created git tags" while no tag exists.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git tag --list | sort > "$before_tags"
-          bun run --cwd frontend changeset:tag
-          git tag --list | sort > "$after_tags"
+          version="$(node -p "require('./frontend/package.json').version")"
+          tag="v${version}"
 
-          mapfile -t tags < <(comm -13 "$before_tags" "$after_tags")
-
-          if [ "${#tags[@]}" -eq 0 ]; then
-            echo "No new release tags."
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+            echo "Tag ${tag} already exists on origin; nothing to release."
             echo "published=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          for tag in "${tags[@]}"; do
-            git push origin "refs/tags/$tag"
-          done
+          bun run --cwd frontend changeset:tag
+          # Verify the tag really exists rather than trusting changeset's output.
+          if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
+            echo "::error::changeset git-tag did not create ${tag}"
+            exit 1
+          fi
+          git push origin "refs/tags/${tag}"
 
           echo "published=true" >> "$GITHUB_OUTPUT"
 
