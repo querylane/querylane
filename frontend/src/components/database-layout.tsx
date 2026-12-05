@@ -123,7 +123,7 @@ export function DatabaseLayout({
       <CommandPaletteProvider>
         <SidebarProvider
           className={cn(
-            "!h-svh !max-h-svh",
+            "h-svh! max-h-svh!",
             // With the object tree living in the single rail, give the
             // explorer a wider rail than the workspace default.
             isExplorerRoute && "[--sidebar-width:19rem]"
