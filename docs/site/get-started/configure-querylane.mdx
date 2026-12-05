@@ -29,7 +29,7 @@ Querylane creates and migrates its own tables at startup, so the login must own 
 | **First-launch wizard** | Trying Querylane, or a small installation you manage from the browser | Start without configuration; the wizard asks for the metadata database |
 | **Environment variables** | Containers and Kubernetes; secrets come from your platform | Set `QUERYLANE_DATABASE_DSN` and `QUERYLANE_INSTANCE_SECRET_KEY` |
 | **YAML file** | Configuration as code; instances should be versioned, not clicked | `querylane server start --config querylane.yaml` |
-| **Embedded PostgreSQL** | A single process on one machine with no PostgreSQL at hand | Choose it in the wizard or set `embedded:` in YAML |
+| **Embedded PostgreSQL** | A single process on one machine with no PostgreSQL at hand (Homebrew, Linux packages, the binary; not the container image) | Choose it in the wizard or set `embedded:` in YAML |
 
 The modes combine. The common production shape is a YAML file for non-secret settings plus environment variables for the DSN and key; the [Helm chart](/get-started/install-helm) and [Compose examples](/get-started/install-docker) are built that way.
 
@@ -46,7 +46,7 @@ QUERYLANE_DATABASE_DSN="postgres://querylane:***@db.example.com:5432/querylane?s
 QUERYLANE_INSTANCE_SECRET_KEY="$(openssl rand -base64 32)"   # generate once, keep forever
 ```
 
-`QUERYLANE_HTTP_HOST` and `QUERYLANE_HTTP_PORT` override the listener (default `0.0.0.0:8080`). Environment variables take precedence over the YAML file.
+`QUERYLANE_HTTP_HOST` and `QUERYLANE_HTTP_PORT` override the listener (default `127.0.0.1:8080`; the container image sets `QUERYLANE_HTTP_HOST=0.0.0.0`). Environment variables take precedence over the YAML file.
 
 ### YAML file
 
@@ -89,11 +89,13 @@ embedded:
   port: 0                 # 0 = first free port from 5433
 ```
 
-Do not use embedded PostgreSQL in a container without a persistent volume, or with more than one replica.
+Embedded PostgreSQL needs `/bin/sh` and glibc, so the distroless container image does not offer it; the wizard only lists methods that work on the current machine. Never run it with more than one replica.
 
 ## The instance secret key
 
 `QUERYLANE_INSTANCE_SECRET_KEY` encrypts instance passwords entered in the UI before they are written to the metadata database. Without it, Querylane refuses to save UI-entered passwords; instances defined in YAML with `password_env` do not need it.
+
+With embedded PostgreSQL and no key set, Querylane generates one on first start and stores it in `instance-secret.key` next to the data directory (`~/.querylane/instance-secret.key` by default, mode `0600`). The key and the encrypted passwords then share one lifetime; back them up together. With an external metadata database, set the variable yourself.
 
 Generate it once and treat it like a database password:
 

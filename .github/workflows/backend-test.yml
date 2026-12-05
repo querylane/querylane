@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ACTION_CHECKOUT: &action_checkout actions/checkout@v7.0.0
-  ACTION_SETUP_GO: &action_setup_go actions/setup-go@v6.5.0
+  ACTION_CHECKOUT: &action_checkout actions/checkout@v7.0.1
+  ACTION_SETUP_GO: &action_setup_go actions/setup-go@v7.1.0
 
 permissions:
   contents: read

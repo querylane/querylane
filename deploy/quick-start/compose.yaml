@@ -46,13 +46,13 @@ services:
     restart: unless-stopped
 
   postgres-meta:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: querylane
       POSTGRES_PASSWORD: querylane
       POSTGRES_DB: querylane
     volumes:
-      - meta-data:/var/lib/postgresql/data
+      - meta-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U querylane -d querylane"]
       interval: 5s
@@ -62,7 +62,7 @@ services:
     restart: unless-stopped
 
   postgres-demo:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "track_io_timing=on"]
     environment:
       POSTGRES_USER: demo
@@ -72,7 +72,7 @@ services:
       - source: demo-init-sql
         target: /docker-entrypoint-initdb.d/10-querylane-demo.sql
     volumes:
-      - demo-data:/var/lib/postgresql/data
+      - demo-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U demo -d postgres"]
       interval: 5s
@@ -150,7 +150,7 @@ configs:
       FROM generate_series(now() - interval '89 days', now(), interval '1 day') AS d;
 
   # seeder-buddy scenario: a stateful e-commerce workload with inserts,
-  # status transitions, and soft deletes. https://github.com/querylane/seeder-buddy
+  # status transitions, and soft deletes.
   seeder-scenario:
     content: |
       version: v1alpha1

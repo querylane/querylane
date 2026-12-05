@@ -24,7 +24,7 @@ kubectl --namespace querylane port-forward svc/querylane 8080:8080
 Open `http://localhost:8080` and register a PostgreSQL instance.
 
 :::warning
-`devPostgres` is a plain `postgres:17` StatefulSet with no backups or HA. Use it to evaluate the chart, not to keep data. Production installs set `metadataDatabase` instead.
+`devPostgres` is a plain `postgres:18` StatefulSet with no backups or HA. Use it to evaluate the chart, not to keep data. Production installs set `metadataDatabase` instead.
 :::
 
 ## Install for production

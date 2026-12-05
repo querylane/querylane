@@ -83,7 +83,7 @@ func (s *Service) GetOnboardingState(
 	if isWritable {
 		methods = append(methods, v1alpha1.SetupMethod_SETUP_METHOD_UI_CONFIGURED)
 
-		if s.embeddedManager != nil {
+		if s.embeddedManager != nil && embeddedpg.CheckRuntime() == nil {
 			methods = append(methods, v1alpha1.SetupMethod_SETUP_METHOD_EMBEDDED)
 		}
 	}

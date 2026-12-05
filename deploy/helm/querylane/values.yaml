@@ -66,7 +66,7 @@ devPostgres:
   enabled: false
   image:
     repository: postgres
-    tag: 17-alpine
+    tag: 18-alpine
     pullPolicy: IfNotPresent
   auth:
     username: querylane

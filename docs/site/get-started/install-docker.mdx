@@ -22,7 +22,7 @@ Open `http://localhost:8080`. Querylane opens directly on the **Demo: Ecommerce*
 | `querylane` | The UI on port `8080`, image `ghcr.io/querylane/querylane:latest` |
 | `postgres-meta` | Querylane's own metadata database. It is not shown in the UI. |
 | `postgres-demo` | A PostgreSQL 17 instance with `pg_stat_statements` and 2 demo databases |
-| `seeder` | [seeder-buddy](https://github.com/querylane/seeder-buddy) generating a continuous e-commerce workload so Activity, statistics, and I/O stay alive |
+| `seeder` | seeder-buddy generating a continuous e-commerce workload so Activity, statistics, and I/O stay alive |
 
 Set `QUERYLANE_PORT` to use another local port:
 
@@ -82,7 +82,7 @@ docker run --rm \
   ghcr.io/querylane/querylane:latest
 ```
 
-Open `http://localhost:8080` and register your first instance. Omit `QUERYLANE_DATABASE_DSN` to get the first-launch wizard instead, which can also run an embedded PostgreSQL for a disposable demo.
+Open `http://localhost:8080` and register your first instance. Omit `QUERYLANE_DATABASE_DSN` to get the first-launch wizard instead, which connects an external PostgreSQL for you. Embedded PostgreSQL is not available in the container image (it is distroless, with no shell for `initdb`); use the [quick start](#quick-start-with-demo-data) or the native binary for a self-contained trial.
 
 Generate `QUERYLANE_INSTANCE_SECRET_KEY` once and reuse the same value on every start. It encrypts stored instance credentials; a new key makes existing credentials unreadable. See [Configure Querylane](/get-started/configure-querylane) for the full configuration file and environment variables.
 

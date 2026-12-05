@@ -63,8 +63,10 @@ docker run --rm --name querylane --publish 127.0.0.1:8080:8080 \
   ghcr.io/querylane/querylane:latest
 ```
 
-Omit `QUERYLANE_DATABASE_DSN` to get the first-launch wizard (can run an
-embedded PostgreSQL — fine for a disposable demo only).
+Omit `QUERYLANE_DATABASE_DSN` to get the first-launch wizard, which connects an
+external PostgreSQL. The distroless image cannot run embedded PostgreSQL; for a
+self-contained trial use the quick start or the native binary
+(`brew install querylane/tap/querylane`, or the .deb/.rpm from GitHub Releases).
 
 Production Compose shape (pinned digest, read-only FS, secrets from `.env`):
 https://docs.querylane.net/get-started/deploy-querylane

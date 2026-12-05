@@ -75,3 +75,16 @@ func TestCORSSetDefaultsFillsUnsetValues(t *testing.T) {
 	assert.Contains(t, c.AllowedHeaders, "authorization")
 	assert.NotEmpty(t, c.ExposedHeaders)
 }
+
+func TestHTTPSetDefaultsBindsLoopback(t *testing.T) {
+	t.Parallel()
+
+	h := HTTP{}
+	h.SetDefaults()
+	assert.Equal(t, "127.0.0.1", h.Host, "unset host must not listen on all interfaces")
+	assert.Equal(t, 8080, h.Port)
+
+	h = HTTP{Host: "0.0.0.0"}
+	h.SetDefaults()
+	assert.Equal(t, "0.0.0.0", h.Host, "explicit host must be preserved")
+}

@@ -8,6 +8,9 @@ import (
 	"github.com/querylane/querylane/backend/config"
 )
 
+// version is set at build time with -ldflags "-X main.version=<version>".
+var version = "dev"
+
 type CLI struct {
 	config.Globals
 
@@ -19,11 +22,11 @@ func main() {
 	cli := CLI{}
 	ctx := kong.Parse(&cli,
 		kong.Name("querylane"),
-		kong.Description("AI-augmented, open-source, collaborative SQL workspace for devs & analysts."),
+		kong.Description("Self-hosted PostgreSQL admin UI for managing multiple servers."),
 		kong.UsageOnError(),
 		kong.ConfigureHelp(kong.HelpOptions{Compact: false}),
 		kong.Vars{
-			"version": "0.0.1",
+			"version": version,
 		},
 	)
 	err := ctx.Run(&cli.Globals)

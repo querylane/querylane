@@ -1,0 +1,32 @@
+[Unit]
+Description=Querylane PostgreSQL admin UI
+Documentation=https://docs.querylane.net
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=querylane
+Group=querylane
+# Embedded PostgreSQL (if chosen in the setup wizard) lives under $HOME/.querylane.
+Environment=HOME=/var/lib/querylane
+# Created by the package's postinstall script: holds QUERYLANE_INSTANCE_SECRET_KEY.
+EnvironmentFile=-/etc/querylane/querylane.env
+ExecStart=/usr/bin/querylane server start --config /etc/querylane/querylane.yaml
+Restart=on-failure
+RestartSec=5s
+
+# Hardening. The setup wizard writes /etc/querylane/querylane.yaml.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/querylane /etc/querylane
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

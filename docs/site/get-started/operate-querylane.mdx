@@ -17,7 +17,7 @@ pg_dump --format=custom --no-owner --no-privileges \
 
 To restore, create an empty database, `pg_restore` into it, and point Querylane at it with the same key. Test this once on an isolated copy before you need it.
 
-If you use embedded PostgreSQL, stop Querylane and copy the data directory (`~/.querylane/pgdata` by default). Move to an external PostgreSQL before backups become important.
+If you use embedded PostgreSQL, stop Querylane and copy the data directory (`~/.querylane/pgdata` by default) together with `~/.querylane/instance-secret.key`, which decrypts stored instance passwords. Move to an external PostgreSQL before backups become important.
 
 What you do not need to back up: Querylane has no local state besides that. Catalog caches and metric samples live in the metadata database and are rebuilt or re-collected automatically if you start fresh — you only lose history and would re-register instances.
 

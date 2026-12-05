@@ -5,6 +5,9 @@ import (
 	"math"
 )
 
+// DefaultHTTPHost is the listen address used when none is configured.
+const DefaultHTTPHost = "127.0.0.1"
+
 // HTTP represents the configuration for the web server.
 type HTTP struct {
 	Host string `koanf:"host"`
@@ -20,8 +23,11 @@ type HTTP struct {
 // SetDefaults sets default values for the server configuration.
 // This method is available for programmatic configuration setup.
 func (s *HTTP) SetDefaults() {
+	// Loopback by default: Querylane has no built-in authentication, so a
+	// bare binary must not expose itself to the network. Container images and
+	// the Helm chart opt in to 0.0.0.0 explicitly.
 	if s.Host == "" {
-		s.Host = "0.0.0.0"
+		s.Host = DefaultHTTPHost
 	}
 
 	if s.Port == 0 {
