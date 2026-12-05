@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "@rstest/core";
+import { afterEach, expect, rs, test } from "@rstest/core";
 import {
   scopeKey,
   useSqlWorkbenchStore,
@@ -14,6 +14,8 @@ afterEach(async () => {
 
 test("recovers a workspace whose active tab is missing and persists new drafts without losing recovery data", async () => {
   const scope = scopeKey("local", "postgres");
+  const report = rs.fn();
+  rs.stubGlobal("reportError", report);
   const rejected = JSON.stringify({
     version: 0,
     state: {
@@ -67,4 +69,15 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
     }
   );
   expect(localStorage.getItem(`${STORAGE_KEY}.recovery`)).toBe(rejected);
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      issues: [
+        {
+          code: "custom",
+          message: "The active SQL tab is missing",
+          path: ["state", "workspaces", scope],
+        },
+      ],
+    })
+  );
 });

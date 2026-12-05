@@ -15,9 +15,9 @@ export function createRstestBrowserConfig(browserTheme: BrowserTheme) {
   return {
     ...buildConfig,
     browser: {
-      browser: "chromium",
       enabled: true,
       headless: true,
+      instances: [{ browserName: "chromium" }],
       provider: "playwright",
       providerOptions: {
         context: {
