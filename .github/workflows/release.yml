@@ -86,8 +86,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Decide against the remote, not a local before/after diff: the local
-          # diff missed the tag changeset created for v0.2.0 and skipped publishing.
+          # changeset git-tag creates annotated tags, which need a committer
+          # identity. changesets/action v2 no longer configures one (v1 did via
+          # setupGitUser), and changeset ignores git's exit code, so without this
+          # it prints "Created git tags" while no tag exists.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           version="$(node -p "require('./frontend/package.json').version")"
           tag="v${version}"
 
@@ -98,6 +103,7 @@ jobs:
           fi
 
           bun run --cwd frontend changeset:tag
+          # Verify the tag really exists rather than trusting changeset's output.
           if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
             echo "::error::changeset git-tag did not create ${tag}"
             exit 1
