@@ -4,9 +4,9 @@ description: Self-hosted PostgreSQL admin UI for managing multiple servers.
 type: application
 # Chart version. Bump on every chart change; the publish workflow pushes a
 # chart release to oci://ghcr.io/querylane/charts only for new versions.
-version: 0.1.0
+version: 0.2.0
 # Querylane image tag used when image.tag is empty.
-appVersion: "0.1.0"
+appVersion: "0.2.0"
 kubeVersion: ">=1.25.0-0"
 home: https://querylane.net
 icon: https://raw.githubusercontent.com/querylane/querylane/main/public/icon.svg

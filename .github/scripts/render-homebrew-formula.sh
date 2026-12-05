@@ -37,7 +37,6 @@ cat <<EOF
 class Querylane < Formula
   desc "Self-hosted PostgreSQL admin UI for managing multiple servers"
   homepage "https://docs.querylane.net"
-  version "${version}"
   license "Apache-2.0"
 
   on_macos do

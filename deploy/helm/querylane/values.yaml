@@ -101,15 +101,14 @@ config:
     #   allowed_origins:
     #     - "https://querylane.example.com"
 
-  # Managed PostgreSQL target policy (requires a Querylane release newer than
-  # 0.1.0; the 0.1.0 image rejects unknown keys). A non-empty allowed_cidrs
-  # list is strict.
+  # Managed PostgreSQL target policy (Querylane 0.2.0 or newer; the 0.1.0
+  # image rejects unknown keys). A non-empty allowed_cidrs list is strict.
   # instance_targets:
   #   allowed_cidrs:
   #     - "10.0.0.0/8"
   #   denied_cidrs: []
 
-  # Live-query and pool limits (requires a release newer than 0.1.0).
+  # Live-query and pool limits (Querylane 0.2.0 or newer).
   # limits:
   #   live_queries:
   #     global: 32
