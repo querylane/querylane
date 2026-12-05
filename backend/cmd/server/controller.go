@@ -20,6 +20,7 @@ import (
 	"github.com/querylane/querylane/backend/dbsetup"
 	"github.com/querylane/querylane/backend/embeddedpg"
 	"github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1/consolev1alpha1connect"
+	"github.com/querylane/querylane/backend/storage"
 )
 
 // DelegatingHandler is an http.Handler whose underlying handler can be
@@ -90,9 +91,13 @@ type embeddedEffectiveConfigManager interface {
 
 // NewController creates a new controller.
 func NewController(configManager *config.Manager[*serverconfig.Config]) *Controller {
+	embeddedManager := embeddedpg.NewManager(embeddedpg.Config{})
+	// Embedded installs get an instance secret key that lives beside the data.
+	embeddedManager.OnStarted(storage.PrepareEmbeddedInstanceSecretKey)
+
 	return &Controller{
 		configManager:             configManager,
-		embeddedManager:           embeddedpg.NewManager(embeddedpg.Config{}),
+		embeddedManager:           embeddedManager,
 		progressBroadcaster:       dbsetup.NewBroadcaster(),
 		delegatingHandler:         &DelegatingHandler{},
 		retryDatabaseInitInterval: 5 * time.Second,

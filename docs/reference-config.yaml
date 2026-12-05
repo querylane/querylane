@@ -9,6 +9,9 @@
 # -----------------------------------------------------------------------------
 
 http:
+  # Defaults to 127.0.0.1. Querylane has no built-in authentication; listen on
+  # all interfaces only behind a private network or an authenticating proxy.
+  # The container image sets QUERYLANE_HTTP_HOST=0.0.0.0.
   host: "0.0.0.0"
   port: 8080
   access_log: true

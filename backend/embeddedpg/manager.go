@@ -90,14 +90,17 @@ func (h HealthStatus) String() string {
 
 // Manager manages the lifecycle of an embedded PostgreSQL instance.
 type Manager struct {
-	cfg          Config
-	autoPort     bool // true when the configured port was 0: pick a free port at start
-	postgres     *embeddedpostgres.EmbeddedPostgres
-	logBuffer    *syncBuffer
-	mu           sync.Mutex // guards postgres, started, adopted, adoptedPID
-	started      bool
-	adopted      bool // true when we adopted a pre-existing process instead of starting our own
-	adoptedPID   int  // PID of the adopted process (only valid when adopted == true)
+	cfg        Config
+	autoPort   bool // true when the configured port was 0: pick a free port at start
+	postgres   *embeddedpostgres.EmbeddedPostgres
+	logBuffer  *syncBuffer
+	mu         sync.Mutex // guards postgres, started, adopted, adoptedPID
+	started    bool
+	adopted    bool // true when we adopted a pre-existing process instead of starting our own
+	adoptedPID int  // PID of the adopted process (only valid when adopted == true)
+	// onStarted runs once PostgreSQL is up (started or adopted), with m.mu
+	// held; it must not call back into the Manager.
+	onStarted    func(ctx context.Context, dataPath string)
 	health       atomic.Int32
 	cancelHealth context.CancelFunc
 }
@@ -127,6 +130,16 @@ func ConfigFromServerConfig(cfg *serverconfig.EmbeddedDatabase) Config {
 	}
 }
 
+// OnStarted registers fn to run each time PostgreSQL comes up, with the data
+// directory in use. Used to set up state that shares the data's lifetime,
+// such as the instance secret key file.
+func (m *Manager) OnStarted(fn func(ctx context.Context, dataPath string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.onStarted = fn
+}
+
 // Configure replaces the manager config before PostgreSQL starts.
 func (m *Manager) Configure(cfg Config) error {
 	m.mu.Lock()
@@ -142,6 +155,10 @@ func (m *Manager) StartWithConfig(ctx context.Context, cfg Config) error {
 
 	if m.started {
 		return ErrAlreadyRunning
+	}
+
+	if err := CheckRuntime(); err != nil {
+		return err
 	}
 
 	if err := m.configureLocked(cfg); err != nil {
@@ -286,6 +303,10 @@ func (m *Manager) startLockedFromReadyConfig(ctx context.Context) error {
 	}
 
 	m.started = true
+
+	if m.onStarted != nil {
+		m.onStarted(ctx, m.cfg.DataPath)
+	}
 
 	// Start health monitor with its own context (independent of the caller's
 	// request context so it stays alive for the entire server lifetime).
