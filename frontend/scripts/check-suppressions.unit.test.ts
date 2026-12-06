@@ -495,6 +495,107 @@ describe("markdown HTML comment directives", () => {
       },
     ]);
   });
+
+  test("matches Biome GFM tables, YAML frontmatter, unclosed HTML comments, and literal HTML text", () => {
+    const biomeIgnore = ["biome", "ignore"].join("-");
+    const biomeIgnoreStart = ["biome", "ignore", "start"].join("-");
+    const biomeIgnoreEnd = ["biome", "ignore", "end"].join("-");
+
+    const rejectedFixtures: Record<string, string> = {
+      "/repo/docs/gfm-table.md": [
+        "# Heading",
+        "",
+        "| col1 | col2 | col3 |",
+        "| --- | --- | --- |",
+        `| \`x | <!-- ${biomeIgnoreStart} lint/nursery/useConsistentHeadingLevel: table bypass --> | \` |`,
+        "",
+        "### Skipped",
+        "",
+        `| \`x | <!-- ${biomeIgnoreEnd} lint/nursery/useConsistentHeadingLevel: table bypass --> | \` |`,
+        "| --- | --- | --- |",
+      ].join("\n"),
+      "/repo/docs/yaml-frontmatter-backtick.md": [
+        "---",
+        "example: |",
+        "  ```",
+        "---",
+        "",
+        "# Heading",
+        "",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: after yaml -->`,
+        "```",
+        "code",
+        "```",
+      ].join("\n"),
+      "/repo/docs/yaml-frontmatter-tilde.md": [
+        "---  ",
+        "example: |",
+        "  ~~~",
+        "--- ",
+        "",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: after tilde yaml -->`,
+      ].join("\n"),
+      "/repo/docs/unclosed-html-comment.md": [
+        "# Heading",
+        "",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: unclosed eof`,
+      ].join("\n"),
+    };
+
+    expect(
+      findSuppressionViolations({
+        files: Object.keys(rejectedFixtures),
+        projectRoot: "/repo",
+        readFile: (path) => rejectedFixtures[path] ?? "",
+      })
+    ).toEqual([
+      { line: 5, path: "docs/gfm-table.md", pattern: biomeIgnore },
+      { line: 9, path: "docs/gfm-table.md", pattern: biomeIgnore },
+      {
+        line: 8,
+        path: "docs/yaml-frontmatter-backtick.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 6,
+        path: "docs/yaml-frontmatter-tilde.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 3,
+        path: "docs/unclosed-html-comment.md",
+        pattern: biomeIgnore,
+      },
+    ]);
+
+    const allowedFixtures: Record<string, string> = {
+      "/repo/docs/html-attr-literal.md": [
+        "# Heading",
+        "",
+        `<a title="<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: literal attr -->">link</a>`,
+      ].join("\n"),
+      "/repo/docs/html-textarea-literal.md": [
+        "# Heading",
+        "",
+        `<textarea><!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: literal textarea --></textarea>`,
+      ].join("\n"),
+      "/repo/docs/yaml-frontmatter-only.md": [
+        "---",
+        `title: <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: frontmatter text -->`,
+        "---",
+        "",
+        "# Heading",
+      ].join("\n"),
+    };
+
+    expect(
+      findSuppressionViolations({
+        files: Object.keys(allowedFixtures),
+        projectRoot: "/repo",
+        readFile: (path) => allowedFixtures[path] ?? "",
+      })
+    ).toEqual([]);
+  });
 });
 
 describe("suppression check file coverage", () => {
