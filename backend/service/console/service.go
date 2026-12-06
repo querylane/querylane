@@ -21,8 +21,12 @@ import (
 // determined from -ldflags or the embedded build info.
 const unknownBuildValue = "unknown"
 
-// Build-time variables injected via -ldflags.
+// Build-time variables injected via -ldflags or synced from main.version.
 var (
+	// Version is the release version reported by the console API.
+	// Source builds default to "dev"; release builds inject main.version via -ldflags.
+	Version = "dev"
+
 	// GitBranch is the git branch this binary was built from.
 	// This is populated at build time via -ldflags.
 	GitBranch = unknownBuildValue
@@ -109,8 +113,13 @@ func (s *Service) getDatabaseStatus(ctx context.Context) *v1alpha1.AppDatabaseSt
 // It attempts to parse version information, git commit SHA, and build timestamp
 // from the embedded build information, and includes the git branch from build-time injection.
 func extractBuildInfo(ctx context.Context, buildInfo *debug.BuildInfo) *v1alpha1.BuildInfo {
+	resolvedVersion := Version
+	if resolvedVersion == "" {
+		resolvedVersion = unknownBuildValue
+	}
+
 	result := &v1alpha1.BuildInfo{
-		Version:   unknownBuildValue,
+		Version:   resolvedVersion,
 		GitCommit: unknownBuildValue,
 		GitBranch: GitBranch,
 		BuiltAt:   nil,
@@ -120,8 +129,8 @@ func extractBuildInfo(ctx context.Context, buildInfo *debug.BuildInfo) *v1alpha1
 		return result
 	}
 
-	// Extract version from Main module
-	if buildInfo.Main.Version != "" && buildInfo.Main.Version != "(devel)" {
+	// Extract version from Main module when no explicit build version was injected.
+	if (Version == "" || Version == "dev") && buildInfo.Main.Version != "" && buildInfo.Main.Version != "(devel)" {
 		result.Version = buildInfo.Main.Version
 	}
 
