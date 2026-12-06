@@ -1,6 +1,20 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve as resolvePath } from "node:path";
 import process from "node:process";
 import { expect, test } from "playwright/test";
+import { z } from "zod";
 import { collectMemory } from "../../scripts/memory-collector";
+
+const reportAnalysisSchema = z.object({
+  analysis: z.object({
+    errors: z.array(z.string()),
+    status: z.string(),
+  }),
+});
 
 const OPTIONS = {
   warmupCycles: 1,
@@ -256,5 +270,124 @@ test("dedicated worker counts come from live browser workers", async ({
       value.terminate();
     });
     await worker.dispose();
+  }
+});
+
+test("collection deadline returns promptly even when a non-browser journey step never settles", async ({
+  page,
+}) => {
+  const started = performance.now();
+  const report = await collectMemory(
+    page,
+    () =>
+      new Promise<void>(() => {
+        // Deliberately never resolves so closing the page cannot cancel it.
+      }),
+    { ...OPTIONS, timeoutMs: 1000 }
+  );
+  const elapsedMs = performance.now() - started;
+  expect(report.analysis.status).toBe("invalid-collection");
+  expect(report.analysis.errors.join(" ")).toContain(
+    "Collection deadline exceeded"
+  );
+  expect(page.isClosed()).toBe(true);
+  expect(elapsedMs).toBeLessThan(2000);
+});
+
+test("real CLI --timeout-ms aborts a stalled startup preflight", async () => {
+  const root = resolvePath(import.meta.dirname, "../..");
+  const directory = mkdtempSync(join(tmpdir(), "memory-cli-timeout-"));
+  const manifestPath = join(directory, "manifest.json");
+  const outputDir = join(directory, "evidence");
+  writeFileSync(
+    manifestPath,
+    JSON.stringify({
+      mode: "production",
+      revision: "a".repeat(40),
+      buildId: "timeout-control",
+      entrySha256: "b".repeat(64),
+      assets: { "/static/js/app.12345678.js": "c".repeat(64) },
+    })
+  );
+  const openSockets = new Set<Socket>();
+  let requestCount = 0;
+  const server = createServer((_request, _response) => {
+    requestCount += 1;
+    // Deliberately stall response to verify overall CLI deadline aborts startup preflight.
+  });
+  server.on("connection", (socket) => {
+    openSockets.add(socket);
+    socket.on("close", () => {
+      openSockets.delete(socket);
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      resolve();
+    });
+  });
+  try {
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected TCP server address");
+    }
+    const { port } = address;
+    const started = performance.now();
+    const result = await new Promise<{
+      code: number | null;
+      stderr: string;
+      stdout: string;
+    }>((resolve, reject) => {
+      const child = spawn(
+        "bun",
+        [
+          join(root, "scripts/run-memory-lifecycle.ts"),
+          "--url",
+          `http://127.0.0.1:${port}`,
+          "--build-manifest",
+          manifestPath,
+          "--output-dir",
+          outputDir,
+          "--timeout-ms",
+          "1000",
+        ],
+        { cwd: root }
+      );
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", reject);
+      child.on("close", (code) => {
+        resolve({ code, stderr, stdout });
+      });
+    });
+    const elapsedMs = performance.now() - started;
+    expect(requestCount).toBeGreaterThan(0);
+    expect(result.code, result.stderr).toBe(1);
+    expect(result.stdout).toContain('"status":"invalid-collection"');
+    expect(elapsedMs).toBeLessThan(3000);
+    const rawReport: unknown = JSON.parse(
+      readFileSync(join(outputDir, "memory-report.json"), "utf8")
+    );
+    const parsedReport = reportAnalysisSchema.parse(rawReport);
+    expect(parsedReport.analysis.status).toBe("invalid-collection");
+    expect(parsedReport.analysis.errors).toContain(
+      "Overall collection deadline exceeded"
+    );
+  } finally {
+    for (const socket of openSockets) {
+      socket.destroy();
+    }
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+    rmSync(directory, { force: true, recursive: true });
   }
 });

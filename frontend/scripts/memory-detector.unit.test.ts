@@ -105,6 +105,16 @@ test("failed sensitivity controls are distinct from calibration and collection f
   expect(
     analyzeMemory(nodesOnlyGrowth, { control: "retained-dom" }).status
   ).toBe("negative-control-failed");
+  const listenersOnlyGrowth = samples([100, 120, 140, 160]).map((sample) => ({
+    ...sample,
+    nodes: 100,
+  }));
+  expect(
+    analyzeMemory(listenersOnlyGrowth, { control: "released-dom" }).status
+  ).toBe("negative-control-failed");
+  expect(
+    analyzeMemory(listenersOnlyGrowth, { control: "retained-dom" }).status
+  ).toBe("negative-control-failed");
   expect(
     analyzeMemory(flat, { errors: ["dup error", "dup error"] }).errors
   ).toEqual(["dup error"]);

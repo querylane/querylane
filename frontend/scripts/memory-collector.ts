@@ -15,6 +15,28 @@ const MAX_TIMEOUT_MS = 600_000;
 const MAX_TOTAL_CYCLES = 1000;
 const MAX_ERRORS = 20;
 const MAX_ERROR_LENGTH = 1000;
+const TEARDOWN_TIMEOUT_MS = 500;
+
+async function settleWithin(
+  task: Promise<unknown> | undefined,
+  budgetMs: number
+): Promise<void> {
+  if (task === undefined) {
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      task,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, budgetMs);
+        timer.unref();
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function sequentialCycles(
   count: number,
@@ -27,6 +49,20 @@ async function sequentialCycles(
     },
     Promise.resolve()
   );
+}
+
+function computeEffectiveTimeoutMs(
+  timeoutMs: number,
+  deadlineAtMs: number | undefined
+): number {
+  if (deadlineAtMs === undefined) {
+    return timeoutMs;
+  }
+  return Math.min(timeoutMs, deadlineAtMs - Date.now());
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export interface MemoryCollectionOptions {
@@ -79,10 +115,17 @@ export const MEMORY_LIMITATIONS = [
 export async function collectMemory(
   page: Page,
   roundTrip: () => Promise<void>,
-  options: MemoryCollectionOptions & Pick<MemoryAnalysisOptions, "control">
+  options: MemoryCollectionOptions &
+    Pick<MemoryAnalysisOptions, "control"> & {
+      deadlineAtMs?: number | undefined;
+    }
 ) {
   validateMemoryOptions(options);
   const started = performance.now();
+  const effectiveTimeoutMs = computeEffectiveTimeoutMs(
+    options.timeoutMs,
+    options.deadlineAtMs
+  );
   const samples: MemorySample[] = [];
   const errors: string[] = [];
   let session: CDPSession | undefined;
@@ -115,14 +158,19 @@ export async function collectMemory(
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let deadlineClose: Promise<void> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => {
+    const triggerDeadline = () => {
       timedOut = true;
       addError("Collection deadline exceeded");
       reject(new Error("Collection deadline exceeded"));
       deadlineClose = page.close().catch((error: unknown) => {
         addError(`Deadline cleanup failed: ${String(error)}`);
       });
-    }, options.timeoutMs);
+    };
+    if (effectiveTimeoutMs <= 0) {
+      triggerDeadline();
+      return;
+    }
+    timeout = setTimeout(triggerDeadline, effectiveTimeoutMs);
   });
   const execute = async () => {
     const client = await page.context().newCDPSession(page);
@@ -188,25 +236,31 @@ export async function collectMemory(
       }
     });
   };
-  const execution = execute();
-  // Prevent an unhandled rejection if the deadline closes the page while an action is in flight.
-  execution.catch(() => undefined);
+  const execution = execute().catch((error: unknown) => {
+    if (!timedOut) {
+      addError(errorMessage(error));
+    }
+  });
   try {
     await Promise.race([execution, deadline]);
   } catch (error: unknown) {
-    addError(error instanceof Error ? error.message : String(error));
+    addError(errorMessage(error));
   } finally {
     clearTimeout(timeout);
-    await deadlineClose;
+    await settleWithin(deadlineClose, TEARDOWN_TIMEOUT_MS);
+    if (!timedOut) {
+      await execution;
+    }
     stopNavigation?.();
     page.off("pageerror", onPageError);
     page.off("crash", onCrash);
-    if (session && !page.isClosed()) {
-      try {
-        await session.detach();
-      } catch (error: unknown) {
-        addError(`CDP cleanup failed: ${String(error)}`);
-      }
+    if (session && !timedOut && !page.isClosed()) {
+      await settleWithin(
+        session.detach().catch((error: unknown) => {
+          addError(`CDP cleanup failed: ${String(error)}`);
+        }),
+        TEARDOWN_TIMEOUT_MS
+      );
     }
   }
   return {
