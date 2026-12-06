@@ -9,7 +9,7 @@
     "build:profile": "rm -rf dist && RSDOCTOR=1 rsbuild build",
     "changeset": "changeset",
     "changeset:tag": "changeset git-tag",
-    "changeset:version": "changeset version",
+    "changeset:version": "changeset version && biome format --write --error-on-warnings CHANGELOG.md",
     "check": "bun run quality:gate",
     "dev": "rsbuild dev",
     "dev:scan": "QUERYLANE_REACT_SCAN=1 bun run dev",
