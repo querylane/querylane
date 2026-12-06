@@ -230,6 +230,8 @@ Frontend Markdown now runs both engines. CLI tests protect literal brackets,
 inline-code whitespace, and task markers, reject disabled engines and suppression
 comments, and require fence languages and consistent heading levels. Heading-free
 Changesets summaries and agent instruction fragments remain valid.
+`changeset:version` formats the generated changelog before the release PR is
+created; a real Changesets run checks that valid nested lists stay lint-clean.
 
 Test imports are explicit. Argument-independent call assertions remain valid:
 `useCalledWith` conflicts with a safe rewrite from `useExpectToHaveBeenCalled`.
