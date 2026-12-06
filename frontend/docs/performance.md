@@ -6,13 +6,15 @@ Querylane stays client-side only. Measure performance in 4 layers instead of tru
 
 ```bash
 cd frontend
-bun run build                    # hard gzip bundle budgets
+bun run build                    # native React + hard gzip bundle budgets
+bun run build:redact             # opt-in TanStack Redact, same budgets
 bun run dev:scan                 # local React Scan + default global Compiler
 bun run perf:lighthouse          # build, run Lighthouse CI, print summary
 bun run perf:lighthouse:public   # one run, upload public Google report links
 bun run test:e2e -- --grep @perf # mocked task-level Data Explorer budgets
-bun run build:profile            # Rsdoctor route chunk analysis
-bun run doctor:full              # React Doctor full health gate
+bun run build:profile            # Rsdoctor 2 graph contracts + byte budgets
+bun run analyze --describe       # pinned Rsdoctor Agent CLI commands
+bun run doctor                   # React Doctor full health gate
 ```
 
 React Scan is local-only and opt-in. `dev:scan` serves the exact pinned package
@@ -32,6 +34,114 @@ Public report links use Lighthouse CI temporary public storage. Those links are
 shareable and intended for CI logs or pull request comments. They are not the
 long-term source of truth; keep bundle budgets and local assertions as the hard
 gate.
+
+## Rsdoctor analysis loop
+
+Querylane uses Rsbuild 2 with Rsdoctor 2 opt-in through `build:profile`. Normal
+builds do not collect profiles. The pinned `@rsdoctor/agent-cli` (`bun run analyze`)
+reads local `node_modules/.cache/rsdoctor/rsdoctor-data.json` reports without an
+MCP server or external upload.
+
+From `frontend/`:
+
+```bash
+# Baseline before changing imports or chunking. Cleans dist, not the build cache.
+bun run build:profile
+# Copy the baseline before the next profiled build overwrites the cache report.
+cp node_modules/.cache/rsdoctor/rsdoctor-data.json /tmp/querylane-rsdoctor-baseline.json
+
+bun run analyze bundle optimize --data-file node_modules/.cache/rsdoctor/rsdoctor-data.json
+bun run analyze tree-shaking summary --data-file node_modules/.cache/rsdoctor/rsdoctor-data.json
+bun run analyze tree-shaking retained-modules --emitted-only --sort parsedSize --limit 25 --data-file node_modules/.cache/rsdoctor/rsdoctor-data.json
+bun run analyze loaders hot-files --data-file node_modules/.cache/rsdoctor/rsdoctor-data.json
+
+# After one evidence-backed change, rebuild and compare.
+bun run build:profile
+bun run analyze assets diff --baseline /tmp/querylane-rsdoctor-baseline.json --current node_modules/.cache/rsdoctor/rsdoctor-data.json --data-file node_modules/.cache/rsdoctor/rsdoctor-data.json
+```
+
+`build:profile` enforces both Rsdoctor's custom graph contracts (via native Rsdoctor 2
+compilation errors) and `scripts/check-bundle-budget.ts`. Because Rsdoctor writes its
+reports to `node_modules/.cache/rsdoctor`, `dist/` stays clean and `check-bundle-budget.ts`
+counts every emitted application HTML, JS, and CSS asset. Reports contain source and
+resolved build configuration: keep them local.
+
+## Opt-in TanStack Redact
+
+Native React remains the default. `QUERYLANE_RENDERER=redact` selects the pinned
+`@tanstack/redact@0.3.1` runtime at build/test time, not through a public runtime
+flag. `bun run build:redact` is the production shortcut. Unset `QUERYLANE_RENDERER`
+or set it to `react` to return to native React. Invalid values fail immediately.
+
+The shared build-mode resolver (`scripts/react-performance-mode.ts`) supplies exact
+React, DOM, server, JSX, Compiler, scheduler, and `use-sync-external-store` aliases
+to both Rsbuild and Rstest. Keep Redact's full feature registration intact; no nano
+preset or feature stubs. React Compiler stays in `infer` mode targeting React 19.
+Runtime mode, compatibility version, lockfile, and `patchedDependencies` participate
+in build-cache invalidation. Rsdoctor's `rendererMatchesBuild` emitted-chunk rule
+rejects a missing selected renderer or any retained mixture of native
+`react`/`react-dom`/`scheduler` and `@tanstack/redact`.
+
+### Paired normal production measurements (rebased on `origin/main` `dab711f8`)
+
+Measured on macOS arm64, Node 26.13.0, Bun 1.4.5, same source and locked packages,
+comparing `bun run build` (native React) against `QUERYLANE_RENDERER=redact RSDOCTOR=1 bun run build`
+(patched `@tanstack/redact@0.3.1`) via `collectBundleBudgetStats`:
+
+| Metric | Native React (default) | Patched Redact (opt-in) | Redact vs Native |
+| --- | ---: | ---: | ---: |
+| Initial scripts/styles, gzip | `358.9 KiB` | `318.5 KiB` | `−40.4 KiB` (`−11.3%`) |
+| Initial scripts/styles, brotli | `300.1 KiB` | `265.9 KiB` | `−34.2 KiB` |
+| Initial JavaScript, gzip | `324.5 KiB` | `284.1 KiB` | `−40.4 KiB` |
+| Core application total, gzip | `1069.8 KiB` | `1026.9 KiB` | `−42.9 KiB` |
+| All application HTML/JS/CSS, gzip | `1450.7 KiB` | `1404.9 KiB` | `−45.8 KiB` |
+| All application HTML/JS/CSS, brotli | `1228.3 KiB` | `1189.1 KiB` | `−39.2 KiB` |
+| Initial script/style requests | `5` | `4` | `−1` |
+
+### Compatibility patch and verification
+
+The checked-in Bun patch (`frontend/patches/@tanstack%2Fredact@0.3.1.patch`) keeps
+the package license intact and fixes observed React-compatibility gaps in `0.3.1`
+rather than changing application behavior to fit the runtime:
+
+- **SVG presentation attributes**: map React 19's hyphenated SVG presentation
+  attribute set (including `stopColor`, `stopOpacity`, `vectorEffect`, `paintOrder`,
+  `markerEnd`, `shapeRendering`, `textAnchor`, `transformOrigin`) to kebab-case
+  while preserving camelCase SVG geometry attributes (`viewBox`, `preserveAspectRatio`,
+  `gradientUnits`, `clipPathUnits`).
+- **SVG `foreignObject` namespace**: create HTML children of `foreignObject` in the
+  XHTML namespace so embedded schema-diagram controls remain native HTML buttons.
+- **Checkbox/radio change & focus/blur event normalization**: dispatch checkbox
+  `onChange` on `click` (preserving modifier keys such as Shift-selection in the grid)
+  while keeping radio `onChange` on native `change` (so re-clicking an already-checked
+  radio does not re-fire `onChange`), normalize synthetic `event.type` for
+  `change`/`focus`/`blur`, and copy standard `Event.prototype` fields (`type`,
+  `target`, `currentTarget`, `bubbles`, `cancelable`, `composed`, `eventPhase`,
+  `isTrusted`, `timeStamp`) even on non-enumerable ES6 `Event` subclasses.
+- **Unkeyed single Fragment identity**: unwrap a single unkeyed, ref-less Fragment
+  during reconciliation while still resetting identity for keyed or nested Fragments.
+- **React portal event propagation**: bridge capture and bubble events across
+  `createPortal` boundaries in logical React fiber tree order (stopping each portal
+  container's bridged segment at the nearest physical ancestor so nested DOM + portal
+  ancestors preserve exact React ordering, isolating unrelated physical DOM ancestors
+  via `isFiberDescendant`, and cleaning up portal container listeners on unmount/rollback).
+  Required by Base UI 1.9's `useDismiss` (`insideReactTree`) when a nested portal
+  such as `Select.Popup` opens inside a `Popover`.
+
+Regression tests in `src/__tests__/renderer-compat.browser.test.tsx` verify these
+contracts on both runtimes, and `scripts/rsdoctor-bundle-contracts.unit.test.ts`
+exercises `rendererMatchesBuild` positive and negative controls through real
+Rsdoctor 2 builds. CI runs browser (light + dark), E2E (including WebMCP and filter
+token inputs), production build + Rsdoctor contracts, and all three visual shards
+for **both** renderers.
+
+Known limits: Redact remains experimental, synchronous, and build-time opt-in.
+Chromium CSR verification does not prove full React SSR/hydration, other-browser,
+or assistive-technology parity. In dev/test-only `happy-dom` integration tests,
+Redact's `act()` defers update draining until an async `act()` callback resolves
+(impacting `base-ui-adapter.integration.test.tsx` when run under `QUERYLANE_RENDERER=redact`,
+while the real Chromium WebMCP E2E tests in `agent-drafts.spec.ts` pass); unit and
+integration CI jobs remain on native React.
 
 ## Accessibility manual-check evidence
 
