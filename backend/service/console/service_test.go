@@ -48,6 +48,21 @@ func TestExtractBuildInfoVersionPrecedence(t *testing.T) { //nolint:paralleltest
 	assert.Equal(t, "0.2.0", extractBuildInfo(t.Context(), &debug.BuildInfo{
 		Main: debug.Module{Version: "v0.1.0"},
 	}).GetVersion())
+
+	// Pseudo-version commit fallback must only read Go's Main.Version, not injected release labels.
+	Version = "edge-abcdef123456"
+	edgeInfo := extractBuildInfo(t.Context(), &debug.BuildInfo{
+		Main: debug.Module{Version: "(devel)"},
+	})
+	assert.Equal(t, "edge-abcdef123456", edgeInfo.GetVersion())
+	assert.Equal(t, unknownBuildValue, edgeInfo.GetGitCommit())
+
+	Version = "dev"
+	pseudoInfo := extractBuildInfo(t.Context(), &debug.BuildInfo{
+		Main: debug.Module{Version: "v0.2.0-20260101120000-abcdef123456"},
+	})
+	assert.Equal(t, "v0.2.0-20260101120000-abcdef123456", pseudoInfo.GetVersion())
+	assert.Equal(t, "abcdef1", pseudoInfo.GetGitCommit())
 }
 
 func TestGetConsoleConfigIncludesInstanceManagementDetails(t *testing.T) {

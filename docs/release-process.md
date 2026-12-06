@@ -30,7 +30,7 @@ The `publish-binaries` job in `.github/workflows/release.yml` uses `.goreleaser.
    - `.deb` and `.rpm` packages built with nFPM and `packaging/linux/*` (`/usr/bin/querylane`, hardened `systemd` unit `/usr/lib/systemd/system/querylane.service`, `/etc/querylane/querylane.yaml`, and postinstall generation of `/etc/querylane/querylane.env` with `QUERYLANE_INSTANCE_SECRET_KEY`)
    - `checksums.txt` (SHA256)
    - Archive SBOMs generated with Syft
-4. **Build provenance attestation**: `actions/attest-build-provenance` signs attestations for `dist/checksums.txt` (verifiable via `gh attestation verify <file> --repo querylane/querylane`).
+4. **Build provenance attestation**: `actions/attest-build-provenance` reads `dist/checksums.txt` (`subject-checksums`) and signs provenance attestations for each listed release archive and Linux package (verifiable against downloaded archives or `.deb`/`.rpm` packages via `gh attestation verify <archive-or-package> --repo querylane/querylane`, rather than against `checksums.txt` itself).
 5. **Homebrew tap update**: `.github/scripts/render-homebrew-formula.sh` renders `Formula/querylane.rb` from `<version>` and `dist/checksums.txt` (with `on_macos`/`on_linux` ARM/Intel blocks, `service do`, `caveats`, and `test do`) and pushes it to `querylane/homebrew-tap` using `secrets.HOMEBREW_TAP_TOKEN`.
 
 ## Pre-merge verification
