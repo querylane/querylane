@@ -144,6 +144,7 @@ Start with the [quickstart](https://docs.querylane.net/get-started). For product
 					],
 				},
 				"/use-querylane",
+				"/postgresql-compatibility",
 			],
 		},
 		tabs: [
