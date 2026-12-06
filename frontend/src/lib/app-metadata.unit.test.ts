@@ -5,10 +5,15 @@ import { resolveQuerylaneAboutMetadata } from "@/lib/app-metadata";
 import { BuildInfoSchema } from "@/protogen/querylane/console/v1alpha1/console_pb";
 
 describe("resolveQuerylaneAboutMetadata", () => {
-  test("displays an unversioned development build without a release prefix", () => {
-    const buildInfo = create(BuildInfoSchema, { version: "dev" });
-    expect(resolveQuerylaneAboutMetadata(buildInfo, "0.1.0").version).toBe(
+  test("displays development and non-numeric build labels without adding a release prefix", () => {
+    const devBuild = create(BuildInfoSchema, { version: "dev" });
+    expect(resolveQuerylaneAboutMetadata(devBuild, "0.1.0").version).toBe(
       "dev"
+    );
+
+    const edgeBuild = create(BuildInfoSchema, { version: "edge-abcdef1" });
+    expect(resolveQuerylaneAboutMetadata(edgeBuild, "0.1.0").version).toBe(
+      "edge-abcdef1"
     );
   });
 

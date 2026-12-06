@@ -1,0 +1,116 @@
+name: cli-ci
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - backend/**
+      - frontend/**
+      - packaging/**
+      - .goreleaser.yaml
+      - .github/scripts/render-homebrew-formula.sh
+      - .github/workflows/cli-ci.yml
+      - .github/workflows/release.yml
+      - scripts/smoke-cli.py
+      - scripts/smoke-cli.test.py
+      - scripts/render-homebrew-formula.test.ts
+      - Taskfile.yaml
+      - taskfiles/cli.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: cli-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACTION_CHECKOUT: &action_checkout actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  ACTION_SETUP_GO: &action_setup_go actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+  ACTION_SETUP_BUN: &action_setup_bun oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+  ACTION_SETUP_NODE: &action_setup_node actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+  ACTION_GORELEASER: &action_goreleaser goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+  GORELEASER_VERSION: &goreleaser_version v2.20.4
+  BUN_VERSION: &bun_version 1.4.4
+  NODE_VERSION: &node_version 26.13.0
+
+permissions:
+  contents: read
+
+jobs:
+  packaging-scripts:
+    name: Packaging & Formula Tests
+    if: github.event.pull_request.draft != true || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: *action_checkout
+        with:
+          persist-credentials: false
+
+      - uses: *action_setup_bun
+        with:
+          bun-version: *bun_version
+
+      - name: Lint packaging and formula scripts
+        run: shellcheck .github/scripts/render-homebrew-formula.sh packaging/linux/*.sh
+
+      - name: Test Homebrew formula renderer
+        run: bun test scripts/render-homebrew-formula.test.ts
+
+      - name: Test CLI smoke verifier
+        run: python3 scripts/smoke-cli.test.py -v
+
+      - name: Validate GoReleaser configuration
+        uses: *action_goreleaser
+        with:
+          distribution: goreleaser
+          version: *goreleaser_version
+          args: check
+
+  cli-smoke:
+    name: Standalone CLI Smoke
+    if: github.event.pull_request.draft != true || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: *action_checkout
+        with:
+          persist-credentials: false
+
+      - uses: *action_setup_go
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: *action_setup_bun
+        with:
+          bun-version: *bun_version
+
+      - uses: *action_setup_node
+        with:
+          node-version: *node_version
+
+      - name: Build embedded frontend
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run build
+
+      - name: Build standalone CLI binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf backend/frontend/dist
+          cp -R frontend/dist backend/frontend/dist
+          version="$(node -p "require('./frontend/package.json').version")-ci"
+          echo "CLI_VERSION=${version}" >> "$GITHUB_ENV"
+          mkdir -p build/bin
+          (
+            cd backend
+            CGO_ENABLED=0 go build -trimpath -tags embed_frontend \
+              -ldflags "-s -w -X main.version=${version}" \
+              -o ../build/bin/querylane .
+          )
+
+      - name: Smoke-test standalone CLI binary
+        run: python3 scripts/smoke-cli.py build/bin/querylane "$CLI_VERSION"

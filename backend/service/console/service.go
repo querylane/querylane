@@ -153,11 +153,11 @@ func extractBuildInfo(ctx context.Context, buildInfo *debug.BuildInfo) *v1alpha1
 		}
 	}
 
-	// If we couldn't get git commit from vcs.revision, try to extract from version
-	if result.GitCommit == unknownBuildValue && result.Version != unknownBuildValue {
-		// Try to extract commit from version strings like "v1.0.0-20231201123456-abcdef123456"
-		if len(result.Version) > 12 {
-			parts := result.Version[len(result.Version)-12:]
+	// If we couldn't get git commit from vcs.revision, try to extract from Go's module pseudo-version
+	if result.GitCommit == unknownBuildValue && buildInfo.Main.Version != "" && buildInfo.Main.Version != "(devel)" {
+		// Try to extract commit from Go pseudo-version strings like "v1.0.0-20231201123456-abcdef123456"
+		if len(buildInfo.Main.Version) > 12 {
+			parts := buildInfo.Main.Version[len(buildInfo.Main.Version)-12:]
 			// Check if it looks like a commit hash (hexadecimal)
 			if _, err := strconv.ParseInt(parts, 16, 64); err == nil {
 				result.GitCommit = parts[:7]
