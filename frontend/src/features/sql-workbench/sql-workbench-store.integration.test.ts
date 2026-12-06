@@ -1,4 +1,5 @@
-import { afterEach, expect, test } from "@rstest/core";
+import { afterEach, expect, rs, test } from "@rstest/core";
+import { toast } from "@ui-sdk/react/toast";
 import {
   scopeKey,
   useSqlWorkbenchStore,
@@ -7,7 +8,9 @@ import {
 const STORAGE_KEY = "querylane.sql-workbench.v1";
 
 afterEach(async () => {
-  globalThis.dispatchEvent(new Event("pagehide"));
+  rs.restoreAllMocks();
+  useSqlWorkbenchStore.persist.clearStorage();
+  toast.dismiss();
   localStorage.clear();
   await useSqlWorkbenchStore.persist.rehydrate();
 });
@@ -67,4 +70,68 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
     }
   );
   expect(localStorage.getItem(`${STORAGE_KEY}.recovery`)).toBe(rejected);
+});
+
+test("deduplicates toast versions in the real toaster queue across repeated storage failures and dismisses on recovery", async () => {
+  const scope = scopeKey("local", "postgres");
+  const tabId = useSqlWorkbenchStore.getState().addTab(scope);
+  useSqlWorkbenchStore.getState().updateTabText(scope, tabId, "SELECT 1;");
+  globalThis.dispatchEvent(new Event("pagehide"));
+  const durableBytes = localStorage.getItem(STORAGE_KEY);
+  expect(durableBytes).not.toBeNull();
+
+  const writeSpy = rs.spyOn(localStorage, "setItem").mockImplementation(() => {
+    throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+  });
+
+  try {
+    for (let index = 1; index <= 5; index += 1) {
+      useSqlWorkbenchStore
+        .getState()
+        .updateTabText(scope, tabId, `SELECT ${index + 1};`);
+      globalThis.dispatchEvent(new Event("pagehide"));
+    }
+
+    const activeToasts = toast
+      .toasts()
+      .filter((item) => item.id === "sql-workbench-write-failed");
+    expect(activeToasts).toHaveLength(1);
+    expect(activeToasts[0]).toMatchObject({
+      duration: Number.POSITIVE_INFINITY,
+      id: "sql-workbench-write-failed",
+      priority: "assertive",
+      title: "SQL changes are only stored in memory",
+      type: "error",
+      version: 1,
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(durableBytes);
+
+    // Dismissing the warning must allow the next failed flush to notify again.
+    toast.dismiss("sql-workbench-write-failed");
+    expect(
+      toast.toasts().filter((item) => item.id === "sql-workbench-write-failed")
+    ).toHaveLength(0);
+    useSqlWorkbenchStore.getState().updateTabText(scope, tabId, "SELECT 6;");
+    globalThis.dispatchEvent(new Event("pagehide"));
+    const reemitted = toast
+      .toasts()
+      .filter((item) => item.id === "sql-workbench-write-failed");
+    expect(reemitted).toHaveLength(1);
+    expect(reemitted[0]).toMatchObject({ version: 1 });
+
+    writeSpy.mockRestore();
+    globalThis.dispatchEvent(new Event("pagehide"));
+    expect(
+      toast.toasts().filter((item) => item.id === "sql-workbench-write-failed")
+    ).toHaveLength(0);
+
+    await useSqlWorkbenchStore.persist.rehydrate();
+    expect(
+      useSqlWorkbenchStore
+        .getState()
+        .workspaces[scope]?.tabs.find((tab) => tab.id === tabId)?.text
+    ).toBe("SELECT 6;");
+  } finally {
+    writeSpy.mockRestore();
+  }
 });
