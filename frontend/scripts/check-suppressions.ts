@@ -2,6 +2,8 @@ import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { cwd, exit } from "node:process";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
 
 const SUCCESS_EXIT_CODE = 0;
 const FAILURE_EXIT_CODE = 1;
@@ -25,6 +27,9 @@ const ARTIFACT_DIRECTORIES = new Set([
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
 const HTML_COMMENT_OPEN = "<!--";
 const HTML_COMMENT_CLOSE = "-->";
+const HTML_TAG_NAME_PATTERN = /^<(?<tag>[a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>]|$)/u;
+const HTML_RAW_TEXT_TAGS = new Set(["script", "style", "textarea"]);
+const YAML_FRONTMATTER_FENCE_PATTERN = /^---[ \t]*$/u;
 const TEXT_EXTENSIONS = new Set([
   ".cjs",
   ".css",
@@ -162,6 +167,65 @@ function countNewlines(text: string, from: number, to: number): number {
   return count;
 }
 
+function blankLeadingYamlFrontmatter(lines: readonly string[]): string[] {
+  if (
+    lines.length < 2 ||
+    !YAML_FRONTMATTER_FENCE_PATTERN.test(lines[0] ?? "")
+  ) {
+    return [...lines];
+  }
+  const closeIndex = lines.findIndex(
+    (line, index) => index > 0 && YAML_FRONTMATTER_FENCE_PATTERN.test(line)
+  );
+  if (closeIndex === -1) {
+    return [...lines];
+  }
+  return lines.map((line, index) => (index <= closeIndex ? "" : line));
+}
+
+function findHtmlTagEnd(text: string, start: number): number {
+  let index = start + 1;
+  while (index < text.length) {
+    const ch = text[index];
+    if (ch === ">") {
+      return index + 1;
+    }
+    if (ch === '"' || ch === "'") {
+      const close = text.indexOf(ch, index + 1);
+      index = close === -1 ? text.length : close + 1;
+      continue;
+    }
+    index += 1;
+  }
+  return text.length;
+}
+
+function skipRawTextElement(
+  text: string,
+  tagName: string,
+  afterOpenTag: number
+): number {
+  const lower = text.toLowerCase();
+  const closeTagStart = lower.indexOf(`</${tagName}`, afterOpenTag);
+  if (closeTagStart === -1) {
+    return text.length;
+  }
+  const closeTagEnd = lower.indexOf(">", closeTagStart + tagName.length + 2);
+  return closeTagEnd === -1 ? text.length : closeTagEnd + 1;
+}
+
+function consumeHtmlTag(text: string, ltIndex: number): number | null {
+  const tagMatch = HTML_TAG_NAME_PATTERN.exec(text.slice(ltIndex));
+  const tagName = tagMatch?.groups?.["tag"]?.toLowerCase();
+  if (tagName === undefined) {
+    return null;
+  }
+  const tagEnd = findHtmlTagEnd(text, ltIndex);
+  return HTML_RAW_TEXT_TAGS.has(tagName)
+    ? skipRawTextElement(text, tagName, tagEnd)
+    : tagEnd;
+}
+
 function collectHtmlCommentLines(
   text: string,
   startLine: number,
@@ -170,24 +234,34 @@ function collectHtmlCommentLines(
   let cursor = 0;
   let currentLine = startLine;
   while (cursor < text.length) {
-    const openIndex = text.indexOf(HTML_COMMENT_OPEN, cursor);
-    if (openIndex === -1) {
+    const ltIndex = text.indexOf("<", cursor);
+    if (ltIndex === -1) {
       return;
     }
-    currentLine += countNewlines(text, cursor, openIndex);
-    const bodyStart = openIndex + HTML_COMMENT_OPEN.length;
-    const closeIndex = text.indexOf(HTML_COMMENT_CLOSE, bodyStart);
-    if (closeIndex === -1) {
-      appendCommentSegment(comments, text.slice(bodyStart), currentLine);
-      return;
+    currentLine += countNewlines(text, cursor, ltIndex);
+    if (text.startsWith(HTML_COMMENT_OPEN, ltIndex)) {
+      const bodyStart = ltIndex + HTML_COMMENT_OPEN.length;
+      const closeIndex = text.indexOf(HTML_COMMENT_CLOSE, bodyStart);
+      if (closeIndex === -1) {
+        appendCommentSegment(comments, text.slice(bodyStart), currentLine);
+        return;
+      }
+      appendCommentSegment(
+        comments,
+        text.slice(bodyStart, closeIndex),
+        currentLine
+      );
+      currentLine += countNewlines(text, bodyStart, closeIndex);
+      cursor = closeIndex + HTML_COMMENT_CLOSE.length;
+      continue;
     }
-    appendCommentSegment(
-      comments,
-      text.slice(bodyStart, closeIndex),
-      currentLine
-    );
-    currentLine += countNewlines(text, bodyStart, closeIndex);
-    cursor = closeIndex + HTML_COMMENT_CLOSE.length;
+    const nextCursor = consumeHtmlTag(text, ltIndex);
+    if (nextCursor !== null) {
+      currentLine += countNewlines(text, ltIndex, nextCursor);
+      cursor = nextCursor;
+      continue;
+    }
+    cursor = ltIndex + 1;
   }
 }
 
@@ -213,7 +287,10 @@ function extractMarkdownHtmlComments(
   lines: readonly string[]
 ): MarkdownCommentLine[] {
   const comments: MarkdownCommentLine[] = [];
-  const tree = fromMarkdown(lines.join("\n"));
+  const tree = fromMarkdown(blankLeadingYamlFrontmatter(lines).join("\n"), {
+    extensions: [gfm()],
+    mdastExtensions: [gfmFromMarkdown()],
+  });
   visitMarkdownNode(tree, comments);
   return comments;
 }
