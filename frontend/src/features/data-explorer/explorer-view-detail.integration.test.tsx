@@ -10,6 +10,8 @@ import {
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
+import { toast } from "@ui-sdk/react/toast";
+import { Toaster } from "@/components/ui/toast";
 import { ViewDetail } from "@/features/data-explorer/explorer-view-detail";
 import {
   requestAgentApproval,
@@ -199,6 +201,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  toast.dismiss();
   cleanup();
 });
 
@@ -208,21 +211,24 @@ describe("view detail integration", () => {
     const name =
       "instances/prod/databases/app/schemas/public/views/daily_revenue";
     render(
-      <ViewDetail
-        databaseId="app"
-        instanceId="prod"
-        schemaName="public"
-        view={createProto(ViewSchema, {
-          definition: "SELECT day, total FROM sales.orders",
-          displayName: "daily_revenue",
-          isPopulated: true,
-          name,
-          rowCount: 42n,
-          sizeBytes: 8192n,
-          viewType: View_ViewType.MATERIALIZED,
-        })}
-        viewName="daily_revenue"
-      />
+      <>
+        <Toaster />
+        <ViewDetail
+          databaseId="app"
+          instanceId="prod"
+          schemaName="public"
+          view={createProto(ViewSchema, {
+            definition: "SELECT day, total FROM sales.orders",
+            displayName: "daily_revenue",
+            isPopulated: true,
+            name,
+            rowCount: 42n,
+            sizeBytes: 8192n,
+            viewType: View_ViewType.MATERIALIZED,
+          })}
+          viewName="daily_revenue"
+        />
+      </>
     );
 
     expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
@@ -260,6 +266,7 @@ describe("view detail integration", () => {
         signal: expect.any(AbortSignal) as unknown,
       })
     );
+    expect(await screen.findByText("Materialized view refreshed")).toBeTruthy();
   });
 
   test("keeps unpopulated views read-safe and disables concurrent refresh", async () => {

@@ -17,6 +17,7 @@ const browserOwnedGlobals = new Set([
   "Event",
   "EventTarget",
   "navigator",
+  "reportError",
 ]);
 
 // turbo-dom implements TreeWalker but does not publish its standard constants.
@@ -43,6 +44,7 @@ const globalNames = new Set([
   ...selfKeys,
   ...environment.globalKeys,
   "NodeFilter",
+  "reportError",
 ]);
 
 for (const name of globalNames) {

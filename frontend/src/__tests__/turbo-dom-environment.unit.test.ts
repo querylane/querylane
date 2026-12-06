@@ -42,19 +42,40 @@ test("programmatic clicks have the browser's synthetic pointer-event shape", () 
 
 test("attribute handles stay live without being reused after removal or cloning", () => {
   const element = document.createElement("span");
+  expect(element.getAttributeNode("missing")).toBeNull();
   element.setAttribute("aria-label", "before");
   const attribute = element.getAttributeNode("aria-label");
   expect(attribute).not.toBeNull();
   element.setAttribute("aria-label", "after");
   expect(element.getAttributeNode("aria-label")).toBe(attribute);
   expect(attribute?.value).toBe("after");
+  if (attribute) {
+    attribute.value = "edited";
+  }
+  expect(element.getAttribute("aria-label")).toBe("edited");
   const clone = document.importNode(element);
-  expect(clone.getAttributeNode("aria-label")?.value).toBe("after");
+  expect(clone.getAttributeNode("aria-label")?.value).toBe("edited");
   expect(clone.getAttributeNode("aria-label")).not.toBe(attribute);
   element.removeAttribute("aria-label");
   expect(attribute?.ownerElement).toBeNull();
+  if (attribute) {
+    attribute.value = "detached";
+  }
+  expect(attribute?.value).toBe("detached");
+  expect(element.getAttribute("aria-label")).toBeNull();
   element.setAttribute("aria-label", "replacement");
   expect(element.getAttributeNode("aria-label")).not.toBe(attribute);
+  expect(element.getAttribute("aria-label")).toBe("replacement");
+});
+
+test("tree walker traversal uses the published NodeFilter constants", () => {
+  const container = document.createElement("div");
+  const button = document.createElement("button");
+  button.textContent = "Inspect";
+  container.append(button);
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
+  expect(walker.nextNode()).toBe(button);
+  expect(NodeFilter.FILTER_ACCEPT).toBe(1);
 });
 
 test("native fetch and object URLs remain usable after installing the DOM", async () => {

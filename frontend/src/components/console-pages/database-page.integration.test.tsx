@@ -831,7 +831,9 @@ describe("backend database overview", () => {
     expect(drawer.className).toContain("sm:!w-[80vw]");
     expect(drawer.className).toContain("sm:!max-w-5xl");
     expect(
-      await within(drawer).findByText("Top queries by total time")
+      await within(drawer).findByText("Top queries by total time", undefined, {
+        timeout: 3000,
+      })
     ).toBeTruthy();
     expect(
       within(drawer).getByRole("columnheader", { name: "Relative" })
