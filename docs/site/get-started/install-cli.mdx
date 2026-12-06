@@ -1,0 +1,150 @@
+---
+title: Install the CLI
+description: Install Querylane natively with Homebrew, Debian/RPM packages with systemd, or standalone macOS and Linux binaries.
+sidebar:
+  label: CLI
+---
+
+Run Querylane as a single native executable with the Web UI embedded—no Docker or Node.js required. Every release publishes a Homebrew formula, Debian and RPM packages with a hardened `systemd` unit, and standalone `.tar.gz` archives for macOS and Linux.
+
+## Install with Homebrew (macOS and Linux)
+
+Install from the official tap:
+
+```sh
+brew install querylane/tap/querylane
+```
+
+Verify the installed version:
+
+```sh
+querylane --version
+```
+
+Start Querylane in the foreground:
+
+```sh
+querylane server start
+```
+
+Or run it as a background service managed by Homebrew:
+
+```sh
+brew services start querylane
+```
+
+Open `http://localhost:8080`. Querylane listens on `127.0.0.1:8080` by default and opens the first-launch wizard when no metadata database is configured yet. Background service logs are written to `$(brew --prefix)/var/log/querylane.log`.
+
+Stop or upgrade the Homebrew installation:
+
+```sh
+brew services stop querylane
+brew upgrade querylane/tap/querylane
+```
+
+## Install Linux packages (`.deb` and `.rpm`)
+
+Download the package for your distribution and architecture from [GitHub Releases](https://github.com/querylane/querylane/releases), verify it, and install:
+
+```sh Debian or Ubuntu (x86-64)
+sudo apt install ./querylane_<version>_amd64.deb
+```
+
+```sh Fedora or RHEL (x86-64)
+sudo dnf install ./querylane-<version>-1.x86_64.rpm
+```
+
+ARM64 packages (`querylane_<version>_arm64.deb` and `querylane-<version>-1.aarch64.rpm`) are attached to the same release.
+
+The Linux package sets up a dedicated system service:
+
+| Path | Purpose |
+| --- | --- |
+| `/usr/bin/querylane` | Standalone executable with embedded Web UI |
+| `/usr/lib/systemd/system/querylane.service` | Hardened `systemd` unit running as the `querylane` system user |
+| `/etc/querylane/querylane.yaml` | Configuration file (mode `0640`, preserved on upgrades, defaults to `127.0.0.1:8080`) |
+| `/etc/querylane/querylane.env` | Generated once on install (mode `0600`) with `QUERYLANE_INSTANCE_SECRET_KEY` |
+| `/var/lib/querylane` | Service home directory (holds embedded PostgreSQL data if selected in the wizard) |
+
+Fresh installs do not start the service automatically. Enable and start it when you are ready:
+
+```sh
+sudo systemctl enable --now querylane
+journalctl -u querylane -f
+```
+
+Open `http://localhost:8080` to complete the first-launch wizard, which writes your configuration back to `/etc/querylane/querylane.yaml`. Package upgrades restart an already-running `querylane` service automatically.
+
+:::warning
+Back up `/etc/querylane/querylane.env` alongside your metadata database. It contains `QUERYLANE_INSTANCE_SECRET_KEY`, which encrypts UI-managed instance passwords; losing or changing it makes stored passwords unreadable.
+:::
+
+## Download standalone archives
+
+Standalone `.tar.gz` archives are published on [GitHub Releases](https://github.com/querylane/querylane/releases) for macOS and Linux:
+
+| Platform | Archive |
+| --- | --- |
+| macOS, Apple Silicon (`arm64`) | `querylane_<version>_darwin_arm64.tar.gz` |
+| macOS, Intel (`amd64`) | `querylane_<version>_darwin_amd64.tar.gz` |
+| Linux, ARM64 (`arm64`) | `querylane_<version>_linux_arm64.tar.gz` |
+| Linux, x86-64 (`amd64`) | `querylane_<version>_linux_amd64.tar.gz` |
+
+### Verify downloads
+
+Verify the archive SHA256 checksum against `checksums.txt` from the same release before extracting:
+
+```sh macOS
+shasum -a 256 querylane_<version>_darwin_arm64.tar.gz
+```
+
+```sh Linux
+sha256sum querylane_<version>_linux_amd64.tar.gz
+```
+
+You can also verify the GitHub build provenance attestation with the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify querylane_<version>_darwin_arm64.tar.gz --repo querylane/querylane
+```
+
+Extract the binary, place `querylane` on your `PATH`, and start the server:
+
+```sh
+tar -xzf querylane_<version>_darwin_arm64.tar.gz
+./querylane --version
+./querylane server start
+```
+
+To upgrade a standalone binary, back up your metadata database, stop Querylane, and replace the executable—startup applies pending metadata migrations automatically.
+
+## First launch and storage
+
+The first-launch wizard configures **Querylane's metadata database**, which is separate from the PostgreSQL instances you inspect:
+
+- **Embedded PostgreSQL**: self-contained local metadata storage in `~/.querylane/pgdata` (or `/var/lib/querylane/.querylane/pgdata` under the Linux `systemd` service). When `QUERYLANE_INSTANCE_SECRET_KEY` is unset, Querylane automatically generates `instance-secret.key` (mode `0600`) beside the data directory so UI-entered instance passwords can be saved immediately. Initial setup requires internet access to download PostgreSQL, `/bin/sh`, and glibc on Linux (use an external PostgreSQL database on musl/Alpine hosts).
+- **External PostgreSQL**: connect your own PostgreSQL database for durable or multi-replica deployments and set `QUERYLANE_INSTANCE_SECRET_KEY` yourself.
+
+The wizard saves configuration to `~/.querylane/config.yaml` (or the path passed to `--config`). Override the listener or config path at any time:
+
+```sh
+querylane server start --host 127.0.0.1 --port 8081 --config /path/to/querylane.yaml
+```
+
+Then [register your first PostgreSQL instance](/get-started#3-register-a-postgresql-instance). See [Configure Querylane](/get-started/configure-querylane) for YAML configuration, environment variables, and secret management.
+
+:::warning
+Querylane has no built-in authentication. The binary binds to `127.0.0.1` by default so only the local machine can reach it. Do not bind to `0.0.0.0` without placing Querylane behind an authenticating reverse proxy. Read [Deploy Querylane](/get-started/deploy-querylane) before connecting production servers.
+:::
+
+## Build from source
+
+To build and verify the standalone binary locally, install Go 1.27, Bun 1.4, and [Task](https://taskfile.dev/), then run from the repository root:
+
+```sh
+task cli:build
+./build/bin/querylane --version
+./build/bin/querylane server start
+```
+
+Run `task cli:test` to execute the automated packaging and standalone CLI smoke suite (version, help, invalid flags, occupied-port exit status, embedded UI assets, SPA routing, onboarding RPC, and graceful shutdown). With [GoReleaser](https://goreleaser.com/) installed, `task cli:snapshot` runs a local dry-run build of all release archives and Linux packages.
