@@ -125,7 +125,7 @@ long task.
   byte-for-byte compatible with their upstream source.
 - Compiler directives: 1 targeted `"use memo"` forces the non-hook
   `useGridColumns` builder into infer compilation. The undocumented
-  manual React Compiler opt-out on `OverflowTooltip` was removed and its generated
+  `"use no memo"` opt-out on `OverflowTooltip` was removed and its generated
   bundle now contains the compiler runtime cache. No opt-outs remain.
 
 The broad local E2E run against the unchanged application and test source was

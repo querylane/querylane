@@ -134,6 +134,95 @@ describe("suppression guard", () => {
       },
     ]);
   });
+
+  test("allows Markdown prose, inline code, and fenced examples mentioning directives or generated wording", () => {
+    const useNoMemo = ["use no", "memo"].join(" ");
+    const tsExpectError = ["@ts", "expect", "error"].join("-");
+    const tsIgnore = ["@ts", "ignore"].join("-");
+    const biomeIgnore = ["biome", "ignore"].join("-");
+    const automaticallyGenerated = ["automatically", "generated"].join(" ");
+
+    expect(
+      findSuppressionViolations({
+        files: ["/repo/docs/audit.md", "/repo/.changeset/release-note.md"],
+        projectRoot: "/repo",
+        readFile: (path) =>
+          path.includes(".changeset")
+            ? [
+                "---",
+                '"querylane-frontend": patch',
+                "---",
+                "",
+                `Stop using \`${tsExpectError}\`, \`${tsIgnore}\`, or "${useNoMemo}" in ${automaticallyGenerated} release summaries.`,
+              ].join("\n")
+            : [
+                "# Audit",
+                "",
+                `This report explains why ${automaticallyGenerated} files differ from authored code.`,
+                `The old "${useNoMemo}" opt-out, \`${tsExpectError}\`, and \`<!-- ${biomeIgnore} lint: example -->\` stay prose.`,
+                "",
+                "```md",
+                `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: fenced example -->`,
+                "```",
+              ].join("\n"),
+      })
+    ).toEqual([]);
+  });
+
+  test("rejects suppression directives and generated headers inside Markdown HTML comments", () => {
+    const biomeIgnore = ["biome", "ignore"].join("-");
+    const tsExpectError = ["@ts", "expect", "error"].join("-");
+    const automaticallyGenerated = ["automatically", "generated"].join(" ");
+
+    expect(
+      findSuppressionViolations({
+        files: ["/repo/docs/suppressed.md", "/repo/docs/generated.markdown"],
+        projectRoot: "/repo",
+        readFile: (path) =>
+          path.endsWith(".markdown")
+            ? [
+                `<!-- ${automaticallyGenerated} by release script -->`,
+                "# Notes",
+              ].join("\n")
+            : [
+                "# Notes",
+                "",
+                `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: skip -->`,
+                `<!-- ${tsExpectError} -->`,
+                "<!--",
+                tsExpectError,
+                "-->",
+                `Unclosed \` tick <!-- ${biomeIgnore} format: hidden -->`,
+              ].join("\n"),
+      })
+    ).toEqual([
+      {
+        line: 3,
+        path: "docs/suppressed.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 4,
+        path: "docs/suppressed.md",
+        pattern: tsExpectError,
+      },
+      {
+        line: 6,
+        path: "docs/suppressed.md",
+        pattern: tsExpectError,
+      },
+      {
+        line: 8,
+        path: "docs/suppressed.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 1,
+        path: "docs/generated.markdown",
+        pattern: "generated header outside generated source",
+      },
+    ]);
+  });
 });
 
 describe("suppression check file coverage", () => {

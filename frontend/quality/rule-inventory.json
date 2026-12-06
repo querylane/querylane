@@ -1922,8 +1922,8 @@
     },
     {
       "rule": "nursery/noUselessReExportAll",
-      "decision": "inapplicable",
-      "reason": "Wildcard value re-exports are already errors. A CLI probe confirmed this new rule falsely rejects a type-only star that TypeScript needs to load a global augmentation.",
+      "decision": "error",
+      "reason": "Reject wildcard type or value re-exports from modules that have no named exports, while preserving global augmentations and valid type-only re-exports.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-re-export-all/"
     },
     {

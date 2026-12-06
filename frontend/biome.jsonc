@@ -370,7 +370,7 @@
         "noScssDeprecatedColorFunctions": "off",
         "noTailwindLegacyImportant": "error",
         "noTanstackQueryUnstableDeps": "error",
-        "noUselessReExportAll": "off",
+        "noUselessReExportAll": "error",
         "noVueComputedPropertyCall": "off",
         "noVueContentOutsideBlock": "off",
         "noVueRestrictedComponentOptions": "off",
