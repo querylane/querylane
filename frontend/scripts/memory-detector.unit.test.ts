@@ -65,6 +65,18 @@ test("missing, nonfinite, duplicate, incomplete and reloaded collections fail ho
   expect(analyzeMemory(valid, { expectedSamples: 5 }).status).toBe(
     "invalid-collection"
   );
+  // Duplicate or unordered cycles must never divide by zero or emit NaN/Infinity summaries.
+  const duplicateResult = analyzeMemory(duplicate);
+  expect(duplicateResult.metrics).toEqual({});
+  expect(duplicateResult.errors).toEqual([
+    "Sample cycle/time is invalid or unordered",
+  ]);
+  // Short collections fail closed without emitting spurious per-metric errors.
+  const emptyResult = analyzeMemory([]);
+  expect(emptyResult.metrics).toEqual({});
+  expect(emptyResult.errors).toEqual([
+    "Expected 4–101 complete comparable samples",
+  ]);
 });
 
 test("failed sensitivity controls are distinct from calibration and collection failure", () => {
@@ -83,4 +95,17 @@ test("failed sensitivity controls are distinct from calibration and collection f
     analyzeMemory(samples([100, 120, 140, 160]), { control: "released-dom" })
       .status
   ).toBe("negative-control-failed");
+  const nodesOnlyGrowth = samples([100, 120, 140, 160]).map((sample) => ({
+    ...sample,
+    listeners: 100,
+  }));
+  expect(
+    analyzeMemory(nodesOnlyGrowth, { control: "released-dom" }).status
+  ).toBe("negative-control-failed");
+  expect(
+    analyzeMemory(nodesOnlyGrowth, { control: "retained-dom" }).status
+  ).toBe("negative-control-failed");
+  expect(
+    analyzeMemory(flat, { errors: ["dup error", "dup error"] }).errors
+  ).toEqual(["dup error"]);
 });

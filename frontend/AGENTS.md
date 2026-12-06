@@ -29,6 +29,7 @@ bunx opensrc <owner>/<repo>      # GitHub repository, for example: bunx opensrc 
 - Use Biome/Ultracite, type-aware Oxlint/shadcn, and full React Doctor scans. Keep warnings fatal.
 - Read `quality/README.md` when changing rules, coverage, or tool versions. Fix findings; do not add directives, per-file waivers, nested quality configs, generated-looking authored files, or ignored source paths.
 - Run `bun run quality:gate` before delivery, plus browser/E2E checks for behavior changes.
+- For report-only SPA retained-resource diagnostics, see [retained-resource diagnostics](../docs/frontend/retained-resource-diagnostics.md) (`bun run memory:controls`, `bun run memory:manifest`, `bun run memory:lifecycle`).
 - Do not install ESLint or Prettier alongside these tools.
 - Do not use `rm -rf` except for: node_modules, dist, .next, build, .cache, .turbo, coverage
 - Do not use `git push --force` (use `--force-with-lease`)

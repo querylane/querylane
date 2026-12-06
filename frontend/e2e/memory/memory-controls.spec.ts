@@ -1,3 +1,4 @@
+import process from "node:process";
 import { expect, test } from "playwright/test";
 import { collectMemory } from "../../scripts/memory-collector";
 
@@ -51,6 +52,17 @@ test("real detached-node/listener retention is detected; removing retention plat
     };
   });
   try {
+    const baseline = await collectMemory(
+      page,
+      async () => {
+        await page.evaluate(() => document.title);
+      },
+      { ...OPTIONS, sampleCount: 4 }
+    );
+    expect(baseline.analysis.blocking, JSON.stringify(baseline)).toBe(false);
+    const baselineNodes = baseline.analysis.metrics.nodes?.max ?? 0;
+    const baselineListeners = baseline.analysis.metrics.listeners?.max ?? 0;
+
     const retained = await collectMemory(
       page,
       () =>
@@ -88,8 +100,18 @@ test("real detached-node/listener retention is detected; removing retention plat
     expect(released.analysis.blocking, JSON.stringify(released)).toBe(false);
     expect(released.analysis.metrics.nodes?.spread).toBe(0);
     expect(released.analysis.metrics.listeners?.spread).toBe(0);
+    // Counters must return to the pre-seed post-GC baseline (not plateau with leaked nodes/listeners).
+    expect(released.analysis.metrics.nodes?.max).toBeLessThanOrEqual(
+      baselineNodes + 16
+    );
+    expect(released.analysis.metrics.listeners?.max).toBeLessThanOrEqual(
+      baselineListeners + 16
+    );
     expect(released.samples[0]?.documentId).toBe(
       retained.samples[0]?.documentId
+    );
+    expect(released.samples[0]?.documentId).toBe(
+      baseline.samples[0]?.documentId
     );
     const disabled = await collectMemory(
       page,
@@ -131,25 +153,59 @@ test("runtime and journey failures remain visible", async ({ page }) => {
   );
   expect(report.analysis.status).toBe("invalid-collection");
   expect(report.analysis.errors).toContain("Semantic readiness failed");
+
+  await page.setContent("<!doctype html><title>Page error control</title>");
+  let injected = false;
+  const pageErrorReport = await collectMemory(
+    page,
+    async () => {
+      if (!injected) {
+        injected = true;
+        const pageErrorSeen = page.waitForEvent("pageerror");
+        await page.evaluate(() => {
+          setTimeout(() => {
+            throw new Error("Async uncaught page crash");
+          }, 0);
+        });
+        await pageErrorSeen;
+      }
+    },
+    OPTIONS
+  );
+  expect(pageErrorReport.analysis.status).toBe("invalid-collection");
+  expect(pageErrorReport.analysis.errors.join(" ")).toContain(
+    "Page error: Async uncaught page crash"
+  );
 });
 
 test("collection deadline bounds even a stalled journey and closes its page", async ({
   page,
 }) => {
-  const report = await collectMemory(
-    page,
-    async () => {
-      await new Promise<void>(() => {
-        /* Deliberately unresolved test driver. */
-      });
-    },
-    { ...OPTIONS, timeoutMs: 1000 }
-  );
-  expect(report.analysis.status).toBe("invalid-collection");
-  expect(report.analysis.errors.join(" ")).toContain(
-    "Collection deadline exceeded"
-  );
-  expect(page.isClosed()).toBe(true);
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => {
+    unhandled.push(reason);
+  };
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const report = await collectMemory(
+      page,
+      async () => {
+        await page.locator("#never-mounted-memory-control").waitFor();
+      },
+      { ...OPTIONS, timeoutMs: 1000 }
+    );
+    expect(report.analysis.status).toBe("invalid-collection");
+    expect(report.analysis.errors.join(" ")).toContain(
+      "Collection deadline exceeded"
+    );
+    expect(report.analysis.errors.join(" ")).not.toContain(
+      "CDP cleanup failed"
+    );
+    expect(page.isClosed()).toBe(true);
+    expect(unhandled).toEqual([]);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
 });
 
 test("dedicated worker counts come from live browser workers", async ({
