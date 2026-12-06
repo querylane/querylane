@@ -109,19 +109,66 @@ function appendUnverifiedGuardErrors({
   }
 }
 
-async function collectOnPage(
-  page: Page,
-  input: { args: MemoryArguments; build: MemoryBuild; state: MemoryRunState }
-) {
-  const { args, build, state } = input;
-  page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-  page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
+interface MemoryPageHandle {
+  off: (event: "pageerror", listener: (error: Error) => void) => unknown;
+  on: (event: "pageerror", listener: (error: Error) => void) => unknown;
+}
+interface MemoryContextHandle<
+  PageHandle extends MemoryPageHandle = MemoryPageHandle,
+> {
+  close: () => Promise<void>;
+  newPage: () => Promise<PageHandle>;
+}
+interface MemoryBrowserHandle<
+  PageHandle extends MemoryPageHandle = MemoryPageHandle,
+> {
+  close: () => Promise<void>;
+  isConnected: () => boolean;
+  newContext: (options: {
+    locale: string;
+    reducedMotion: "reduce";
+    serviceWorkers: "block";
+    timezoneId: string;
+    viewport: { height: number; width: number };
+  }) => Promise<MemoryContextHandle<PageHandle>>;
+  version: () => string;
+}
+interface CollectPageInput {
+  args: MemoryArguments;
+  build: MemoryBuild;
+  deadlineAt: number;
+  state: MemoryRunState;
+}
+interface RunBrowserLifecycleInput<PageHandle extends MemoryPageHandle> {
+  args: MemoryArguments;
+  build: MemoryBuild;
+  collectPage: (page: PageHandle, input: CollectPageInput) => Promise<void>;
+  deadlineAt?: number | undefined;
+  launchBrowser: (options: {
+    headless: boolean;
+    timeout: number;
+  }) => Promise<MemoryBrowserHandle<PageHandle>>;
+  state: MemoryRunState;
+}
+
+function remainingBudgetMs(deadlineAt: number): number {
+  return deadlineAt - Date.now();
+}
+
+async function collectOnPage(page: Page, input: CollectPageInput) {
+  const { args, build, deadlineAt, state } = input;
+  const remaining = Math.max(1, remainingBudgetMs(deadlineAt));
+  page.setDefaultTimeout(Math.min(ACTION_TIMEOUT_MS, remaining));
+  page.setDefaultNavigationTimeout(Math.min(NAVIGATION_TIMEOUT_MS, remaining));
   const guard = await guardMemoryBuild(page, args.url, build);
   let verifiedFinal = false;
   try {
     await guard.verifyUnchanged();
     const roundTrip = await prepareMemoryJourney(page, args.url);
-    state.collection = await collectMemory(page, roundTrip, args.collection);
+    state.collection = await collectMemory(page, roundTrip, {
+      ...args.collection,
+      deadlineAtMs: deadlineAt,
+    });
     await guard.verifyUnchanged();
     verifiedFinal = true;
     assertAssetsExercised(guard.loadedAssets.size);
@@ -134,56 +181,107 @@ async function collectOnPage(
   }
 }
 
-async function collectProduction(
-  args: MemoryArguments,
-  build: MemoryBuild,
-  state: MemoryRunState
+async function runBrowserSession<PageHandle extends MemoryPageHandle>(
+  launched: MemoryBrowserHandle<PageHandle>,
+  input: CollectPageInput & {
+    collectPage: (page: PageHandle, input: CollectPageInput) => Promise<void>;
+  }
 ) {
-  const { errors } = state;
-  const browser = await chromium.launch({
-    headless: true,
-    timeout: NAVIGATION_TIMEOUT_MS,
+  const { args, build, collectPage, deadlineAt, state } = input;
+  const context = await launched.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 1280, height: 900 },
+    timezoneId: "UTC",
+    locale: "en-US",
+    reducedMotion: "reduce",
   });
-  state.browserVersion = browser.version();
-  let deadlineClose: Promise<void> | undefined;
-  const timeout = setTimeout(() => {
-    errors.push("Overall collection deadline exceeded");
-    deadlineClose = browser.close().catch((error: unknown) => {
-      errors.push(`Deadline browser cleanup failed: ${String(error)}`);
-    });
-  }, args.collection.timeoutMs);
   try {
-    const context = await browser.newContext({
-      serviceWorkers: "block",
-      viewport: { width: 1280, height: 900 },
-      timezoneId: "UTC",
-      locale: "en-US",
-      reducedMotion: "reduce",
-    });
+    const page = await context.newPage();
+    const onPageError = (error: Error) => {
+      if (state.errors.length < MAX_ERRORS) {
+        state.errors.push(
+          `Runtime error: ${error.message.slice(0, MAX_ERROR_LENGTH)}`
+        );
+      }
+    };
+    page.on("pageerror", onPageError);
     try {
-      const page = await context.newPage();
-      const onPageError = (error: Error) => {
-        if (errors.length < MAX_ERRORS) {
-          errors.push(
-            `Runtime error: ${error.message.slice(0, MAX_ERROR_LENGTH)}`
-          );
-        }
-      };
-      page.on("pageerror", onPageError);
-      try {
-        await collectOnPage(page, { args, build, state });
-      } finally {
-        page.off("pageerror", onPageError);
-      }
+      await collectPage(page, { args, build, deadlineAt, state });
     } finally {
-      if (browser.isConnected()) {
-        await context.close();
+      page.off("pageerror", onPageError);
+    }
+  } finally {
+    if (launched.isConnected()) {
+      await context.close();
+    }
+  }
+}
+
+async function runBrowserLifecycle<PageHandle extends MemoryPageHandle>(
+  input: RunBrowserLifecycleInput<PageHandle>
+) {
+  const { args, build, collectPage, launchBrowser, state } = input;
+  const deadlineAt = input.deadlineAt ?? Date.now() + args.collection.timeoutMs;
+  const { errors } = state;
+  const initialRemaining = remainingBudgetMs(deadlineAt);
+  if (initialRemaining <= 0) {
+    errors.push("Overall collection deadline exceeded");
+    return;
+  }
+  let browser: MemoryBrowserHandle<PageHandle> | undefined;
+  let deadlineClose: Promise<void> | undefined;
+  let timedOut = false;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timeout = setTimeout(() => {
+      timedOut = true;
+      errors.push("Overall collection deadline exceeded");
+      reject(new Error("Overall collection deadline exceeded"));
+      if (browser !== undefined) {
+        deadlineClose = browser.close().catch((error: unknown) => {
+          errors.push(`Deadline browser cleanup failed: ${String(error)}`);
+        });
       }
+    }, initialRemaining);
+  });
+  const run = (async () => {
+    const launchBudget = remainingBudgetMs(deadlineAt);
+    if (launchBudget <= 0) {
+      throw new Error("Overall collection deadline exceeded");
+    }
+    const launched = await launchBrowser({
+      headless: true,
+      timeout: Math.min(NAVIGATION_TIMEOUT_MS, launchBudget),
+    });
+    if (timedOut) {
+      await launched.close();
+      return;
+    }
+    browser = launched;
+    state.browserVersion = launched.version();
+    await runBrowserSession(launched, {
+      args,
+      build,
+      collectPage,
+      deadlineAt,
+      state,
+    });
+  })().catch((error: unknown) => {
+    if (!timedOut) {
+      errors.push(failureMessage(error));
+    }
+  });
+  try {
+    await Promise.race([run, deadline]);
+  } catch (error: unknown) {
+    if (!timedOut) {
+      errors.push(failureMessage(error));
     }
   } finally {
     clearTimeout(timeout);
     await deadlineClose;
-    if (browser.isConnected()) {
+    await run;
+    if (browser?.isConnected() === true) {
       await browser.close();
     }
   }
@@ -197,6 +295,7 @@ function failureMessage(error: unknown): string {
 }
 
 async function runEvidence(args: MemoryArguments): Promise<number> {
+  const deadlineAt = Date.now() + args.collection.timeoutMs;
   // New private directory bounds storage to one report and rejects stale evidence.
   mkdirSync(args.outputDir, { mode: 0o700 });
   const startedAt = new Date().toISOString();
@@ -217,7 +316,14 @@ async function runEvidence(args: MemoryArguments): Promise<number> {
       readFileSync(args.buildManifest, "utf8")
     );
     build = memoryBuildSchema.parse(rawBuild);
-    await collectProduction(args, build, state);
+    await runBrowserLifecycle({
+      args,
+      build,
+      collectPage: collectOnPage,
+      deadlineAt,
+      launchBrowser: (options) => chromium.launch(options),
+      state,
+    });
   } catch (error: unknown) {
     errors.push(failureMessage(error));
   }
@@ -292,4 +398,8 @@ if (import.meta.main) {
     });
 }
 
-export { appendUnverifiedGuardErrors, assertAssetsExercised };
+export {
+  appendUnverifiedGuardErrors,
+  assertAssetsExercised,
+  runBrowserLifecycle,
+};

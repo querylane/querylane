@@ -29,6 +29,20 @@ async function sequentialCycles(
   );
 }
 
+function computeEffectiveTimeoutMs(
+  timeoutMs: number,
+  deadlineAtMs: number | undefined
+): number {
+  if (deadlineAtMs === undefined) {
+    return timeoutMs;
+  }
+  return Math.min(timeoutMs, deadlineAtMs - Date.now());
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export interface MemoryCollectionOptions {
   cyclesPerSample: number;
   sampleCount: number;
@@ -79,10 +93,17 @@ export const MEMORY_LIMITATIONS = [
 export async function collectMemory(
   page: Page,
   roundTrip: () => Promise<void>,
-  options: MemoryCollectionOptions & Pick<MemoryAnalysisOptions, "control">
+  options: MemoryCollectionOptions &
+    Pick<MemoryAnalysisOptions, "control"> & {
+      deadlineAtMs?: number | undefined;
+    }
 ) {
   validateMemoryOptions(options);
   const started = performance.now();
+  const effectiveTimeoutMs = computeEffectiveTimeoutMs(
+    options.timeoutMs,
+    options.deadlineAtMs
+  );
   const samples: MemorySample[] = [];
   const errors: string[] = [];
   let session: CDPSession | undefined;
@@ -115,14 +136,19 @@ export async function collectMemory(
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let deadlineClose: Promise<void> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => {
+    const triggerDeadline = () => {
       timedOut = true;
       addError("Collection deadline exceeded");
       reject(new Error("Collection deadline exceeded"));
       deadlineClose = page.close().catch((error: unknown) => {
         addError(`Deadline cleanup failed: ${String(error)}`);
       });
-    }, options.timeoutMs);
+    };
+    if (effectiveTimeoutMs <= 0) {
+      triggerDeadline();
+      return;
+    }
+    timeout = setTimeout(triggerDeadline, effectiveTimeoutMs);
   });
   const execute = async () => {
     const client = await page.context().newCDPSession(page);
@@ -188,16 +214,19 @@ export async function collectMemory(
       }
     });
   };
-  const execution = execute();
-  // Prevent an unhandled rejection if the deadline closes the page while an action is in flight.
-  execution.catch(() => undefined);
+  const execution = execute().catch((error: unknown) => {
+    if (!timedOut) {
+      addError(errorMessage(error));
+    }
+  });
   try {
     await Promise.race([execution, deadline]);
   } catch (error: unknown) {
-    addError(error instanceof Error ? error.message : String(error));
+    addError(errorMessage(error));
   } finally {
     clearTimeout(timeout);
     await deadlineClose;
+    await execution;
     stopNavigation?.();
     page.off("pageerror", onPageError);
     page.off("crash", onCrash);

@@ -1,6 +1,14 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve as resolvePath } from "node:path";
 import process from "node:process";
 import { expect, test } from "playwright/test";
 import { collectMemory } from "../../scripts/memory-collector";
+
+const DEADLINE_ERROR_PATTERN = /Overall collection deadline exceeded|Timeout/u;
 
 const OPTIONS = {
   warmupCycles: 1,
@@ -256,5 +264,95 @@ test("dedicated worker counts come from live browser workers", async ({
       value.terminate();
     });
     await worker.dispose();
+  }
+});
+
+test("real CLI --timeout-ms bounds browser launch and stalled startup end-to-end", async () => {
+  const root = resolvePath(import.meta.dirname, "../..");
+  const directory = mkdtempSync(join(tmpdir(), "memory-cli-timeout-"));
+  const manifestPath = join(directory, "manifest.json");
+  const outputDir = join(directory, "evidence");
+  writeFileSync(
+    manifestPath,
+    JSON.stringify({
+      mode: "production",
+      revision: "a".repeat(40),
+      buildId: "timeout-control",
+      entrySha256: "b".repeat(64),
+      assets: { "/static/js/app.12345678.js": "c".repeat(64) },
+    })
+  );
+  const openSockets = new Set<Socket>();
+  const server = createServer((_request, _response) => {
+    // Deliberately stall response to verify overall CLI deadline bounds startup + navigation.
+  });
+  server.on("connection", (socket) => {
+    openSockets.add(socket);
+    socket.on("close", () => {
+      openSockets.delete(socket);
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      resolve();
+    });
+  });
+  try {
+    const address = server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected TCP server address");
+    }
+    const { port } = address;
+    const started = performance.now();
+    const result = await new Promise<{
+      code: number | null;
+      stderr: string;
+      stdout: string;
+    }>((resolve, reject) => {
+      const child = spawn(
+        "bun",
+        [
+          join(root, "scripts/run-memory-lifecycle.ts"),
+          "--url",
+          `http://127.0.0.1:${port}`,
+          "--build-manifest",
+          manifestPath,
+          "--output-dir",
+          outputDir,
+          "--timeout-ms",
+          "1000",
+        ],
+        { cwd: root }
+      );
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", reject);
+      child.on("close", (code) => {
+        resolve({ code, stderr, stdout });
+      });
+    });
+    const elapsedMs = performance.now() - started;
+    expect(result.code, result.stderr).toBe(1);
+    expect(result.stdout).toContain('"status":"invalid-collection"');
+    // Must not stack the 10s launch/navigation timeout on top of --timeout-ms 1000.
+    expect(elapsedMs).toBeLessThan(5000);
+    const report = readFileSync(join(outputDir, "memory-report.json"), "utf8");
+    expect(report).toMatch(DEADLINE_ERROR_PATTERN);
+  } finally {
+    for (const socket of openSockets) {
+      socket.destroy();
+    }
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+    rmSync(directory, { force: true, recursive: true });
   }
 });

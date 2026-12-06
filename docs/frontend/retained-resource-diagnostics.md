@@ -16,7 +16,7 @@ Controls seed retained and released detached nodes/listeners, observe a real wor
 
 ## Identify and serve immutable bytes
 
-Use a clean, exact source revision and `bun run build`. Keep existing byte checks blocking. Copy accepted ordinary output to an isolated immutable directory before other builds replace `dist`. Serve it on an unused loopback HTTP origin. Do not use development, visual-harness, React profiling or Rsdoctor output.
+Use a clean, exact source revision and `bun run build`. Keep existing byte checks blocking. Copy accepted ordinary output to an isolated immutable directory before other builds replace `dist`. Serve it on an unused loopback HTTP origin with SPA fallback to `index.html` for deep client routes (for example, `bunx serve -s "$IMMUTABLE_DIST" -l tcp://127.0.0.1:4173`). Do not use development, visual-harness, React profiling or Rsdoctor output.
 
 Generate a producer-attested JSON manifest matching [memoryBuildSchema](../../frontend/scripts/memory-build.ts) from your isolated immutable copy:
 
