@@ -5,17 +5,7 @@ tasks:
     desc: Build the frontend bundle and stage it for Go embedding
     dir: "{{.ROOT_DIR}}"
     cmds:
-      - |
-        if [ -n "${PUBLIC_API_BASE_URL:-}" ]; then
-          echo "PUBLIC_API_BASE_URL must be unset when building the embedded CLI UI (got: ${PUBLIC_API_BASE_URL})." >&2
-          exit 1
-        fi
-        for f in frontend/.env frontend/.env.local frontend/.env.production frontend/.env.production.local; do
-          if [ -e "$f" ]; then
-            echo "$f would be baked into the embedded UI; move it aside before running task cli:build." >&2
-            exit 1
-          fi
-        done
+      - ./scripts/check-embedded-ui-env.sh
       - cd "{{.FRONTEND_ROOT}}" && bun install --frozen-lockfile --ignore-scripts && bun run build
       - rm -rf "{{.BACKEND_ROOT}}/frontend/dist"
       - cp -R "{{.FRONTEND_ROOT}}/dist" "{{.BACKEND_ROOT}}/frontend/dist"
@@ -38,6 +28,7 @@ tasks:
     desc: Build local GoReleaser snapshot archives and Linux packages without publishing
     dir: "{{.ROOT_DIR}}"
     cmds:
+      - ./scripts/check-embedded-ui-env.sh
       - goreleaser release --snapshot --clean
 
   test:

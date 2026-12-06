@@ -4,6 +4,8 @@
 import hashlib
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -234,14 +236,172 @@ class SmokeCLITest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("occupied port must exit non-zero", result.stderr)
 
-    def test_cli_taskfile_has_no_file_level_sh_and_rejects_public_api_base_url(self):
+    def _parse_yaml_list_items(self, text: str, section_pattern: str) -> list[str]:
+        match = re.search(section_pattern, text, re.MULTILINE)
+        self.assertIsNotNone(match, f"Missing expected section: {section_pattern}")
+        items: list[str] = []
+        base_indent: int | None = None
+        for line in text[match.end() :].splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if base_indent is None:
+                if not stripped.startswith("- "):
+                    break
+                base_indent = indent
+            if indent < base_indent or (
+                indent == base_indent and not stripped.startswith("- ")
+            ):
+                break
+            if indent == base_indent and stripped.startswith("- "):
+                items.append(stripped[2:].strip())
+        return items
+
+    def _run_guarded_command_sequence(self, commands: list[str]) -> None:
+        self.assertTrue(commands, "Expected at least one command")
+        with tempfile.TemporaryDirectory() as tmp:
+            decoy_dir = Path(tmp) / "bin"
+            decoy_dir.mkdir()
+            invoked_marker = Path(tmp) / "decoy-invoked.txt"
+            for tool in ("bun", "goreleaser"):
+                decoy = decoy_dir / tool
+                decoy.write_text(
+                    f"#!/bin/sh\necho {tool} >> '{invoked_marker}'\nexit 0\n",
+                    encoding="utf-8",
+                )
+                decoy.chmod(0o755)
+            env = {
+                **os.environ,
+                "PATH": f"{decoy_dir}:{os.environ.get('PATH', '')}",
+                "PUBLIC_API_BASE_URL": "https://evil.example",
+            }
+            failed = False
+            for command in commands:
+                result = subprocess.run(
+                    ["sh", "-c", command],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                if result.returncode != 0:
+                    failed = True
+                    self.assertIn("PUBLIC_API_BASE_URL", result.stderr)
+                    break
+            self.assertTrue(
+                failed,
+                f"Expected command sequence to fail closed on PUBLIC_API_BASE_URL: {commands}",
+            )
+            self.assertFalse(
+                invoked_marker.exists(),
+                f"Build tool was invoked before guard rejected PUBLIC_API_BASE_URL: {invoked_marker.read_text() if invoked_marker.exists() else ''}",
+            )
+
+    def test_embedded_ui_env_guard_blocks_public_api_base_url_and_dotenv_files(self):
+        guard = Path("scripts/check-embedded-ui-env.sh").resolve()
+        self.assertTrue(os.access(guard, os.X_OK), f"{guard} must be executable")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "frontend").mkdir()
+            clean_env = {
+                key: value
+                for key, value in os.environ.items()
+                if key != "PUBLIC_API_BASE_URL"
+            }
+            ok = subprocess.run(
+                [str(guard)],
+                cwd=root,
+                env=clean_env,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+
+            bad_url = subprocess.run(
+                [str(guard)],
+                cwd=root,
+                env={**clean_env, "PUBLIC_API_BASE_URL": "https://evil.example"},
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertNotEqual(bad_url.returncode, 0)
+            self.assertIn("PUBLIC_API_BASE_URL", bad_url.stderr)
+
+            (root / "frontend" / ".env.local").write_text(
+                "PUBLIC_API_BASE_URL=https://evil.example\n",
+                encoding="utf-8",
+            )
+            bad_dotenv = subprocess.run(
+                [str(guard)],
+                cwd=root,
+                env=clean_env,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertNotEqual(bad_dotenv.returncode, 0)
+            self.assertIn("frontend/.env.local", bad_dotenv.stderr)
+
+    def test_cli_taskfile_and_goreleaser_enforce_same_origin_guard_before_build(self):
         taskfile = Path("taskfiles/cli.yaml").read_text(encoding="utf-8")
         self.assertNotRegex(
             taskfile,
             r"(?m)^vars:\s*\n",
             "taskfiles/cli.yaml must scope CLI_VERSION to CLI tasks so unrelated tasks work without Bun",
         )
-        self.assertIn("PUBLIC_API_BASE_URL", taskfile)
+
+        prepare_cmds = self._parse_yaml_list_items(
+            taskfile,
+            r"^  prepare-frontend:\n(?:    .*\n)*?    cmds:\n",
+        )
+        snapshot_cmds = self._parse_yaml_list_items(
+            taskfile,
+            r"^  snapshot:\n(?:    .*\n)*?    cmds:\n",
+        )
+        goreleaser = Path(".goreleaser.yaml").read_text(encoding="utf-8")
+        goreleaser_hooks = self._parse_yaml_list_items(
+            goreleaser,
+            r"^before:\n  hooks:\n",
+        )
+
+        self._run_guarded_command_sequence(prepare_cmds)
+        self._run_guarded_command_sequence(snapshot_cmds)
+        self._run_guarded_command_sequence(goreleaser_hooks)
+
+        if shutil.which("task") is not None:
+            with tempfile.TemporaryDirectory() as tmp:
+                decoy_dir = Path(tmp) / "bin"
+                decoy_dir.mkdir()
+                invoked_marker = Path(tmp) / "task-decoy-invoked.txt"
+                for tool in ("bun", "goreleaser"):
+                    decoy = decoy_dir / tool
+                    decoy.write_text(
+                        f"#!/bin/sh\necho {tool} >> '{invoked_marker}'\nexit 0\n",
+                        encoding="utf-8",
+                    )
+                    decoy.chmod(0o755)
+                env = {
+                    **os.environ,
+                    "PATH": f"{decoy_dir}:{os.environ.get('PATH', '')}",
+                    "PUBLIC_API_BASE_URL": "https://evil.example",
+                }
+                for target in ("cli:prepare-frontend", "cli:snapshot"):
+                    result = subprocess.run(
+                        ["task", target],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                    )
+                    self.assertNotEqual(result.returncode, 0, f"task {target} must fail")
+                    self.assertIn("PUBLIC_API_BASE_URL", result.stderr)
+                self.assertFalse(
+                    invoked_marker.exists(),
+                    "task invoked bun/goreleaser before failing on PUBLIC_API_BASE_URL",
+                )
 
 
 if __name__ == "__main__":

@@ -97,6 +97,7 @@ Standalone `.tar.gz` archives are published on [GitHub Releases](https://github.
 Verify the archive SHA256 checksum against `checksums.txt` from the same release before extracting:
 
 ```sh macOS
+# Replace with the release version you downloaded
 VERSION="0.2.0"
 shasum -a 256 "querylane_${VERSION}_darwin_arm64.tar.gz"
 ```
@@ -136,7 +137,7 @@ To upgrade a standalone binary, back up your metadata database, stop Querylane, 
 
 The first-launch wizard configures **Querylane's metadata database**, which is separate from the PostgreSQL instances you inspect:
 
-- **Embedded PostgreSQL**: self-contained local metadata storage in `~/.querylane/pgdata` (or `/var/lib/querylane/.querylane/pgdata` under the Linux `systemd` service). When `QUERYLANE_INSTANCE_SECRET_KEY` is unset, Querylane automatically generates `instance-secret.key` (mode `0600`) beside the data directory so UI-entered instance passwords can be saved immediately. Initial setup requires internet access to download PostgreSQL, `/bin/sh`, and glibc on Linux (use an external PostgreSQL database on musl/Alpine hosts).
+- **Embedded PostgreSQL**: self-contained local metadata storage in `~/.querylane/pgdata` (or `/var/lib/querylane/.querylane/pgdata` under the Linux `systemd` service). When `QUERYLANE_INSTANCE_SECRET_KEY` is unset, Querylane automatically generates `instance-secret.key` (mode `0600`) beside the data directory so UI-entered instance passwords can be saved immediately. Initial setup requires internet access to download PostgreSQL, plus `/bin/sh` and a glibc-based Linux host (use an external PostgreSQL database on musl/Alpine hosts).
 - **External PostgreSQL**: connect your own PostgreSQL database for durable or multi-replica deployments and set `QUERYLANE_INSTANCE_SECRET_KEY` yourself.
 
 The wizard saves configuration to `~/.querylane/config.yaml` (or the path passed to `--config`). Override the listener or config path at any time:

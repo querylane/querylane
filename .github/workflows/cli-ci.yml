@@ -12,6 +12,7 @@ on:
       - .github/scripts/render-homebrew-formula.sh
       - .github/workflows/cli-ci.yml
       - .github/workflows/release.yml
+      - scripts/check-embedded-ui-env.sh
       - scripts/smoke-cli.py
       - scripts/smoke-cli.test.py
       - scripts/render-homebrew-formula.test.ts
@@ -52,7 +53,7 @@ jobs:
           bun-version: *bun_version
 
       - name: Lint packaging and formula scripts
-        run: shellcheck .github/scripts/render-homebrew-formula.sh packaging/linux/*.sh
+        run: shellcheck .github/scripts/render-homebrew-formula.sh packaging/linux/*.sh scripts/check-embedded-ui-env.sh
 
       - name: Test Homebrew formula renderer
         run: bun test scripts/render-homebrew-formula.test.ts
@@ -89,6 +90,9 @@ jobs:
       - uses: *action_setup_node
         with:
           node-version: *node_version
+
+      - name: Verify embedded UI build environment
+        run: ./scripts/check-embedded-ui-env.sh
 
       - name: Build embedded frontend
         working-directory: frontend
