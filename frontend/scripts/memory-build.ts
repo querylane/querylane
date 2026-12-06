@@ -8,7 +8,8 @@ const REVISION = /^[a-f0-9]{40}$/u;
 // The pre-paint initializer is copied verbatim, not emitted with a chunk hash.
 // It still needs an exact producer-supplied content hash like every script.
 const ASSET_PATH =
-  /^\/(?:theme-init\.js|static\/[a-zA-Z0-9_/-]+\.[a-zA-Z0-9_.-]+\.(?:js|css))$/u;
+  /^\/(?:theme-init\.js|static\/(?:[a-zA-Z0-9_-]+\/)*(?:[a-zA-Z0-9_-]+\.){2,}(?:js|css))$/u;
+const CODE_OR_STYLE_PATH = /\.(?:[cm]?js|css)$/iu;
 const MAX_BUILD_ID_LENGTH = 200;
 const MAX_ASSETS = 1000;
 const MAX_ERRORS = 20;
@@ -134,31 +135,35 @@ async function guardMemoryBuild(
       await reject(route, denial);
       return;
     }
+    const { pathname } = new URL(route.request().url());
     if (
       ["document", "script", "stylesheet"].includes(
         route.request().resourceType()
-      )
+      ) ||
+      CODE_OR_STYLE_PATH.test(pathname) ||
+      Object.hasOwn(build.assets, pathname)
     ) {
       await serveAsset(route);
       return;
     }
     // Do not allow an unverified font/image response to redirect outside the fixture origin.
-    const response = await route.fetch({
-      maxRedirects: 0,
-      maxRetries: 0,
-      timeout: REQUEST_TIMEOUT_MS,
-    });
     try {
-      if (!response.ok()) {
-        await reject(
-          route,
-          `Fixture resource failed: ${new URL(route.request().url()).pathname}`
-        );
-        return;
+      const response = await route.fetch({
+        maxRedirects: 0,
+        maxRetries: 0,
+        timeout: REQUEST_TIMEOUT_MS,
+      });
+      try {
+        if (!response.ok()) {
+          await reject(route, `Fixture resource failed: ${pathname}`);
+          return;
+        }
+        await route.fulfill({ response });
+      } finally {
+        await response.dispose();
       }
-      await route.fulfill({ response });
-    } finally {
-      await response.dispose();
+    } catch (error: unknown) {
+      await reject(route, `Fixture resource failed: ${String(error)}`);
     }
   });
   return {

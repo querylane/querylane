@@ -188,8 +188,11 @@ export async function collectMemory(
       }
     });
   };
+  const execution = execute();
+  // Prevent an unhandled rejection if the deadline closes the page while an action is in flight.
+  execution.catch(() => undefined);
   try {
-    await Promise.race([execute(), deadline]);
+    await Promise.race([execution, deadline]);
   } catch (error: unknown) {
     addError(error instanceof Error ? error.message : String(error));
   } finally {
@@ -198,7 +201,7 @@ export async function collectMemory(
     stopNavigation?.();
     page.off("pageerror", onPageError);
     page.off("crash", onCrash);
-    if (session) {
+    if (session && !page.isClosed()) {
       try {
         await session.detach();
       } catch (error: unknown) {

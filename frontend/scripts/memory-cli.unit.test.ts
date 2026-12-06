@@ -3,6 +3,10 @@ import { mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@rstest/core";
+import {
+  appendUnverifiedGuardErrors,
+  assertAssetsExercised,
+} from "./run-memory-lifecycle";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLI = join(ROOT, "scripts/run-memory-lifecycle.ts");
@@ -52,4 +56,40 @@ test("real CLI missing prerequisites exit nonzero and persist invalid rather tha
     rmdirSync(output);
     rmdirSync(directory);
   }
+});
+
+test("real CLI --help exits zero with documented usage", () => {
+  const help = spawnSync("bun", [CLI, "--help"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  expect(help.status, help.stderr).toBe(0);
+  expect(help.stdout).toContain("bun run memory:lifecycle");
+  expect(help.stdout).toContain("bun run memory:manifest");
+});
+
+test("collection finalization fails closed when zero assets load or guard errors occur before final verify", () => {
+  expect(() => {
+    assertAssetsExercised(0);
+  }).toThrow("No production JS/CSS assets were exercised");
+  expect(() => {
+    assertAssetsExercised(1);
+  }).not.toThrow();
+
+  const targetErrors: string[] = [];
+  appendUnverifiedGuardErrors({
+    guardErrors: ["Unmocked RPC: /fixture.Service/Missing"],
+    targetErrors,
+    verifiedFinal: false,
+  });
+  expect(targetErrors).toEqual(["Unmocked RPC: /fixture.Service/Missing"]);
+
+  const verifiedErrors: string[] = [];
+  appendUnverifiedGuardErrors({
+    guardErrors: ["Unmocked RPC: /fixture.Service/Missing"],
+    targetErrors: verifiedErrors,
+    verifiedFinal: true,
+  });
+  expect(verifiedErrors).toEqual([]);
 });

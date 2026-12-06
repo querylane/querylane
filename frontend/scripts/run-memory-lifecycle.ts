@@ -85,6 +85,30 @@ function sourceIdentity() {
   };
 }
 
+function assertAssetsExercised(loadedAssetsCount: number) {
+  if (loadedAssetsCount === 0) {
+    throw new Error("No production JS/CSS assets were exercised");
+  }
+}
+
+function appendUnverifiedGuardErrors({
+  guardErrors,
+  targetErrors,
+  verifiedFinal,
+}: {
+  guardErrors: readonly string[];
+  targetErrors: string[];
+  verifiedFinal: boolean;
+}) {
+  if (!verifiedFinal) {
+    for (const message of guardErrors) {
+      if (targetErrors.length < MAX_ERRORS) {
+        targetErrors.push(message.slice(0, MAX_ERROR_LENGTH));
+      }
+    }
+  }
+}
+
 async function collectOnPage(
   page: Page,
   input: { args: MemoryArguments; build: MemoryBuild; state: MemoryRunState }
@@ -93,12 +117,20 @@ async function collectOnPage(
   page.setDefaultTimeout(ACTION_TIMEOUT_MS);
   page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
   const guard = await guardMemoryBuild(page, args.url, build);
-  await guard.verifyUnchanged();
-  const roundTrip = await prepareMemoryJourney(page, args.url);
-  state.collection = await collectMemory(page, roundTrip, args.collection);
-  await guard.verifyUnchanged();
-  if (guard.loadedAssets.size === 0) {
-    throw new Error("No production JS/CSS assets were exercised");
+  let verifiedFinal = false;
+  try {
+    await guard.verifyUnchanged();
+    const roundTrip = await prepareMemoryJourney(page, args.url);
+    state.collection = await collectMemory(page, roundTrip, args.collection);
+    await guard.verifyUnchanged();
+    verifiedFinal = true;
+    assertAssetsExercised(guard.loadedAssets.size);
+  } finally {
+    appendUnverifiedGuardErrors({
+      guardErrors: guard.errors,
+      targetErrors: state.errors,
+      verifiedFinal,
+    });
   }
 }
 
@@ -113,9 +145,10 @@ async function collectProduction(
     timeout: NAVIGATION_TIMEOUT_MS,
   });
   state.browserVersion = browser.version();
+  let deadlineClose: Promise<void> | undefined;
   const timeout = setTimeout(() => {
     errors.push("Overall collection deadline exceeded");
-    browser.close().catch((error: unknown) => {
+    deadlineClose = browser.close().catch((error: unknown) => {
       errors.push(`Deadline browser cleanup failed: ${String(error)}`);
     });
   }, args.collection.timeoutMs);
@@ -143,11 +176,16 @@ async function collectProduction(
         page.off("pageerror", onPageError);
       }
     } finally {
-      await context.close();
+      if (browser.isConnected()) {
+        await context.close();
+      }
     }
   } finally {
     clearTimeout(timeout);
-    await browser.close();
+    await deadlineClose;
+    if (browser.isConnected()) {
+      await browser.close();
+    }
   }
 }
 
@@ -253,3 +291,5 @@ if (import.meta.main) {
       process.exitCode = 1;
     });
 }
+
+export { appendUnverifiedGuardErrors, assertAssetsExercised };

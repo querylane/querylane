@@ -48,6 +48,24 @@ test("build guard exercises verified bytes, rejects reload-time asset drift and 
     expect(guard.loadedAssets).toEqual(
       new Set(["/theme-init.js", "/static/js/main.fixture.js"])
     );
+    // Fetching an unlisted JS asset via fetch() (not resourceType "script") must also fail closed.
+    const unlistedDenied = await page.evaluate(async () => {
+      try {
+        await fetch("/unlisted.js");
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(unlistedDenied).toBe(true);
+    expect(requests).not.toContain("/unlisted.js");
+    expect(guard.errors).toContain(
+      "Unidentified production asset: /unlisted.js"
+    );
+    // verifyUnchanged must reject accumulated guard errors even while listed asset bytes match.
+    await expect(guard.verifyUnchanged()).rejects.toThrow(
+      "Unidentified production asset: /unlisted.js"
+    );
     script = 'document.title = "Mutated transport fixture";';
     await expect(guard.verifyUnchanged()).rejects.toThrow(
       "Production bytes changed or are missing"

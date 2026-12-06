@@ -7,11 +7,13 @@ import {
 const INTEGER_PATTERN = /^\d+$/u;
 const MEMORY_HELP = `Collect advisory production SPA lifecycle evidence using hermetic fixtures.
 No build or server is started. Only an explicit loopback production URL is accepted.
-Usage: bun run scripts/run-memory-lifecycle.ts --url URL --build-manifest FILE --output-dir DIR
+Usage: bun run memory:lifecycle -- --url URL --build-manifest FILE --output-dir DIR
 Options: --warmup 1..100 --samples 4..101 --cycles-per-sample 1..100 --timeout-ms 1000..600000
 Build manifest: mode=production, revision=<40 hex>, buildId=<identity>, entrySha256=<64 hex>, assets={<absolute JS/CSS path>:<64 hex>}.
+Generate manifest from an isolated production dist copy:
+  bun run memory:manifest -- --dist-dir /tmp/immutable-dist --revision <40 hex> --build-id <identity> --output /tmp/memory-build.json
 Examples:
-  bun run scripts/run-memory-lifecycle.ts --url http://127.0.0.1:4173 --build-manifest /tmp/memory-build.json --output-dir /tmp/memory-evidence
+  bun run memory:lifecycle -- --url http://127.0.0.1:4173 --build-manifest /tmp/memory-build.json --output-dir /tmp/memory-evidence
 Exit: 0 calibration/advisory growth; 1 invalid collection or failed control; 2 invalid arguments.
 Reports contain synthetic fixture metadata/raw counters only. Output must be a new directory; do not publish detailed reports publicly.`;
 

@@ -55,6 +55,9 @@ function summarize(
   samples: readonly MemorySample[],
   metric: MemoryMetric
 ): MemoryMetricSummary | undefined {
+  if (samples.length < MIN_MEMORY_SAMPLES) {
+    return undefined;
+  }
   const rows = samples.flatMap((sample) => {
     const value = sample[metric];
     return value !== null && Number.isFinite(value) && value >= 0
@@ -64,6 +67,12 @@ function summarize(
   const first = rows.at(0);
   const last = rows.at(-1);
   if (rows.length !== samples.length || !first || !last) {
+    return undefined;
+  }
+  const hasOrderedCycles = rows
+    .slice(1)
+    .every((row, index) => row.cycle > (rows[index]?.cycle ?? row.cycle));
+  if (!hasOrderedCycles) {
     return undefined;
   }
   const slopes = rows.flatMap((left, index) =>
@@ -106,13 +115,13 @@ function collectionErrors(
   samples: readonly MemorySample[],
   expectedSamples: number | undefined
 ): string[] {
-  const errors: string[] = [];
+  const errors = new Set<string>();
   if (
     samples.length < MIN_MEMORY_SAMPLES ||
     samples.length > MAX_MEMORY_SAMPLES ||
     (expectedSamples !== undefined && samples.length !== expectedSamples)
   ) {
-    errors.push("Expected 4–101 complete comparable samples");
+    errors.add("Expected 4–101 complete comparable samples");
   }
   const documentId = samples[0]?.documentId;
   let previousCycle = -1;
@@ -123,28 +132,56 @@ function collectionErrors(
       documentId.length === 0 ||
       sample.documentId !== documentId
     ) {
-      errors.push("Document identity changed or is missing");
+      errors.add("Document identity changed or is missing");
     }
     if (!validProgress(sample, previousCycle, previousTime)) {
-      errors.push("Sample cycle/time is invalid or unordered");
+      errors.add("Sample cycle/time is invalid or unordered");
     }
     previousCycle = sample.cycle;
     previousTime = sample.elapsedMs;
   }
-  return errors;
+  return [...errors];
 }
 
 function controlFailed(
   options: MemoryAnalysisOptions,
   metrics: MemoryAnalysis["metrics"]
 ): boolean {
-  const domGrowth =
-    metrics.nodes?.sustainedGrowth === true &&
-    metrics.listeners?.sustainedGrowth === true;
+  const nodesGrew = metrics.nodes?.sustainedGrowth === true;
+  const listenersGrew = metrics.listeners?.sustainedGrowth === true;
   return (
-    (options.control === "retained-dom" && !domGrowth) ||
-    (options.control === "released-dom" && domGrowth)
+    (options.control === "retained-dom" && !(nodesGrew && listenersGrew)) ||
+    (options.control === "released-dom" && (nodesGrew || listenersGrew))
   );
+}
+
+function hasInvalidMetricValue(
+  samples: readonly MemorySample[],
+  metric: MemoryMetric
+): boolean {
+  return samples.some((sample) => {
+    const value = sample[metric];
+    return value === null || !Number.isFinite(value) || value < 0;
+  });
+}
+
+function summarizeMetrics(
+  samples: readonly MemorySample[],
+  errors: string[]
+): MemoryAnalysis["metrics"] {
+  const metrics: MemoryAnalysis["metrics"] = {};
+  if (samples.length < MIN_MEMORY_SAMPLES) {
+    return metrics;
+  }
+  for (const metric of MEMORY_METRICS) {
+    const summary = summarize(samples, metric);
+    if (summary) {
+      metrics[metric] = summary;
+    } else if (hasInvalidMetricValue(samples, metric)) {
+      errors.push(`Missing or invalid required metric: ${metric}`);
+    }
+  }
+  return metrics;
 }
 
 function analyzeMemory(
@@ -160,20 +197,20 @@ function analyzeMemory(
     };
   }
   const errors = [
-    ...(options.errors ?? []),
-    ...collectionErrors(samples, options.expectedSamples),
+    ...new Set([
+      ...(options.errors ?? []),
+      ...collectionErrors(samples, options.expectedSamples),
+    ]),
   ];
-  const metrics: MemoryAnalysis["metrics"] = {};
-  for (const metric of MEMORY_METRICS) {
-    const summary = summarize(samples, metric);
-    if (summary) {
-      metrics[metric] = summary;
-    } else {
-      errors.push(`Missing or invalid required metric: ${metric}`);
-    }
-  }
-  if (errors.length > 0) {
-    return { status: "invalid-collection", blocking: true, errors, metrics };
+  const metrics = summarizeMetrics(samples, errors);
+  const uniqueErrors = [...new Set(errors)];
+  if (uniqueErrors.length > 0) {
+    return {
+      status: "invalid-collection",
+      blocking: true,
+      errors: uniqueErrors,
+      metrics,
+    };
   }
   if (controlFailed(options, metrics)) {
     return {
