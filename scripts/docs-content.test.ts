@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import config from "../blume.config";
 
@@ -450,4 +452,84 @@ test("documents automatic embedded setup and full-value exports", async () => {
 	expect(productGuide).not.toContain(
 		"refuses to export selected rows with truncated values",
 	);
+});
+
+test("fails docs:audit on offline warnings such as missing image alt text", async () => {
+	const manifest = JSON.parse(
+		await readFile(join(root, "package.json"), "utf8"),
+	) as { scripts?: Record<string, string> };
+	const auditCommand = manifest.scripts?.["docs:audit"] ?? "";
+	expect(auditCommand).toBe("blume audit --strict");
+
+	const blumeBin = join(root, "node_modules/.bin/blume");
+	const auditArgs = auditCommand.split(/\s+/u).slice(1);
+	const workspace = await mkdtemp(join(tmpdir(), "querylane-blume-audit-"));
+	const renderPage = (imageTag: string) => `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Probe Page | Audit Probe</title>
+  <meta name="description" content="Sample docs page verifying offline Blume strict audit warnings." />
+</head>
+<body>
+  <main>
+    <h1>Probe Page</h1>
+    ${imageTag}
+  </main>
+</body>
+</html>`;
+
+	try {
+		await writeFile(
+			join(workspace, "blume.config.ts"),
+			'export default { title: "Audit Probe", description: "Probe docs" };\n',
+		);
+		await mkdir(join(workspace, "docs"));
+		await writeFile(join(workspace, "docs/index.md"), "# Probe\n");
+		await mkdir(join(workspace, "dist"));
+		await writeFile(
+			join(workspace, "dist/index.html"),
+			renderPage('<img src="/diagram.png" width="100" height="100" />'),
+		);
+
+		const defaultAudit = spawnSync(
+			blumeBin,
+			["audit", "--only=image_alt_missing"],
+			{ cwd: workspace, encoding: "utf8" },
+		);
+		expect(
+			defaultAudit.status,
+			defaultAudit.stdout + defaultAudit.stderr,
+		).toBe(0);
+
+		const strictAudit = spawnSync(
+			blumeBin,
+			[...auditArgs, "--only=image_alt_missing"],
+			{ cwd: workspace, encoding: "utf8" },
+		);
+		expect(strictAudit.status, strictAudit.stdout + strictAudit.stderr).toBe(1);
+		expect(strictAudit.stdout + strictAudit.stderr).toContain(
+			"Missing alt text",
+		);
+
+		await writeFile(
+			join(workspace, "dist/index.html"),
+			renderPage(
+				'<img src="/diagram.png" width="100" height="100" alt="Architecture diagram" />',
+			),
+		);
+
+		const repairedAudit = spawnSync(
+			blumeBin,
+			[...auditArgs, "--only=image_alt_missing"],
+			{ cwd: workspace, encoding: "utf8" },
+		);
+		expect(
+			repairedAudit.status,
+			repairedAudit.stdout + repairedAudit.stderr,
+		).toBe(0);
+	} finally {
+		await rm(workspace, { recursive: true, force: true });
+	}
 });

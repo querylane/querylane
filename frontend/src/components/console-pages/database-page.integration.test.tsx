@@ -827,10 +827,6 @@ describe("backend database overview", () => {
     const drawer = await screen.findByRole("dialog", {
       name: "Query insights",
     });
-    const drawerClasses = [...drawer.classList];
-    expect(drawerClasses).toContain("w-full!");
-    expect(drawerClasses).toContain("sm:w-[80vw]!");
-    expect(drawerClasses).toContain("sm:max-w-5xl!");
     expect(
       await within(drawer).findByText("Top queries by total time", undefined, {
         timeout: 3000,

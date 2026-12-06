@@ -21,6 +21,12 @@ const ARTIFACT_DIRECTORIES = new Set([
   "playwright-report",
   "test-results",
 ]);
+const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
+const BACKTICK_FENCE_OPEN_PATTERN = /^ {0,3}(?<fence>`{3,})[^`]*$/u;
+const TILDE_FENCE_OPEN_PATTERN = /^ {0,3}(?<fence>~{3,})/u;
+const FENCE_CLOSE_PATTERN = /^ {0,3}(?<fence>`{3,}|~{3,})[ \t]*$/u;
+const HTML_COMMENT_OPEN = "<!--";
+const HTML_COMMENT_CLOSE = "-->";
 const TEXT_EXTENSIONS = new Set([
   ".cjs",
   ".css",
@@ -113,10 +119,192 @@ interface SuppressionViolation {
   pattern: string;
 }
 
+interface FenceState {
+  char: "`" | "~";
+  length: number;
+}
+
+interface MarkdownCommentLine {
+  line: number;
+  text: string;
+}
+
+interface MarkdownScanState {
+  fence: FenceState | null;
+  inHtmlComment: boolean;
+}
+
+function getLowercaseExtension(path: string) {
+  return EXTENSION_PATTERN.exec(path)?.[0]?.toLowerCase() ?? "";
+}
+
 function hasTextExtension(path: string) {
-  return TEXT_EXTENSIONS.has(
-    EXTENSION_PATTERN.exec(path)?.[0]?.toLowerCase() ?? ""
-  );
+  return TEXT_EXTENSIONS.has(getLowercaseExtension(path));
+}
+
+function isMarkdownPath(path: string) {
+  return MARKDOWN_EXTENSIONS.has(getLowercaseExtension(path));
+}
+
+function matchFenceOpen(line: string): FenceState | null {
+  const backtickFence =
+    BACKTICK_FENCE_OPEN_PATTERN.exec(line)?.groups?.["fence"];
+  if (backtickFence !== undefined) {
+    return { char: "`", length: backtickFence.length };
+  }
+  const tildeFence = TILDE_FENCE_OPEN_PATTERN.exec(line)?.groups?.["fence"];
+  if (tildeFence !== undefined) {
+    return { char: "~", length: tildeFence.length };
+  }
+  return null;
+}
+
+function isFenceClose(line: string, fence: FenceState): boolean {
+  const marker = FENCE_CLOSE_PATTERN.exec(line)?.groups?.["fence"];
+  if (marker === undefined) {
+    return false;
+  }
+  return marker.startsWith(fence.char) && marker.length >= fence.length;
+}
+
+function countBackticks(line: string, start: number): number {
+  let index = start;
+  while (index < line.length && line[index] === "`") {
+    index += 1;
+  }
+  return index - start;
+}
+
+function findClosingBacktickRun(
+  line: string,
+  from: number,
+  count: number
+): number {
+  let index = from;
+  while (index < line.length) {
+    if (line[index] !== "`") {
+      index += 1;
+      continue;
+    }
+    const runLength = countBackticks(line, index);
+    if (runLength === count) {
+      return index + runLength;
+    }
+    index += runLength;
+  }
+  return -1;
+}
+
+function advanceOutsideHtmlComment(
+  line: string,
+  cursor: number,
+  state: MarkdownScanState
+): number {
+  if (line[cursor] === "\\" && cursor + 1 < line.length) {
+    return cursor + 2;
+  }
+  if (line[cursor] === "`") {
+    const tickCount = countBackticks(line, cursor);
+    const codeEnd = findClosingBacktickRun(line, cursor + tickCount, tickCount);
+    return codeEnd === -1 ? cursor + tickCount : codeEnd;
+  }
+  if (line.startsWith(HTML_COMMENT_OPEN, cursor)) {
+    state.inHtmlComment = true;
+    return cursor + HTML_COMMENT_OPEN.length;
+  }
+  return cursor + 1;
+}
+
+function scanMarkdownCommentLine(
+  line: string,
+  lineNumber: number,
+  state: MarkdownScanState
+): MarkdownCommentLine[] {
+  const comments: MarkdownCommentLine[] = [];
+  let cursor = 0;
+
+  while (cursor < line.length) {
+    if (!state.inHtmlComment) {
+      cursor = advanceOutsideHtmlComment(line, cursor, state);
+      continue;
+    }
+    const endIndex = line.indexOf(HTML_COMMENT_CLOSE, cursor);
+    if (endIndex === -1) {
+      comments.push({ line: lineNumber, text: line.slice(cursor) });
+      return comments;
+    }
+    comments.push({ line: lineNumber, text: line.slice(cursor, endIndex) });
+    state.inHtmlComment = false;
+    cursor = endIndex + HTML_COMMENT_CLOSE.length;
+  }
+
+  return comments;
+}
+
+function isFencedMarkdownLine(line: string, state: MarkdownScanState): boolean {
+  if (state.fence !== null) {
+    if (isFenceClose(line, state.fence)) {
+      state.fence = null;
+    }
+    return true;
+  }
+  if (state.inHtmlComment) {
+    return false;
+  }
+  const openedFence = matchFenceOpen(line);
+  if (openedFence !== null) {
+    state.fence = openedFence;
+    return true;
+  }
+  return false;
+}
+
+function extractMarkdownHtmlComments(
+  lines: readonly string[]
+): MarkdownCommentLine[] {
+  const comments: MarkdownCommentLine[] = [];
+  const state: MarkdownScanState = { fence: null, inHtmlComment: false };
+
+  for (const [index, line] of lines.entries()) {
+    if (isFencedMarkdownLine(line, state)) {
+      continue;
+    }
+    comments.push(...scanMarkdownCommentLine(line, index + 1, state));
+  }
+
+  return comments;
+}
+
+function findMarkdownSuppressionViolations(
+  path: string,
+  lines: readonly string[]
+): SuppressionViolation[] {
+  const violations: SuppressionViolation[] = [];
+  const comments = extractMarkdownHtmlComments(lines);
+
+  if (
+    comments.some(
+      (comment) =>
+        comment.line <= GENERATED_HEADER_LINES &&
+        GENERATED_HEADER_PATTERN.test(comment.text)
+    )
+  ) {
+    violations.push({
+      line: 1,
+      path,
+      pattern: "generated header outside generated source",
+    });
+  }
+
+  for (const comment of comments) {
+    for (const { pattern, matcher } of SUPPRESSION_MATCHERS) {
+      if (matcher.test(comment.text)) {
+        violations.push({ line: comment.line, path, pattern });
+      }
+    }
+  }
+
+  return violations;
 }
 
 function allowsSuppression(path: string) {
@@ -239,6 +427,9 @@ function findFileSuppressionViolations({
 }): SuppressionViolation[] {
   const violations: SuppressionViolation[] = [];
   const lines = readFile(absolutePath, "utf8").split("\n");
+  if (isMarkdownPath(path)) {
+    return findMarkdownSuppressionViolations(path, lines);
+  }
   if (
     path !== "src/routeTree.gen.ts" &&
     lines

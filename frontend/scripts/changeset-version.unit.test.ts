@@ -28,6 +28,7 @@ function prepareReleaseWorkspace(workspace: string): void {
   const manifest = z
     .object({
       name: z.string(),
+      packageManager: z.string(),
       scripts: z.object({ "changeset:version": z.string() }),
     })
     .parse(JSON.parse(readFileSync(join(frontend, "package.json"), "utf8")));

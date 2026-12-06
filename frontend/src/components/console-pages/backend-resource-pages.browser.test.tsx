@@ -641,6 +641,7 @@ test("query insights drawer caps its width at 64rem", async () => {
   const drawer = await openQueryInsightsDrawer(queryInsights());
   await expect.element(drawer).toBeVisible();
   await expect.element(drawer).toHaveCSS("max-width", "1024px");
+  await expect.element(drawer).toHaveCSS("width", "1024px");
 });
 
 test("partial query insights use the full drawer content width", async () => {

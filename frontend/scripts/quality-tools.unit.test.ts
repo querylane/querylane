@@ -79,6 +79,35 @@ test("default imports require a default export", () => {
   }
 });
 
+test("wildcard type re-exports require named exports while allowing global augmentations", () => {
+  const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
+  const file = join(directory, "consumer.ts");
+  const lint = () => lintBiome(file);
+  try {
+    writeFileSync(join(directory, "only-default.ts"), "export default 42;\n");
+    writeFileSync(
+      join(directory, "named-types.ts"),
+      "export type Label = string;\n"
+    );
+    writeFileSync(
+      join(directory, "global-augmentation.d.ts"),
+      "declare global {\n  interface QuerylaneProbeWindow {\n    ready?: boolean;\n  }\n}\nexport {};\n"
+    );
+    writeFileSync(file, 'export type * from "./only-default";\n');
+    const invalid = lint();
+    expect(invalid.status).toBe(1);
+    expect(invalid.stdout + invalid.stderr).toContain("noUselessReExportAll");
+    writeFileSync(
+      file,
+      'export type * from "./named-types";\nexport type * from "./global-augmentation";\n'
+    );
+    const valid = lint();
+    expect(valid.status, valid.stdout + valid.stderr).toBe(0);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
 test("rejects oversized authored files instead of passing a skipped scan", () => {
   const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
   const file = join(directory, "oversized.ts");
@@ -259,6 +288,13 @@ test.each([
       'export const label = <span className="sm:wrap-break-word">Name</span>;\n',
   },
   {
+    name: "explicit YAML keys",
+    rule: "noYamlEmptyMapKeys",
+    suffix: "yaml",
+    invalid: ": value\n",
+    valid: "connection: value\n",
+  },
+  {
     name: "explicit YAML values",
     rule: "noYamlEmptyMapValues",
     suffix: "yaml",
@@ -278,6 +314,47 @@ test.each([
     suffix: "md",
     invalid: "# Examples\n\n```\nSELECT 1;\n```\n",
     valid: "# Examples\n\n```sql\nSELECT 1;\n```\n",
+  },
+  {
+    name: "sequential Markdown heading levels",
+    rule: "useConsistentHeadingLevel",
+    suffix: "md",
+    invalid: "# Examples\n\n### Skipped level\n",
+    valid: "# Examples\n\n## Section\n",
+  },
+  {
+    name: "single Markdown top-level heading",
+    rule: "useSingleTopLevelHeading",
+    suffix: "md",
+    invalid: "# First\n\n# Second\n",
+    valid: "# First\n\n## Second\n",
+  },
+  {
+    name: "void test callbacks",
+    rule: "noReturnInTest",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, test } from "@rstest/core"; test("returns a value", () => { expect(1).toBe(1); return 1; });\n',
+    valid:
+      'import { expect, test } from "@rstest/core"; test("stays void", () => { expect(1).toBe(1); });\n',
+  },
+  {
+    name: "length matchers in test assertions",
+    rule: "useExpectToHaveLength",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, test } from "@rstest/core"; test("checks count", () => { const items = ["a", "b"]; expect(items.length).toBe(2); });\n',
+    valid:
+      'import { expect, test } from "@rstest/core"; test("checks count", () => { const items = ["a", "b"]; expect(items).toHaveLength(2); });\n',
+  },
+  {
+    name: "top-level CommonJS requires",
+    rule: "useTopLevelRequire",
+    suffix: "cjs",
+    invalid:
+      '"use strict";\nfunction load() { const path = require("node:path"); return path.sep; }\nmodule.exports = { load };\n',
+    valid:
+      '"use strict";\nconst path = require("node:path");\nfunction load() { return path.sep; }\nmodule.exports = { load };\n',
   },
   {
     name: "explicit buffer creation",
