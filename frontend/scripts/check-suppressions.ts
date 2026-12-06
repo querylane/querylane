@@ -1,6 +1,7 @@
 import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { cwd, exit } from "node:process";
+import { fromMarkdown } from "mdast-util-from-markdown";
 
 const SUCCESS_EXIT_CODE = 0;
 const FAILURE_EXIT_CODE = 1;
@@ -22,9 +23,6 @@ const ARTIFACT_DIRECTORIES = new Set([
   "test-results",
 ]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
-const BACKTICK_FENCE_OPEN_PATTERN = /^ {0,3}(?<fence>`{3,})[^`]*$/u;
-const TILDE_FENCE_OPEN_PATTERN = /^ {0,3}(?<fence>~{3,})/u;
-const FENCE_CLOSE_PATTERN = /^ {0,3}(?<fence>`{3,}|~{3,})[ \t]*$/u;
 const HTML_COMMENT_OPEN = "<!--";
 const HTML_COMMENT_CLOSE = "-->";
 const TEXT_EXTENSIONS = new Set([
@@ -119,19 +117,16 @@ interface SuppressionViolation {
   pattern: string;
 }
 
-interface FenceState {
-  char: "`" | "~";
-  length: number;
-}
-
 interface MarkdownCommentLine {
   line: number;
   text: string;
 }
 
-interface MarkdownScanState {
-  fence: FenceState | null;
-  inHtmlComment: boolean;
+interface MarkdownNode {
+  children?: readonly MarkdownNode[] | undefined;
+  position?: { start: { line: number } } | undefined;
+  type: string;
+  value?: string | undefined;
 }
 
 function getLowercaseExtension(path: string) {
@@ -146,132 +141,80 @@ function isMarkdownPath(path: string) {
   return MARKDOWN_EXTENSIONS.has(getLowercaseExtension(path));
 }
 
-function matchFenceOpen(line: string): FenceState | null {
-  const backtickFence =
-    BACKTICK_FENCE_OPEN_PATTERN.exec(line)?.groups?.["fence"];
-  if (backtickFence !== undefined) {
-    return { char: "`", length: backtickFence.length };
+function appendCommentSegment(
+  comments: MarkdownCommentLine[],
+  segment: string,
+  startLine: number
+): void {
+  const parts = segment.split("\n");
+  for (const [offset, part] of parts.entries()) {
+    comments.push({ line: startLine + offset, text: part });
   }
-  const tildeFence = TILDE_FENCE_OPEN_PATTERN.exec(line)?.groups?.["fence"];
-  if (tildeFence !== undefined) {
-    return { char: "~", length: tildeFence.length };
-  }
-  return null;
 }
 
-function isFenceClose(line: string, fence: FenceState): boolean {
-  const marker = FENCE_CLOSE_PATTERN.exec(line)?.groups?.["fence"];
-  if (marker === undefined) {
-    return false;
-  }
-  return marker.startsWith(fence.char) && marker.length >= fence.length;
-}
-
-function countBackticks(line: string, start: number): number {
-  let index = start;
-  while (index < line.length && line[index] === "`") {
-    index += 1;
-  }
-  return index - start;
-}
-
-function findClosingBacktickRun(
-  line: string,
-  from: number,
-  count: number
-): number {
-  let index = from;
-  while (index < line.length) {
-    if (line[index] !== "`") {
-      index += 1;
-      continue;
+function countNewlines(text: string, from: number, to: number): number {
+  let count = 0;
+  for (let index = from; index < to; index += 1) {
+    if (text[index] === "\n") {
+      count += 1;
     }
-    const runLength = countBackticks(line, index);
-    if (runLength === count) {
-      return index + runLength;
-    }
-    index += runLength;
   }
-  return -1;
+  return count;
 }
 
-function advanceOutsideHtmlComment(
-  line: string,
-  cursor: number,
-  state: MarkdownScanState
-): number {
-  if (line[cursor] === "\\" && cursor + 1 < line.length) {
-    return cursor + 2;
-  }
-  if (line[cursor] === "`") {
-    const tickCount = countBackticks(line, cursor);
-    const codeEnd = findClosingBacktickRun(line, cursor + tickCount, tickCount);
-    return codeEnd === -1 ? cursor + tickCount : codeEnd;
-  }
-  if (line.startsWith(HTML_COMMENT_OPEN, cursor)) {
-    state.inHtmlComment = true;
-    return cursor + HTML_COMMENT_OPEN.length;
-  }
-  return cursor + 1;
-}
-
-function scanMarkdownCommentLine(
-  line: string,
-  lineNumber: number,
-  state: MarkdownScanState
-): MarkdownCommentLine[] {
-  const comments: MarkdownCommentLine[] = [];
+function collectHtmlCommentLines(
+  text: string,
+  startLine: number,
+  comments: MarkdownCommentLine[]
+): void {
   let cursor = 0;
-
-  while (cursor < line.length) {
-    if (!state.inHtmlComment) {
-      cursor = advanceOutsideHtmlComment(line, cursor, state);
-      continue;
+  let currentLine = startLine;
+  while (cursor < text.length) {
+    const openIndex = text.indexOf(HTML_COMMENT_OPEN, cursor);
+    if (openIndex === -1) {
+      return;
     }
-    const endIndex = line.indexOf(HTML_COMMENT_CLOSE, cursor);
-    if (endIndex === -1) {
-      comments.push({ line: lineNumber, text: line.slice(cursor) });
-      return comments;
+    currentLine += countNewlines(text, cursor, openIndex);
+    const bodyStart = openIndex + HTML_COMMENT_OPEN.length;
+    const closeIndex = text.indexOf(HTML_COMMENT_CLOSE, bodyStart);
+    if (closeIndex === -1) {
+      appendCommentSegment(comments, text.slice(bodyStart), currentLine);
+      return;
     }
-    comments.push({ line: lineNumber, text: line.slice(cursor, endIndex) });
-    state.inHtmlComment = false;
-    cursor = endIndex + HTML_COMMENT_CLOSE.length;
+    appendCommentSegment(
+      comments,
+      text.slice(bodyStart, closeIndex),
+      currentLine
+    );
+    currentLine += countNewlines(text, bodyStart, closeIndex);
+    cursor = closeIndex + HTML_COMMENT_CLOSE.length;
   }
-
-  return comments;
 }
 
-function isFencedMarkdownLine(line: string, state: MarkdownScanState): boolean {
-  if (state.fence !== null) {
-    if (isFenceClose(line, state.fence)) {
-      state.fence = null;
+function visitMarkdownNode(
+  node: MarkdownNode,
+  comments: MarkdownCommentLine[]
+): void {
+  if (node.type === "html" && typeof node.value === "string") {
+    collectHtmlCommentLines(
+      node.value,
+      node.position?.start.line ?? 1,
+      comments
+    );
+  }
+  if (node.children !== undefined) {
+    for (const child of node.children) {
+      visitMarkdownNode(child, comments);
     }
-    return true;
   }
-  if (state.inHtmlComment) {
-    return false;
-  }
-  const openedFence = matchFenceOpen(line);
-  if (openedFence !== null) {
-    state.fence = openedFence;
-    return true;
-  }
-  return false;
 }
 
 function extractMarkdownHtmlComments(
   lines: readonly string[]
 ): MarkdownCommentLine[] {
   const comments: MarkdownCommentLine[] = [];
-  const state: MarkdownScanState = { fence: null, inHtmlComment: false };
-
-  for (const [index, line] of lines.entries()) {
-    if (isFencedMarkdownLine(line, state)) {
-      continue;
-    }
-    comments.push(...scanMarkdownCommentLine(line, index + 1, state));
-  }
-
+  const tree = fromMarkdown(lines.join("\n"));
+  visitMarkdownNode(tree, comments);
   return comments;
 }
 
@@ -426,7 +369,10 @@ function findFileSuppressionViolations({
   readFile: (path: string, encoding: BufferEncoding) => string;
 }): SuppressionViolation[] {
   const violations: SuppressionViolation[] = [];
-  const lines = readFile(absolutePath, "utf8").split("\n");
+  const lines = readFile(absolutePath, "utf8")
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
+    .split("\n");
   if (isMarkdownPath(path)) {
     return findMarkdownSuppressionViolations(path, lines);
   }

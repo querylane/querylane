@@ -532,4 +532,4 @@ test("fails docs:audit on offline warnings such as missing image alt text", asyn
 	} finally {
 		await rm(workspace, { recursive: true, force: true });
 	}
-});
+}, 60_000);

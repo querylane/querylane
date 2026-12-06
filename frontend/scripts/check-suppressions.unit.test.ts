@@ -134,7 +134,9 @@ describe("suppression guard", () => {
       },
     ]);
   });
+});
 
+describe("markdown suppression guard", () => {
   test("allows Markdown prose, inline code, and fenced examples mentioning directives or generated wording", () => {
     const useNoMemo = ["use no", "memo"].join(" ");
     const tsExpectError = ["@ts", "expect", "error"].join("-");
@@ -164,11 +166,281 @@ describe("suppression guard", () => {
                 "```md",
                 `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: fenced example -->`,
                 "```",
+                "",
+                "Multiline inline code span: ``",
+                `mid-line <!-- ${biomeIgnore} format: multiline inline code example -->`,
+                "`` stays prose.",
+                "",
+                "> ```md",
+                `> <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: quoted fenced example -->`,
+                "> ```",
+                "",
+                "- ```md",
+                `  <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: list-item fenced example -->`,
+                "  ```",
+                "",
+                "```md",
+                "> ```",
+                `<!-- ${biomeIgnore} format: still inside outer fence -->`,
+                "```",
+                "",
+                "````md",
+                "```",
+                `<!-- ${biomeIgnore} format: inside four-backtick fence -->`,
+                "````",
+                "",
+                "```md",
+                "    ```",
+                `<!-- ${biomeIgnore} format: four-space fence line does not close outer fence -->`,
+                "```",
+                "",
+                "Indented top-level code block example:",
+                "",
+                `    <!-- ${biomeIgnore} format: top-level indented code example -->`,
+                "",
+                "- Indented code block inside a list item:",
+                "",
+                `      <!-- ${biomeIgnore} format: list indented code example -->`,
+                "",
+                "<!-- ordinary documentation note -->",
+                `Prose after a closed HTML comment mentioning ${biomeIgnore} stays allowed.`,
               ].join("\n"),
       })
     ).toEqual([]);
   });
+});
 
+describe("markdown suppression rejections", () => {
+  test("rejects directives across closed fences, HTML blocks, list continuations, escaped ticks, and block-start comments", () => {
+    const biomeIgnore = ["biome", "ignore"].join("-");
+    const fixtures: Record<string, string> = {
+      "/repo/docs/lf-after-fence.md": [
+        "```md",
+        `<!-- ${biomeIgnore} format: example -->`,
+        "```",
+        `<!-- ${biomeIgnore} format: after lf fence -->`,
+      ].join("\n"),
+      "/repo/docs/crlf.md": [
+        "```md",
+        `<!-- ${biomeIgnore} format: example -->`,
+        "```",
+        `<!-- ${biomeIgnore} format: after crlf fence -->`,
+      ].join("\r\n"),
+      "/repo/docs/html-block.md": [
+        "# Title",
+        "",
+        "<div>",
+        "  ```",
+        "</div>",
+        "",
+        `<!-- ${biomeIgnore} lint/nursery/useConsistentHeadingLevel: after html block -->`,
+        "### skip",
+        "",
+        "```md",
+        "later closed fence prevents EOF fallback from masking HTML-block bugs",
+        "```",
+      ].join("\n"),
+      "/repo/docs/multiline-html-block.md": [
+        "See `",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: block-start comment -->`,
+        "` here.",
+      ].join("\n"),
+      "/repo/docs/list-continuation.md": [
+        "- item",
+        "",
+        `    <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: list continuation -->`,
+      ].join("\n"),
+      "/repo/docs/quoted-marker-in-fence.md": [
+        "```md",
+        "> ```",
+        `<!-- ${biomeIgnore} format: example inside outer fence -->`,
+        "```",
+        `<!-- ${biomeIgnore} format: real directive after outer fence -->`,
+      ].join("\n"),
+      "/repo/docs/four-tick-fence.md": [
+        "````md",
+        "```",
+        `<!-- ${biomeIgnore} format: inside four-tick fence -->`,
+        "````",
+        `<!-- ${biomeIgnore} format: after four-tick fence -->`,
+      ].join("\n"),
+      "/repo/docs/escaped-tick.md": `Escaped \\\` <!-- ${biomeIgnore} format: after escaped tick --> \``,
+      "/repo/docs/blockquote-exit.md": [
+        "> ```md",
+        `> <!-- ${biomeIgnore} format: quoted example -->`,
+        "",
+        `<!-- ${biomeIgnore} format: outside blockquote -->`,
+      ].join("\n"),
+      "/repo/docs/list-fence-exit.md": [
+        "- ```md",
+        "  example",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: after list fence exit -->`,
+        "",
+        "```text",
+        "later closed fence prevents EOF fallback from masking list exit bugs",
+        "```",
+      ].join("\n"),
+      "/repo/docs/list-code-span-comment.md": [
+        "1.  `x",
+        `    <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: indented comment in list -->`,
+        "    `",
+      ].join("\n"),
+      "/repo/docs/nested-list-code-span-comment.md": [
+        "- a",
+        "  - `x",
+        `    <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: indented comment in nested list -->`,
+        "    `",
+      ].join("\n"),
+      "/repo/docs/ordered-list-no-interrupt.md": [
+        "Paragraph text",
+        "2. ```text",
+        `   <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: ordered list starting at 2 cannot interrupt paragraph -->`,
+        "```",
+        "code",
+        "```",
+      ].join("\n"),
+      "/repo/docs/blockquote-tab-comment.md": [
+        `>\t<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: tab after blockquote marker is not indented code -->`,
+        "> ```",
+        "> code",
+        "> ```",
+      ].join("\n"),
+      "/repo/docs/blockquote-space-tab-comment.md": [
+        `>  \t<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: spaces then tab after blockquote marker is not indented code -->`,
+        "> ```",
+        "> code",
+        "> ```",
+      ].join("\n"),
+      "/repo/docs/list-continuation-fence-exit.md": [
+        "- item",
+        "",
+        "  ```md",
+        "  example",
+        `<!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: dedented after continuation fence -->`,
+        "```",
+        "code",
+        "```",
+      ].join("\n"),
+      "/repo/docs/list-tab-close-fence.md": [
+        "- ```text",
+        "  x",
+        "\t```",
+        `  <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: after tab-indented closing fence -->`,
+        "  ```",
+        "  y",
+        "  ```",
+      ].join("\n"),
+      "/repo/docs/paragraph-indented-comment.md": [
+        "Some text",
+        `    <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: indented comment cannot start code mid-paragraph -->`,
+      ].join("\n"),
+      "/repo/docs/nested-list-dedent.md": [
+        "1. a",
+        "   1. b",
+        "",
+        `    <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: dedent back to outer list item -->`,
+        "```",
+        "code",
+        "```",
+      ].join("\n"),
+      "/repo/docs/deep-nested-list.md": [
+        "- level 1",
+        "  - level 2",
+        "    - level 3",
+        "      - level 4",
+        "",
+        `        <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: fourth-level list item comment -->`,
+        "        ```",
+        "        code",
+        "        ```",
+      ].join("\n"),
+      "/repo/docs/sibling-list-code-span.md": [
+        "- item one `unclosed",
+        `- item two <!-- ${biomeIgnore} lint/nursery/useFencedCodeLanguage: sibling item --> \``,
+      ].join("\n"),
+    };
+
+    expect(
+      findSuppressionViolations({
+        files: Object.keys(fixtures),
+        projectRoot: "/repo",
+        readFile: (path) => fixtures[path] ?? "",
+      })
+    ).toEqual([
+      { line: 4, path: "docs/lf-after-fence.md", pattern: biomeIgnore },
+      { line: 4, path: "docs/crlf.md", pattern: biomeIgnore },
+      { line: 7, path: "docs/html-block.md", pattern: biomeIgnore },
+      { line: 2, path: "docs/multiline-html-block.md", pattern: biomeIgnore },
+      { line: 3, path: "docs/list-continuation.md", pattern: biomeIgnore },
+      {
+        line: 5,
+        path: "docs/quoted-marker-in-fence.md",
+        pattern: biomeIgnore,
+      },
+      { line: 5, path: "docs/four-tick-fence.md", pattern: biomeIgnore },
+      { line: 1, path: "docs/escaped-tick.md", pattern: biomeIgnore },
+      { line: 4, path: "docs/blockquote-exit.md", pattern: biomeIgnore },
+      { line: 3, path: "docs/list-fence-exit.md", pattern: biomeIgnore },
+      {
+        line: 2,
+        path: "docs/list-code-span-comment.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 3,
+        path: "docs/nested-list-code-span-comment.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 3,
+        path: "docs/ordered-list-no-interrupt.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 1,
+        path: "docs/blockquote-tab-comment.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 1,
+        path: "docs/blockquote-space-tab-comment.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 5,
+        path: "docs/list-continuation-fence-exit.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 4,
+        path: "docs/list-tab-close-fence.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 2,
+        path: "docs/paragraph-indented-comment.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 4,
+        path: "docs/nested-list-dedent.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 6,
+        path: "docs/deep-nested-list.md",
+        pattern: biomeIgnore,
+      },
+      {
+        line: 2,
+        path: "docs/sibling-list-code-span.md",
+        pattern: biomeIgnore,
+      },
+    ]);
+  });
+});
+
+describe("markdown HTML comment directives", () => {
   test("rejects suppression directives and generated headers inside Markdown HTML comments", () => {
     const biomeIgnore = ["biome", "ignore"].join("-");
     const tsExpectError = ["@ts", "expect", "error"].join("-");
