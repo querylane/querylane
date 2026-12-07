@@ -20,6 +20,16 @@ describe("buildTimeTicks", () => {
     expect(buildTimeTicks(0, Number.NaN)).toEqual([]);
   });
 
+  test("aligns an off-grid domain to local wall-clock hours", () => {
+    const start = new Date(2026, 6, 5, 9, 17);
+    const end = new Date(2026, 6, 5, 12, 7);
+    expect(buildTimeTicks(start.getTime(), end.getTime(), 4)).toEqual([
+      new Date(2026, 6, 5, 10),
+      new Date(2026, 6, 5, 11),
+      new Date(2026, 6, 5, 12),
+    ]);
+  });
+
   test("never exceeds the requested tick budget", () => {
     const start = 1_700_000_000_000;
     for (const spanMs of [
@@ -39,7 +49,7 @@ describe("buildTimeTicks", () => {
 
 describe("formatTimeTick", () => {
   test("uses clock labels for intraday spans and dates beyond two days", () => {
-    const noon = new Date(2026, 6, 5, 12, 30).getTime();
+    const noon = new Date(2026, 6, 5, 12, 30);
 
     const clockLabel = formatTimeTick(noon, MS_PER_HOUR);
     expect(clockLabel).toMatch(MINUTES_PATTERN);
@@ -52,7 +62,7 @@ describe("formatTimeTick", () => {
 
 describe("formatTooltipTime", () => {
   test("always includes both the date and the clock time", () => {
-    const label = formatTooltipTime(new Date(2026, 6, 5, 14, 32).getTime());
+    const label = formatTooltipTime(new Date(2026, 6, 5, 14, 32));
     expect(label).toMatch(DAY_OF_MONTH_PATTERN);
     expect(label).toMatch(TOOLTIP_MINUTES_PATTERN);
   });

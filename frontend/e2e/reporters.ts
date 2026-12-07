@@ -1,12 +1,13 @@
 import type { PlaywrightTestConfig } from "playwright/test";
 
 const CI_REPORTERS = [
-  ["list", { omitTags: true }],
+  ["failures"],
   ["github", { omitTags: true }],
   [
     "html",
     {
       mergeFiles: true,
+      onlyFailures: true,
       open: "never",
       outputFolder: "../playwright-report",
     },
