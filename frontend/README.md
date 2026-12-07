@@ -9,7 +9,7 @@ React + TypeScript app bundled with Rsbuild.
 - Rstest runs unit and integration tests with the turbo-dom emulator (`@miaskiewicz/turbo-dom`). Browser behavior tests use real Chromium. Playwright owns E2E and visual regression (`e2e/visual`). See `docs/testing/browser-visual-regression.md`.
 - `react-doctor` runs lint/dead-code checks.
 
-Rstest 1.0.0-beta.1 reuses four VM threads for unit and integration tests.
+Rstest reuses four VM threads for unit and integration tests.
 Each file still gets its own VM context and turbo-dom environment, installed
 before the shared test setup. Browser tests still run in Chromium.
 The DOM suites keep browser export resolution and dependency bundling, while the
