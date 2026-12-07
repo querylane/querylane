@@ -121,14 +121,15 @@
     "@changesets/cli": "3.0.3",
     "@cloudflare/oxlint-config": "0.1.0",
     "@lhci/cli": "0.16.1",
+    "@miaskiewicz/turbo-dom": "0.8.6",
     "@rsbuild/core": "2.3.1",
     "@rsbuild/plugin-react": "2.1.1",
     "@rsbuild/plugin-tailwindcss": "2.0.3",
     "@rsdoctor/core": "2.0.1",
     "@rsdoctor/shared": "2.0.1",
-    "@rstest/browser": "0.12.6",
-    "@rstest/browser-react": "0.12.6",
-    "@rstest/core": "0.12.6",
+    "@rstest/browser": "1.0.0-beta.2",
+    "@rstest/browser-react": "1.0.0-beta.2",
+    "@rstest/core": "1.0.0-beta.2",
     "@shadcn/lint": "0.2.5",
     "@tanstack/router-plugin": "1.168.48",
     "@testing-library/dom": "10.4.2",
@@ -138,7 +139,6 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "expect-type": "1.4.0",
-    "happy-dom": "21.0.4",
     "oxlint": "1.96.0",
     "playwright": "1.64.1",
     "playwright-core": "1.64.1",
@@ -162,5 +162,8 @@
         "@shikijs/core": "4.6.0"
       }
     }
+  },
+  "patchedDependencies": {
+    "@miaskiewicz/turbo-dom@0.8.6": "patches/@miaskiewicz%2Fturbo-dom@0.8.6.patch"
   }
 }
