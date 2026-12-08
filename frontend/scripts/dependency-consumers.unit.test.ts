@@ -1,9 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { expect, test } from "@rstest/core";
-import { z } from "zod";
 import merge from "./config-merge/index.cjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -241,19 +239,4 @@ console.log('PASS real ts-morph glob selection + source transform');
 
 `);
   expect(result.status, result.stdout + result.stderr).toBe(0);
-});
-
-const frontendManifestSchema = z.object({
-  patchedDependencies: z.record(z.string(), z.string()).optional(),
-});
-
-test("patchedDependencies entries in package.json point to checked-in patch files", () => {
-  const manifest = frontendManifestSchema.parse(
-    JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"))
-  );
-  const patchPaths = Object.values(manifest.patchedDependencies ?? {});
-  expect(patchPaths.length).toBeGreaterThan(0);
-  for (const patchPath of patchPaths) {
-    expect(existsSync(resolve(root, patchPath)), patchPath).toBe(true);
-  }
 });

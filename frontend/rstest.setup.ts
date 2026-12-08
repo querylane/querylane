@@ -1,10 +1,16 @@
 import { afterAll, afterEach, rs } from "@rstest/core";
 import { cleanup } from "@testing-library/react";
-import { installUnexpectedConsoleIssueGuard } from "./test.console-guard";
+import {
+  installUnexpectedConsoleIssueGuard,
+  reportTestRuntimeError,
+} from "./test.console-guard";
 
 const restoreRealTimers = rs.useRealTimers;
 
 installUnexpectedConsoleIssueGuard(afterEach, afterAll);
+if (typeof globalThis.reportError !== "function") {
+  Reflect.set(globalThis, "reportError", reportTestRuntimeError);
+}
 
 afterEach(async function resetSharedDomTestEnvironment() {
   cleanup();

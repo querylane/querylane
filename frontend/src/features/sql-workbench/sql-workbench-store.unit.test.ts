@@ -149,24 +149,32 @@ describe("persisted workbench validation", () => {
     rs.stubGlobal("reportError", report);
     const key = "querylane.sql-workbench.v1";
     const raw = JSON.stringify({ version: 0, state: { workspaces: "broken" } });
-    localStorage.setItem(key, raw);
-    const write = localStorage.setItem.bind(localStorage);
-    const storageWrite = rs
-      .spyOn(localStorage, "setItem")
-      .mockImplementation((name, value) => {
+    const storage = localStorage;
+    storage.setItem(key, raw);
+    const quotaLimitedStorage: Storage = {
+      get length() {
+        return storage.length;
+      },
+      clear: storage.clear.bind(storage),
+      getItem: storage.getItem.bind(storage),
+      key: storage.key.bind(storage),
+      removeItem: storage.removeItem.bind(storage),
+      setItem(name, value) {
         if (name.endsWith(".recovery")) {
           throw failure;
         }
-        write(name, value);
-      });
+        storage.setItem(name, value);
+      },
+    };
+    rs.stubGlobal("localStorage", quotaLimitedStorage);
     try {
       await useSqlWorkbenchStore.persist.rehydrate();
       store().ensureWorkspace(SCOPE);
       globalThis.dispatchEvent(new Event("pagehide"));
-      expect(localStorage.getItem(key)).toBe(raw);
+      expect(storage.getItem(key)).toBe(raw);
     } finally {
-      storageWrite.mockRestore();
-      localStorage.clear();
+      rs.unstubAllGlobals();
+      storage.clear();
       await useSqlWorkbenchStore.persist.rehydrate();
     }
     expect(report).toHaveBeenCalledExactlyOnceWith(failure);
