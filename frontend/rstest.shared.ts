@@ -34,28 +34,18 @@ export function createQuerylaneRstestBuildConfig() {
 }
 
 export function createQuerylaneRstestDomConfig() {
-  const buildConfig = createQuerylaneRstestBuildConfig();
   return {
-    ...buildConfig,
-    resolve: {
-      ...buildConfig.resolve,
-      conditionNames: ["browser", "..."],
-    },
-    output: {
-      bundleDependencies: true,
-      // The native/WASM parser resolves its assets relative to the package.
-      externals: {
-        "@miaskiewicz/turbo-dom/runtime":
-          "module @miaskiewicz/turbo-dom/runtime",
-      },
-    },
+    ...createQuerylaneRstestBuildConfig(),
     pool: {
       execArgv: ["--no-experimental-webstorage"],
       maxWorkers: 4,
       type: "vmThreads" as const,
     },
-    setupFiles: ["./rstest.turbo-dom.setup.ts", "./rstest.setup.ts"],
-    // Rstest has no custom environment hook; install turbo-dom before collection.
-    testEnvironment: "node" as const,
+    setupFiles: ["./rstest.setup.ts"],
+    testEnvironment: {
+      name: "happy-dom" as const,
+      // Rstest's auto prebundle only covers Happy DOM 20, not our pinned 21.
+      prebundle: true,
+    },
   };
 }
