@@ -3,11 +3,11 @@ import { migrationViolations } from "./check-ui-sdk-migration";
 
 const dependencies = {
   "@base-ui/react": "1.9.0",
-  "@ui-sdk/core": "0.1.0-beta.13",
-  "@ui-sdk/react": "0.1.0-beta.13",
+  "@ui-sdk/core": "0.1.0-beta.24",
+  "@ui-sdk/react": "0.1.0-beta.24",
 };
 
-test("accepts pinned Base UI foundations and SDK enhancements", () => {
+test("accepts pinned Base UI and vendored UI SDK foundations", () => {
   expect(
     migrationViolations(
       { dependencies },
@@ -15,6 +15,10 @@ test("accepts pinned Base UI foundations and SDK enhancements", () => {
         [
           "src/components/ui/button.tsx",
           'import { Button } from "@base-ui/react/button";',
+        ],
+        [
+          "src/components/ui/switch.tsx",
+          'import { Switch } from "@ui-sdk/react/switch";',
         ],
       ])
     )
@@ -27,14 +31,14 @@ test("rejects unpinned adapters, legacy dependencies, and feature imports", () =
       {
         dependencies: {
           ...dependencies,
-          "@ui-sdk/react": "^0.1.0-beta.13",
+          "@ui-sdk/react": "^0.1.0-beta.24",
           cmdk: "1.1.1",
         },
       },
       new Map([["src/feature.tsx", 'import { Command } from "cmdk";']])
     )
   ).toEqual([
-    "@ui-sdk/react must be pinned to 0.1.0-beta.13",
+    "@ui-sdk/react must be pinned to 0.1.0-beta.24",
     "Remove replaced dependency cmdk",
     "src/feature.tsx still references cmdk",
   ]);
@@ -71,5 +75,21 @@ test("rejects removing Base UI or replacing a core primitive with SDK components
     )
   ).toEqual([
     "src/components/ui/button.tsx must keep Base UI as its foundation",
+  ]);
+});
+
+test("rejects reverting a vendored foundation to Base UI", () => {
+  expect(
+    migrationViolations(
+      { dependencies },
+      new Map([
+        [
+          "src/components/ui/switch.tsx",
+          'import { Switch } from "@base-ui/react/switch";',
+        ],
+      ])
+    )
+  ).toEqual([
+    "src/components/ui/switch.tsx must use the vendored UI SDK foundation",
   ]);
 });

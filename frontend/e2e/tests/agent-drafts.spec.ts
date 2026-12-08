@@ -112,7 +112,11 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
       { exact: true }
     )
   ).toBeVisible();
-  await agentEdit(page, "setDisplayName", "");
+  const invalidEdit = page.webmcp.callTool("act", {
+    steps: [{ ref: "Instance draft", action: "setDisplayName", args: [""] }],
+  });
+  await approve(page);
+  await expect(invalidEdit).resolves.toMatchObject({ ok: false });
   await expect(name).toHaveValue("Human draft name");
   await expect(
     page.getByRole("alert").filter({
