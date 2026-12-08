@@ -1,0 +1,254 @@
+diff --git a/dist/core/attributes.js b/dist/core/attributes.js
+index e4060c70df64b8fa069d2e1336b64eeef64b9175..1f51cd63beaf96889de97c369e1756cf129dc129 100644
+--- a/dist/core/attributes.js
++++ b/dist/core/attributes.js
+@@ -5,7 +5,7 @@ function attributeName(name, isSvg) {
+     return "class";
+   if (name === "htmlFor")
+     return "for";
+-  if (isSvg && /^(clip|fill|stroke)/.test(name) || /^(httpEquiv|acceptCharset|maskType)$/.test(name)) {
++  if (isSvg && /^(clip|fill|stroke|stop)/.test(name) || /^(httpEquiv|acceptCharset|maskType|vectorEffect)$/.test(name)) {
+     return name.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
+   }
+   if (name === "tabIndex" || name === "crossOrigin")
+diff --git a/dist/dom/dom.js b/dist/dom/dom.js
+index 83e1610d91694b23dbcae195ff395fc8f6ed9c3d..0f596ba5b765ce68d1b655f5cbdd84de53799b3b 100644
+--- a/dist/dom/dom.js
++++ b/dist/dom/dom.js
+@@ -98,11 +98,103 @@ function setStyle(el, next, prev) {
+     }
+   }
+ }
++const activeDomEvents = /* @__PURE__ */ new Set();
++const portalContainers = /* @__PURE__ */ new Map();
++const bridgedCapture = /* @__PURE__ */ new WeakSet();
++const bridgedBubble = /* @__PURE__ */ new WeakSet();
++function findFiber(node) {
++  let current = node;
++  while (current) {
++    if (current.__f)
++      return current.__f;
++    current = current.parentNode;
++  }
++  return null;
++}
++function dispatchPortalEvent(capture, e) {
++  const seen = capture ? bridgedCapture : bridgedBubble;
++  const target = e.target;
++  if (!target || seen.has(e))
++    return;
++  const start = findFiber(target);
++  if (!start)
++    return;
++  seen.add(e);
++  const ancestors = [];
++  let crossedPortal = false;
++  for (let f = start.p; f; f = f.p) {
++    if (f.t === 5) {
++      crossedPortal = true;
++      continue;
++    }
++    if (crossedPortal && f.t === 0 && f.n && f.n.__h && !(f.n.contains && f.n.contains(target)))
++      ancestors.push(f.n);
++  }
++  const len = ancestors.length;
++  for (let i = 0; i < len; i++) {
++    const el = ancestors[capture ? len - 1 - i : i];
++    const handlers = el.__h;
++    for (const name in handlers) {
++      const entry = handlers[name];
++      if (entry && entry.cap === capture && entry.e.includes(e.type)) {
++        entry(e);
++        if (e.cancelBubble)
++          return;
++      }
++    }
++  }
++}
++function attachPortalEvent(container, state, type) {
++  if (state.attached.has(type))
++    return;
++  state.attached.add(type);
++  container.addEventListener(type, state.cap, true);
++  container.addEventListener(type, state.bub, false);
++}
++function registerPortal(fiber, container) {
++  if (fiber.__pc === container)
++    return;
++  if (fiber.__pc)
++    unregisterPortal(fiber);
++  if (!container || !container.addEventListener)
++    return;
++  fiber.__pc = container;
++  let state = portalContainers.get(container);
++  if (!state) {
++    state = {
++      portals: /* @__PURE__ */ new Set(),
++      attached: /* @__PURE__ */ new Set(),
++      cap: (e) => dispatchPortalEvent(true, e),
++      bub: (e) => dispatchPortalEvent(false, e)
++    };
++    portalContainers.set(container, state);
++    for (const type of activeDomEvents)
++      attachPortalEvent(container, state, type);
++  }
++  state.portals.add(fiber);
++}
++function unregisterPortal(fiber) {
++  const container = fiber.__pc;
++  if (!container)
++    return;
++  fiber.__pc = null;
++  const state = portalContainers.get(container);
++  if (!state)
++    return;
++  state.portals.delete(fiber);
++  if (state.portals.size === 0) {
++    for (const type of state.attached) {
++      container.removeEventListener(type, state.cap, true);
++      container.removeEventListener(type, state.bub, false);
++    }
++    portalContainers.delete(container);
++  }
++}
+ function setEventHandler(el, name, next) {
+   const enabled = isFunction(next);
+   const capture = name.endsWith("Capture") && !name.endsWith("PointerCapture");
+   const lower = name.slice(2, capture ? -7 : void 0).toLowerCase();
+-  const events = lower === "change" && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" && !/^(checkbox|radio|file)$/.test(el.type)) ? ["input", "change"] : [lower === "focus" ? "focusin" : lower === "blur" ? "focusout" : lower === "doubleclick" ? "dblclick" : lower];
++  const events = lower === "change" && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" && !/^(checkbox|radio|file)$/.test(el.type)) ? ["input", "change"] : [lower === "change" && el.tagName === "INPUT" && /^(checkbox|radio)$/.test(el.type) ? "click" : lower === "focus" ? "focusin" : lower === "blur" ? "focusout" : lower === "doubleclick" ? "dblclick" : lower];
+   const handlers = el.__h ||= /* @__PURE__ */ Object.create(null);
+   let existing = handlers[name];
+   if (existing && (!enabled || existing.e[0] !== events[0])) {
+@@ -123,6 +215,8 @@ function setEventHandler(el, name, next) {
+         el.__v = e.type === "input" ? value : void 0;
+       }
+       const event = createSyntheticEvent(e);
++      event.currentTarget = el;
++      if (lower === "change" || lower === "focus" || lower === "blur") event.type = lower;
+       try {
+         if (process.env.NODE_ENV !== "production") {
+           const previous = devToolsMetadata.current;
+@@ -139,9 +233,16 @@ function setEventHandler(el, name, next) {
+       }
+     });
+     entry.e = events;
++    entry.cap = capture;
+     existing = handlers[name] = entry;
+-    for (const event of events)
++    for (const event of events) {
+       el.addEventListener(event, entry, capture);
++      if (!activeDomEvents.has(event)) {
++        activeDomEvents.add(event);
++        for (const [container, state] of portalContainers)
++          attachPortalEvent(container, state, event);
++      }
++    }
+   }
+   existing.c = next;
+ }
+@@ -159,7 +260,9 @@ function trackInputValue(el) {
+ export {
+   createHostNode,
+   isSvgElement,
++  registerPortal,
+   setProp,
+-  trackInputValue
++  trackInputValue,
++  unregisterPortal
+ };
+ //# sourceMappingURL=dom.js.map
+diff --git a/dist/dom/features/portal/full.js b/dist/dom/features/portal/full.js
+index 4d6be092ee9dc2d923d666054bce29ecbac724c6..513e6e08070b7f0d70f21766b24d73c865fc3937 100644
+--- a/dist/dom/features/portal/full.js
++++ b/dist/dom/features/portal/full.js
+@@ -1,7 +1,9 @@
+ import { REACT_PORTAL_TYPE } from "../../../react/index.js";
++import { registerPortal } from "../../dom.js";
+ import { installRenderer, registerTypeMatcher, registerElementMarker, reconcileRaw } from "../../reconcile.js";
+ function renderPortal(fiber) {
+-  const { children } = fiber.v;
++  const { children, container } = fiber.v;
++  registerPortal(fiber, container);
+   reconcileRaw(fiber, children);
+   fiber.m = fiber.v;
+ }
+diff --git a/dist/dom/reconcile.js b/dist/dom/reconcile.js
+index c91b3da5752d5f8f5b482dcb2a040ac3af031381..97e115376c78c7ad759e7b801477917b51c90beb 100644
+--- a/dist/dom/reconcile.js
++++ b/dist/dom/reconcile.js
+@@ -18,7 +18,7 @@ import { a as transitionRender, p as hasTransition, t as flushTransitions, c as
+ import { commitFragmentRef, placeFragmentCommits, updateFragmentHost, refreshFragmentInstances } from "./features/fragment-refs/index.js";
+ import { isObject } from "../core/functions.js";
+ import { createFiber, REACT_ELEMENT_TYPE, REACT_LEGACY_ELEMENT_TYPE, REACT_FRAGMENT_TYPE } from "../core/index.js";
+-import { createHostNode, setProp } from "./dom.js";
++import { createHostNode, setProp, unregisterPortal } from "./dom.js";
+ import { rememberRefreshRender, scheduleRefreshRoot, commitRefreshRoot, failRefreshRoot, failRefreshBoundary, resolveRefreshType, sameRefreshFamily, needsRefreshRemount } from "./refresh.js";
+ import { forkId, assignReactIds, deferHydration as deferHydration2, queueHydrationEnd, finishHydration, adoptHostDom, adoptTextDom, findHostParent as findHydrationHost, abortHydration, recoverHydration, isHydrationBailout, resumeHydration } from "./features/hydration/index.js";
+ import { rememberRetainedEffect, setRetainedFlag, disconnectClass } from "./retained-effects.js";
+@@ -265,6 +265,8 @@ function fiberFromChild(child, parent) {
+   if (currentCommit?.c.length)
+     onCommitRollback(() => {
+       fiber.u = true;
++      if (fiber.t === 5)
++        unregisterPortal(fiber);
+     });
+   return fiber;
+ }
+@@ -825,7 +827,7 @@ function renderHost(fiber) {
+   const props = fiber.v ?? {};
+   const prev = fiber.m;
+   const type = fiber.type;
+-  const isSvg = type === "svg" || domParent.namespaceURI === "http://www.w3.org/2000/svg";
++  const isSvg = type === "svg" || (domParent.namespaceURI === "http://www.w3.org/2000/svg" && domParent.localName !== "foreignObject");
+   const singleton = !isSvg && documentSingleton(fiber);
+   const isResource = fiber.t === 14;
+   const canAcquire = !isSvg && (isResource || !fiber.m) && resourceKind(type, props);
+@@ -865,6 +867,8 @@ function renderHost(fiber) {
+       fiber.n = createHostNode(type, isSvg);
+       applyHostProps(fiber.n, props, void 0, isSvg, isInput, isTextarea, deferValue);
+     }
++    if (fiber.n)
++      fiber.n.__f = fiber;
+     updateFragmentHost(fiber, true);
+     if (!hydrated && props.autoFocus && !isSvg && (deferValue || type === "button"))
+       scheduleLifecycle(fiber, () => fiber.n.focus());
+@@ -1061,6 +1065,8 @@ function removeFiber(fiber, remove = true) {
+   stagedCommits.delete(fiber);
+   commitFragmentRef(fiber, 1);
+   fiber.u = true;
++  if (fiber.t === 5)
++    unregisterPortal(fiber);
+   if (fiber.t === 11 && fiber.b?.b) {
+     const state = fiber.b;
+     state.b._reactRetry = void 0;
+@@ -1251,6 +1257,9 @@ function defaultReadContext(_f, ctx) {
+   return ctx._currentValue;
+ }
+ function reconcileRaw(fiber, children) {
++  if (children !== null && isObject(children) && ACCEPTED_ELEMENT_MARKERS.has(children.$$typeof) && children.type === REACT_FRAGMENT_TYPE && children.key == null && children.ref == null) {
++    children = children.props.children;
++  }
+   reconcile(fiber, childrenToArray(children));
+ }
+ export {
+diff --git a/dist/dom/synthetic-event.js b/dist/dom/synthetic-event.js
+index 830d47fda8d59061a0b66a8ffd3e658e18bea4be..a7fe9b8c2f33d8647ea66be6688a9cbabdec7c79 100644
+--- a/dist/dom/synthetic-event.js
++++ b/dist/dom/synthetic-event.js
+@@ -3,6 +3,15 @@ function createSyntheticEvent(native) {
+   let stopped = false;
+   const event = {
+     nativeEvent: native,
++    type: native.type,
++    target: native.target,
++    currentTarget: native.currentTarget,
++    bubbles: native.bubbles,
++    cancelable: native.cancelable,
++    composed: native.composed,
++    eventPhase: native.eventPhase,
++    isTrusted: native.isTrusted,
++    timeStamp: native.timeStamp,
+     defaultPrevented: native.defaultPrevented,
+     isDefaultPrevented: () => event.defaultPrevented,
+     isPropagationStopped: () => stopped,
