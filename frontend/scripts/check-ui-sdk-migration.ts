@@ -10,8 +10,8 @@ const REPLACED_PACKAGES = [
 ];
 const REQUIRED_PACKAGES = {
   "@base-ui/react": "1.9.0",
-  "@ui-sdk/react": "0.1.0-beta.13",
-  "@ui-sdk/core": "0.1.0-beta.13",
+  "@ui-sdk/react": "0.1.0-beta.24",
+  "@ui-sdk/core": "0.1.0-beta.24",
 };
 const BASE_UI_FOUNDATIONS = [
   "button",
@@ -21,6 +21,13 @@ const BASE_UI_FOUNDATIONS = [
   "popover",
   "tabs",
   "checkbox",
+];
+const VENDORED_SDK_FOUNDATIONS = [
+  "accordion",
+  "avatar",
+  "collapsible",
+  "progress",
+  "separator",
   "switch",
 ];
 
@@ -49,6 +56,17 @@ function foundationViolations(files: ReadonlyMap<string, string>) {
     const source = files.get(path);
     if (source !== undefined && !referencesPackage(source, "@base-ui/react")) {
       violations.push(`${path} must keep Base UI as its foundation`);
+    }
+  }
+  for (const name of VENDORED_SDK_FOUNDATIONS) {
+    const path = `src/components/ui/${name}.tsx`;
+    const source = files.get(path);
+    if (
+      source !== undefined &&
+      (!referencesPackage(source, "@ui-sdk/react") ||
+        referencesPackage(source, "@base-ui/react"))
+    ) {
+      violations.push(`${path} must use the vendored UI SDK foundation`);
     }
   }
   return violations;
@@ -93,7 +111,7 @@ if (import.meta.main) {
     throw new Error(violations.join("\n"));
   }
   console.log(
-    "Base UI foundations and UI SDK enhancement pins are consistent."
+    "Vendored UI SDK and remaining Base UI foundations are consistent."
   );
 }
 

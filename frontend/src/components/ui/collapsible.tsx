@@ -1,33 +1,32 @@
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
+import {
+  CollapsiblePanel as CollapsiblePanelPrimitive,
+  Collapsible as CollapsiblePrimitive,
+  CollapsibleTrigger as CollapsibleTriggerPrimitive,
+} from "@ui-sdk/react/collapsible";
 import type * as React from "react";
-import { BaseUiAgent } from "@/features/ui-agent/base-ui-adapter";
 
 function Collapsible({
   ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
-  return (
-    <CollapsiblePrimitive.Root data-querylane-slot="collapsible" {...props} />
-  );
+}: React.ComponentProps<typeof CollapsiblePrimitive>) {
+  return <CollapsiblePrimitive data-querylane-slot="collapsible" {...props} />;
 }
 
 function CollapsibleTrigger({
   ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Trigger>) {
+}: React.ComponentProps<typeof CollapsibleTriggerPrimitive>) {
   return (
-    <BaseUiAgent kind="popup">
-      <CollapsiblePrimitive.Trigger
-        data-querylane-slot="collapsible-trigger"
-        {...props}
-      />
-    </BaseUiAgent>
+    <CollapsibleTriggerPrimitive
+      data-querylane-slot="collapsible-trigger"
+      {...props}
+    />
   );
 }
 
 function CollapsibleContent({
   ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Panel>) {
+}: React.ComponentProps<typeof CollapsiblePanelPrimitive>) {
   return (
-    <CollapsiblePrimitive.Panel
+    <CollapsiblePanelPrimitive
       data-querylane-slot="collapsible-content"
       {...props}
     />

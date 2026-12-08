@@ -113,7 +113,8 @@ test("agent access requires a person and never submits connection changes", asyn
         name: "query",
         annotations: {
           consequentialHint: false,
-          readOnlyHint: true,
+          // SDK query can open a closed control through the approval policy.
+          readOnlyHint: false,
           untrustedContentHint: true,
         },
       },
