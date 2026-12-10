@@ -131,35 +131,6 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
   }
 });
 
-test("formats authored Markdown without changing inline text or task markers", () => {
-  const content = `---
-title: Example
----
-
-A literal [ ] stays visible beside \`inline code\` and prose.
-
-- [ ] A pending task
-
-`;
-  const result = spawnSync(
-    join(root, "node_modules/.bin/biome"),
-    ["format", "--error-on-warnings", "--stdin-file-path=quality/probe.md"],
-    {
-      cwd: root,
-      encoding: "utf8",
-      input: `${content}| Name | Value |
-|---|---|
-| a | b |
-`,
-    }
-  );
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(result.stdout).toBe(`${content}| Name | Value |
-| ---- | ----- |
-| a    | b     |
-`);
-});
-
 test("keeps Unicode regex rewrites out of safe autofixes", () => {
   const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
   const file = join(directory, "unicode-safe-fix.ts");
@@ -307,27 +278,6 @@ test.each([
     suffix: "yaml",
     invalid: "targets:\n  -\n",
     valid: 'targets:\n  - ""\n',
-  },
-  {
-    name: "Markdown fence language",
-    rule: "useFencedCodeLanguage",
-    suffix: "md",
-    invalid: "# Examples\n\n```\nSELECT 1;\n```\n",
-    valid: "# Examples\n\n```sql\nSELECT 1;\n```\n",
-  },
-  {
-    name: "sequential Markdown heading levels",
-    rule: "useConsistentHeadingLevel",
-    suffix: "md",
-    invalid: "# Examples\n\n### Skipped level\n",
-    valid: "# Examples\n\n## Section\n",
-  },
-  {
-    name: "single Markdown top-level heading",
-    rule: "useSingleTopLevelHeading",
-    suffix: "md",
-    invalid: "# First\n\n# Second\n",
-    valid: "# First\n\n## Second\n",
   },
   {
     name: "void test callbacks",

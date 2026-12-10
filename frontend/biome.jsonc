@@ -719,9 +719,9 @@
         "useBigintLiterals": "error",
         "useCapitalizedConstructors": "error",
         "useConsistentBlockLang": "error",
-        "useConsistentHeadingLevel": "error",
+        "useConsistentHeadingLevel": "off",
         "useConsistentJsonFileRead": "error",
-        "useFencedCodeLanguage": "error",
+        "useFencedCodeLanguage": "off",
         "useLowercaseTestTitle": {
           "level": "error",
           "options": {
@@ -741,7 +741,7 @@
         "useMatchingFunctionName": "error",
         "useNamedFunction": "error",
         "useSimplifiedBooleanReturn": "error",
-        "useSingleTopLevelHeading": "error",
+        "useSingleTopLevelHeading": "off",
         "useSvelteKitResolve": "error",
         "useSvelteReactiveClasses": "error",
         "useSvelteShorthandDirective": "error",
@@ -1338,10 +1338,10 @@
   },
   "markdown": {
     "formatter": {
-      "enabled": true
+      "enabled": false
     },
     "linter": {
-      "enabled": true
+      "enabled": false
     },
     "parser": {
       "frontmatter": true

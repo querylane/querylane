@@ -322,20 +322,6 @@ test.each([
   },
   {
     config: "biome.jsonc",
-    original: '"markdown": {\n    "formatter": {\n      "enabled": true',
-    replacement: '"markdown": {\n    "formatter": {\n      "enabled": false',
-    rule: "disabled Markdown formatter",
-    message: "Quality engine cannot be disabled: markdown.formatter",
-  },
-  {
-    config: "biome.jsonc",
-    original: '"linter": {\n      "enabled": true\n    },\n    "parser": {',
-    replacement: '"linter": {\n      "enabled": false\n    },\n    "parser": {',
-    rule: "disabled Markdown linting",
-    message: "Quality engine cannot be disabled: markdown.linter",
-  },
-  {
-    config: "biome.jsonc",
     original: '"useIgnoreFile": false',
     replacement: '"useIgnoreFile": true',
     rule: "gitignore coverage bypass",

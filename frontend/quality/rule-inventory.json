@@ -2174,8 +2174,8 @@
     },
     {
       "rule": "nursery/useConsistentHeadingLevel",
-      "decision": "error",
-      "reason": "Markdown heading levels must not skip a level.",
+      "decision": "inapplicable",
+      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
       "docs": "https://biomejs.dev/linter/rules/use-consistent-heading-level/"
     },
     {
@@ -2304,8 +2304,8 @@
     },
     {
       "rule": "nursery/useFencedCodeLanguage",
-      "decision": "error",
-      "reason": "Declare fenced code languages so rendered examples have the correct highlighting.",
+      "decision": "inapplicable",
+      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
       "docs": "https://biomejs.dev/linter/rules/use-fenced-code-language/"
     },
     {
@@ -2436,8 +2436,8 @@
     },
     {
       "rule": "nursery/useSingleTopLevelHeading",
-      "decision": "error",
-      "reason": "Keep at most one top-level heading per frontend Markdown document.",
+      "decision": "inapplicable",
+      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
       "docs": "https://biomejs.dev/linter/rules/use-single-top-level-heading/"
     },
     {
@@ -2537,7 +2537,7 @@
     {
       "rule": "nursery/useTopLevelHeading",
       "decision": "inapplicable",
-      "reason": "Changesets summaries, agent instruction fragments, and Claude import stubs legitimately omit a top-level heading.",
+      "reason": "Blume owns documentation; this UI gate retains upstream Markdown exclusion and does not claim Markdown coverage.",
       "docs": "https://biomejs.dev/linter/rules/use-top-level-heading/"
     },
     {

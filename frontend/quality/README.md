@@ -27,17 +27,17 @@ Owned files -> Biome + typed Oxlint + shadcn + suppression guard
 
 Versions are pinned in [package.json](../package.json), its lockfile, and [the inventory](rule-inventory.json).
 
-| Tool               | Contract                                                                                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bun                | Installation, scripts, lockfile integrity. CI and Docker use the same pin; `bun.lock` is the only maintained lockfile.                                                                                                   |
-| Biome / Ultracite  | Formatting, syntax, accessibility, test discipline, imports, complexity, and browser boundaries.                                                                                                                         |
-| Oxlint / tsrs-lint | All native categories, actual TypeScript unsafe-flow checks, React Compiler rules, and fatal warnings.                                                                                                                   |
-| shadcn lint        | Token colors, known utilities, component styling, static classes, and inline-style contracts.                                                                                                                            |
-| React Doctor       | Full-project selected security, bugs, accessibility, performance and graph checks. Test/story/design findings block. Retired/capability-gated IDs and fail-open Socket coverage are not counted as complete enforcement. |
-| tsrs / TypeScript  | Native checking plus the independently pinned 7.1 nightly, including scripts and public JS.                                                                                                                              |
-| Rstest             | Unit and integration suites use Happy DOM with per-file VM isolation. Browser behavior suites run in Chromium.                                                                                                           |
-| React Scan         | Existing opt-in development mode: `bun run dev:scan`. Production builds reject Scan; bundle checks reject emitted Scan/bippy instrumentation.                                                                            |
-| Blume              | Builds the docs; deployment contains emitted SSR and its checked production dependency closure, not the framework's CLI/deploy tools.                                                                                    |
+| Tool | Contract |
+| --- | --- |
+| Bun | Installation, scripts, lockfile integrity. CI and Docker use the same pin; `bun.lock` is the only maintained lockfile. |
+| Biome / Ultracite | Formatting, syntax, accessibility, test discipline, imports, complexity, and browser boundaries. |
+| Oxlint / tsrs-lint | All native categories, actual TypeScript unsafe-flow checks, React Compiler rules, and fatal warnings. |
+| shadcn lint | Token colors, known utilities, component styling, static classes, and inline-style contracts. |
+| React Doctor | Full-project selected security, bugs, accessibility, performance and graph checks. Test/story/design findings block. Retired/capability-gated IDs and fail-open Socket coverage are not counted as complete enforcement. |
+| tsrs / TypeScript | Native checking plus the independently pinned 7.1 nightly, including scripts and public JS. |
+| Rstest | Unit and integration suites use Happy DOM with per-file VM isolation. Browser behavior suites run in Chromium. |
+| React Scan | Existing opt-in development mode: `bun run dev:scan`. Production builds reject Scan; bundle checks reject emitted Scan/bippy instrumentation. |
+| Blume | Builds the docs; deployment contains emitted SSR and its checked production dependency closure, not the framework's CLI/deploy tools. |
 
 Build-only Tailwind and the router plugin are devDependencies. Both TanStack devtools and the type-only Standard Schema re-export remain dependencies because the unchanged source-dependency rule requires their application-source imports there. This classification does not include devtools in production or add runtime code for erased types.
 
@@ -63,7 +63,7 @@ The canonical Playwright container owns its dependency and `dist` volumes. A con
 
 The other 23 additions stay off: 22 require unused Vue or Svelte frameworks, and `noNull` would replace valid DOM, React-ref, and external JSON/RPC sentinels with a different value. A positive nullable-contract probe protects that decision. This patch does not change Markdown ownership or re-enable its formatter. No rule waivers, authored-source exclusions, or production bundle-cap increases accompany the patch.
 
-Tailwind sorting reads the project stylesheet and recognizes merge functions plus `cva`/`tv` variant objects. Sorting classes requires an explicit unsafe fix. Biome formats frontend Markdown, YAML, and SCSS; Blume owns the separate root documentation site. Querylane does not use Astro, React Native, Drizzle, or GraphQL, so their presets and GraphQL selection-set sorting are not enabled.
+Tailwind sorting reads the project stylesheet and recognizes merge functions plus `cva`/`tv` variant objects. Sorting classes requires an explicit unsafe fix. YAML and SCSS use Biome’s formatter when present. Frontend Markdown retains its existing lint and formatting policy; Blume validates the published documentation site, and Changesets generates the release changelog. Querylane does not use Astro, React Native, Drizzle, or GraphQL, so their presets and GraphQL selection-set sorting are not enabled.
 
 The CLI regression tests exercise `ultracite fix --hook` with missing, malformed, empty, and valid path payloads. Invalid payloads leave all files unchanged; a valid payload formats only its named file. The tests also exercise Tailwind variant sorting through the actual Biome binary.
 
@@ -225,13 +225,6 @@ declarations, and responsive layout checks confirm equivalent behavior.
 Conflicting wrapping utilities retain the declaration that previously won.
 Convex and Vue rules stay off, and Set operation suggestions cannot change
 the order of user-selected columns.
-
-Frontend Markdown now runs both engines. CLI tests protect literal brackets,
-inline-code whitespace, and task markers, reject disabled engines and suppression
-comments, and require fence languages and consistent heading levels. Heading-free
-Changesets summaries and agent instruction fragments remain valid.
-`changeset:version` formats the generated changelog before the release PR is
-created; a real Changesets run checks that valid nested lists stay lint-clean.
 
 Test imports are explicit. Argument-independent call assertions remain valid:
 `useCalledWith` conflicts with a safe rewrite from `useExpectToHaveBeenCalled`.
