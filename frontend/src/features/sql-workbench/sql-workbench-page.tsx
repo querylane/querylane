@@ -80,8 +80,8 @@ function SqlWorkbenchPage({
   if (!(workspace && activeTab)) {
     return <div aria-busy="true" className="flex-1" />;
   }
-  // Keyed by scope so switching databases unmounts the workbench: in-flight
-  // queries abort with it instead of settling into the next database's history.
+  // Keyed by scope so switching databases unmounts the workbench cleanly;
+  // useSqlExecution also enforces parent-scoped revocation defensively.
   return (
     <SqlWorkbench
       activeTab={activeTab}
