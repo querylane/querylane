@@ -658,3 +658,26 @@ describe("error routing and reporting", () => {
     );
   });
 });
+
+test("handles frozen errors without mutating them and deduplicates repeated reports", () => {
+  const frozen = Object.freeze(new Error("frozen runtime crash"));
+  attachAppUiErrorContext(frozen, {
+    area: "charts",
+    source: "runtime",
+    surface: "toast",
+  });
+  const normalized = normalizeAppUiError(frozen);
+  const dependencies = createReportingDependencies();
+
+  reportAppUiError(normalized, undefined, dependencies);
+  reportAppUiError(normalized, undefined, dependencies);
+
+  expect(normalized.context.area).toBe("charts");
+  expect(dependencies.captureException).toHaveBeenCalledTimes(1);
+  expect(dependencies.captureException).toHaveBeenCalledWith(
+    frozen,
+    expect.any(Object)
+  );
+  expect(dependencies.logger.error).toHaveBeenCalledTimes(1);
+  expect(dependencies.toast.error).toHaveBeenCalledTimes(1);
+});

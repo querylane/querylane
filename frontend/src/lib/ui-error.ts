@@ -22,9 +22,9 @@ import {
   PostgreSqlErrorRetryGuidance,
 } from "@/protogen/querylane/console/v1alpha1/errors_pb";
 
-const APP_UI_ERROR_CONTEXT = Symbol.for("querylane.app-ui-error-context");
-const APP_UI_ERROR_REPORTED = Symbol.for("querylane.app-ui-error-reported");
-const APP_UI_ERROR_SURFACED = Symbol.for("querylane.app-ui-error-surfaced");
+const attachedErrorContexts = new WeakMap<object, AppUiErrorContext>();
+const reportedErrors = new WeakSet<object>();
+const surfacedErrors = new WeakSet<object>();
 
 /**
  * Stable toast id so a burst of failing RPCs (e.g. the backend going down
@@ -106,8 +106,7 @@ function readAttachedContext(error: unknown): AppUiErrorContext {
     return {};
   }
 
-  const attached = error[APP_UI_ERROR_CONTEXT];
-  return isRecord(attached) ? attached : {};
+  return attachedErrorContexts.get(error) ?? {};
 }
 
 function attachAppUiErrorContext(
@@ -118,10 +117,10 @@ function attachAppUiErrorContext(
     return;
   }
 
-  error[APP_UI_ERROR_CONTEXT] = {
+  attachedErrorContexts.set(error, {
     ...readAttachedContext(error),
     ...context,
-  };
+  });
 }
 
 function isAppDatabaseUnavailableReason(reason: string | null): boolean {
@@ -456,15 +455,15 @@ function shouldReportAppUiError(error: AppUiError, expected: boolean): boolean {
   }
 
   if (expected || isExpectedAppUiError(error)) {
-    error.originalError[APP_UI_ERROR_REPORTED] = true;
-    error.originalError[APP_UI_ERROR_SURFACED] = true;
+    reportedErrors.add(error.originalError);
+    surfacedErrors.add(error.originalError);
     return false;
   }
-  if (error.originalError[APP_UI_ERROR_REPORTED] === true) {
+  if (reportedErrors.has(error.originalError)) {
     return false;
   }
 
-  error.originalError[APP_UI_ERROR_REPORTED] = true;
+  reportedErrors.add(error.originalError);
   return true;
 }
 
@@ -483,11 +482,11 @@ function shouldSurfaceAppUiError(
   if (!isRecord(error.originalError)) {
     return true;
   }
-  if (error.originalError[APP_UI_ERROR_SURFACED] === true) {
+  if (surfacedErrors.has(error.originalError)) {
     return false;
   }
 
-  error.originalError[APP_UI_ERROR_SURFACED] = true;
+  surfacedErrors.add(error.originalError);
   return true;
 }
 
