@@ -19,12 +19,14 @@ function normalizeMetadataValue(value: string | undefined): string {
     : trimmed;
 }
 
+const DIGIT_START_PATTERN = /^\d/u;
+
 function normalizeVersion(value: string): string {
-  if (value === UNKNOWN_METADATA_VALUE) {
+  if (value === UNKNOWN_METADATA_VALUE || !DIGIT_START_PATTERN.test(value)) {
     return value;
   }
 
-  return value.startsWith("v") ? value : `v${value}`;
+  return `v${value}`;
 }
 
 export interface QuerylaneAboutMetadata {
