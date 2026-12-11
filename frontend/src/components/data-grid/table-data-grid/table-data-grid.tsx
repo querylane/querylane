@@ -33,6 +33,7 @@ import {
   serializeSortSearch,
   useTableDataQuery,
 } from "@/features/data-explorer/table-data/table-data-query";
+import { isInvalidPageTokenError } from "@/features/data-explorer/table-data/use-table-data-controller";
 import {
   type RefreshIntervalMs,
   useRefreshSettingsStore,
@@ -191,9 +192,33 @@ function useReadCellValueFetcher(name: string): FetchFullCell {
   };
 }
 
+function buildTableDataQueryError(
+  queryError: Error,
+  isStalePageTokenError: boolean
+) {
+  const normalized = normalizeAppUiError(queryError, {
+    action: "read_rows",
+    area: "data-explorer.table-data-grid.rows",
+    endpoint: "ReadRows",
+    source: "query",
+    surface: "inline",
+  });
+  if (!isStalePageTokenError) {
+    return normalized;
+  }
+  return {
+    ...normalized,
+    detail: undefined,
+    summary:
+      "This page cursor is no longer valid — the table may have been rewritten or the cursor expired.",
+    title: "Page cursor expired",
+  };
+}
+
 function TableDataGridAlerts({
   hasStaleRows,
   invalidFilterRules,
+  isStalePageTokenError,
   onClearFilters,
   onRetry,
   queryError,
@@ -203,6 +228,7 @@ function TableDataGridAlerts({
     id: string;
     message: string;
   }[];
+  isStalePageTokenError: boolean;
   onClearFilters: () => void;
   onRetry: () => Promise<unknown> | undefined;
   queryError: Error | null;
@@ -211,19 +237,15 @@ function TableDataGridAlerts({
     return (
       <div className="space-y-2">
         <AppInlineError
-          error={normalizeAppUiError(queryError, {
-            action: "read_rows",
-            area: "data-explorer.table-data-grid.rows",
-            endpoint: "ReadRows",
-            source: "query",
-            surface: "inline",
-          })}
+          error={buildTableDataQueryError(queryError, isStalePageTokenError)}
           onRetry={onRetry}
-          retryLabel="Retry"
+          retryLabel={isStalePageTokenError ? "Reload from page 1" : "Retry"}
         />
         {hasStaleRows ? (
           <p className="text-xs text-muted-foreground" role="status">
-            Showing the last loaded rows until retry succeeds.
+            {isStalePageTokenError
+              ? "Showing the last loaded rows until you reload from page 1."
+              : "Showing the last loaded rows until retry succeeds."}
           </p>
         ) : null}
       </div>
@@ -323,6 +345,29 @@ function shouldSuppressStatusAndPagination({
   rowCount: number;
 }): boolean {
   return isPreviousRequestFallback || (Boolean(error) && rowCount === 0);
+}
+
+function buildTableDataPageLabel({
+  currentPageIndex,
+  pageSize,
+  rowCount,
+  rowsReturned,
+}: {
+  currentPageIndex: number;
+  pageSize: number;
+  rowCount: Parameters<typeof buildPageLabel>[0]["rowCount"];
+  rowsReturned: number;
+}): string {
+  if (rowsReturned === 0) {
+    return currentPageIndex === 0
+      ? "Page 1 of 1"
+      : `Page ${currentPageIndex + 1}`;
+  }
+  return buildPageLabel({
+    pageIndex: currentPageIndex,
+    pageSize,
+    rowCount,
+  });
 }
 function TableDataGrid({
   allowSqlExport = true,
@@ -431,20 +476,20 @@ function TableDataGrid({
     tableName: name,
   });
 
-  const pageLabel =
-    resultRows.length === 0
-      ? "Page 1 of 1"
-      : buildPageLabel({
-          pageIndex: controller.currentPageIndex,
-          pageSize: controller.pageSize,
-          rowCount,
-        });
+  const pageLabel = buildTableDataPageLabel({
+    currentPageIndex: controller.currentPageIndex,
+    pageSize: controller.pageSize,
+    rowCount,
+    rowsReturned: resultRows.length,
+  });
   const nextPageToken = availableNextPageToken({
     error: queryError,
     isFetching,
     response: visibleData,
   });
   const hasNext = nextPageToken !== "";
+  const isStalePageTokenError =
+    controller.currentPageIndex > 0 && isInvalidPageTokenError(queryError);
   const statusItems = visibleData?.resultSet
     ? buildGridStatusItems({
         hasNext,
@@ -465,7 +510,13 @@ function TableDataGrid({
   const clearFilters = () => {
     setFilterSearch(undefined);
   };
-  const handleRefresh = () => refreshState.refreshNow();
+  const handleRefresh = (): Promise<unknown> | undefined => {
+    if (isStalePageTokenError) {
+      controller.resetPagination();
+      return undefined;
+    }
+    return refreshState.refreshNow();
+  };
   const handleSortChange = (next: SortColumn[]) => {
     controller.setSortColumns(next);
   };
@@ -476,6 +527,7 @@ function TableDataGrid({
         <TableDataGridAlerts
           hasStaleRows={hasStaleRows}
           invalidFilterRules={invalidFilterRules}
+          isStalePageTokenError={isStalePageTokenError}
           onClearFilters={clearFilters}
           onRetry={handleRefresh}
           queryError={queryError}
