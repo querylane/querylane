@@ -102,6 +102,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("perf: direct Data Explorer route becomes ready within budget", {
+  lock: "-exclusive-",
   tag: ["@perf", "@feat:data-explorer"],
 }, async ({ page }) => {
   await mockDataExplorerApp(page);
@@ -120,6 +121,7 @@ test("perf: direct Data Explorer route becomes ready within budget", {
 });
 
 test("perf: database overview opens Data Explorer within payload and latency budgets", {
+  lock: "-exclusive-",
   tag: ["@perf", "@feat:data-explorer"],
 }, async ({ page }) => {
   await mockDataExplorerApp(page);

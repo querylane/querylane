@@ -5,7 +5,7 @@ It supports time-series line, area, and stacked charts; sparklines; axes;
 tooltips; and legends. Every Querylane chart should use this kit instead of
 hand-assembled chart-library primitives.
 
-TanStack Charts 1.1.0 is pinned exactly. Its documented APIs follow the
+TanStack Charts is pinned exactly in the frontend manifest. Its documented APIs follow the
 [v1 compatibility contract](https://tanstack.com/charts/latest/docs/compatibility).
 Definitions use `@tanstack/charts/scene`, the React SVG host uses
 `@tanstack/charts/react`, and marks, scales, and interactions use exact subpaths.
@@ -26,8 +26,9 @@ Follow the Charts 1.0 announcement's "keep the pieces you already have" approach
   inference with casts or replace missing values with fabricated zeros.
 - Give measurements interaction ownership. Supporting fills, rules, and labels
   use `decorative` so keyboard traversal and tooltips do not duplicate values.
-- SVG is the default. Compact `scales/linear` handles our numeric values and
-  epoch-ms positions; calendar-aware tick generation remains application-owned.
+- SVG is the default. Time-series plots use `scales/time` with Date domains;
+  app-owned ticks stay aligned to local wall-clock boundaries. Numeric values
+  and axis-free sparklines use compact `scales/linear`.
   Canvas, motion, and D3 scales are optional capabilities, not default imports.
 - Keep the lazy boundaries in `metric-chart.tsx`. `bun run build` checks chart
   bytes, rejects eager chart runtime, and rejects unused Canvas, motion, spring,
