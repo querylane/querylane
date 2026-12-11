@@ -99,12 +99,12 @@ All commits must follow: `type(scope): description`
 - Protobuf v2: use `create(Schema, { ... })`. Do not construct messages as object literals with `$typeName`.
 - Protobuf v2: use Standard Schema + protovalidate as react-hook-form resolver instead of duplicating validation in Zod
 
-## shadcn/ui and Tailwind on Base UI, enhanced with UI SDK
+## shadcn/ui, Tailwind, and primitive ownership
 
-- Keep `@base-ui/react` as the foundation for standard controls. Base UI owns their keyboard, focus, popup, and selection behavior; SDK enhancements must not stack another interaction state machine on them.
-- Preserve generic SDK/WebMCP discovery through the explicit passive adapters in `features/ui-agent`. Bind the actual native control, declare exact actions, publish async pending/error state, and carry secret/hidden/manual markers through portals.
+- Use the [UI guide](src/components/querylane-ui/README.md) to identify the owner of each control. Leave keyboard, focus, popup, and selection to that owner.
+- Preserve native WebMCP discovery on SDK components and use passive `features/ui-agent` adapters only for remaining Base UI controls. Bind the actual native control, declare exact actions, publish async pending/error state, and carry secret/hidden/manual markers through portals.
 
-- Keep shadcn’s `base-vega` preset and the Protoform registry in `components.json`. From `frontend/`, preview a registry import with `bun run registry:preview <item>`. Add new components or stage updates outside the app and merge them manually. Never pass `--overwrite` against the app: both UI directories contain Querylane-owned styling and agent adapters.
+- Keep shadcn’s `ui-sdk-vega` preset and the Protoform registry in `components.json`. Preview imports from `frontend/` with `bun run registry:preview <item>`. Stage updates in a scratch copy, then reapply Querylane’s styling, behavior, and agent policies.
 - Before changing UI SDK usage, follow the [Querylane UI guide](src/components/querylane-ui/README.md) and read the relevant installed SDK docs via `node_modules/@ui-sdk/react/docs/llms.txt`.
 - UI SDK owns `data-slot`; app-owned styling hooks use `data-querylane-slot`.
 - SDK primitives and adapted Input/Select changes use source-aware SDK callbacks, honoring cancellation while updating the real application state. Keep credentials secret, query results hidden, and sensitive final actions marked `data-agent-confirm`.

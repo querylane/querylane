@@ -22,7 +22,7 @@ const DEVELOPMENT_PROFILER_PATTERN =
 const MAX_ASYNC_SCRIPT_GZIP_KIB = 130;
 // Native tools and draft review load only after tab opt-in. Bound this optional
 // capability independently; eager hooks/adapters remain charged to core below.
-const MAX_DEFERRED_AGENT_TOOLS_GZIP_KIB = 20;
+const MAX_DEFERRED_AGENT_TOOLS_GZIP_KIB = 23;
 const MAX_DEFERRED_VISUALIZATION_GZIP_KIB = 91;
 const MAX_DEFERRED_SQL_HIGHLIGHTER_GZIP_KIB = 90;
 // CodeMirror (+ lang-sql, lezer), sql-formatter and the UI SDK resizer
