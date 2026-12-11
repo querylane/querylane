@@ -51,6 +51,13 @@ test.each([
   },
   {
     config: "biome.jsonc",
+    original: '"globals": ["__API_BASE_URL__"]',
+    replacement: '"globals": ["__API_BASE_URL__", "expect"]',
+    rule: "unreviewed JavaScript global",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "biome.jsonc",
     original: '"includes": ["**/*.{js,jsx,mjs,cjs}"]',
     replacement: '"includes": ["**/*.mjs"]',
     rule: "narrowed JavaScript import validation",

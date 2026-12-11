@@ -195,7 +195,7 @@ describe("persisted workbench validation", () => {
 
     expect(store().workspaces).toEqual(before);
     expect(localStorage.getItem("querylane.sql-workbench.v1")).toBe(raw);
-    expect(report).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledTimes(1);
     expect(report.mock.lastCall?.[0]).toMatchObject({
       issues: [
         {

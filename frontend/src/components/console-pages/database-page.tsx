@@ -105,7 +105,7 @@ function DatabaseOverviewHeader({
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="min-w-0 font-mono text-xl font-semibold tracking-tight [overflow-wrap:anywhere] wrap-break-word text-foreground">
+            <h1 className="min-w-0 font-mono text-xl font-semibold tracking-tight wrap-break-word text-foreground">
               {database.displayName}
             </h1>
             {database.isSystemDatabase ? (

@@ -120,7 +120,7 @@ function rowMax(
     if (typeof value !== "number" || !Number.isFinite(value)) {
       continue;
     }
-    if (stacked && !(item.dashed === true)) {
+    if (stacked && item.dashed !== true) {
       stackSum += value;
     } else {
       max = Math.max(max, value);
@@ -287,7 +287,7 @@ function MetricTimeChartPlot({
   const startTime = new Date(minMs);
   const endTime = new Date(maxMs);
   const timeTicks = buildTimeTicks(minMs, maxMs);
-  const solidSeries = series.filter((item) => !(item.dashed === true));
+  const solidSeries = series.filter((item) => item.dashed !== true);
   const dashedSeries = series.filter((item) => item.dashed === true);
   const drawMode = resolveVariant(variant, solidSeries.length);
   const { domain: valueDomain, ticks: valueTicks } = resolveValueAxis({
