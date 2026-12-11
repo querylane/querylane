@@ -19,6 +19,7 @@ function DataTableFilterToolbar({
   facets,
   onClearAll,
   onSearchChange,
+  onSearchCommit,
   searchPlaceholder = "Filter...",
   searchValue,
 }: DataTableFilterToolbarProps) {
@@ -58,6 +59,12 @@ function DataTableFilterToolbar({
           aria-label={searchPlaceholder}
           className="h-8 pl-8 text-sm"
           name="table-filter"
+          onBlur={onSearchCommit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              onSearchCommit?.();
+            }
+          }}
           onValueChange={(value) => {
             onSearchChange(value);
           }}

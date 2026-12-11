@@ -101,6 +101,7 @@ import { normalizeAppUiError } from "@/lib/ui-error";
 import {
   type UrlTableSearchRoute,
   useUrlTableSearch,
+  useUrlTableSorting,
 } from "@/lib/url-search-state";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Status } from "@/protogen/google/rpc/status_pb";
@@ -739,7 +740,11 @@ function InstanceOverviewSection({
   searchRoute: UrlTableSearchRoute;
   unavailableMessage?: string | undefined;
 }) {
-  const [dbFilter, setDbFilter] = useUrlTableSearch(searchRoute);
+  const [dbFilter, setDbFilter, flushDbFilter] = useUrlTableSearch(
+    searchRoute,
+    { debounce: true }
+  );
+  const [sorting, setSorting] = useUrlTableSorting(searchRoute, "databases");
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const [encodingFilters, setEncodingFilters] = useState<string[]>([]);
   const [ownerFilters, setOwnerFilters] = useState<string[]>([]);
@@ -779,59 +784,54 @@ function InstanceOverviewSection({
       selected: encodingFilters,
     },
   ] satisfies DataTableFilterFacet[];
-  let databasesContent: React.ReactNode;
-  if (isUnavailableEmpty) {
-    databasesContent = (
-      <EmptyState
-        description={
-          unavailableMessage ??
-          "Databases are unavailable while this instance is not connected."
+  const databasesContent = isUnavailableEmpty ? (
+    <EmptyState
+      description={
+        unavailableMessage ??
+        "Databases are unavailable while this instance is not connected."
+      }
+      icon={Database}
+      title="Databases unavailable"
+    />
+  ) : (
+    <DataTable
+      columns={databaseColumns}
+      data={filteredDatabases}
+      distinguishEmpty={true}
+      emptyResourceName="databases"
+      filterColumn="name"
+      filterValue={dbFilter}
+      hasActiveFilters={
+        kindFilters.length + encodingFilters.length + ownerFilters.length > 0
+      }
+      isPending={isLoading}
+      isRefreshing={queryState.isFetching && !isLoading}
+      onFilterChange={handleAsyncAction(setDbFilter)}
+      onRowClick={(database) => {
+        navigateToDatabase(database, {
+          overridePage: "database.overview",
+        });
+      }}
+      onSortingChange={handleAsyncAction(async (next) => {
+        if (await flushDbFilter()) {
+          setSorting(next);
         }
-        icon={Database}
-        title="Databases unavailable"
-      />
-    );
-  } else if (isLoading) {
-    databasesContent = (
-      <AsyncSectionState
-        emptyState={null}
-        hasContent={false}
-        isPending={true}
-        isRefreshing={false}
-        loadingMessage="Loading databases…"
-        refreshingMessage="Refreshing databases…"
-      >
-        {null}
-      </AsyncSectionState>
-    );
-  } else {
-    databasesContent = (
-      <DataTable
-        columns={databaseColumns}
-        data={filteredDatabases}
-        emptyResourceName="databases"
-        filterColumn="name"
-        filterValue={dbFilter}
-        onFilterChange={handleAsyncAction(setDbFilter)}
-        onRowClick={(database) => {
-          navigateToDatabase(database, {
-            overridePage: "database.overview",
-          });
-        }}
-        tableKey="instance-databases"
-        toolbarFilters={
-          <DataTableFilterToolbar
-            dataSlot="instance-database-filter-bar"
-            facets={databaseFacetFilters}
-            onClearAll={handleClearAll}
-            onSearchChange={handleAsyncAction(setDbFilter)}
-            searchPlaceholder="Search databases…"
-            searchValue={dbFilter}
-          />
-        }
-      />
-    );
-  }
+      })}
+      sorting={sorting}
+      tableKey="instance-databases"
+      toolbarFilters={
+        <DataTableFilterToolbar
+          dataSlot="instance-database-filter-bar"
+          facets={databaseFacetFilters}
+          onClearAll={handleClearAll}
+          onSearchChange={handleAsyncAction(setDbFilter)}
+          onSearchCommit={handleAsyncAction(flushDbFilter)}
+          searchPlaceholder="Search databases…"
+          searchValue={dbFilter}
+        />
+      }
+    />
+  );
   return (
     <section className="mt-3 flex flex-col gap-3">
       <InstanceDatabasesSectionHeader
