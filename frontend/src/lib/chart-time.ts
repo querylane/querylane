@@ -88,16 +88,12 @@ function nextLocalMidnight(ms: number): number {
   return date.getTime();
 }
 
-function dayAlignedTicks(
-  minMs: number,
-  maxMs: number,
-  stepMs: number
-): number[] {
+function dayAlignedTicks(minMs: number, maxMs: number, stepMs: number): Date[] {
   const strideDays = Math.max(1, Math.round(stepMs / MS_PER_DAY));
-  const ticks: number[] = [];
+  const ticks: Date[] = [];
   const cursor = new Date(nextLocalMidnight(minMs));
   while (cursor.getTime() <= maxMs) {
-    ticks.push(cursor.getTime());
+    ticks.push(new Date(cursor));
     cursor.setDate(cursor.getDate() + strideDays);
     // Re-floor after each stride: when DST removes midnight (e.g. Santiago's
     // spring-forward at 24:00), setDate normalizes to 01:00 and would
@@ -142,15 +138,15 @@ function localAlignedTicks(
   minMs: number,
   maxMs: number,
   step: TickStep
-): number[] {
+): Date[] {
   const cursor = createSubdayCursor(minMs, step.unit);
 
-  const ticks: number[] = [];
+  const ticks: Date[] = [];
   while (cursor.getTime() <= maxMs) {
     const field =
       step.unit === "minute" ? cursor.getMinutes() : cursor.getHours();
     if (field % step.count === 0) {
-      ticks.push(cursor.getTime());
+      ticks.push(new Date(cursor));
     }
     advanceSubdayCursor(cursor, step.unit);
   }
@@ -168,7 +164,7 @@ export function buildTimeTicks(
   minMs: number,
   maxMs: number,
   maxTicks: number = DEFAULT_MAX_TICKS
-): number[] {
+): Date[] {
   const spanMs = maxMs - minMs;
   if (!(Number.isFinite(spanMs) && spanMs > 0 && maxTicks > 0)) {
     return [];
@@ -195,15 +191,15 @@ export function buildTimeTicks(
  * every label on an axis reads uniformly: clock times ("14:30") for intraday
  * spans, dates ("Jul 3") beyond two days.
  */
-export function formatTimeTick(ms: number, spanMs: number): string {
+export function formatTimeTick(time: Date, spanMs: number): string {
   if (spanMs <= CLOCK_LABEL_MAX_SPAN_MS) {
-    return clockFormatter.format(new Date(ms));
+    return clockFormatter.format(time);
   }
 
-  return dateFormatter.format(new Date(ms));
+  return dateFormatter.format(time);
 }
 
 /** The full, unambiguous timestamp for tooltips, e.g. "Jul 5, 14:32". */
-export function formatTooltipTime(ms: number): string {
-  return dateTimeFormatter.format(new Date(ms));
+export function formatTooltipTime(time: Date): string {
+  return dateTimeFormatter.format(time);
 }

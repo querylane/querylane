@@ -25,6 +25,8 @@ Verify compilation through the production build output and React DevTools.
 See the [2026-07-16 React performance audit](react-performance-audit-2026-07-16.md)
 for the 5-run baseline, compatibility findings, and raw measurements.
 
+Rsdoctor reports are written to `frontend/node_modules/.cache/rsdoctor`, outside the deployment output.
+
 Lighthouse HTML and JSON reports are written to `frontend/dist/lighthouse`.
 Public report links use Lighthouse CI temporary public storage. Those links are
 shareable and intended for CI logs or pull request comments. They are not the

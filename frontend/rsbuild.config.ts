@@ -120,6 +120,11 @@ const rsdoctorPluginOptions = {
       // profiling benefits from Rsdoctor's current visualization client.
       type: ["html", "json"],
     },
+    // Keep analysis artifacts out of the deployable bundle and its budgets.
+    reportDir: path.resolve(
+      import.meta.dirname,
+      "node_modules/.cache/rsdoctor"
+    ),
   },
 } satisfies RsdoctorPluginOptions;
 
