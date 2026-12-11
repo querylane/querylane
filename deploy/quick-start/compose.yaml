@@ -52,7 +52,7 @@ services:
       POSTGRES_PASSWORD: querylane
       POSTGRES_DB: querylane
     volumes:
-      - meta-data:/var/lib/postgresql
+      - meta-data-pg18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U querylane -d querylane"]
       interval: 5s
@@ -72,7 +72,7 @@ services:
       - source: demo-init-sql
         target: /docker-entrypoint-initdb.d/10-querylane-demo.sql
     volumes:
-      - demo-data:/var/lib/postgresql
+      - demo-data-pg18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U demo -d postgres"]
       interval: 5s
@@ -95,8 +95,8 @@ services:
     restart: unless-stopped
 
 volumes:
-  meta-data:
-  demo-data:
+  meta-data-pg18:
+  demo-data-pg18:
 
 configs:
   # Querylane configuration. `instances` registers the demo server. When this
