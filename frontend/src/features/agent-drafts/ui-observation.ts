@@ -24,7 +24,6 @@ function initializeUiObservation() {
     ) {
       return;
     }
-    // Activity stores provenance only. Field values, row text, SQL, and credentials never enter this log.
     nextActivityId += 1;
     useAgentDraftStore.setState((state) => ({
       activity: [

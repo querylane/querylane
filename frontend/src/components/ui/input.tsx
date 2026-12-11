@@ -37,8 +37,6 @@ function Input({
             details.isCanceled &&
             details.event.target instanceof HTMLInputElement
           ) {
-            // Base UI cancels validation, not an uncontrolled native DOM edit.
-            // Preserve this facade's established draft-veto contract.
             details.event.target.value = String(
               props.value ?? acceptedValueRef.current
             );

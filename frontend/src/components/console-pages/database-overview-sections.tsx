@@ -55,11 +55,6 @@ const MAX_SCHEMA_ROWS = 12;
 const FULL_SHARE = 100;
 const PG_STAT_STATEMENTS_DDL = "CREATE EXTENSION pg_stat_statements;";
 
-/**
- * Rank colours for the storage breakdown, in the CVD-validated order the
- * palette defines. Schemas past the fifth, and every system schema, share
- * the neutral "other" swatch so the bar never pretends to more precision.
- */
 const SCHEMA_SWATCHES = [
   "bg-viz-cat-1",
   "bg-viz-cat-2",
@@ -90,20 +85,17 @@ function CardLoadingRows({ label }: { label: string }) {
   );
 }
 
-function formatCatalogCount(count: number, partial: boolean): string {
+function formatCatalogCount(count: number, partial: boolean) {
   return `${count.toLocaleString()}${partial ? "+" : ""}`;
 }
 
-function formatCatalogMeasure(value: string, partial: boolean): string {
+function formatCatalogMeasure(value: string, partial: boolean) {
   return partial ? `≥ ${value}` : value;
 }
 
-function lastValue(values: number[]): number | null {
+function lastValue(values: number[]) {
   return values.length > 0 ? (values.at(-1) ?? null) : null;
 }
-
-// ————————————————————————————————————————————————————————————————
-// KPI tiles
 
 function DatabaseKpiTiles({
   catalog,
@@ -173,12 +165,7 @@ function DatabaseKpiTiles({
   );
 }
 
-// ————————————————————————————————————————————————————————————————
-// Storage by schema (hero)
-
-function rankedSchemas(
-  catalog: DatabaseCatalogResult | undefined
-): RankedSchema[] {
+function rankedSchemas(catalog: DatabaseCatalogResult | undefined) {
   let userRank = 0;
   return toSortedSchemas(catalog).map((schema) => {
     let swatch: string = OTHER_SWATCH;
@@ -190,11 +177,6 @@ function rankedSchemas(
   });
 }
 
-/**
- * One stacked bar of the database's bytes: a segment per ranked user schema,
- * then everything else (smaller and system schemas) merged into one neutral
- * tail so the bar never turns into a barcode of slivers.
- */
 function StorageBar({ rows, total }: { rows: RankedSchema[]; total: number }) {
   if (total <= 0) {
     return <span className="block h-2 rounded-full bg-muted" />;
@@ -418,9 +400,6 @@ function StorageBySchemaCard({
   );
 }
 
-// ————————————————————————————————————————————————————————————————
-// Largest tables
-
 const OBJECT_KIND_ICONS: Record<
   CatalogObject["kind"],
   ComponentType<{ className?: string }>
@@ -543,14 +522,6 @@ function TopTablesCard({
   );
 }
 
-// ————————————————————————————————————————————————————————————————
-// Slowest queries
-
-/**
- * With statistics off the card is a single setup row, not a centred
- * illustration: it explains, offers the one statement that fixes it, and
- * gets out of the way.
- */
 function SlowQueriesSetupRow() {
   return (
     <OverviewCardBody className="flex flex-col gap-3 @[36rem]:flex-row @[36rem]:items-center">
@@ -662,9 +633,6 @@ function SlowQueriesCard({
     </OverviewCard>
   );
 }
-
-// ————————————————————————————————————————————————————————————————
-// Databases on this instance
 
 function OtherDatabaseRow({
   database,

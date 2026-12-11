@@ -9,10 +9,7 @@ import {
 export default {
   ...createQuerylaneRstestDomConfig(),
   clearMocks: true,
-  include: [
-    "scripts/**/*.unit.{test,spec}.{ts,tsx}",
-    "src/**/*.unit.{test,spec}.{ts,tsx}",
-  ],
+  include: ["scripts/**/*.unit.test.{ts,tsx}", "src/**/*.unit.test.{ts,tsx}"],
   name: RSTEST_PROJECT_NAMES.unit,
   passWithNoTests: false,
   slowTestThreshold: RSTEST_SLOW_TEST_THRESHOLDS.unit,

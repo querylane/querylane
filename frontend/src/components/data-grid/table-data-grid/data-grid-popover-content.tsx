@@ -18,7 +18,6 @@ function DataGridPopoverContent({
   alignOffset = 0,
   className,
   collisionBoundary,
-  // Preserve the existing grid-local gutter with native Base UI collision handling.
   collisionPadding = 5,
   side = "bottom",
   sideOffset = 4,

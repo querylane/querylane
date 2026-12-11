@@ -5,8 +5,6 @@ import { baseUiModal } from "@/features/ui-agent/base-ui-safety-context";
 import { cn } from "@/lib/utils";
 import styles from "./drawer.module.css";
 
-// Navigation is a full-height, horizontal swipe drawer. Keep its layout and
-// reduced-motion behavior separate from the registry's snap-point drawer.
 function Drawer(
   props: Omit<DrawerPrimitive.Root.Props, "swipeDirection"> & {
     swipeDirection: "left" | "right";

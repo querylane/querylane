@@ -26,9 +26,7 @@ const SHORTCUT_GROUPS: readonly KeyboardShortcutGroup[] = [
 ];
 const KEYBOARD_SHORTCUT_CHORD_TIMEOUT_MS = 1000;
 
-function resolveKeyboardShortcutScope(
-  target: EventTarget | null
-): KeyboardShortcutScope {
+function resolveKeyboardShortcutScope(target: EventTarget | null) {
   if (!(target instanceof Element)) {
     return "global";
   }
@@ -38,8 +36,6 @@ function resolveKeyboardShortcutScope(
   return scope === "editor" || scope === "grid" ? scope : "global";
 }
 
-// The SDK owns key matching, input/IME guards, modal-layer priority and cleanup.
-// Only the app's two-stroke navigation sequence needs a small adapter.
 const CHORD_PREFIXES = [
   ...new Set(
     KEYBOARD_SHORTCUTS.flatMap((shortcut) => {
@@ -205,8 +201,6 @@ function KeyboardShortcutsProvider({
 
   useEffect(function resetChordAfterNextStroke() {
     function reset(event: KeyboardEvent) {
-      // SDK handlers run on document before this window listener. A second
-      // stroke consumes the prefix even when no command matched.
       if (event !== pendingRef.current?.event) {
         pendingRef.current = undefined;
       }

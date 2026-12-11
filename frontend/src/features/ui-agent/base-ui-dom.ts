@@ -51,7 +51,7 @@ function choiceKey(value: unknown) {
   return typeof value === "string" ? value : (JSON.stringify(value) ?? "");
 }
 
-function encodedValue(element: HTMLElement): unknown {
+function encodedValue(element: HTMLElement) {
   const encoded = element.getAttribute("data-querylane-agent-value");
   if (encoded === null) {
     return undefined;
@@ -71,7 +71,7 @@ function isSecret(element: HTMLElement) {
   );
 }
 
-function publicValue(element: HTMLElement): unknown {
+function publicValue(element: HTMLElement) {
   if (element.closest(HIDDEN)) {
     return undefined;
   }
@@ -88,9 +88,9 @@ function publicValue(element: HTMLElement): unknown {
   return value;
 }
 
-function checkedState(element: HTMLElement): boolean | "mixed" {
+function checkedState(element: HTMLElement) {
   const checked = element.getAttribute("aria-checked");
-  return checked === "mixed" ? "mixed" : checked === "true";
+  return checked === "mixed" ? ("mixed" as const) : checked === "true";
 }
 
 function baseUiState(element: HTMLElement) {
@@ -305,7 +305,6 @@ async function setBaseUiValue(
   setBaseUiOpen(element, true);
   await nextUiFrame();
   guard();
-  // Resolve the entire change set before mutating; never toggle already selected items.
   const expected = selectedTargets(element, value).map(
     (choice) => choice.value
   );

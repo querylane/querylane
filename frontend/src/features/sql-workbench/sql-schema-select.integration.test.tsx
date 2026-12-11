@@ -1,36 +1,36 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError, type Transport } from "@connectrpc/connect";
-import { afterEach, expect, rs, test } from "@rstest/core";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { TransportProvider } from "@connectrpc/connect-query";
+import { expect, test } from "@rstest/core";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { SqlSchemaSelect } from "@/features/sql-workbench/sql-schema-select";
-import { SERVER_FILTER_DEBOUNCE_MS } from "@/lib/domain/aip-filter";
+import { transport } from "@/lib/transport";
+import { UnexpectedResponseError } from "@/lib/unexpected-response";
+import { SchemaService } from "@/protogen/querylane/console/v1alpha1/schema_pb";
 import {
-  ListSchemasResponseSchema,
-  SchemaService,
-} from "@/protogen/querylane/console/v1alpha1/schema_pb";
-import { actSynchronous } from "@/test/async-act";
-import { createTestQueryClient } from "@/test/query-client";
-import { QueryHookProviders } from "@/test/query-hook-providers";
-import { createTestRouterTransport } from "@/test/router-transport";
+  registerRpcHandlers,
+  respondToRpc,
+  rpcJson,
+  unaryRpc,
+} from "../../../scripts/test-support/connect.test-utils";
+import { consumeObservedConsoleError } from "../../../test.console-guard";
 
 const DEFAULT_SCHEMA_NAME = /^Default schema/u;
+const SEARCH_NAME = "Search schemas…";
+const { listSchemas } = SchemaService.method;
 
-const clients: ReturnType<typeof createTestQueryClient>[] = [];
-const onChange = rs.fn();
-
-function picker(
-  transport: Transport,
-  {
-    databaseId = "appdb",
-    disabled = false,
-    invalid = false,
-  }: { databaseId?: string; disabled?: boolean; invalid?: boolean } = {}
-) {
-  const queryClient = createTestQueryClient();
-  clients.push(queryClient);
+function picker({
+  databaseId = "appdb",
+  disabled = false,
+  invalid = false,
+  onChange = () => undefined,
+}: {
+  databaseId?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  onChange?: (schema: string | undefined) => void;
+} = {}) {
   return (
-    <QueryHookProviders queryClient={queryClient} transport={transport}>
+    <TransportProvider transport={transport}>
       <Field disabled={disabled} invalid={invalid} name="schema">
         <FieldLabel>Default schema</FieldLabel>
         <FieldDescription>
@@ -43,221 +43,208 @@ function picker(
           value={undefined}
         />
       </Field>
-    </QueryHookProviders>
+    </TransportProvider>
   );
 }
 
-afterEach(() => {
-  for (const client of clients.splice(0)) {
-    client.clear();
-  }
-  rs.useRealTimers();
-});
+function openPicker() {
+  fireEvent.click(screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME }));
+}
 
-test("the custom schema control inherits its field label, description, invalid and disabled states", () => {
-  const list = rs.fn(() => ({}));
-  const transport = createTestRouterTransport(({ service }) => {
-    service(SchemaService, { listSchemas: list });
+function changeSearch(value: string) {
+  fireEvent.input(screen.getByRole("combobox", { name: SEARCH_NAME }), {
+    target: { value },
   });
-  render(picker(transport, { disabled: true, invalid: true }));
+}
+
+function schema(displayName: string) {
+  return {
+    schemas: [{ displayName, name: `schemas/${displayName}` }],
+  };
+}
+
+function createPendingSession() {
+  const started = Promise.withResolvers<string>();
+  const aborted = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<ReturnType<typeof schema>>();
+
+  return {
+    aborted: aborted.promise,
+    respond: response.resolve,
+    started: started.promise,
+    handle(input: string, request: Request) {
+      request.signal.addEventListener(
+        "abort",
+        () => {
+          aborted.resolve();
+        },
+        { once: true }
+      );
+      started.resolve(input);
+      return response.promise;
+    },
+  };
+}
+
+test("the schema control inherits its field label, description, invalid and disabled states", () => {
+  render(picker({ disabled: true, invalid: true }));
   const trigger = screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME });
   expect(trigger.hasAttribute("disabled")).toBe(true);
   expect(trigger.getAttribute("aria-invalid")).toBe("true");
-  const description = screen.getByText(
-    "Resolve unqualified table names in this tab."
-  );
   expect(trigger.getAttribute("aria-describedby")?.split(" ")).toContain(
-    description.id
+    screen.getByText("Resolve unqualified table names in this tab.").id
   );
   expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
     screen.getByText("Default schema", { selector: "label" }).id
   );
   fireEvent.click(trigger);
-  expect(list).not.toHaveBeenCalled();
+  expect(screen.queryByRole("combobox", { name: SEARCH_NAME })).toBeNull();
 });
 
-test("a failed schema search has an explicit retry that reuses the query and chooses a result", async () => {
-  rs.useFakeTimers();
+test("retrying a failed schema search preserves its query and picks the result", async () => {
+  const unavailableStatus = 503;
+  const unavailablePage = "<html>Service unavailable</html>";
+  const unavailableRequest = Promise.withResolvers<string>();
+  let searched = false;
+  const selected: (string | undefined)[] = [];
   const filters: string[] = [];
-  const transport = createTestRouterTransport(({ service }) => {
-    service(SchemaService, {
-      listSchemas(request) {
-        filters.push(request.filter);
-        if (filters.length === 2) {
-          throw new ConnectError("Unavailable", Code.Unavailable);
-        }
-        return {
-          schemas: [
-            {
-              name: "instances/production/databases/appdb/schemas/sales",
-              displayName: "sales",
-            },
-          ],
-        };
+  registerRpcHandlers(
+    respondToRpc(listSchemas, async (request) => {
+      const body: unknown = await request.json();
+      const filter =
+        typeof body === "object" && body !== null && "filter" in body
+          ? String(body.filter)
+          : "";
+      filters.push(filter);
+      if (!filter) {
+        return rpcJson(schema("public"));
+      }
+      if (!searched) {
+        searched = true;
+        unavailableRequest.resolve(request.url);
+        return new Response(unavailablePage, {
+          headers: { "Content-Type": "text/html" },
+          status: unavailableStatus,
+        });
+      }
+      return rpcJson(schema("sales"));
+    })
+  );
+
+  render(
+    picker({
+      onChange(value) {
+        selected.push(value);
       },
-    });
-  });
-  render(picker(transport));
-  await actSynchronous(act, () => {
-    fireEvent.click(screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME }));
-  });
-  fireEvent.input(screen.getByRole("combobox", { name: "Search schemas…" }), {
-    target: { value: "sales" },
-  });
-  await act(async () => {
-    await rs.advanceTimersByTimeAsync(SERVER_FILTER_DEBOUNCE_MS);
+    })
+  );
+  openPicker();
+  await screen.findByRole("option", { name: "public" });
+  changeSearch("sales");
+  const retry = await screen.findByRole("button", {
+    name: "Retry schema search",
   });
   expect(
     screen.getByRole("status", { name: "Schema search status" }).textContent
   ).toContain("Couldn't load schemas.");
-  await actSynchronous(act, () => {
-    fireEvent.click(
-      screen.getByRole("button", { name: "Retry schema search" })
-    );
-  });
-  fireEvent.click(screen.getByRole("option", { name: "sales" }));
-  expect(onChange).toHaveBeenCalledExactlyOnceWith("sales");
+  const url = await unavailableRequest.promise;
+  expect(
+    consumeObservedConsoleError(
+      (error) =>
+        error instanceof UnexpectedResponseError &&
+        error.info.kind === "server" &&
+        error.info.status === unavailableStatus &&
+        error.info.url === url &&
+        error.info.bodySnippet === unavailablePage
+    )
+  ).toBe(true);
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByRole("option", { name: "sales" }));
+  expect(selected).toEqual(["sales"]);
   expect(filters).toEqual(["", 'name:"sales"', 'name:"sales"']);
 });
 
-test("new search text aborts the previous RPC before debounce and ignores its late response", async () => {
-  rs.useFakeTimers();
-  const old =
-    Promise.withResolvers<MessageInitShape<typeof ListSchemasResponseSchema>>();
-  const latest =
-    Promise.withResolvers<MessageInitShape<typeof ListSchemasResponseSchema>>();
-  const requests: { filter: string; parent: string; signal: AbortSignal }[] =
-    [];
-  const transport = createTestRouterTransport(({ service }) => {
-    service(SchemaService, {
-      listSchemas(request, context) {
-        requests.push({
-          filter: request.filter,
-          parent: request.parent,
-          signal: context.signal,
-        });
-        return request.filter ? latest.promise : old.promise;
-      },
-    });
-  });
-  render(picker(transport));
-  await actSynchronous(act, () => {
-    fireEvent.click(screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME }));
-  });
-  expect(requests).toHaveLength(1);
-  fireEvent.input(screen.getByRole("combobox", { name: "Search schemas…" }), {
-    target: { value: 'sales"team' },
-  });
-  expect(requests[0]?.signal.aborted).toBe(true);
-  expect(requests).toHaveLength(1);
-  await act(async () => {
-    await rs.advanceTimersByTimeAsync(SERVER_FILTER_DEBOUNCE_MS);
-  });
-  expect(requests.map(({ filter, parent }) => ({ filter, parent }))).toEqual([
-    { filter: "", parent: "instances/production/databases/appdb" },
-    {
-      filter: 'name:"sales\\"team"',
-      parent: "instances/production/databases/appdb",
-    },
-  ]);
-  await actSynchronous(act, () => {
-    latest.resolve(
-      create(ListSchemasResponseSchema, {
-        schemas: [{ name: "schemas/sales", displayName: "sales" }],
-      })
-    );
-  });
-  expect(screen.getByRole("option", { name: "sales" })).toBeTruthy();
-  await actSynchronous(act, () => {
-    old.resolve({
-      schemas: [{ name: "schemas/old", displayName: "old result" }],
-    });
-  });
-  expect(screen.queryByRole("option", { name: "old result" })).toBeNull();
-  expect(screen.getByRole("option", { name: "sales" })).toBeTruthy();
+test("new search text cancels the previous HTTP request and shows only the new result", async () => {
+  const old = createPendingSession();
+  const latest = createPendingSession();
+  registerRpcHandlers(
+    unaryRpc(listSchemas, (input, request) =>
+      (input.filter ? latest : old).handle(input.filter, request)
+    )
+  );
+
+  try {
+    render(picker());
+    openPicker();
+    await expect(old.started).resolves.toBe("");
+    changeSearch('sales"team');
+    await old.aborted;
+    await expect(latest.started).resolves.toBe('name:"sales\\"team"');
+    old.respond(schema("old result"));
+    latest.respond(schema("sales"));
+    expect(await screen.findByRole("option", { name: "sales" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "old result" })).toBeNull();
+  } finally {
+    old.respond(schema("old result"));
+    latest.respond(schema("sales"));
+  }
 });
 
-test("closing, disabling, changing database and unmounting abort their popup sessions", async () => {
-  const requests: {
-    parent: string;
-    signal: AbortSignal;
-    response: ReturnType<
-      typeof Promise.withResolvers<
-        MessageInitShape<typeof ListSchemasResponseSchema>
-      >
-    >;
-  }[] = [];
-  const transport = createTestRouterTransport(({ service }) => {
-    service(SchemaService, {
-      listSchemas(request, context) {
-        const response =
-          Promise.withResolvers<
-            MessageInitShape<typeof ListSchemasResponseSchema>
-          >();
-        requests.push({
-          parent: request.parent,
-          signal: context.signal,
-          response,
-        });
-        return response.promise;
-      },
-    });
-  });
-  const view = render(picker(transport));
-  async function open() {
-    await actSynchronous(act, () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME })
-      );
-    });
-  }
+test("closing, disabling, changing database and unmounting cancel popup requests", async () => {
+  const closed = createPendingSession();
+  const disabled = createPendingSession();
+  const databaseChanged = createPendingSession();
+  const unmounted = createPendingSession();
+  const sessions = [closed, disabled, databaseChanged, unmounted];
+  let nextSession = 0;
+  registerRpcHandlers(
+    unaryRpc(listSchemas, (input, request) => {
+      const session = sessions[nextSession];
+      if (session === undefined) {
+        throw new Error("Unexpected schema search");
+      }
+      nextSession += 1;
+      return session.handle(input.parent, request);
+    })
+  );
+
+  const view = render(picker());
   try {
-    await open();
-    await actSynchronous(act, () => {
-      fireEvent.keyDown(
-        screen.getByRole("combobox", { name: "Search schemas…" }),
-        { key: "Escape" }
-      );
+    openPicker();
+    await closed.started;
+    fireEvent.keyDown(screen.getByRole("combobox", { name: SEARCH_NAME }), {
+      key: "Escape",
     });
-    expect(requests[0]?.signal.aborted).toBe(true);
-    await open();
-    await actSynchronous(act, () => {
-      view.rerender(picker(transport, { disabled: true }));
-    });
-    expect(requests[1]?.signal.aborted).toBe(true);
+    await closed.aborted;
+
+    openPicker();
+    await disabled.started;
+    view.rerender(picker({ disabled: true }));
+    await disabled.aborted;
     expect(
       screen
         .getByRole("button", { name: DEFAULT_SCHEMA_NAME })
         .hasAttribute("disabled")
     ).toBe(true);
-    await actSynchronous(act, () => {
-      view.rerender(picker(transport));
-    });
-    expect(
-      screen.queryByRole("combobox", { name: "Search schemas…" })
-    ).toBeNull();
-    await open();
-    await actSynchronous(act, () => {
-      view.rerender(picker(transport, { databaseId: "reporting" }));
-    });
-    expect(requests[2]?.signal.aborted).toBe(true);
-    expect(
-      screen.queryByRole("combobox", { name: "Search schemas…" })
-    ).toBeNull();
-    await open();
-    expect(requests[3]?.parent).toBe(
+
+    view.rerender(picker());
+    openPicker();
+    await expect(databaseChanged.started).resolves.toBe(
+      "instances/production/databases/appdb"
+    );
+    view.rerender(picker({ databaseId: "reporting" }));
+    await databaseChanged.aborted;
+    expect(screen.queryByRole("combobox", { name: SEARCH_NAME })).toBeNull();
+
+    openPicker();
+    await expect(unmounted.started).resolves.toBe(
       "instances/production/databases/reporting"
     );
-    await actSynchronous(act, () => {
-      view.unmount();
-    });
-    expect(requests[3]?.signal.aborted).toBe(true);
-    expect(onChange).not.toHaveBeenCalled();
+    view.unmount();
+    await unmounted.aborted;
   } finally {
-    await actSynchronous(act, () => {
-      for (const request of requests) {
-        request.response.resolve({});
-      }
-    });
+    for (const session of sessions) {
+      session.respond(schema("old result"));
+    }
   }
 });

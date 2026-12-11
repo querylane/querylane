@@ -11,8 +11,6 @@ import {
 import { useBaseUiSafety } from "@/features/ui-agent/base-ui-safety-context";
 import { cn } from "@/lib/utils";
 
-// The sidebar picker keeps its search inside the popup, unlike the registry's
-// input-first combobox. Own that composition here, not in managed UI output.
 const ComboboxAgentValueContext = createContext<{
   value: unknown;
   readOnly: boolean;
@@ -133,9 +131,6 @@ function ComboboxContent({
               next instanceof HTMLElement &&
               !event.currentTarget.contains(next)
             ) {
-              // Input-in-popup Base UI focus management can retain the popup on
-              // programmatic focus-out. Close through its public action, without
-              // returning focus from the field the person chose.
               dismissal.closeFromOutside();
             }
           }}

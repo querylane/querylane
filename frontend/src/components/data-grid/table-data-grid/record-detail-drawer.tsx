@@ -187,7 +187,6 @@ function RecordDetailDrawer({
         data-agent-hidden={true}
         presentation="detail"
         side="right"
-        // Record details use the app-owned wide sheet variant.
         width="detail"
       >
         <SheetHeader presentation="record-drawer">

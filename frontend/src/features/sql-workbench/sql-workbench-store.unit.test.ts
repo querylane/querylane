@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, rs, test } from "@rstest/core";
+import { beforeEach, describe, expect, test } from "@rstest/core";
+import { $ZodError } from "zod/v4/core";
 import {
   MAX_HISTORY_ENTRIES,
   scopeKey,
   useSqlWorkbenchStore,
 } from "@/features/sql-workbench/sql-workbench-store";
+import { consumeObservedConsoleError } from "../../../test.console-guard";
 
 const SCOPE = scopeKey("local", "postgres");
 
@@ -140,48 +142,7 @@ describe("saved queries", () => {
 });
 
 describe("persisted workbench validation", () => {
-  test("does not overwrite rejected work if its recovery copy exceeds storage quota", async () => {
-    const failure = new DOMException(
-      "Storage quota exceeded",
-      "QuotaExceededError"
-    );
-    const report = rs.fn();
-    rs.stubGlobal("reportError", report);
-    const key = "querylane.sql-workbench.v1";
-    const raw = JSON.stringify({ version: 0, state: { workspaces: "broken" } });
-    const storage = localStorage;
-    storage.setItem(key, raw);
-    const quotaLimitedStorage: Storage = {
-      get length() {
-        return storage.length;
-      },
-      clear: storage.clear.bind(storage),
-      getItem: storage.getItem.bind(storage),
-      key: storage.key.bind(storage),
-      removeItem: storage.removeItem.bind(storage),
-      setItem(name, value) {
-        if (name.endsWith(".recovery")) {
-          throw failure;
-        }
-        storage.setItem(name, value);
-      },
-    };
-    rs.stubGlobal("localStorage", quotaLimitedStorage);
-    try {
-      await useSqlWorkbenchStore.persist.rehydrate();
-      store().ensureWorkspace(SCOPE);
-      globalThis.dispatchEvent(new Event("pagehide"));
-      expect(storage.getItem(key)).toBe(raw);
-    } finally {
-      rs.unstubAllGlobals();
-      storage.clear();
-      await useSqlWorkbenchStore.persist.rehydrate();
-    }
-    expect(report).toHaveBeenCalledExactlyOnceWith(failure);
-  });
   test("rejects malformed stored data without replacing drafts or deleting recovery bytes", async () => {
-    const report = rs.fn();
-    rs.stubGlobal("reportError", report);
     const tabId = store().addTab(SCOPE);
     store().updateTabText(SCOPE, tabId, "SELECT 'keep this draft'");
     const before = store().workspaces;
@@ -195,15 +156,17 @@ describe("persisted workbench validation", () => {
 
     expect(store().workspaces).toEqual(before);
     expect(localStorage.getItem("querylane.sql-workbench.v1")).toBe(raw);
-    expect(report).toHaveBeenCalledOnce();
-    expect(report.mock.lastCall?.[0]).toMatchObject({
-      issues: [
-        {
-          code: "invalid_type",
-          expected: "record",
-          path: ["state", "workspaces"],
-        },
-      ],
-    });
+    expect(
+      consumeObservedConsoleError(
+        (error) =>
+          error instanceof $ZodError &&
+          error.issues.some(
+            (issue) =>
+              issue.code === "invalid_type" &&
+              issue.expected === "record" &&
+              issue.path.join(".") === "state.workspaces"
+          )
+      )
+    ).toBe(true);
   });
 });

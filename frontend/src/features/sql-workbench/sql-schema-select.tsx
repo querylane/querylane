@@ -30,9 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { listSchemas } from "@/protogen/querylane/console/v1alpha1/schema-SchemaService_connectquery";
 
-/** Server page size: enough to browse; beyond that, people type to narrow. */
 const SCHEMA_RESULT_LIMIT = 50;
-/** PostgreSQL-internal namespaces nobody resolves table names against. */
 const INTERNAL_SCHEMA_PATTERN = /^pg_(?<capture1>toast|temp)/u;
 
 function SchemaOption({
@@ -141,8 +139,6 @@ function SchemaSearch({
   onChoose: SqlSchemaSelectProps["onChange"];
 }) {
   const transport = useTransport();
-  // This transient popup owns its async options. Connect still owns the typed
-  // RPC transport; no second query observer or debounce runs alongside it.
   const schemas = useAsyncOptions(
     async (query, { signal }) => {
       const term = query.trim();
