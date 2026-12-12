@@ -43,6 +43,7 @@ test("SQL result sorting preserves decimal precision, signs and exponent magnitu
   const input = [
     "0.12",
     "9007199254740993.01",
+    "+2E-2",
     "-0.003",
     "0",
     "1e-3",
@@ -59,6 +60,7 @@ test("SQL result sorting preserves decimal precision, signs and exponent magnitu
     "-0.003",
     "0",
     "1e-3",
+    "+2E-2",
     "0.12",
     "0.2",
     "9007199254740993.001",

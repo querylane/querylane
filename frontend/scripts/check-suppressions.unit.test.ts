@@ -136,31 +136,37 @@ describe("suppression guard", () => {
   });
 });
 
+function check(root: string) {
+  return spawnSync(
+    "bun",
+    [join(import.meta.dirname, "check-suppressions.ts")],
+    {
+      cwd: root,
+      encoding: "utf-8",
+    }
+  );
+}
+
 describe("suppression check file coverage", () => {
   test.each(["yaml", "yml"])(
     "rejects suppressions in .%s files while accepting valid YAML keys",
     (extension) => {
       const root = mkdtempSync(join(tmpdir(), "querylane-yaml-suppressions-"));
       const file = join(root, `probe.${extension}`);
-      const check = () =>
-        spawnSync("bun", [join(import.meta.dirname, "check-suppressions.ts")], {
-          cwd: root,
-          encoding: "utf-8",
-        });
       const directive = ["biome", "ignore"].join("-");
       try {
         writeFileSync(
           file,
           `# ${directive} lint/nursery/noYamlBooleanKeys: hidden key\ntrue: enabled\n`
         );
-        const suppressed = check();
+        const suppressed = check(root);
         expect(suppressed.status, suppressed.stdout + suppressed.stderr).toBe(
           1
         );
         expect(suppressed.stderr).toContain(`probe.${extension}:1`);
         expect(suppressed.stderr).toContain(directive);
         writeFileSync(file, '"true": enabled\n');
-        const valid = check();
+        const valid = check(root);
         expect(valid.status, valid.stdout + valid.stderr).toBe(0);
       } finally {
         rmSync(root, { recursive: true });
@@ -180,11 +186,6 @@ describe("suppression check file coverage", () => {
     ]) {
       mkdirSync(join(root, directory));
     }
-    const check = () =>
-      spawnSync("bun", [join(import.meta.dirname, "check-suppressions.ts")], {
-        cwd: root,
-        encoding: "utf-8",
-      });
     const directive = `// ${["@ts", "nocheck"].join("-")}`;
     try {
       for (const file of [
@@ -204,10 +205,10 @@ describe("suppression check file coverage", () => {
             ? `# ${["biome", "ignore"].join("-")} lint/nursery/noYamlBooleanKeys: fixture\ntrue: value\n`
             : directive
         );
-        expect(check().status).toBe(1);
+        expect(check(root).status).toBe(1);
         writeFileSync(join(root, file), "export {};\n");
       }
-      expect(check().status).toBe(0);
+      expect(check(root).status).toBe(0);
     } finally {
       rmSync(root, { recursive: true });
     }
@@ -215,23 +216,42 @@ describe("suppression check file coverage", () => {
 });
 
 describe("suppression guard file-system bypasses", () => {
+  test("rejects a tracked source file hidden from Oxlint by Git ignores", () => {
+    const root = mkdtempSync(join(tmpdir(), "querylane-discovery-"));
+    try {
+      const path = "src/features/logs/launcher.ts";
+      mkdirSync(join(root, "src/features/logs"), { recursive: true });
+      writeFileSync(join(root, ".gitignore"), "logs\n");
+      writeFileSync(join(root, "src/visible.ts"), "export {};\n");
+      writeFileSync(join(root, path), "export const ready = true;\n");
+      // A pre-commit hook can export the caller's Git index and repository.
+      const git = (args: string[]) =>
+        spawnSync("git", args, { cwd: root, env: {} });
+      expect(git(["init", "--quiet"]).status).toBe(0);
+      expect(git(["add", "-f", path]).status).toBe(0);
+      const hidden = check(root);
+      expect(hidden.status).toBe(1);
+      expect(hidden.stderr).toContain(path);
+      writeFileSync(join(root, ".gitignore"), "/logs\n");
+      const visible = check(root);
+      expect(visible.status, visible.stderr).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
   test("rejects extensionless ignores and source symlinks", () => {
     const root = mkdtempSync(join(tmpdir(), "querylane-quality-"));
-    const check = () =>
-      spawnSync("bun", [join(import.meta.dirname, "check-suppressions.ts")], {
-        cwd: root,
-        encoding: "utf-8",
-      });
     try {
       mkdirSync(join(root, "src"));
       writeFileSync(join(root, ".oxlintignore"), "src/**");
-      expect(check().status).toBe(1);
+      expect(check(root).status).toBe(1);
       unlinkSync(join(root, ".oxlintignore"));
       writeFileSync(join(root, "real.ts"), "export {};\n");
       symlinkSync(join(root, "real.ts"), join(root, "src", "escape.ts"));
-      expect(check().status).toBe(1);
+      expect(check(root).status).toBe(1);
       unlinkSync(join(root, "src", "escape.ts"));
-      expect(check().status).toBe(0);
+      expect(check(root).status).toBe(0);
     } finally {
       rmSync(root, { recursive: true });
     }
@@ -241,16 +261,11 @@ describe("suppression guard file-system bypasses", () => {
 describe("suppression guard artifact coverage", () => {
   test("rejects nested reserved artifact directories even without directives", () => {
     const root = mkdtempSync(join(tmpdir(), "querylane-artifacts-"));
-    const check = () =>
-      spawnSync("bun", [join(import.meta.dirname, "check-suppressions.ts")], {
-        cwd: root,
-        encoding: "utf-8",
-      });
     const directive = `// ${["@ts", "nocheck"].join("-")}`;
     try {
       mkdirSync(join(root, "dist"));
       writeFileSync(join(root, "dist", "bundle.js"), directive);
-      expect(check().status).toBe(0);
+      expect(check(root).status).toBe(0);
       for (const name of [
         "coverage",
         "build",
@@ -261,7 +276,7 @@ describe("suppression guard artifact coverage", () => {
         const nested = join(root, "src", name);
         mkdirSync(nested, { recursive: true });
         writeFileSync(join(nested, "escape.ts"), "export const hidden = 1;\n");
-        expect(check().status).toBe(1);
+        expect(check(root).status).toBe(1);
         rmSync(nested, { recursive: true });
       }
     } finally {
@@ -278,24 +293,15 @@ test.each(["src/protogen/authored.ts"])(
       const parent = file.slice(0, file.lastIndexOf("/"));
       mkdirSync(join(root, parent), { recursive: true });
       writeFileSync(join(root, file), "export const hidden = true;\n");
-      const check = () =>
-        spawnSync("bun", [join(import.meta.dirname, "check-suppressions.ts")], {
-          cwd: root,
-          encoding: "utf8",
-        });
-      const rejected = check();
+      const rejected = check(root);
       expect(rejected.status).toBe(1);
-      expect(rejected.stderr).toContain(
-        file.startsWith("src/protogen/")
-          ? "unverified protobuf output"
-          : "authored test inside vendored source"
-      );
+      expect(rejected.stderr).toContain("unverified protobuf output");
       unlinkSync(join(root, file));
       writeFileSync(
         join(root, "src/owned.unit.test.ts"),
         "export const visible = true;\n"
       );
-      expect(check().status).toBe(0);
+      expect(check(root).status).toBe(0);
     } finally {
       rmSync(root, { recursive: true });
     }

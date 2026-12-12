@@ -17,9 +17,7 @@ type AppErrorSource =
   | "unknown";
 
 type BlockingErrorReason =
-  | "permission_denied"
-  | "setup_required"
-  | "unauthenticated";
+  "permission_denied" | "setup_required" | "unauthenticated";
 
 type AppErrorSurface = "inline" | "route" | "silent" | "toast";
 

@@ -21,10 +21,7 @@ interface KeyboardShortcutConflict {
 }
 
 type KeyboardShortcutGroup =
-  | "Data grid"
-  | "General"
-  | "Navigation"
-  | "SQL workbench";
+  "Data grid" | "General" | "Navigation" | "SQL workbench";
 
 interface KeyboardShortcutDefinition extends KeyboardShortcutConflictCandidate {
   description: string;

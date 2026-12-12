@@ -1,10 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { type Dirent, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { cwd, exit } from "node:process";
 
 const SUCCESS_EXIT_CODE = 0;
 const FAILURE_EXIT_CODE = 1;
-const EXTENSION_PATTERN = /\.[^.]+$/u;
+const LINE_BREAK = /\r?\n/u;
 
 const ARTIFACT_DIRECTORIES = new Set([
   ".git",
@@ -21,26 +22,27 @@ const ARTIFACT_DIRECTORIES = new Set([
   "playwright-report",
   "test-results",
 ]);
-const TEXT_EXTENSIONS = new Set([
+const SCRIPT_EXTENSIONS = new Set([
   ".cjs",
-  ".css",
-  ".scss",
-  ".yaml",
-  ".yml",
-  ".graphql",
-  ".gql",
   ".cts",
-  ".html",
   ".js",
-  ".json",
-  ".jsonc",
   ".jsx",
   ".mjs",
   ".mts",
-  ".mdx",
-  ".svg",
   ".ts",
   ".tsx",
+]);
+const TEXT_EXTENSIONS = new Set([
+  ...SCRIPT_EXTENSIONS,
+  ".css",
+  ".scss",
+  ".graphql",
+  ".gql",
+  ".html",
+  ".json",
+  ".jsonc",
+  ".mdx",
+  ".svg",
   ".yaml",
   ".yml",
 ]);
@@ -114,7 +116,7 @@ interface SuppressionViolation {
 }
 
 function hasTextExtension(path: string) {
-  return TEXT_EXTENSIONS.has(EXTENSION_PATTERN.exec(path)?.[0] ?? "");
+  return TEXT_EXTENSIONS.has(extname(path));
 }
 
 function allowsSuppression(path: string) {
@@ -259,11 +261,58 @@ function findFileSuppressionViolations({
   return violations;
 }
 
+// Oxlint follows Git ignore patterns even for tracked files. Compare its
+// discovery with the same filesystem walk that checks for suppressions.
+function findUnlintedScripts(projectRoot: string, files: readonly string[]) {
+  const scripts = files.flatMap((file) => {
+    if (!SCRIPT_EXTENSIONS.has(extname(file))) {
+      return [];
+    }
+    const path = relative(projectRoot, file).replaceAll(sep, "/");
+    return allowsSuppression(path) || path === "src/routeTree.gen.ts"
+      ? []
+      : [path];
+  });
+  if (scripts.length === 0) {
+    return [];
+  }
+
+  const root = join(import.meta.dirname, "..");
+  const result = spawnSync(
+    join(root, "node_modules/.bin/oxlint"),
+    [
+      "--config",
+      join(root, "oxlint.config.ts"),
+      "--disable-nested-config",
+      "--debug=files",
+    ],
+    { cwd: projectRoot, encoding: "utf8" }
+  );
+  if (result.status !== 0) {
+    throw new Error(`Could not verify Oxlint file coverage: ${result.stderr}`, {
+      cause: result.error,
+    });
+  }
+  const linted = new Set(result.stdout.replaceAll(sep, "/").split(LINE_BREAK));
+  return scripts.flatMap((path) =>
+    linted.has(path)
+      ? []
+      : [
+          {
+            path,
+            line: 1,
+            pattern: "authored source missing from Oxlint; check Git ignores",
+          },
+        ]
+  );
+}
+
 function runSuppressionCheck(projectRoot = cwd()) {
   const { files, reservedDirectories, symbolicLinks } =
     listTextFiles(projectRoot);
   const violations = [
     ...findSuppressionViolations({ files, projectRoot }),
+    ...findUnlintedScripts(projectRoot, files),
     ...reservedDirectories.map((path) => ({
       path: relative(projectRoot, path),
       line: 1,
@@ -281,10 +330,10 @@ function runSuppressionCheck(projectRoot = cwd()) {
     return SUCCESS_EXIT_CODE;
   }
 
-  console.error("Disallowed suppression comments found:");
+  console.error("Suppression or source coverage violations:");
   for (const violation of violations) {
     console.error(
-      `- ${violation.path}:${violation.line} contains ${violation.pattern}`
+      `- ${violation.path}:${violation.line}: ${violation.pattern}`
     );
   }
   return FAILURE_EXIT_CODE;

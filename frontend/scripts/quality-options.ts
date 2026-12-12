@@ -7,6 +7,7 @@ const entrypoints = [
   "lint",
   "lint:fix",
   "doctor",
+  "doctor:changed",
   "doctor:dead-code",
   "quality:gate",
   "quality:changed",
@@ -27,7 +28,12 @@ function options(rules: Record<string, unknown>): Record<string, unknown> {
       if (isUnknownArray(value) && value.length > 1) {
         return [[name, value.slice(1)]];
       }
-      const configured = record(value)["options"];
+      const rule = record(value);
+      // Fix classification controls what an ordinary --write can change.
+      if (Object.hasOwn(rule, "fix")) {
+        return [[name, rule]];
+      }
+      const configured = rule["options"];
       return configured === undefined ? [] : [[name, configured]];
     })
   );

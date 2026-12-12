@@ -43,6 +43,27 @@ function addAuthoredDeclaration(root: string, extension?: string): void {
 
 test.each([
   {
+    config: "quality/rule-inventory.json",
+    original: '"versions": {',
+    replacement: '"versions": {}, "omittedVersions": {',
+    rule: "removed version pins",
+    message: "versions",
+  },
+  {
+    config: "biome.jsonc",
+    original: '"useUnicodeRegex": { "level": "error", "fix": "unsafe" }',
+    replacement: '"useUnicodeRegex": "error"',
+    rule: "unreviewed regex fix classification",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "package.json",
+    original: '"doctor:changed": "react-doctor . -y',
+    replacement: '"doctor:changed": "echo',
+    rule: "no-op changed Doctor scan",
+    message: "Reviewed quality options changed",
+  },
+  {
     config: "biome.jsonc",
     original: '"root": true',
     replacement: '"root": false',

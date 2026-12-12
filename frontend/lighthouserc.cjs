@@ -47,7 +47,7 @@ function readUploadConfig() {
   };
 }
 
-/** @param {{ minScore?: number, maxNumericValue?: number }} options Assertion threshold. */
+/** @param {{ minScore?: number, maxNumericValue?: number }} options - Assertion threshold. */
 const required = (options) => [
   "error",
   { aggregationMethod: "median-run", ...options },

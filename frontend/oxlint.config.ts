@@ -327,6 +327,7 @@ export default defineConfig({
     ],
   },
   settings: {
+    jsdoc: { tagNamePreference: { todo: false } },
     shadcn: { ui: ["@/components/ui", "@/components/querylane-ui"] },
   },
   overrides: [

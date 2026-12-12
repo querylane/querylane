@@ -117,7 +117,7 @@
         "useValidAutocomplete": {
           "level": "error",
           "options": {
-            "inputComponents": ["Input"]
+            "inputComponents": ["Input", "LabeledInput", "PasswordInput"]
           }
         },
         "useValidLang": "error"
@@ -349,6 +349,14 @@
         "useVueValidVFor": "error"
       },
       "nursery": {
+        "noUnknownAtRuleDescriptor": "error",
+        "noUnsafeMemberAccess": "off",
+        "useAwaitInsteadOfThen": "off",
+        "useConsistentGenericConstructors": "off",
+        "usePackageJsonValidOs": "error",
+        "usePromiseParamNames": "off",
+        "useRegexIgnoreCase": "error",
+        "useSetHas": "off",
         "noAmd": "off",
         "noArrayReduce": "off",
         "noBreakInNestedLoop": "off",
@@ -399,18 +407,8 @@
         "noMisusedSpread": "error",
         "noReturnInTest": "error",
         "noTailwindConflictingClasses": "error",
-        "noTailwindRestrictedClasses": {
-          "level": "error",
-          "options": {
-            "classes": {
-              "break-words": {
-                "message": "Use the canonical Tailwind v4 wrapping utility.",
-                "use": "wrap-break-word"
-              }
-            }
-          }
-        },
-        "noTestGlobals": "error",
+        "noTailwindRestrictedClasses": "off",
+        "noTestGlobals": "off",
         "noTestHooks": "off",
         "noTripleSlashReference": "off",
         "noUnsafeSqliteInterpolation": "off",

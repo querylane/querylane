@@ -1,11 +1,11 @@
 {
   "versions": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "ultracite": "8.3.2",
-    "oxlint": "1.96.0",
+    "oxlint": "1.97.0",
     "@shadcn/lint": "0.2.5",
     "react-doctor": "0.9.23",
-    "@cloudflare/oxlint-config": "0.1.0",
+    "@cloudflare/oxlint-config": "0.3.0",
     "tsrs": "7.1.0-beta.tsrs8",
     "typescript": "7.1.0-dev.20261104.1",
     "react-scan": "0.5.7"
@@ -230,7 +230,7 @@
     {
       "rule": "a11y/useValidAutocomplete",
       "decision": "error",
-      "reason": "Enforce this a11y contract at error severity; framework-specific syntax is checked when present.",
+      "reason": "Validate autofill tokens on native fields and the Input, LabeledInput and PasswordInput wrappers.",
       "docs": "https://biomejs.dev/linter/rules/use-valid-autocomplete/"
     },
     {
@@ -1766,9 +1766,13 @@
     },
     {
       "rule": "nursery/noTailwindRestrictedClasses",
-      "decision": "error",
-      "reason": "Reject the legacy break-words alias; its canonical Tailwind v4 replacement preserves the generated declaration.",
-      "docs": "https://biomejs.dev/linter/rules/no-tailwind-restricted-classes/"
+      "decision": "delegated",
+      "reason": "The legacy utility check already rejects break-words, including variants, and supplies the Tailwind v4 replacement.",
+      "docs": "https://biomejs.dev/linter/rules/no-tailwind-restricted-classes/",
+      "owner": {
+        "tool": "biome",
+        "rule": "nursery/noTailwindLegacyUtilities"
+      }
     },
     {
       "rule": "nursery/noTailwindRestyledComponents",
@@ -1788,9 +1792,13 @@
     },
     {
       "rule": "nursery/noTestGlobals",
-      "decision": "error",
-      "reason": "Require explicit test API imports; do not apply the unsafe Jest/Vitest import fix to Rstest or Playwright.",
-      "docs": "https://biomejs.dev/linter/rules/no-test-globals/"
+      "decision": "delegated",
+      "reason": "Test globals are undeclared. Require real imports from Rstest or Playwright without suggesting Jest.",
+      "docs": "https://biomejs.dev/linter/rules/no-test-globals/",
+      "owner": {
+        "tool": "biome",
+        "rule": "correctness/noUndeclaredVariables"
+      }
     },
     {
       "rule": "nursery/noTestHooks",
@@ -5391,6 +5399,70 @@
       "decision": "error",
       "reason": "Disallow comparing a single character with a string that has more than one character.",
       "docs": "https://biomejs.dev/linter/rules/use-valid-character-comparison/"
+    },
+    {
+      "rule": "nursery/noUnknownAtRuleDescriptor",
+      "decision": "error",
+      "reason": "Reject misspelled CSS descriptors before the browser silently ignores them.",
+      "docs": "https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor/"
+    },
+    {
+      "rule": "nursery/noUnsafeMemberAccess",
+      "decision": "delegated",
+      "reason": "Oxlint checks unsafe access with the TypeScript project, including typed protobuf metadata.",
+      "docs": "https://biomejs.dev/linter/rules/no-unsafe-member-access/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/no-unsafe-member-access"
+      }
+    },
+    {
+      "rule": "nursery/useAwaitInsteadOfThen",
+      "decision": "inapplicable",
+      "reason": "Promise chains preserve identity and callback timing in client and test adapters. Requiring async wrappers changes those contracts.",
+      "docs": "https://biomejs.dev/linter/rules/use-await-instead-of-then/"
+    },
+    {
+      "rule": "nursery/useConsistentGenericConstructors",
+      "decision": "delegated",
+      "reason": "Keep a single owner for the placement of constructor type arguments.",
+      "docs": "https://biomejs.dev/linter/rules/use-consistent-generic-constructors/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/consistent-generic-constructors"
+      }
+    },
+    {
+      "rule": "nursery/usePackageJsonValidOs",
+      "decision": "error",
+      "reason": "Reject invalid operating-system names in package manifests without requiring a platform restriction.",
+      "docs": "https://biomejs.dev/linter/rules/use-package-json-valid-os/"
+    },
+    {
+      "rule": "nursery/usePromiseParamNames",
+      "decision": "delegated",
+      "reason": "Oxlint already requires consistent Promise executor parameter names.",
+      "docs": "https://biomejs.dev/linter/rules/use-promise-param-names/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "promise/param-names"
+      }
+    },
+    {
+      "rule": "nursery/useRegexIgnoreCase",
+      "decision": "error",
+      "reason": "Use a case-insensitive expression instead of repeating equivalent letter pairs.",
+      "docs": "https://biomejs.dev/linter/rules/use-regex-ignore-case/"
+    },
+    {
+      "rule": "nursery/useSetHas",
+      "decision": "delegated",
+      "reason": "Oxlint already flags repeated array lookups that benefit from a Set.",
+      "docs": "https://biomejs.dev/linter/rules/use-set-has/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "unicorn/prefer-set-has"
+      }
     }
   ],
   "oxlint": [
@@ -10814,6 +10886,24 @@
       "decision": "error",
       "reason": "Reject unsafe assignments to enum-typed values with compiler-aware checks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-unsafe-enum-assignment.html"
+    },
+    {
+      "rule": "jsdoc/no-bad-blocks",
+      "decision": "error",
+      "reason": "Reject malformed documentation blocks that tools cannot parse.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/jsdoc/no-bad-blocks.html"
+    },
+    {
+      "rule": "jsdoc/require-asterisk-prefix",
+      "decision": "error",
+      "reason": "Keep multiline documentation tags inside a consistently prefixed block.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/jsdoc/require-asterisk-prefix.html"
+    },
+    {
+      "rule": "jsdoc/require-hyphen-before-param-description",
+      "decision": "error",
+      "reason": "Separate parameter names and descriptions consistently in documented JavaScript adapters.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/jsdoc/require-hyphen-before-param-description.html"
     }
   ],
   "reactDoctor": [

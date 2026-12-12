@@ -8,9 +8,9 @@ const createMerge = require("@fastify/deepmerge");
 /**
  * Only the configuration API used by the pinned consumers is supported.
  * Reject new options rather than silently changing a future consumer's behavior.
- * @param {unknown} target Existing configuration.
- * @param {unknown} source Incoming configuration.
- * @param {MergeOptions} [options] Pinned consumers' array replacement callback.
+ * @param {unknown} target - Existing configuration.
+ * @param {unknown} source - Incoming configuration.
+ * @param {MergeOptions} [options] - Pinned consumers' array replacement callback.
  * @returns {unknown} Merged configuration without prototype keys.
  */
 function merge(target, source, options = {}) {
@@ -28,8 +28,8 @@ function merge(target, source, options = {}) {
 }
 
 /**
- * @param {unknown[]} values Ordered registry configuration fragments.
- * @param {MergeOptions} [options] Pinned consumers' array replacement callback.
+ * @param {unknown[]} values - Ordered registry configuration fragments.
+ * @param {MergeOptions} [options] - Pinned consumers' array replacement callback.
  * @returns {unknown} Combined configuration, starting with an empty object.
  */
 merge.all = (values, options) => {

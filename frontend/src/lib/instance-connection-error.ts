@@ -2,10 +2,7 @@ import { normalizeAppUiError } from "@/lib/ui-error";
 import type { AppUiError } from "@/lib/ui-error-types";
 
 type InstanceConnectionErrorKind =
-  | "authentication"
-  | "reachability"
-  | "timeout"
-  | "unknown";
+  "authentication" | "reachability" | "timeout" | "unknown";
 
 interface InstanceConnectionErrorPresentation {
   kind: InstanceConnectionErrorKind;
