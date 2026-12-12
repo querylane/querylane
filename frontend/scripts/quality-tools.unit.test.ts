@@ -296,6 +296,14 @@ const biomeProbes = [
       'import { expect, rs, test } from "@rstest/core"; test("invokes the action", () => { const action = rs.fn(); action(); expect(action).toHaveBeenCalled(); });\n',
   },
   {
+    name: "complete Tailwind utility choices",
+    rule: "useTailwindStaticClassStrings",
+    suffix: "tsx",
+    invalid: `export function Tone({ active }: { active: boolean }) { return <span className={\`bg-\${active ? "primary" : "muted"}\`}>Live</span>; }\n`,
+    valid:
+      'export function Tone({ active }: { active: boolean }) { return <span className={active ? "bg-primary" : "bg-muted"}>Live</span>; }\n',
+  },
+  {
     name: "one Tailwind wrapping utility per variant",
     rule: "noTailwindConflictingClasses",
     suffix: "tsx",

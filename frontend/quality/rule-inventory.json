@@ -8183,7 +8183,7 @@
     {
       "rule": "react/jsx-filename-extension",
       "decision": "delegated",
-      "reason": "Biome owns this syntax, formatting, accessibility, or test contract; its counterpart remains an error.",
+      "reason": "React Doctor checks JSX filename extensions. The TypeScript parsers also reject JSX in .ts files.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/jsx-filename-extension.html",
       "owner": {
         "tool": "reactDoctor",

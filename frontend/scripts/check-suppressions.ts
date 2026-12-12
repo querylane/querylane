@@ -46,6 +46,7 @@ const TEXT_EXTENSIONS = new Set([
   ".yaml",
   ".yml",
 ]);
+const TS_FILE_DIRECTIVE = ["@ts", "nocheck"].join("-");
 const SUPPRESSION_PATTERNS = [
   ["biome", "ignore"].join("-"),
   ["c8", "ignore"].join(" "),
@@ -60,25 +61,30 @@ const SUPPRESSION_PATTERNS = [
   ["stylelint", "disable"].join("-"),
   ["@ts", "expect", "error"].join("-"),
   ["@ts", "ignore"].join("-"),
-  ["@ts", "nocheck"].join("-"),
+  TS_FILE_DIRECTIVE,
   ["react", "doctor", "ignore"].join("-"),
   ["react", "doctor", "disable"].join("-"),
   ["type", "coverage", "ignore"].join("-"),
   ["no", "inspection"].join(""),
 ];
 const TS_LINE_DIRECTIVE_PATTERN = /^@ts-(?:ignore|expect-error)$/u;
-const SUPPRESSION_MATCHERS = SUPPRESSION_PATTERNS.map((pattern) => {
-  const boundary = TS_LINE_DIRECTIVE_PATTERN.test(pattern)
-    ? ""
-    : String.raw`(?!\w)`;
-  return {
-    pattern,
-    matcher: new RegExp(
-      String.raw`(?:<!--|(?<![\w-]))${pattern}${boundary}`,
-      "u"
-    ),
-  };
-});
+function directiveSource(pattern: string) {
+  if (pattern === TS_FILE_DIRECTIVE) {
+    // Both compilers read case-insensitive ASCII letters and hyphens. Only
+    // fold the name, not its boundary, and keep HTML comment delimiters.
+    return `(?i:${pattern})(?=-->|[^a-zA-Z-]|$)`;
+  }
+  return TS_LINE_DIRECTIVE_PATTERN.test(pattern)
+    ? pattern
+    : String.raw`${pattern}(?!\w)`;
+}
+const SUPPRESSION_MATCHERS = SUPPRESSION_PATTERNS.map((pattern) => ({
+  pattern,
+  matcher: new RegExp(
+    String.raw`(?:<!--|(?<![\w-]))${directiveSource(pattern)}`,
+    "u"
+  ),
+}));
 const ALLOWED_SUPPRESSION_PATH_PREFIXES = ["src/protogen/"];
 const ALLOWED_SUPPRESSION_FILES = new Set<string>();
 const PROTOBUF_FILENAME_PATTERN = /(?:_pb|_connectquery)\.ts$/u;

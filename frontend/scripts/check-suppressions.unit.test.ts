@@ -26,6 +26,40 @@ describe("suppression guard", () => {
       ).toEqual([{ line: 1, path: "src/app.ts", pattern }]);
     }
   );
+  test.each(["NoCheck", "NOCHECK1", "nocheck_extra"])(
+    "reports the file-level TypeScript opt-out %s as the compilers read it",
+    (name) => {
+      const pattern = ["@ts", "nocheck"].join("-");
+      expect(
+        findSuppressionViolations({
+          files: ["/repo/src/app.ts"],
+          projectRoot: "/repo",
+          readFile: () =>
+            `// @Ts-${name}\nexport const value: number = "ready";`,
+        })
+      ).toEqual([{ line: 1, path: "src/app.ts", pattern }]);
+    }
+  );
+  test("keeps file directives inside compact HTML comments visible", () => {
+    const pattern = ["@ts", "nocheck"].join("-");
+    expect(
+      findSuppressionViolations({
+        files: ["/repo/index.html"],
+        projectRoot: "/repo",
+        readFile: () => `<!--${pattern}-->`,
+      })
+    ).toEqual([{ line: 1, path: "index.html", pattern }]);
+  });
+  test("does not mistake longer pragma names for TypeScript opt-outs", () => {
+    const prefix = ["@ts", "nocheck"].join("-");
+    expect(
+      findSuppressionViolations({
+        files: ["/repo/src/app.ts"],
+        projectRoot: "/repo",
+        readFile: () => `// ${prefix}ed\n// ${prefix}-other\nexport {};`,
+      })
+    ).toEqual([]);
+  });
   test("rejects generated headers on authored files", () => {
     const violations = findSuppressionViolations({
       files: ["/repo/src/escape.ts"],
