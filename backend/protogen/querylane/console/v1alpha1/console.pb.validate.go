@@ -17,6 +17,8 @@ import (
 	"unicode/utf8"
 
 	"google.golang.org/protobuf/types/known/anypb"
+
+	authzv1alpha1 "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 // ensure the imports are used
@@ -33,6 +35,8 @@ var (
 	_ = (*mail.Address)(nil)
 	_ = anypb.Any{}
 	_ = sort.Sort
+
+	_ = authzv1alpha1.Permission(0)
 )
 
 // Validate checks the field values on BuildInfo with the rules defined in the
@@ -354,6 +358,12 @@ func (m *GetConsoleConfigResponse) validate(all bool) error {
 	// no validation rules for InstanceManagementMode
 
 	// no validation rules for ConfigFilePath
+
+	// no validation rules for WorkbenchTimeoutMillis
+
+	// no validation rules for WorkbenchRowLimit
+
+	// no validation rules for PublicDemo
 
 	if len(errors) > 0 {
 		return GetConsoleConfigResponseMultiError(errors)

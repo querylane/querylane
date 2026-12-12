@@ -70,7 +70,7 @@ func TestCORSSetDefaultsFillsUnsetValues(t *testing.T) {
 	c := CORS{}
 	c.SetDefaults()
 
-	assert.Equal(t, []string{"*"}, c.AllowedOrigins)
+	assert.Empty(t, c.AllowedOrigins)
 	assert.NotEmpty(t, c.AllowedMethods)
 	assert.Contains(t, c.AllowedHeaders, "authorization")
 	assert.NotEmpty(t, c.ExposedHeaders)

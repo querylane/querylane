@@ -7,11 +7,13 @@ import { AppShellFrame } from "@/components/app-shell-frame";
 import { BrandedLoadingState } from "@/components/branded-loading-state";
 import { ConfigManagedEmptyState } from "@/components/config-managed-empty-state";
 import { InternalStorageRecoveryAction } from "@/components/internal-storage-recovery";
-import { useConsoleConfigStatus } from "@/hooks/api/console";
+import { AccessDenied } from "@/components/permission-gate";
+import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
 import { useDb } from "@/lib/db-context-state";
 import { handleNavigationError } from "@/lib/navigation-errors";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { useSetupStore } from "@/stores/setup-store";
 
 z.config(en());
@@ -47,6 +49,20 @@ function resolveHomeInstanceId({
   );
 }
 
+function useRegistrationAccess(
+  noInstances: boolean,
+  managed: boolean,
+  ready: boolean
+) {
+  const { can, isLoaded } = usePermissions();
+  const canCreate = can(Permission.INSTANCES_CREATE);
+  const canRegister = noInstances && ready && !managed;
+  return {
+    redirect: canRegister && canCreate,
+    denied: canRegister && isLoaded && !canCreate,
+  };
+}
+
 function HomeRedirectPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
@@ -74,8 +90,8 @@ function HomeRedirectPage() {
   // Only redirect to /new-instance once we know the management mode.
   // Without this gate, a config-managed empty deployment would redirect
   // before GetConsoleConfig resolves.
-  const shouldRedirectToNewInstance =
-    noInstances && isModeLoaded && !isConfigManaged;
+  const { redirect: shouldRedirectToNewInstance, denied } =
+    useRegistrationAccess(noInstances, isConfigManaged, isModeLoaded);
 
   // redirect to default instance
   useEffect(() => {
@@ -131,6 +147,14 @@ function HomeRedirectPage() {
     );
   }
 
+  if (denied) {
+    return (
+      <AccessDenied
+        feature="Adding instances"
+        permission={Permission.INSTANCES_CREATE}
+      />
+    );
+  }
   if (shouldRedirectToNewInstance) {
     return (
       <BrandedLoadingState

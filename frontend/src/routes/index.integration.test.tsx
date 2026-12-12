@@ -42,6 +42,12 @@ rs.mock("@tanstack/react-router", () => ({
 }));
 
 rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
   useConsoleConfigStatus: () => ({
     configFilePath: state.configFilePath,
     isConfigManaged: false,

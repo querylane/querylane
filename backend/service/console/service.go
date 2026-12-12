@@ -81,7 +81,8 @@ func (s *Service) GetConsoleConfig(ctx context.Context, _ *connect.Request[v1alp
 func (s *Service) getDatabaseStatus(ctx context.Context) *v1alpha1.AppDatabaseStatus {
 	if s.db == nil {
 		return &v1alpha1.AppDatabaseStatus{
-			State: v1alpha1.AppDatabaseStatus_STATE_NOT_CONFIGURED,
+			State: v1alpha1.AppDatabaseStatus_STATE_ERROR,
+			Error: "metadata database unavailable",
 		}
 	}
 

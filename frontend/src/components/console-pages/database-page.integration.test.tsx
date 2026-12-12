@@ -117,6 +117,15 @@ const SLOW_COUNT_QUERY_BUTTON_RE = /SELECT count\(\*\) FROM events/iu;
 const QUERY_STATS_UNAVAILABLE_RE =
   /Query statistics are unavailable for this database/u;
 
+rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
+}));
+
 rs.mock("@tanstack/react-router", () => {
   const linkExportName = "Link";
   return {

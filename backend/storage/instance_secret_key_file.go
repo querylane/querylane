@@ -22,8 +22,7 @@ const InstanceSecretKeyFileName = "instance-secret.key"
 //
 // When QUERYLANE_INSTANCE_SECRET_KEY is already set it does nothing and returns
 // an empty path. Otherwise it loads, or creates once, a random key in
-// InstanceSecretKeyFileName beside dataPath and exports it to this process's
-// environment, where the instance repository reads it.
+// InstanceSecretKeyFileName beside dataPath. The key stays out of the environment.
 //
 // The key lives beside the embedded data on purpose: the encrypted passwords
 // and the key share one lifetime. External metadata databases still require
@@ -45,14 +44,10 @@ func EnsureEmbeddedInstanceSecretKey(dataPath string) (string, bool, error) {
 		return keyPath, false, err
 	}
 
-	// Validate before exporting so a corrupted file fails here, loudly, rather
+	// Validate before use so a corrupted file fails here, loudly, rather
 	// than on the first password save.
 	if _, err := newSecretCipher(key); err != nil {
 		return keyPath, false, fmt.Errorf("instance secret key file %q: %w", keyPath, err)
-	}
-
-	if err := os.Setenv(instanceSecretKeyEnv, key); err != nil {
-		return keyPath, false, fmt.Errorf("export %s: %w", instanceSecretKeyEnv, err)
 	}
 
 	return keyPath, created, nil
@@ -119,4 +114,22 @@ func loadOrCreateKeyFile(keyPath string) (string, bool, error) {
 	}
 
 	return key, true, nil
+}
+
+// MetadataSecrets binds both storage consumers to the same installation key.
+type MetadataSecrets struct{ cipher *secretCipher }
+
+func LoadMetadataSecrets(dataPath string) (MetadataSecrets, error) {
+	cipher, err := newSecretCipherFromEnv()
+	if errors.Is(err, ErrMissingInstanceSecretKey) {
+		if dataPath == "" {
+			return MetadataSecrets{}, nil
+		}
+		key, _, readErr := loadOrCreateKeyFile(filepath.Join(filepath.Dir(filepath.Clean(dataPath)), InstanceSecretKeyFileName))
+		if readErr != nil {
+			return MetadataSecrets{}, readErr
+		}
+		cipher, err = newSecretCipher(key)
+	}
+	return MetadataSecrets{cipher: cipher}, err
 }

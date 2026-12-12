@@ -8,6 +8,7 @@ import "google/api/resource.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "google/rpc/status.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/observation.proto";
 
 // --------------------------------------------------------------------------
@@ -17,35 +18,53 @@ import "querylane/console/v1alpha1/observation.proto";
 // Service for managing connection records to external database instances.
 service InstanceService {
   // Lists registered Instances.
-  rpc ListInstances(ListInstancesRequest) returns (ListInstancesResponse) {}
+  rpc ListInstances(ListInstancesRequest) returns (ListInstancesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_READ};
+  }
 
   // Gets the details of a registered Instance.
-  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse) {}
+  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_READ};
+  }
 
   // Registers a new external database instance with the platform.
   // The platform will attempt to validate the connection details upon creation.
-  rpc CreateInstance(CreateInstanceRequest) returns (CreateInstanceResponse) {}
+  rpc CreateInstance(CreateInstanceRequest) returns (CreateInstanceResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_CREATE};
+  }
 
   // Tests PostgreSQL connection details without creating or updating an Instance.
-  rpc TestInstanceConnection(TestInstanceConnectionRequest) returns (TestInstanceConnectionResponse) {}
+  rpc TestInstanceConnection(TestInstanceConnectionRequest) returns (TestInstanceConnectionResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_TEST};
+  }
 
   // Updates the connection details for a registered Instance.
-  rpc UpdateInstance(UpdateInstanceRequest) returns (UpdateInstanceResponse) {}
+  rpc UpdateInstance(UpdateInstanceRequest) returns (UpdateInstanceResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_UPDATE};
+  }
 
   // De-registers an Instance, removing its connection record from the platform.
   // This does not affect the external database itself.
-  rpc DeleteInstance(DeleteInstanceRequest) returns (DeleteInstanceResponse) {}
+  rpc DeleteInstance(DeleteInstanceRequest) returns (DeleteInstanceResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSTANCES_DELETE};
+  }
 
   // Returns a live health overview for a PostgreSQL instance.
   // Metrics are queried directly from the instance and cached briefly.
-  rpc GetInstanceOverview(GetInstanceOverviewRequest) returns (GetInstanceOverviewResponse) {}
+  rpc GetInstanceOverview(GetInstanceOverviewRequest) returns (GetInstanceOverviewResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ACTIVITY_READ};
+  }
 
   // Checks live PostgreSQL health signals that are inexpensive and directly
   // observable from ordinary database views/settings.
-  rpc CheckInstanceHealth(CheckInstanceHealthRequest) returns (CheckInstanceHealthResponse) {}
+  rpc CheckInstanceHealth(CheckInstanceHealthRequest) returns (CheckInstanceHealthResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ACTIVITY_READ};
+  }
 
   // Checks only live connection activity for high-frequency session polling.
-  rpc CheckInstanceActivity(CheckInstanceActivityRequest) returns (CheckInstanceActivityResponse) {}
+  rpc CheckInstanceActivity(CheckInstanceActivityRequest) returns (CheckInstanceActivityResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ACTIVITY_READ};
+  }
 }
 
 // --------------------------------------------------------------------------

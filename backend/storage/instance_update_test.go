@@ -24,7 +24,7 @@ func TestMergeInstanceUpdatePatchReplacesLabelsMap(t *testing.T) {
 		Labels:      map[string]string{"team": "data"},
 	}
 
-	mergeInstanceUpdatePatch(current, patch, []string{"display_name", "labels"})
+	require.NoError(t, mergeInstanceUpdatePatch(current, patch, []string{"display_name", "labels"}))
 
 	require.Equal(t, "Updated", current.GetDisplayName())
 	require.Equal(t, map[string]string{"team": "data"}, current.GetLabels())
@@ -42,7 +42,7 @@ func TestMergeInstanceUpdatePatchClearsLabelsMap(t *testing.T) {
 		Labels: map[string]string{},
 	}
 
-	mergeInstanceUpdatePatch(current, patch, []string{"labels"})
+	require.NoError(t, mergeInstanceUpdatePatch(current, patch, []string{"labels"}))
 
 	require.Empty(t, current.GetLabels())
 }
@@ -55,6 +55,7 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 		current    *api.Instance
 		patch      *api.Instance
 		paths      []string
+		wantError  bool
 		wantConfig *api.PostgresConfig
 	}{
 		{
@@ -116,7 +117,7 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "config mask with redacted empty password keeps stored password",
+			name: "config mask changing host requires credentials",
 			current: &api.Instance{
 				Name: "instances/test",
 				Config: &api.PostgresConfig{
@@ -136,14 +137,8 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 					Username: "querylane",
 				},
 			},
-			paths: []string{"config"},
-			wantConfig: &api.PostgresConfig{
-				Host:     "db2.internal",
-				Port:     5432,
-				Database: "prod",
-				Username: "querylane",
-				Password: "stored-secret",
-			},
+			paths:     []string{"config"},
+			wantError: true,
 		},
 		{
 			name: "config password sub-field mask with empty value keeps stored password",
@@ -171,7 +166,7 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "config scalar sub-field mask replaces only that field",
+			name: "host mask alone requires credentials",
 			current: &api.Instance{
 				Name: "instances/test",
 				Config: &api.PostgresConfig{
@@ -187,15 +182,8 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 				Name:   "instances/test",
 				Config: &api.PostgresConfig{Host: "db2.internal"},
 			},
-			paths: []string{"config.host"},
-			wantConfig: &api.PostgresConfig{
-				Host:     "db2.internal",
-				Port:     5432,
-				Database: "prod",
-				Username: "querylane",
-				Password: "stored-secret",
-				SslMode:  api.PostgresConfig_SSL_MODE_REQUIRE,
-			},
+			paths:     []string{"config.host"},
+			wantError: true,
 		},
 	}
 
@@ -203,7 +191,12 @@ func TestMergeInstanceUpdatePatchReplacesMaskedConfig(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			mergeInstanceUpdatePatch(tc.current, tc.patch, tc.paths)
+			err := mergeInstanceUpdatePatch(tc.current, tc.patch, tc.paths)
+			if tc.wantError {
+				require.ErrorIs(t, err, ErrInvalidInput)
+				return
+			}
+			require.NoError(t, err)
 
 			require.True(t, proto.Equal(tc.wantConfig, tc.current.GetConfig()),
 				"merged config mismatch:\nwant: %v\ngot:  %v", tc.wantConfig, tc.current.GetConfig())
@@ -235,4 +228,23 @@ func TestFilterUpdateMaskIgnoresCredentialOutputFields(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"display_name"}, paths)
+}
+
+func TestConnectionIdentityChange(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]*api.PostgresConfig{
+		"host": {Host: "other"}, "port": {Port: 5433}, "username": {Username: "new"}, "ssl_mode": {SslMode: api.PostgresConfig_SSL_MODE_DISABLED},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			current := &api.Instance{Config: &api.PostgresConfig{Host: "db", Port: 5432, Username: "reader", PasswordSource: &api.SecretSource{Source: &api.SecretSource_Inline{Inline: "old"}}}}
+			proposed := &api.Instance{Config: change}
+			proposed.Config.Password = "new"
+			clone := proto.CloneOf(current)
+			require.ErrorIs(t, mergeInstanceUpdatePatch(clone, proposed, []string{"config." + name}), ErrInvalidInput)
+			require.NoError(t, mergeInstanceUpdatePatch(current, proposed, []string{"config." + name, "config.password"}))
+			require.Nil(t, current.Config.PasswordSource)
+			require.Equal(t, "new", current.Config.Password)
+		})
+	}
 }

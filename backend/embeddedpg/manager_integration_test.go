@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	_ "github.com/jackc/pgx/v5/stdlib" // Register PostgreSQL driver.
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,7 +63,7 @@ func TestIntegration_Manager_StartStop(t *testing.T) {
 	// Verify we can connect and query.
 	dsn := fmt.Sprintf(
 		"host=127.0.0.1 port=%d user=%s password=%s dbname=%s sslmode=disable",
-		port, dbUsername, dbPassword, dbName,
+		port, runtimeUser, mgr.DatabaseConfig().Password, dbName,
 	)
 
 	db, err := sql.Open("pgx", dsn)
@@ -73,6 +74,9 @@ func TestIntegration_Manager_StartStop(t *testing.T) {
 	var result int
 	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT 1").Scan(&result))
 	assert.Equal(t, 1, result)
+	var superuser bool
+	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT rolsuper FROM pg_roles WHERE rolname=current_user").Scan(&superuser))
+	assert.False(t, superuser)
 
 	// Health should become healthy within a few ticks.
 	require.Eventually(t, func() bool {
@@ -106,7 +110,7 @@ func TestIntegration_Manager_PersistentDataSurvivesRestart(t *testing.T) {
 
 	dsn := fmt.Sprintf(
 		"host=127.0.0.1 port=%d user=%s password=%s dbname=%s sslmode=disable",
-		port, dbUsername, dbPassword, dbName,
+		port, runtimeUser, mgr.DatabaseConfig().Password, dbName,
 	)
 
 	db, err := sql.Open("pgx", dsn)
@@ -145,7 +149,7 @@ func TestIntegration_Manager_PersistentDataSurvivesRestart(t *testing.T) {
 
 	dsn2 := fmt.Sprintf(
 		"host=127.0.0.1 port=%d user=%s password=%s dbname=%s sslmode=disable",
-		port2, dbUsername, dbPassword, dbName,
+		port2, runtimeUser, mgr2.DatabaseConfig().Password, dbName,
 	)
 
 	db2, err := sql.Open("pgx", dsn2)
@@ -214,4 +218,64 @@ func TestIntegration_Manager_DoubleStartFails(t *testing.T) {
 	err := mgr.Start(t.Context())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already running")
+}
+
+func TestIntegration_LegacyUpgrade(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires embedded PostgreSQL")
+	}
+	t.Parallel()
+	dir := t.TempDir()
+	data := filepath.Join(dir, "pgdata")
+	port := findAvailablePort(t)
+	old := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().Port(uint32(port)).DataPath(data).RuntimePath(filepath.Join(dir, "legacy-runtime")).Database(dbName).Username(dbUsername).Password(legacyPassword))
+	require.NoError(t, old.Start())
+	t.Cleanup(func() { _ = old.Stop() })
+	oldDB, err := sql.Open("pgx", fmt.Sprintf("host=127.0.0.1 port=%d user=%s password=%s dbname=%s sslmode=disable", port, dbUsername, legacyPassword, dbName))
+	require.NoError(t, err)
+	defer oldDB.Close()
+	_, err = oldDB.ExecContext(t.Context(), "CREATE TABLE existing_metadata(id int); INSERT INTO existing_metadata VALUES (42)")
+	require.NoError(t, err)
+	require.NoError(t, old.Stop())
+	mgr := NewManager(Config{Port: port, DataPath: data})
+	t.Cleanup(func() { _ = mgr.Stop(t.Context()) })
+	require.NoError(t, mgr.Start(t.Context()))
+	db, err := sql.Open("pgx", mgr.DatabaseConfig().ToDSN())
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.ExecContext(t.Context(), "ALTER TABLE existing_metadata ADD COLUMN upgraded boolean")
+	require.NoError(t, err)
+	var id int
+	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT id FROM existing_metadata").Scan(&id))
+	assert.Equal(t, 42, id)
+	assert.Error(t, oldDB.PingContext(t.Context()))
+}
+
+// After a crash or reboot the PID in postmaster.pid can belong to an unrelated
+// live process. Start must treat that as stale instead of failing forever.
+func TestIntegration_Manager_RecycledPIDIsTreatedAsStale(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires embedded PostgreSQL")
+	}
+	t.Parallel()
+	data := filepath.Join(t.TempDir(), "pgdata")
+	port := findAvailablePort(t)
+
+	first := NewManager(Config{Port: port, DataPath: data})
+	require.NoError(t, first.Start(t.Context()))
+	require.NoError(t, first.Stop(t.Context()))
+
+	// This test process is alive but is not a postmaster and listens nowhere.
+	pidFile := filepath.Join(data, "postmaster.pid")
+	stale := fmt.Sprintf("%d\n%s\n0\n%d\n", os.Getpid(), data, port)
+	require.NoError(t, os.WriteFile(pidFile, []byte(stale), 0o600))
+
+	mgr := NewManager(Config{Port: port, DataPath: data})
+	t.Cleanup(func() { _ = mgr.Stop(t.Context()) })
+	require.NoError(t, mgr.Start(t.Context()))
+
+	db, err := sql.Open("pgx", mgr.DatabaseConfig().ToDSN())
+	require.NoError(t, err)
+	defer db.Close()
+	require.NoError(t, db.PingContext(t.Context()))
 }

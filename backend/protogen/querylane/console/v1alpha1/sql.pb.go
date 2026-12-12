@@ -16,6 +16,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -812,7 +814,7 @@ var File_querylane_console_v1alpha1_sql_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_sql_proto_rawDesc = "" +
 	"\n" +
-	"$querylane/console/v1alpha1/sql.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1egoogle/protobuf/duration.proto\x1a+querylane/console/v1alpha1/table_data.proto\"c\n" +
+	"$querylane/console/v1alpha1/sql.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1egoogle/protobuf/duration.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a+querylane/console/v1alpha1/table_data.proto\"c\n" +
 	"\x13QueryColumnMetadata\x12L\n" +
 	"\acolumns\x18\x01 \x03(\v2-.querylane.console.v1alpha1.TableResultColumnB\x03\xe0A\x03R\acolumns\"T\n" +
 	"\rQueryRowBatch\x12C\n" +
@@ -875,12 +877,12 @@ const file_querylane_console_v1alpha1_sql_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tB\x03\xe0A\x03R\amessage\x12\x1b\n" +
 	"\x06detail\x18\x03 \x01(\tB\x03\xe0A\x03R\x06detail\x12\x17\n" +
 	"\x04hint\x18\x04 \x01(\tB\x03\xe0A\x03R\x04hint\x12\x1f\n" +
-	"\bposition\x18\x05 \x01(\x05B\x03\xe0A\x03R\bposition2\xf0\x02\n" +
+	"\bposition\x18\x05 \x01(\x05B\x03\xe0A\x03R\bposition2\x82\x03\n" +
 	"\n" +
-	"SQLService\x12u\n" +
-	"\fExecuteQuery\x12/.querylane.console.v1alpha1.ExecuteQueryRequest\x1a0.querylane.console.v1alpha1.ExecuteQueryResponse\"\x000\x01\x12s\n" +
-	"\fExplainQuery\x12/.querylane.console.v1alpha1.ExplainQueryRequest\x1a0.querylane.console.v1alpha1.ExplainQueryResponse\"\x00\x12v\n" +
-	"\rValidateQuery\x120.querylane.console.v1alpha1.ValidateQueryRequest\x1a1.querylane.console.v1alpha1.ValidateQueryResponse\"\x00B\x90\x02\n" +
+	"SQLService\x12{\n" +
+	"\fExecuteQuery\x12/.querylane.console.v1alpha1.ExecuteQueryRequest\x1a0.querylane.console.v1alpha1.ExecuteQueryResponse\"\x06\xaa\xa1\x1a\x02\x10\f0\x01\x12y\n" +
+	"\fExplainQuery\x12/.querylane.console.v1alpha1.ExplainQueryRequest\x1a0.querylane.console.v1alpha1.ExplainQueryResponse\"\x06\xaa\xa1\x1a\x02\x10\r\x12|\n" +
+	"\rValidateQuery\x120.querylane.console.v1alpha1.ValidateQueryRequest\x1a1.querylane.console.v1alpha1.ValidateQueryResponse\"\x06\xaa\xa1\x1a\x02\x10\x0eB\x90\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\bSqlProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

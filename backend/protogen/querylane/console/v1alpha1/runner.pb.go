@@ -16,6 +16,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -263,7 +265,7 @@ var File_querylane_console_v1alpha1_runner_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_runner_proto_rawDesc = "" +
 	"\n" +
-	"'querylane/console/v1alpha1/runner.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf9\x02\n" +
+	"'querylane/console/v1alpha1/runner.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\"\xf9\x02\n" +
 	"\x0fRunnerExecution\x12$\n" +
 	"\vrunner_name\x18\x01 \x01(\tB\x03\xe0A\x03R\n" +
 	"runnerName\x12\x1b\n" +
@@ -283,9 +285,9 @@ const file_querylane_console_v1alpha1_runner_proto_rawDesc = "" +
 	"\border_by\x18\x04 \x01(\tB\x03\xe0A\x01R\aorderBy\"\xa0\x01\n" +
 	"\x1cListRunnerExecutionsResponse\x12X\n" +
 	"\x11runner_executions\x18\x01 \x03(\v2+.querylane.console.v1alpha1.RunnerExecutionR\x10runnerExecutions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\x9d\x01\n" +
-	"\rRunnerService\x12\x8b\x01\n" +
-	"\x14ListRunnerExecutions\x127.querylane.console.v1alpha1.ListRunnerExecutionsRequest\x1a8.querylane.console.v1alpha1.ListRunnerExecutionsResponse\"\x00B\x93\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\xa3\x01\n" +
+	"\rRunnerService\x12\x91\x01\n" +
+	"\x14ListRunnerExecutions\x127.querylane.console.v1alpha1.ListRunnerExecutionsRequest\x1a8.querylane.console.v1alpha1.ListRunnerExecutionsResponse\"\x06\xaa\xa1\x1a\x02\x10\vB\x93\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\vRunnerProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

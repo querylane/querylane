@@ -569,3 +569,79 @@ func TestIntegration_MainAppMode_AlreadyConfigured(t *testing.T) {
 		require.NoError(t, err, "ConsoleService should work in MainApp mode")
 	})
 }
+
+func TestIntegration_DemoMode(t *testing.T) { //nolint:paralleltest // startServerWithConfig changes the environment.
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
+	meta := testutil.NewTestPostgres(t)
+	instance := testutil.NewTestPostgres(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("demo_mode: true\n"+testDatabaseConfigWithManagedInstanceYAML(meta, instance)), 0o600))
+	base := startServerWithConfig(t, path)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	state, err := newOnboardingClient(base).GetOnboardingState(ctx, connect.NewRequest(&consolev1alpha1.GetOnboardingStateRequest{}))
+	require.NoError(t, err)
+	assert.True(t, state.Msg.IsConfigured)
+	assert.Empty(t, state.Msg.HomePath)
+	assert.Empty(t, state.Msg.ConfigFilePath)
+	list, err := testutil.NewInstanceClient(base).ListInstances(ctx, connect.NewRequest(&consolev1alpha1.ListInstancesRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Instances, 1)
+	assert.Nil(t, list.Msg.Instances[0].Config)
+	_, err = testutil.NewAdminClient(base).ListReplicas(ctx, connect.NewRequest(&consolev1alpha1.ListReplicasRequest{}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	stream, err := testutil.NewSQLClient(base).ExecuteQuery(ctx, connect.NewRequest(&consolev1alpha1.ExecuteQueryRequest{Parent: "instances/config-instance/databases/" + instance.Database, Statement: "SELECT 1"}))
+	if err == nil {
+		require.False(t, stream.Receive())
+		err = stream.Err()
+	}
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestIntegrationInteractiveDemoAuthorization(t *testing.T) { //nolint:paralleltest // startServerWithConfig changes the environment.
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
+	meta := testutil.NewTestPostgres(t)
+	instance := testutil.NewTestPostgres(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const policy = `demo_mode: true
+demo_allow_sql: true
+read_only: true
+authorization:
+  anonymous_role: visitor
+  roles:
+    visitor:
+      permissions: [instances.read, sql.query, sql.explain, admin.read, instances.update]
+`
+	require.NoError(t, os.WriteFile(path, []byte(policy+testDatabaseConfigWithManagedInstanceYAML(meta, instance)), 0o600))
+	base := startServerWithConfig(t, path)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	config, err := newConsoleClient(base).GetConsoleConfig(ctx, connect.NewRequest(&consolev1alpha1.GetConsoleConfigRequest{}))
+	require.NoError(t, err)
+	assert.Len(t, config.Msg.EffectivePermissions, 3)
+	assert.Empty(t, config.Msg.ConfigFilePath)
+	parent := "instances/config-instance/databases/" + instance.Database
+	client := testutil.NewSQLClient(base)
+	for _, db := range []string{parent, parent + "-other"} {
+		stream, err := client.ExecuteQuery(ctx, connect.NewRequest(&consolev1alpha1.ExecuteQueryRequest{Parent: db, Statement: "SELECT 1"}))
+		rows := 0
+		if err == nil {
+			for stream.Receive() {
+				rows += len(stream.Msg().GetRowBatch().GetRows())
+			}
+			err = stream.Err()
+		}
+		if db == parent {
+			require.NoError(t, err)
+			assert.Equal(t, 1, rows)
+		} else {
+			require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+		}
+	}
+	_, err = client.ValidateQuery(ctx, connect.NewRequest(&consolev1alpha1.ValidateQueryRequest{Parent: parent, Statement: "SELECT 1"}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}

@@ -5,12 +5,15 @@ package querylane.console.v1alpha1;
 import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // Service for viewing PostgreSQL extensions available in a database.
 service ExtensionService {
   // Lists extensions available in a given Database, including whether each
   // extension is installed in that database.
-  rpc ListExtensions(ListExtensionsRequest) returns (ListExtensionsResponse) {}
+  rpc ListExtensions(ListExtensionsRequest) returns (ListExtensionsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_EXTENSIONS_READ};
+  }
 }
 
 // A PostgreSQL extension available in a Database.

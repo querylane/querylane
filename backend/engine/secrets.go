@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	api "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
 )
@@ -16,8 +15,8 @@ type SecretResolver interface {
 	ResolveSecret(ctx context.Context, source *api.SecretSource) (string, error)
 }
 
-// LocalSecretResolver supports inline and env-backed secrets. External refs are
-// intentionally unsupported until a provider is wired in.
+// LocalSecretResolver accepts only inline values. Trusted YAML references
+// are resolved separately by the config loader.
 type LocalSecretResolver struct{}
 
 func (LocalSecretResolver) ResolveSecret(_ context.Context, source *api.SecretSource) (string, error) {
@@ -33,20 +32,7 @@ func (LocalSecretResolver) ResolveSecret(_ context.Context, source *api.SecretSo
 
 		return s.Inline, nil
 	case *api.SecretSource_Env:
-		if s.Env == "" {
-			return "", errors.New("secret environment variable name is empty")
-		}
-
-		value, ok := os.LookupEnv(s.Env)
-		if !ok {
-			return "", fmt.Errorf("secret environment variable %q is not set", s.Env)
-		}
-
-		if value == "" {
-			return "", fmt.Errorf("secret environment variable %q is set but empty", s.Env)
-		}
-
-		return value, nil
+		return "", errors.New("environment references are restricted to server configuration")
 	case *api.SecretSource_Ref:
 		return "", fmt.Errorf("secret ref %q uses an unsupported provider", s.Ref)
 	default:

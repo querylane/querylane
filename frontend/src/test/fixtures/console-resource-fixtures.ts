@@ -11,6 +11,7 @@ import {
   ErrorInfoSchema,
 } from "../../protogen/google/rpc/error_details_pb";
 import type { StatusSchema } from "../../protogen/google/rpc/status_pb";
+import { Permission } from "../../protogen/querylane/authz/v1alpha1/authorization_pb";
 import {
   AppDatabaseStatus_State,
   ConsoleService,
@@ -774,6 +775,10 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
   const console: Partial<ServiceImpl<typeof ConsoleService>> = {
     getConsoleConfig: () =>
       create(GetConsoleConfigResponseSchema, {
+        effectivePermissions: Object.values(Permission).filter(
+          (value): value is Permission =>
+            typeof value === "number" && value !== Permission.UNSPECIFIED
+        ),
         databaseStatus: {
           schemaVersion: 1,
           state: AppDatabaseStatus_State.READY,

@@ -4,6 +4,7 @@ package querylane.console.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // --------------------------------------------------------------------------
 // Service
@@ -14,7 +15,9 @@ import "google/protobuf/timestamp.proto";
 service ConsoleService {
   // Retrieves static, server-provided configuration and metadata about the
   // console instance, such as build information and capabilities.
-  rpc GetConsoleConfig(GetConsoleConfigRequest) returns (GetConsoleConfigResponse) {}
+  rpc GetConsoleConfig(GetConsoleConfigRequest) returns (GetConsoleConfigResponse) {
+    option (querylane.authz.v1alpha1.authz) = {public: true};
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -74,6 +77,18 @@ message GetConsoleConfigResponse {
 
   // Path to the server configuration file when one is active.
   string config_file_path = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Global permissions after deployment restrictions. Resource checks still apply.
+  repeated querylane.authz.v1alpha1.Permission effective_permissions = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Workbench ceilings. PostgreSQL may enforce a shorter timeout.
+  int32 workbench_timeout_millis = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 workbench_row_limit = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the server runs the public demo policy (demo_mode). Clients use
+  // it to explain why a feature is unavailable; permissions remain the source
+  // of truth for what is allowed.
+  bool public_demo = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // AppDatabaseStatus describes the current state of the application's metadata database.

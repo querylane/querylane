@@ -8,6 +8,7 @@ import "google/api/resource.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/table.proto";
 
 // --------------------------------------------------------------------------
@@ -22,16 +23,22 @@ import "querylane/console/v1alpha1/table.proto";
 // pooling, and authorization profiles.
 service TableDataService {
   // Reads a single bounded page of rows. Intended for the interactive grid.
-  rpc ReadRows(ReadRowsRequest) returns (ReadRowsResponse) {}
+  rpc ReadRows(ReadRowsRequest) returns (ReadRowsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_DATA_READ};
+  }
 
   // Streams rows for export and bulk processing. Emits metadata first,
   // then row batches, then stats. Same filter/order grammar as ReadRows.
-  rpc StreamRows(StreamRowsRequest) returns (stream StreamRowsResponse) {}
+  rpc StreamRows(StreamRowsRequest) returns (stream StreamRowsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_DATA_EXPORT};
+  }
 
   // Reads the full value of a single cell, identified by an opaque token
   // returned in TableCell.full_value_token when a PREVIEW response
   // truncated the value.
-  rpc ReadCellValue(ReadCellValueRequest) returns (ReadCellValueResponse) {}
+  rpc ReadCellValue(ReadCellValueRequest) returns (ReadCellValueResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_DATA_READ_CELL};
+  }
 }
 
 // --------------------------------------------------------------------------

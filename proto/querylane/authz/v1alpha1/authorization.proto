@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package querylane.authz.v1alpha1;
+
+import "google/protobuf/descriptor.proto";
+
+// Requirements are checked on all unary and streaming handlers.
+message MethodAuthz {
+  oneof requirement {
+    bool public = 1;
+    Permission permission = 2;
+  }
+}
+
+// Effects describe the operation for deployment-wide restrictions.
+enum Effect {
+  EFFECT_UNSPECIFIED = 0;
+  EFFECT_READ = 1;
+  EFFECT_QUERY = 2;
+  EFFECT_MUTATION = 3;
+  EFFECT_CONNECTION_TEST = 4;
+  EFFECT_SETUP = 5;
+  EFFECT_SENSITIVE = 6;
+}
+
+message PermissionInfo {
+  // Stable operator-facing name in YAML.
+  string key = 1;
+  Effect effect = 2;
+}
+
+extend google.protobuf.MethodOptions {
+  MethodAuthz authz = 53781;
+}
+
+extend google.protobuf.EnumValueOptions {
+  PermissionInfo permission_info = 53781;
+}
+
+// Includes both RPC entry requirements and additional handler capabilities.
+enum Permission {
+  PERMISSION_UNSPECIFIED = 0;
+  PERMISSION_INSTANCES_READ = 1 [(permission_info) = {
+    key: "instances.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_ACTIVITY_READ = 2 [(permission_info) = {
+    key: "activity.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_CATALOG_READ = 3 [(permission_info) = {
+    key: "catalog.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_ROLES_READ = 4 [(permission_info) = {
+    key: "roles.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_EXTENSIONS_READ = 5 [(permission_info) = {
+    key: "extensions.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_DATA_READ = 6 [(permission_info) = {
+    key: "data.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_DATA_READ_CELL = 7 [(permission_info) = {
+    key: "data.read_cell"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_DATA_EXPORT = 8 [(permission_info) = {
+    key: "data.export"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_METRICS_READ = 9 [(permission_info) = {
+    key: "metrics.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_INSIGHTS_READ = 10 [(permission_info) = {
+    key: "insights.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_RUNNERS_READ = 11 [(permission_info) = {
+    key: "runners.read"
+    effect: EFFECT_READ
+  }];
+  PERMISSION_SQL_QUERY = 12 [(permission_info) = {
+    key: "sql.query"
+    effect: EFFECT_QUERY
+  }];
+  PERMISSION_SQL_EXPLAIN = 13 [(permission_info) = {
+    key: "sql.explain"
+    effect: EFFECT_QUERY
+  }];
+  PERMISSION_SQL_VALIDATE = 14 [(permission_info) = {
+    key: "sql.validate"
+    effect: EFFECT_QUERY
+  }];
+  PERMISSION_INSTANCES_CREATE = 15 [(permission_info) = {
+    key: "instances.create"
+    effect: EFFECT_MUTATION
+  }];
+  PERMISSION_INSTANCES_UPDATE = 16 [(permission_info) = {
+    key: "instances.update"
+    effect: EFFECT_MUTATION
+  }];
+  PERMISSION_INSTANCES_DELETE = 17 [(permission_info) = {
+    key: "instances.delete"
+    effect: EFFECT_MUTATION
+  }];
+  PERMISSION_VIEWS_REFRESH = 18 [(permission_info) = {
+    key: "views.refresh"
+    effect: EFFECT_MUTATION
+  }];
+  PERMISSION_INSTANCES_TEST = 19 [(permission_info) = {
+    key: "instances.test"
+    effect: EFFECT_CONNECTION_TEST
+  }];
+  PERMISSION_SETUP_MANAGE = 20 [(permission_info) = {
+    key: "setup.manage"
+    effect: EFFECT_SETUP
+  }];
+  PERMISSION_ADMIN_READ = 21 [(permission_info) = {
+    key: "admin.read"
+    effect: EFFECT_SENSITIVE
+  }];
+  PERMISSION_INSTANCES_CONNECTION_READ = 22 [(permission_info) = {
+    key: "instances.connection.read"
+    effect: EFFECT_SENSITIVE
+  }];
+  PERMISSION_ACTIVITY_SESSIONS_READ = 23 [(permission_info) = {
+    key: "activity.sessions.read"
+    effect: EFFECT_SENSITIVE
+  }];
+  PERMISSION_SYSTEM_PATHS_READ = 24 [(permission_info) = {
+    key: "system.paths.read"
+    effect: EFFECT_SENSITIVE
+  }];
+  PERMISSION_DIAGNOSTICS_READ = 25 [(permission_info) = {
+    key: "diagnostics.read"
+    effect: EFFECT_SENSITIVE
+  }];
+  PERMISSION_INSIGHTS_QUERY_TEXT_READ = 26 [(permission_info) = {
+    key: "insights.query_text.read"
+    effect: EFFECT_SENSITIVE
+  }];
+}

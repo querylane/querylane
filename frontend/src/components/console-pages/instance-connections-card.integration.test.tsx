@@ -10,7 +10,10 @@ function FixtureLink({ children }: { children: ReactNode }) {
 }
 rs.mock("@tanstack/react-router", () => ({ Link: FixtureLink }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+});
+
 test("connection ledger always shows every column without a selector", () => {
   render(
     <InstanceConnectionsCard
@@ -41,4 +44,15 @@ test("connection ledger always shows every column without a selector", () => {
     within(table).getAllByRole("cell", { name: "5" }).length
   ).toBeGreaterThan(0);
   expect(within(table).getByRole("cell", { name: "api" })).toBeTruthy();
+});
+
+test("shows the empty state when there are no client connections", () => {
+  render(
+    <InstanceConnectionsCard
+      activity={create(ConnectionActivityHealthSchema, { maxConnections: 50 })}
+      instanceId="demo"
+      isPending={false}
+    />
+  );
+  expect(screen.getByText("No client connections right now.")).toBeTruthy();
 });

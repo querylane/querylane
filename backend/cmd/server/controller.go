@@ -153,6 +153,11 @@ func (c *Controller) Run(ctx context.Context) error {
 		MaxHeaderBytes:    8 * 1024, // 8KiB
 	}
 
+	if cfg.DemoMode {
+		c.server.ReadTimeout = 10 * time.Second
+		c.server.WriteTimeout = 15 * time.Second
+	}
+
 	// Setup err group. If any of the go routines return an error, it will also
 	// cancel the context that is passed to all the other go routines.
 	grp, groupCtx := errgroup.WithContext(ctx)

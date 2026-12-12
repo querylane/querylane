@@ -8,12 +8,13 @@ import (
 )
 
 type envKeysConfig struct {
-	Name     string          `koanf:"name"`
-	Nested   envKeysNested   `koanf:"nested"`
-	Optional *envKeysNested  `koanf:"optional"`
-	Tags     []string        `koanf:"tags"`
-	Children []*envKeysChild `koanf:"children"`
-	Ignored  string          `koanf:"-"`
+	Name     string                  `koanf:"name"`
+	Nested   envKeysNested           `koanf:"nested"`
+	Optional *envKeysNested          `koanf:"optional"`
+	Tags     []string                `koanf:"tags"`
+	Children []*envKeysChild         `koanf:"children"`
+	Ignored  string                  `koanf:"-"`
+	Roles    map[string]envKeysChild `koanf:"roles"`
 	Untagged string
 }
 
@@ -41,6 +42,7 @@ func TestKnownConfigKeys(t *testing.T) {
 	}
 
 	rejected := []string{
+		"roles", "roles.support.id",
 		"unknown",             // not a field
 		"nested.missing",      // not a nested field
 		"children",            // slice of structs is not env-addressable

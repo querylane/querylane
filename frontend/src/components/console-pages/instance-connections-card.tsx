@@ -420,7 +420,7 @@ function LedgerFooter({
   );
 }
 
-function ApplicationLedger({
+function ApplicationBreakdown({
   activity,
 }: {
   activity: ConnectionActivityHealth;
@@ -555,7 +555,7 @@ function ConnectionsCardBody({
       <CapacityLine activity={activity} />
       <ActivitySignals activity={activity} />
       <div className="flex flex-col gap-2">
-        <ApplicationLedger activity={activity} />
+        <ApplicationBreakdown activity={activity} />
       </div>
     </>
   );

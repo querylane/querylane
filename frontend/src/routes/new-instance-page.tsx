@@ -3,6 +3,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { Database } from "lucide-react";
 import { CreateInstanceConnectionFields } from "@/components/new-instance-connection-fields";
+import { AccessDenied, Can } from "@/components/permission-gate";
 import {
   Card,
   CardContent,
@@ -14,6 +15,7 @@ import { SetupFlowExplainer } from "@/components/setup-flow-explainer";
 import type { CreateInstanceWorkflowState } from "@/features/new-instance-workflow";
 import { useIsConfigManagedInstances } from "@/hooks/api/console";
 import { useCreateInstancePageController } from "@/hooks/use-create-instance-page-controller";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import {
   CreateInstanceActions,
   CreateInstanceAdvancedSection,
@@ -26,7 +28,19 @@ export function CreateInstancePage() {
   if (isConfigManaged) {
     return <Navigate replace={true} to="/" />;
   }
-  return <CreateInstancePageInner />;
+  return (
+    <Can
+      fallback={
+        <AccessDenied
+          feature="Adding instances"
+          permission={Permission.INSTANCES_CREATE}
+        />
+      }
+      permission={Permission.INSTANCES_CREATE}
+    >
+      <CreateInstancePageInner />
+    </Can>
+  );
 }
 export function CreateInstancePageInner({
   initialState,

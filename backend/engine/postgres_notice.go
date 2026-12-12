@@ -3,11 +3,13 @@ package engine
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -101,6 +103,48 @@ func (s *PostgresNoticeSession) Notices() []string {
 	}
 
 	return s.collector.snapshot()
+}
+
+// Discard ends an ad hoc SQL request. The transaction has already rolled
+// back, which reverts settings changed inside it; session-level advisory locks
+// survive a rollback, so they are released here (with RESET ALL as cheap
+// insurance) before the connection returns to the pool. Keeping the physical
+// connection matters: PostgreSQL delivers authentication warnings once per
+// connection, and reconnecting per query would repeat them on every request.
+// If the reset fails, the connection is dropped instead of reused.
+//
+// ctx is the request context; cancellation is ignored (a client that hung up
+// must not skip the reset), only its values are kept.
+func (s *PostgresNoticeSession) Discard(ctx context.Context) error {
+	if s == nil || s.conn == nil {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionResetTimeout)
+	defer cancel()
+
+	if err := resetAdHocSession(ctx, s.conn); err != nil {
+		dropErr := s.conn.Raw(func(any) error { return driver.ErrBadConn })
+		s.conn = nil
+		if errors.Is(dropErr, driver.ErrBadConn) || errors.Is(dropErr, sql.ErrConnDone) {
+			return nil
+		}
+		return dropErr
+	}
+
+	return s.Close()
+}
+
+// sessionResetTimeout bounds the post-request reset; a hung reset drops the
+// connection rather than blocking the caller.
+const sessionResetTimeout = 5 * time.Second
+
+func resetAdHocSession(ctx context.Context, conn *sql.Conn) error {
+	if _, err := conn.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_unlock_all()"); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, "RESET ALL")
+	return err
 }
 
 // Close detaches the collector and returns the reserved connection to the pool.

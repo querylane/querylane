@@ -7,6 +7,7 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/catalog_sync.proto";
 
 // --------------------------------------------------------------------------
@@ -16,10 +17,14 @@ import "querylane/console/v1alpha1/catalog_sync.proto";
 // Service for managing schemas within databases.
 service SchemaService {
   // Lists schemas available in a given Database.
-  rpc ListSchemas(ListSchemasRequest) returns (ListSchemasResponse) {}
+  rpc ListSchemas(ListSchemasRequest) returns (ListSchemasResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets the details of a specific Schema.
-  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse) {}
+  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 }
 
 // --------------------------------------------------------------------------

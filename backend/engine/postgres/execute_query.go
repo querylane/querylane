@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/querylane/querylane/backend/engine"
 	"github.com/querylane/querylane/backend/postgreserrors"
 	api "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
@@ -29,10 +31,10 @@ func beginNoticeCapture(ctx context.Context, db *sql.DB) (txBeginner, *engine.Po
 	return nil, nil, err
 }
 
-func closeNoticeSession(session *engine.PostgresNoticeSession) {
+func closeNoticeSession(ctx context.Context, session *engine.PostgresNoticeSession) {
 	// Error paths already have a primary failure; notice capture cleanup is
 	// best-effort so it does not hide the query error.
-	_ = session.Close()
+	_ = session.Discard(ctx)
 }
 
 // ExecuteQuery runs an ad-hoc SQL statement provided by the user and
@@ -46,14 +48,14 @@ func (*Postgres) ExecuteQuery(ctx context.Context, db *sql.DB, params engine.Exe
 
 	tx, err := queryConn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		closeNoticeSession(noticeSession)
+		closeNoticeSession(ctx, noticeSession)
 		return nil, classifySQLConsoleError("begin read-only tx", err)
 	}
 
 	if err := setStatementTimeout(ctx, tx, params.Timeout, postgreserrors.ProfileSQLConsole); err != nil {
 		_ = tx.Rollback()
 
-		closeNoticeSession(noticeSession)
+		closeNoticeSession(ctx, noticeSession)
 
 		return nil, err
 	}
@@ -62,7 +64,7 @@ func (*Postgres) ExecuteQuery(ctx context.Context, db *sql.DB, params engine.Exe
 		if _, err := tx.ExecContext(ctx, searchPathStatement(params.DefaultSchema)); err != nil {
 			_ = tx.Rollback()
 
-			closeNoticeSession(noticeSession)
+			closeNoticeSession(ctx, noticeSession)
 
 			return nil, classifySQLConsoleError("set search_path", err)
 		}
@@ -74,11 +76,11 @@ func (*Postgres) ExecuteQuery(ctx context.Context, db *sql.DB, params engine.Exe
 	// sink when the rows close, so stats can name the command that ran.
 	queryCtx, commandTag := engine.WithCommandTagSink(ctx)
 
-	rows, err := tx.QueryContext(queryCtx, params.Statement)
+	rows, err := tx.QueryContext(queryCtx, params.Statement, pgx.QueryExecModeDescribeExec)
 	if err != nil {
 		_ = tx.Rollback()
 
-		closeNoticeSession(noticeSession)
+		closeNoticeSession(ctx, noticeSession)
 
 		return nil, classifySQLConsoleError("execute query", err)
 	}
@@ -88,12 +90,13 @@ func (*Postgres) ExecuteQuery(ctx context.Context, db *sql.DB, params engine.Exe
 		_ = rows.Close() //nolint:sqlclosecheck // rows ownership transfers to queryStream on success; close is only for this error path
 		_ = tx.Rollback()
 
-		closeNoticeSession(noticeSession)
+		closeNoticeSession(ctx, noticeSession)
 
 		return nil, err
 	}
 
 	return &queryStream{
+		endSession: func() error { return noticeSession.Discard(ctx) },
 		rows:       rows,
 		tx:         tx,
 		columns:    columns,
@@ -111,7 +114,7 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 	if err != nil {
 		return nil, classifySQLConsoleError("capture explain notices", err)
 	}
-	defer closeNoticeSession(noticeSession)
+	defer closeNoticeSession(ctx, noticeSession)
 
 	tx, err := queryConn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -142,13 +145,14 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 
 	start := time.Now()
 
-	rows, err := tx.QueryContext(ctx, buildExplainStatement(params, features))
+	rows, err := tx.QueryContext(ctx, buildExplainStatement(params, features), pgx.QueryExecModeDescribeExec)
 	if err != nil {
 		return nil, classifySQLConsoleError("explain query", err)
 	}
 	defer rows.Close()
 
 	var planLines []string
+	planBytes := 0
 
 	for rows.Next() {
 		var line string
@@ -156,6 +160,10 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 			return nil, classifySQLConsoleError("scan explain", err)
 		}
 
+		planBytes += len(line) + 1
+		if planBytes > 8<<20 {
+			return nil, engine.NewInvalidQueryError("statement", "query plan exceeds 8 MiB")
+		}
 		planLines = append(planLines, line)
 	}
 
@@ -173,6 +181,8 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 // queryStream is the engine.ExecuteQueryStream returned by ExecuteQuery.
 // It owns the underlying *sql.Rows and *sql.Tx and releases both on Close.
 type queryStream struct {
+	// endSession resets and releases the request's connection on Close.
+	endSession func() error
 	rows       *sql.Rows
 	tx         *sql.Tx
 	columns    []*api.TableResultColumn
@@ -302,7 +312,7 @@ func (s *queryStream) closeResources() {
 		}
 	}
 
-	if err := s.notices.Close(); err != nil && s.err == nil {
+	if err := s.endSession(); err != nil && s.err == nil {
 		s.err = classifySQLConsoleError("close notice capture", err)
 	}
 }

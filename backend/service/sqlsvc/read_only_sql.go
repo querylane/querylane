@@ -8,35 +8,9 @@ import (
 	"github.com/querylane/querylane/backend/engine"
 )
 
-var blockedReadOnlyStatementStarts = map[string]struct{}{
-	"ALTER":    {},
-	"ANALYZE":  {},
-	"BEGIN":    {},
-	"CALL":     {},
-	"CLUSTER":  {},
-	"COMMIT":   {},
-	"CREATE":   {},
-	"DELETE":   {},
-	"DO":       {},
-	"DROP":     {},
-	"EXPLAIN":  {},
-	"INSERT":   {},
-	"MERGE":    {},
-	"REPACK":   {},
-	"ROLLBACK": {},
-	"SET":      {},
-	"START":    {},
-	"TRUNCATE": {},
-	"UPDATE":   {},
-	"VACUUM":   {},
-}
-
-// validateReadOnlyStatement is a fast application-level guardrail for the SQL
-// workbench. PostgreSQL still runs the statement inside a read-only
-// transaction; this preflight gives users an immediate, explicit error for
-// obvious leading writes, physical maintenance, transaction control, and
-// multi-statement input. Physical maintenance must be blocked explicitly:
-// PostgreSQL 19 allows REPACK even in a read-only transaction.
+// Permit a narrow set of entry points. PostgreSQL's extended protocol
+// enforces a single statement and the read-only transaction and grants
+// govern nested statements and functions.
 func validateReadOnlyStatement(statement string) error {
 	firstKeyword, hasMultipleStatements, err := inspectSQLStatement(statement)
 	if err != nil {
@@ -48,28 +22,24 @@ func validateReadOnlyStatement(statement string) error {
 	}
 
 	if hasMultipleStatements {
-		return engine.NewInvalidQueryError("statement", "only one read-only SQL statement is allowed")
+		return engine.NewInvalidQueryError("statement", "Run one statement at a time: the SQL workbench accepts a single read-only statement.")
 	}
 
-	if _, blocked := blockedReadOnlyStatementStarts[firstKeyword]; blocked {
+	switch firstKeyword {
+	case "SELECT", "WITH", "VALUES", "TABLE", "SHOW":
+		return nil
+	default:
 		return engine.NewInvalidQueryError(
 			"statement",
-			strings.ToLower(firstKeyword)+" statements are not allowed in the read-only workbench",
+			firstKeyword+" statements are not allowed: the SQL workbench is read-only. Start with SELECT, WITH, VALUES, TABLE or SHOW.",
 		)
 	}
-
-	// PostgreSQL is the authority for syntax and for write-capable clauses
-	// nested inside otherwise read-looking statements. The engine executes the
-	// statement inside a read-only transaction, which rejects those cases
-	// without confusing non-reserved keywords with identifiers.
-	return nil
 }
 
 func inspectSQLStatement(statement string) (string, bool, error) {
 	var (
-		firstKeyword          string
-		sawTerminator         bool
-		sawMultipleStatements bool
+		firstKeyword  string
+		sawTerminator bool
 	)
 
 	for index := 0; index < len(statement); {
@@ -87,6 +57,10 @@ func inspectSQLStatement(statement string) (string, bool, error) {
 			if !ok {
 				return "", false, errors.New("unterminated block comment")
 			}
+		case sawTerminator:
+			return firstKeyword, true, nil
+		case firstKeyword == "" && !isIdentStart(char):
+			return "", false, errors.New("expected a read-only SQL keyword")
 		case (char == 'e' || char == 'E') && index+1 < len(statement) && statement[index+1] == '\'':
 			var ok bool
 
@@ -116,10 +90,6 @@ func inspectSQLStatement(statement string) (string, bool, error) {
 				index++
 			}
 		case char == ';':
-			if sawTerminator {
-				sawMultipleStatements = true
-			}
-
 			sawTerminator = true
 			index++
 		case isIdentStart(char):
@@ -130,23 +100,15 @@ func inspectSQLStatement(statement string) (string, bool, error) {
 				index++
 			}
 
-			if sawTerminator {
-				sawMultipleStatements = true
-			}
-
 			if firstKeyword == "" {
 				firstKeyword = strings.ToUpper(statement[start:index])
 			}
 		default:
-			if sawTerminator {
-				sawMultipleStatements = true
-			}
-
 			index++
 		}
 	}
 
-	return firstKeyword, sawMultipleStatements, nil
+	return firstKeyword, false, nil
 }
 
 func isSQLSpace(char byte) bool {
@@ -167,7 +129,7 @@ func isIdentPart(char byte) bool {
 }
 
 func skipLineComment(statement string, index int) int {
-	for index < len(statement) && statement[index] != '\n' {
+	for index < len(statement) && statement[index] != '\n' && statement[index] != '\r' {
 		index++
 	}
 

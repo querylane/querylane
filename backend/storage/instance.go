@@ -88,15 +88,15 @@ type PGInstanceRepository struct {
 
 // NewInstanceRepository creates a new postgres repository for instance resources.
 func NewInstanceRepository(db *sql.DB) (*PGInstanceRepository, error) {
-	secrets, err := newSecretCipherFromEnv()
-	if errors.Is(err, ErrMissingInstanceSecretKey) {
-		err = nil
-	}
-
+	keys, err := LoadMetadataSecrets("")
 	if err != nil {
 		return nil, err
 	}
+	return keys.NewInstanceRepository(db)
+}
 
+func (keys MetadataSecrets) NewInstanceRepository(db *sql.DB) (*PGInstanceRepository, error) {
+	secrets := keys.cipher
 	return &PGInstanceRepository{
 		db:     db,
 		exec:   db,
@@ -325,7 +325,9 @@ func (p *PGInstanceRepository) UpdateInstanceWithValidation(ctx context.Context,
 		return nil, fmt.Errorf("%w: cloned instance has unexpected type", ErrInvalidInput)
 	}
 
-	mergeInstanceUpdatePatch(currentProto, patch, validPaths)
+	if err := mergeInstanceUpdatePatch(currentProto, patch, validPaths); err != nil {
+		return nil, err
+	}
 
 	// The request interceptor skips deep Instance validation on partial update
 	// payloads, so validate the merged full resource before persisting.
@@ -399,20 +401,38 @@ func (p *PGInstanceRepository) updateTx(ctx context.Context) (*sql.Tx, bool, err
 // when patch leaves it unset. Sub-messages of patch may end up aliased into
 // currentProto, so callers must pass a patch they no longer mutate.
 //
-// One deliberate exception: API responses redact config.password to "" and
-// clients round-trip that value back on update, so an empty inline password
-// always means "keep the stored password", never "clear it".
-func mergeInstanceUpdatePatch(currentProto *api.Instance, patch *api.Instance, validPaths []string) {
-	configTouched := updateMaskTouchesRoot(validPaths, "config")
-	storedPassword := currentProto.GetConfig().GetPassword()
-
-	for _, path := range validPaths {
-		replaceFieldPath(currentProto.ProtoReflect(), patch.ProtoReflect(), strings.Split(path, "."))
+// Credentials can be round-tripped as redacted fields only for the same
+// connection identity. Evaluate the mask under the row lock before testing.
+func mergeInstanceUpdatePatch(current *api.Instance, patch *api.Instance, paths []string) error {
+	before := current.GetConfig()
+	oldPassword, oldSource := before.GetPassword(), before.GetPasswordSource()
+	oldHost, oldPort, oldUser := before.GetHost(), before.GetPort(), before.GetUsername()
+	oldSSL, oldNegotiation := before.GetSslMode(), before.GetSslNegotiation()
+	for _, path := range paths {
+		replaceFieldPath(current.ProtoReflect(), patch.ProtoReflect(), strings.Split(path, "."))
 	}
-
-	if configTouched && currentProto.GetConfig() != nil && currentProto.GetConfig().GetPassword() == "" {
-		currentProto.Config.Password = storedPassword
+	cfg := current.GetConfig()
+	if !updateMaskTouchesRoot(paths, "config") || cfg == nil {
+		return nil
 	}
+	whole := slices.Contains(paths, "config")
+	changed := oldHost != cfg.Host || oldPort != cfg.Port || oldUser != cfg.Username || oldSSL != cfg.SslMode || oldNegotiation != cfg.SslNegotiation
+	passwordSet := (whole || slices.Contains(paths, "config.password")) && cfg.Password != ""
+	sourceSet := (whole || slices.Contains(paths, "config.password_source") || slices.Contains(paths, "config.password_source.inline")) && cfg.GetPasswordSource().GetInline() != ""
+	switch {
+	case sourceSet:
+		cfg.Password = ""
+	case passwordSet:
+		cfg.PasswordSource = nil
+	case changed && (oldPassword != "" || oldSource != nil):
+		return fmt.Errorf("%w: re-enter the password when changing connection identity or TLS settings", ErrInvalidInput)
+	default:
+		cfg.Password = oldPassword
+		if whole && cfg.PasswordSource == nil {
+			cfg.PasswordSource = oldSource
+		}
+	}
+	return nil
 }
 
 // replaceFieldPath replaces a single update-mask path on current with the

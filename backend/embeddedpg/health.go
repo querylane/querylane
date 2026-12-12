@@ -75,7 +75,7 @@ func (m *Manager) runHealthCheck(ctx context.Context, failures int) int {
 func (m *Manager) ping(ctx context.Context) error {
 	dsn := fmt.Sprintf(
 		"host=127.0.0.1 port=%d user=%s password=%s dbname=%s sslmode=disable",
-		m.cfg.Port, dbUsername, dbPassword, dbName,
+		m.cfg.Port, runtimeUser, m.keys.runtime, dbName,
 	)
 
 	db, err := sql.Open("pgx", dsn)

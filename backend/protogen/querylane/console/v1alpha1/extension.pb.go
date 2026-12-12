@@ -15,6 +15,8 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -280,7 +282,7 @@ var File_querylane_console_v1alpha1_extension_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_extension_proto_rawDesc = "" +
 	"\n" +
-	"*querylane/console/v1alpha1/extension.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\"\x8a\x03\n" +
+	"*querylane/console/v1alpha1/extension.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a,querylane/authz/v1alpha1/authorization.proto\"\x8a\x03\n" +
 	"\tExtension\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12\x1b\n" +
@@ -303,9 +305,9 @@ const file_querylane_console_v1alpha1_extension_proto_rawDesc = "" +
 	"\n" +
 	"extensions\x18\x01 \x03(\v2%.querylane.console.v1alpha1.ExtensionR\n" +
 	"extensions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\x8d\x01\n" +
-	"\x10ExtensionService\x12y\n" +
-	"\x0eListExtensions\x121.querylane.console.v1alpha1.ListExtensionsRequest\x1a2.querylane.console.v1alpha1.ListExtensionsResponse\"\x00B\x96\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\x93\x01\n" +
+	"\x10ExtensionService\x12\x7f\n" +
+	"\x0eListExtensions\x121.querylane.console.v1alpha1.ListExtensionsRequest\x1a2.querylane.console.v1alpha1.ListExtensionsResponse\"\x06\xaa\xa1\x1a\x02\x10\x05B\x96\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\x0eExtensionProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

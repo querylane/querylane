@@ -8,6 +8,7 @@ import "google/api/resource.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "google/rpc/status.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/observation.proto";
 
 // --------------------------------------------------------------------------
@@ -21,13 +22,19 @@ service DatabaseService {
   // Lists databases available in a given Instance.
   // Returns databases that the Instance has access to, excluding system
   // databases by default.
-  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse) {}
+  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets the details of a specific Database.
-  rpc GetDatabase(GetDatabaseRequest) returns (GetDatabaseResponse) {}
+  rpc GetDatabase(GetDatabaseRequest) returns (GetDatabaseResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Returns live query optimization signals for a Database.
-  rpc GetDatabaseQueryInsights(GetDatabaseQueryInsightsRequest) returns (GetDatabaseQueryInsightsResponse) {}
+  rpc GetDatabaseQueryInsights(GetDatabaseQueryInsightsRequest) returns (GetDatabaseQueryInsightsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_INSIGHTS_READ};
+  }
 }
 
 // --------------------------------------------------------------------------

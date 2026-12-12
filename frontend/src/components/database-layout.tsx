@@ -7,6 +7,7 @@ import { AdminKeyboardShortcuts } from "@/components/admin-keyboard-shortcuts";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/config-managed-guidance";
 import { InternalStorageRecoveryDialog } from "@/components/internal-storage-recovery";
 import { KeyboardShortcutsProvider } from "@/components/keyboard-shortcuts";
+import { PermissionPage } from "@/components/permission-gate";
 import { CommandPaletteProvider } from "@/components/querylane-ui/admin-command-palette";
 import {
   SidebarInset,
@@ -169,7 +170,9 @@ export function DatabaseLayout({
                         : "mx-auto max-w-[1200px]"
                     )}
                   >
-                    <ShellContentBoundary>{children}</ShellContentBoundary>
+                    <ShellContentBoundary>
+                      <PermissionPage page={page}>{children}</PermissionPage>
+                    </ShellContentBoundary>
                   </div>
                 </div>
               </SidebarInset>

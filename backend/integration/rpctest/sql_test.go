@@ -227,7 +227,7 @@ func (s *RPCSuite) TestExecuteQuery_SyntaxError() {
 
 	stream, err := s.sqlClient.ExecuteQuery(ctx, connect.NewRequest(&consolev1alpha1.ExecuteQueryRequest{
 		Parent:    s.databaseName(),
-		Statement: "SELEC 1",
+		Statement: "SELECT 1 +",
 	}))
 	if err != nil {
 		var connectErr *connect.Error
@@ -390,6 +390,6 @@ func (s *RPCSuite) TestExecuteQuery_RejectsPhysicalMaintenance() {
 		}
 		s.Require().Error(err, statement)
 		s.Equal(connect.CodeInvalidArgument, connect.CodeOf(err), statement)
-		s.Contains(err.Error(), "not allowed in the read-only workbench", statement)
+		s.Contains(err.Error(), "statements are not allowed: the SQL workbench is read-only", statement)
 	}
 }

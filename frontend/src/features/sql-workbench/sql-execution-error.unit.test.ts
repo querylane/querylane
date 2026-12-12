@@ -1,3 +1,4 @@
+import { Code } from "@connectrpc/connect";
 import { describe, expect, test } from "@rstest/core";
 import {
   canRetrySqlExecution,
@@ -109,5 +110,39 @@ describe("canRetrySqlExecution", () => {
       manualRetryable: true,
     };
     expect(canRetrySqlExecution(error)).toBe(true);
+  });
+});
+
+describe("server-rejected statements", () => {
+  test("show the server's reason and do not offer a retry", () => {
+    const reason =
+      "DELETE statements are not allowed: the SQL workbench is read-only. Start with SELECT, WITH, VALUES, TABLE or SHOW.";
+    const rejected: AppUiError = {
+      ...buildPostgresError(null),
+      code: Code.InvalidArgument,
+      manualRetryable: true,
+      message: reason,
+      title: "Request rejected",
+    };
+
+    const described = describeSqlExecutionError(rejected);
+
+    expect(described.title).toBe("Statement not run");
+    expect(described.summary).toBe(reason);
+    expect(canRetrySqlExecution(described)).toBe(false);
+  });
+
+  test("leave PostgreSQL errors to the PostgreSQL presentation", () => {
+    const postgresError: AppUiError = {
+      ...buildPostgresError({
+        serverFields: { message: 'relation "users" does not exist' },
+        sqlstate: "42P01",
+      }),
+      code: Code.InvalidArgument,
+    };
+
+    expect(describeSqlExecutionError(postgresError).title).toBe(
+      'relation "users" does not exist'
+    );
   });
 });

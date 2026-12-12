@@ -60,9 +60,9 @@ func collectConfigLeafKeys(t reflect.Type, prefix string, leaves map[string]stru
 			continue
 		}
 
-		// Slices of structs can't be addressed through flat env keys; skip them
+		// Maps and slices of structs can't be addressed through flat env keys; skip them
 		// so keys beneath them are treated as unknown rather than accepted.
-		if fieldType.Kind() == reflect.Slice && derefType(fieldType.Elem()).Kind() == reflect.Struct {
+		if fieldType.Kind() == reflect.Map || fieldType.Kind() == reflect.Slice && derefType(fieldType.Elem()).Kind() == reflect.Struct {
 			continue
 		}
 

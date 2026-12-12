@@ -272,7 +272,7 @@ test("new instance: API error keeps user on form with retryable feedback", {
   await page.getByRole("button", { name: "Create instance" }).click();
 
   await expect(
-    page.getByRole("alert").getByText("duplicate instance")
+    page.getByRole("alert").getByText("duplicate instance", { exact: true })
   ).toBeVisible();
   await expect(page).toHaveURL(NEW_INSTANCE_URL_RE);
 });

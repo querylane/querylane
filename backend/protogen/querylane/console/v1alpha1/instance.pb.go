@@ -18,6 +18,8 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -3349,7 +3351,7 @@ var File_querylane_console_v1alpha1_instance_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_instance_proto_rawDesc = "" +
 	"\n" +
-	")querylane/console/v1alpha1/instance.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a,querylane/console/v1alpha1/observation.proto\"\xdc\t\n" +
+	")querylane/console/v1alpha1/instance.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a,querylane/console/v1alpha1/observation.proto\"\xdc\t\n" +
 	"\bInstance\x12\x1a\n" +
 	"\x04name\x18\x01 \x01(\tB\x06\xe0A\x03\xe0A\bR\x04name\x12/\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01\x18?R\vdisplayName\x12\x92\x01\n" +
@@ -3650,17 +3652,17 @@ const file_querylane_console_v1alpha1_instance_proto_rawDesc = "" +
 	"\x1bHEALTH_CHECK_STATUS_WARNING\x10\x02\x12\x1d\n" +
 	"\x19HEALTH_CHECK_STATUS_ERROR\x10\x03\x12\x1f\n" +
 	"\x1bHEALTH_CHECK_STATUS_UNKNOWN\x10\x04\x12&\n" +
-	"\"HEALTH_CHECK_STATUS_NOT_APPLICABLE\x10\x052\xa7\t\n" +
-	"\x0fInstanceService\x12v\n" +
-	"\rListInstances\x120.querylane.console.v1alpha1.ListInstancesRequest\x1a1.querylane.console.v1alpha1.ListInstancesResponse\"\x00\x12p\n" +
-	"\vGetInstance\x12..querylane.console.v1alpha1.GetInstanceRequest\x1a/.querylane.console.v1alpha1.GetInstanceResponse\"\x00\x12y\n" +
-	"\x0eCreateInstance\x121.querylane.console.v1alpha1.CreateInstanceRequest\x1a2.querylane.console.v1alpha1.CreateInstanceResponse\"\x00\x12\x91\x01\n" +
-	"\x16TestInstanceConnection\x129.querylane.console.v1alpha1.TestInstanceConnectionRequest\x1a:.querylane.console.v1alpha1.TestInstanceConnectionResponse\"\x00\x12y\n" +
-	"\x0eUpdateInstance\x121.querylane.console.v1alpha1.UpdateInstanceRequest\x1a2.querylane.console.v1alpha1.UpdateInstanceResponse\"\x00\x12y\n" +
-	"\x0eDeleteInstance\x121.querylane.console.v1alpha1.DeleteInstanceRequest\x1a2.querylane.console.v1alpha1.DeleteInstanceResponse\"\x00\x12\x88\x01\n" +
-	"\x13GetInstanceOverview\x126.querylane.console.v1alpha1.GetInstanceOverviewRequest\x1a7.querylane.console.v1alpha1.GetInstanceOverviewResponse\"\x00\x12\x88\x01\n" +
-	"\x13CheckInstanceHealth\x126.querylane.console.v1alpha1.CheckInstanceHealthRequest\x1a7.querylane.console.v1alpha1.CheckInstanceHealthResponse\"\x00\x12\x8e\x01\n" +
-	"\x15CheckInstanceActivity\x128.querylane.console.v1alpha1.CheckInstanceActivityRequest\x1a9.querylane.console.v1alpha1.CheckInstanceActivityResponse\"\x00B\x95\x02\n" +
+	"\"HEALTH_CHECK_STATUS_NOT_APPLICABLE\x10\x052\xdd\t\n" +
+	"\x0fInstanceService\x12|\n" +
+	"\rListInstances\x120.querylane.console.v1alpha1.ListInstancesRequest\x1a1.querylane.console.v1alpha1.ListInstancesResponse\"\x06\xaa\xa1\x1a\x02\x10\x01\x12v\n" +
+	"\vGetInstance\x12..querylane.console.v1alpha1.GetInstanceRequest\x1a/.querylane.console.v1alpha1.GetInstanceResponse\"\x06\xaa\xa1\x1a\x02\x10\x01\x12\x7f\n" +
+	"\x0eCreateInstance\x121.querylane.console.v1alpha1.CreateInstanceRequest\x1a2.querylane.console.v1alpha1.CreateInstanceResponse\"\x06\xaa\xa1\x1a\x02\x10\x0f\x12\x97\x01\n" +
+	"\x16TestInstanceConnection\x129.querylane.console.v1alpha1.TestInstanceConnectionRequest\x1a:.querylane.console.v1alpha1.TestInstanceConnectionResponse\"\x06\xaa\xa1\x1a\x02\x10\x13\x12\x7f\n" +
+	"\x0eUpdateInstance\x121.querylane.console.v1alpha1.UpdateInstanceRequest\x1a2.querylane.console.v1alpha1.UpdateInstanceResponse\"\x06\xaa\xa1\x1a\x02\x10\x10\x12\x7f\n" +
+	"\x0eDeleteInstance\x121.querylane.console.v1alpha1.DeleteInstanceRequest\x1a2.querylane.console.v1alpha1.DeleteInstanceResponse\"\x06\xaa\xa1\x1a\x02\x10\x11\x12\x8e\x01\n" +
+	"\x13GetInstanceOverview\x126.querylane.console.v1alpha1.GetInstanceOverviewRequest\x1a7.querylane.console.v1alpha1.GetInstanceOverviewResponse\"\x06\xaa\xa1\x1a\x02\x10\x02\x12\x8e\x01\n" +
+	"\x13CheckInstanceHealth\x126.querylane.console.v1alpha1.CheckInstanceHealthRequest\x1a7.querylane.console.v1alpha1.CheckInstanceHealthResponse\"\x06\xaa\xa1\x1a\x02\x10\x02\x12\x94\x01\n" +
+	"\x15CheckInstanceActivity\x128.querylane.console.v1alpha1.CheckInstanceActivityRequest\x1a9.querylane.console.v1alpha1.CheckInstanceActivityResponse\"\x06\xaa\xa1\x1a\x02\x10\x02B\x95\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\rInstanceProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

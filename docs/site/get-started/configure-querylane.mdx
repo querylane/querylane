@@ -48,6 +48,10 @@ QUERYLANE_INSTANCE_SECRET_KEY="$(openssl rand -base64 32)"   # generate once, ke
 
 `QUERYLANE_HTTP_HOST` and `QUERYLANE_HTTP_PORT` override the listener (default `127.0.0.1:8080`; the container image sets `QUERYLANE_HTTP_HOST=0.0.0.0`). Environment variables take precedence over the YAML file.
 
+### Browser and proxy access
+
+By default, open Querylane on loopback. For a reverse proxy, set `http.public_origins` to the exact external origins including scheme and any non-default port. Preserve the Host header. Keep the application behind an authenticating proxy or a trusted private network. Configure `http.cors.allowed_origins` only for a separate, trusted frontend. An old single wildcard entry now gives same-origin access.
+
 ### YAML file
 
 ```yaml querylane.yaml

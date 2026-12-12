@@ -6,6 +6,7 @@ import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/duration.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/table_data.proto";
 
 // --------------------------------------------------------------------------
@@ -16,15 +17,21 @@ import "querylane/console/v1alpha1/table_data.proto";
 // This is intended for the SQL editor, not for grid-style table browsing.
 service SQLService {
   // Executes a single read-only SQL query and streams results in batches.
-  rpc ExecuteQuery(ExecuteQueryRequest) returns (stream ExecuteQueryResponse) {}
+  rpc ExecuteQuery(ExecuteQueryRequest) returns (stream ExecuteQueryResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_SQL_QUERY};
+  }
 
   // Produces an EXPLAIN plan for a single query.
-  rpc ExplainQuery(ExplainQueryRequest) returns (ExplainQueryResponse) {}
+  rpc ExplainQuery(ExplainQueryRequest) returns (ExplainQueryResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_SQL_EXPLAIN};
+  }
 
   // Checks a single statement without running it. PostgreSQL parses the
   // statement and resolves every table, column, function and type it
   // references, so the result covers syntax errors and unknown objects alike.
-  rpc ValidateQuery(ValidateQueryRequest) returns (ValidateQueryResponse) {}
+  rpc ValidateQuery(ValidateQueryRequest) returns (ValidateQueryResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_SQL_VALIDATE};
+  }
 }
 
 // --------------------------------------------------------------------------

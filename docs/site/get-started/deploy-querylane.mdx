@@ -69,6 +69,8 @@ Settings beyond the two environment variables (CORS origins, allowed target netw
 
 ## 4. Put a proxy in front
 
+Set `http.public_origins: ["https://querylane.example.com"]` in the server configuration, substituting your actual external origin. Preserve Host when proxying requests.
+
 Expose only the Querylane HTTP service on port `8080`, never PostgreSQL or the container runtime. The proxy has to authenticate users: SSO through an identity-aware proxy, a VPN, or at minimum a password.
 
 With Caddy, a password-protected deployment is a hash and a few lines:

@@ -1,3 +1,4 @@
+import { Code } from "@connectrpc/connect";
 import type { AppUiError } from "@/lib/ui-error-types";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { PostgreSqlErrorRetryGuidance } from "@/protogen/querylane/console/v1alpha1/errors_pb";
@@ -37,11 +38,32 @@ function withServerMessage(error: AppUiError): AppUiError {
   };
 }
 
+/** Invalid-argument errors without PostgreSQL details come from the server's own checks. */
+function isServerRejectedStatement(error: AppUiError): boolean {
+  return (
+    error.code === Code.InvalidArgument &&
+    error.postgres === null &&
+    isNonEmptyString(error.message)
+  );
+}
+
 /**
  * Rewrites errors whose generic PostgreSQL copy hides what went wrong: the
  * workbench's read-only rule, or the server message itself.
  */
 function describeSqlExecutionError(error: AppUiError): AppUiError {
+  if (isServerRejectedStatement(error)) {
+    // The server refused the statement before PostgreSQL saw it (not a
+    // read-only entry point, several statements, demo policy). Its message is
+    // the explanation; the generic "Request rejected" copy is not.
+    return {
+      ...error,
+      manualRetryable: false,
+      retryGuidance: "Edit the statement, then run it again.",
+      summary: error.message,
+      title: "Statement not run",
+    };
+  }
   if (error.postgres?.sqlstate !== READ_ONLY_TRANSACTION_SQLSTATE) {
     return withServerMessage(error);
   }

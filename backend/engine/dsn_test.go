@@ -195,7 +195,7 @@ func TestConfigToDSNWithSecretResolver(t *testing.T) {
 				},
 				SslMode: api.PostgresConfig_SSL_MODE_DISABLED,
 			},
-			expected: "postgres://testuser:from-env@localhost:5432/testdb?sslmode=disable&client_encoding=UTF8&connect_timeout=10&application_name=querylane",
+			errorContains: "restricted to server configuration",
 		},
 
 		{
@@ -225,7 +225,7 @@ func TestConfigToDSNWithSecretResolver(t *testing.T) {
 				},
 				SslMode: api.PostgresConfig_SSL_MODE_DISABLED,
 			},
-			errorContains: "QUERYLANE_MISSING_TEST_PASSWORD",
+			errorContains: "restricted to server configuration",
 		},
 		{
 			name: "empty env password source returns clear error",
@@ -243,7 +243,7 @@ func TestConfigToDSNWithSecretResolver(t *testing.T) {
 				},
 				SslMode: api.PostgresConfig_SSL_MODE_DISABLED,
 			},
-			errorContains: "set but empty",
+			errorContains: "restricted to server configuration",
 		},
 		{
 			name: "unsupported ref",

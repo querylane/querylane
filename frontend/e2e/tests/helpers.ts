@@ -1,4 +1,5 @@
 import type { Page, Route } from "playwright/test";
+import { Permission } from "../../src/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { connectStreamBody } from "../visual/serve-service";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -135,6 +136,10 @@ export async function mockEmptyInstanceCatalog(page: Page) {
 
 export async function mockApiManagedConsoleConfig(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
+    effectivePermissions: Object.values(Permission).filter(
+      (value): value is Permission =>
+        typeof value === "number" && value !== Permission.UNSPECIFIED
+    ),
     databaseStatus: { schemaVersion: 0, state: "STATE_NOT_CONFIGURED" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
@@ -223,6 +228,10 @@ export async function mockReadyOnboarding(page: Page) {
 
 export async function mockApiManagedReadyConsole(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
+    effectivePermissions: Object.values(Permission).filter(
+      (value): value is Permission =>
+        typeof value === "number" && value !== Permission.UNSPECIFIED
+    ),
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
@@ -230,6 +239,10 @@ export async function mockApiManagedReadyConsole(page: Page) {
 
 export async function mockConfigManagedReadyConsole(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
+    effectivePermissions: Object.values(Permission).filter(
+      (value): value is Permission =>
+        typeof value === "number" && value !== Permission.UNSPECIFIED
+    ),
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_CONFIG",
   });

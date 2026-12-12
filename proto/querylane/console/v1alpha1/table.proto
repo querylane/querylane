@@ -7,6 +7,7 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/catalog_sync.proto";
 
 // --------------------------------------------------------------------------
@@ -16,30 +17,46 @@ import "querylane/console/v1alpha1/catalog_sync.proto";
 // Service for managing tables within schemas.
 service TableService {
   // Lists tables available in a given Schema.
-  rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {}
+  rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets the details of a specific Table.
   // Returns table information without column details.
-  rpc GetTable(GetTableRequest) returns (GetTableResponse) {}
+  rpc GetTable(GetTableRequest) returns (GetTableResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets PostgreSQL partition metadata for a specific Table.
-  rpc GetTablePartitionMetadata(GetTablePartitionMetadataRequest) returns (GetTablePartitionMetadataResponse) {}
+  rpc GetTablePartitionMetadata(GetTablePartitionMetadataRequest) returns (GetTablePartitionMetadataResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Lists columns for a specific Table.
   // Returns detailed column information including types, constraints, and metadata.
-  rpc ListTableColumns(ListTableColumnsRequest) returns (ListTableColumnsResponse) {}
+  rpc ListTableColumns(ListTableColumnsRequest) returns (ListTableColumnsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Lists constraints (primary key, unique, foreign key, check, exclusion) for a table.
-  rpc ListTableConstraints(ListTableConstraintsRequest) returns (ListTableConstraintsResponse) {}
+  rpc ListTableConstraints(ListTableConstraintsRequest) returns (ListTableConstraintsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Lists indexes for a table.
-  rpc ListTableIndexes(ListTableIndexesRequest) returns (ListTableIndexesResponse) {}
+  rpc ListTableIndexes(ListTableIndexesRequest) returns (ListTableIndexesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Lists row-level security policies for a table.
-  rpc ListTablePolicies(ListTablePoliciesRequest) returns (ListTablePoliciesResponse) {}
+  rpc ListTablePolicies(ListTablePoliciesRequest) returns (ListTablePoliciesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Lists triggers for a table.
-  rpc ListTableTriggers(ListTableTriggersRequest) returns (ListTableTriggersResponse) {}
+  rpc ListTableTriggers(ListTableTriggersRequest) returns (ListTableTriggersResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 }
 
 // --------------------------------------------------------------------------

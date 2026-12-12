@@ -52,7 +52,10 @@ import { DataTableFilterToolbar } from "@/components/ui/data-table-filter-toolba
 import type { DataTableFilterFacet } from "@/components/ui/data-table-filter-toolbar-types";
 import type { DataTableColumnDef } from "@/components/ui/data-table-model";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import { useIsConfigManagedInstances } from "@/hooks/api/console";
+import {
+  useIsConfigManagedInstances,
+  usePermissions,
+} from "@/hooks/api/console";
 import {
   extensionsForDatabaseQueryInput,
   useListAllExtensionsQuery,
@@ -104,6 +107,7 @@ import {
 } from "@/lib/url-search-state";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Status } from "@/protogen/google/rpc/status_pb";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type {
   ConnectionActivityHealth,
   Instance,
@@ -1208,6 +1212,28 @@ function getSettledMetricsResponse({
   return data;
 }
 
+function useInstanceAccess() {
+  const { can } = usePermissions();
+  const managed = useIsConfigManagedInstances();
+  return {
+    managed,
+    edit: !managed && can(Permission.INSTANCES_UPDATE),
+    remove: !managed && can(Permission.INSTANCES_DELETE),
+    connection: can(Permission.INSTANCES_CONNECTION_READ),
+    activity: (visible: boolean) => visible && can(Permission.ACTIVITY_READ),
+    metrics: (visible: boolean) => visible && can(Permission.METRICS_READ),
+    extensions: (
+      section: InstanceSection,
+      connected: boolean,
+      database: string
+    ) =>
+      section === "overview" &&
+      connected &&
+      database.length > 0 &&
+      can(Permission.EXTENSIONS_READ),
+  };
+}
+
 function BackendInstancePage({
   instanceId,
   searchRoute,
@@ -1264,12 +1290,14 @@ function BackendInstancePage({
     [credentialsUnreadable, instanceId, navigate, section]
   );
   const isConnected = selectedInstance?.status === "connected";
+
+  const access = useInstanceAccess();
   const overviewQuery = useGetInstanceOverviewQuery(
     {
       name: instanceName,
     },
     {
-      enabled: isConnected,
+      enabled: access.activity(isConnected),
       refetchOnWindowFocus: false,
     }
   );
@@ -1295,7 +1323,7 @@ function BackendInstancePage({
     anchorMs: metricsAnchorMs,
     rangeHours: metricsRangeHours,
     options: {
-      enabled: liveDataVisibility.overview,
+      enabled: access.metrics(liveDataVisibility.overview),
       // Hold the previous window's charts (dimmed) while a range switch loads,
       // instead of flashing the skeleton and jumping layout.
       placeholderData: (previous) => previous,
@@ -1307,7 +1335,7 @@ function BackendInstancePage({
     anchorMs: metricsAnchorMs,
     rangeHours: metricsRangeHours,
     options: {
-      enabled: liveDataVisibility.overview,
+      enabled: access.metrics(liveDataVisibility.overview),
       placeholderData: (previous) => previous,
       refetchOnWindowFocus: false,
     },
@@ -1317,7 +1345,7 @@ function BackendInstancePage({
       name: instanceName,
     },
     {
-      enabled: liveDataVisibility.overview,
+      enabled: access.activity(liveDataVisibility.overview),
       refetchOnWindowFocus: false,
     }
   );
@@ -1326,7 +1354,7 @@ function BackendInstancePage({
       name: instanceName,
     },
     {
-      enabled: liveDataVisibility.activity,
+      enabled: access.activity(liveDataVisibility.activity),
       refetchOnWindowFocus: false,
     }
   );
@@ -1339,12 +1367,11 @@ function BackendInstancePage({
       instanceId,
     }),
     {
-      enabled:
-        section === "overview" && isConnected && configuredDatabase.length > 0,
+      enabled: access.extensions(section, isConnected, configuredDatabase),
       refetchOnWindowFocus: false,
     }
   );
-  const isConfigManaged = useIsConfigManagedInstances();
+  const isConfigManaged = access.managed;
   const updateInstanceMutation = useUpdateInstanceMutation();
   const deleteInstanceMutation = useDeleteInstanceMutation();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -1404,7 +1431,7 @@ function BackendInstancePage({
     saveInstanceConfiguration(editedInstance, updatePaths, {
       instance,
       instanceQuery,
-      isConfigManaged,
+      isConfigManaged: !access.edit,
       isConnected,
       overviewQuery,
       setConfigFormResetKey,
@@ -1417,7 +1444,7 @@ function BackendInstancePage({
       deleteDisabledReason,
       deleteInstanceMutation,
       instance,
-      isConfigManaged,
+      isConfigManaged: !access.remove,
       navigate,
       setFormNotice,
       setIsDeleteDialogOpen,
@@ -1432,6 +1459,7 @@ function BackendInstancePage({
     >
       {instance
         ? renderLoadedInstancePageContent({
+            access,
             configFormResetKey,
             connectionStatus: selectedInstance?.status ?? "disconnected",
             databases,
@@ -1525,6 +1553,7 @@ function buildInstanceLiveData({
 }
 
 function renderLoadedInstancePageContent({
+  access,
   configFormResetKey,
   connectionStatus,
   databases,
@@ -1555,6 +1584,7 @@ function renderLoadedInstancePageContent({
   section,
   serverInfo,
 }: {
+  access: ReturnType<typeof useInstanceAccess>;
   configFormResetKey: number;
   connectionStatus: DbConnectionStatus;
   databases: DatabaseRow[];
@@ -1602,6 +1632,7 @@ function renderLoadedInstancePageContent({
           }
         >
           <InstanceConfigurationSection
+            canEdit={access.edit}
             formNotice={formNotice}
             instance={instance}
             isConfigManaged={isConfigManaged}
@@ -1611,7 +1642,7 @@ function renderLoadedInstancePageContent({
             pending={isInstanceMutationPending}
           />
         </Suspense>
-        {isConfigManaged ? null : (
+        {access.remove ? (
           <InstanceDangerZoneSection
             deleteDisabledReason={deleteDisabledReason}
             instanceDisplayName={instance.displayName}
@@ -1620,7 +1651,7 @@ function renderLoadedInstancePageContent({
             }}
             pending={isInstanceMutationPending}
           />
-        )}
+        ) : null}
       </>
     );
   } else if (section === "activity") {
@@ -1693,7 +1724,7 @@ function renderLoadedInstancePageContent({
             extensionsInstalledCount={extensionsInstalledCount}
             instance={instance}
             instanceId={instanceId}
-            isConfigManaged={isConfigManaged}
+            isConfigManaged={!access.edit}
             isRefreshing={isRefreshing}
             lastRefreshedAt={lastRefreshedAt}
             metricsResponse={liveData.metricsResponse}

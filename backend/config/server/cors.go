@@ -1,7 +1,9 @@
 package server
 
 import (
-	"errors"
+	"fmt"
+	"net/url"
+	"strings"
 
 	connectcors "connectrpc.com/cors"
 )
@@ -19,10 +21,6 @@ type CORS struct {
 // live configuration) never clobbers explicit customization.
 // This method is called internally by the HTTP SetDefaults method.
 func (c *CORS) SetDefaults() {
-	if c.AllowedOrigins == nil {
-		c.AllowedOrigins = []string{"*"}
-	}
-
 	if c.AllowedMethods == nil {
 		c.AllowedMethods = connectcors.AllowedMethods()
 	}
@@ -41,9 +39,16 @@ func (c *CORS) SetDefaults() {
 
 // Validate the provided CORS configuration object.
 func (c *CORS) Validate() error {
-	if len(c.AllowedOrigins) == 0 {
-		return errors.New("you must set allowed_origins for CORS")
+	for _, origin := range c.AllowedOrigins {
+		if !validOrigin(origin) {
+			return fmt.Errorf("invalid CORS origin %q, use an exact HTTP(S) origin", origin)
+		}
 	}
 
 	return nil
+}
+
+func validOrigin(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && raw == u.Scheme+"://"+u.Host && !strings.Contains(raw, "*")
 }

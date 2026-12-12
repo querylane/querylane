@@ -40,11 +40,10 @@ func TestEnsureEmbeddedInstanceSecretKeyCreatesThenReuses(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 
-	firstKey := os.Getenv(instanceSecretKeyEnv)
-	require.NotEmpty(t, firstKey)
-
-	cipher, err := newSecretCipherFromEnv()
-	require.NoError(t, err, "the exported key must be usable by the instance repository")
+	assert.Empty(t, os.Getenv(instanceSecretKeyEnv))
+	keys, err := LoadMetadataSecrets(dataPath)
+	require.NoError(t, err)
+	cipher := keys.cipher
 
 	sealed, err := cipher.encrypt("hunter2")
 	require.NoError(t, err)
@@ -55,9 +54,9 @@ func TestEnsureEmbeddedInstanceSecretKeyCreatesThenReuses(t *testing.T) {
 	_, created, err = EnsureEmbeddedInstanceSecretKey(dataPath)
 	require.NoError(t, err)
 	assert.False(t, created)
-	assert.Equal(t, firstKey, os.Getenv(instanceSecretKeyEnv), "restart must reuse the stored key")
-
-	restarted, err := newSecretCipherFromEnv()
+	assert.Empty(t, os.Getenv(instanceSecretKeyEnv))
+	keys, err = LoadMetadataSecrets(dataPath)
+	restarted := keys.cipher
 	require.NoError(t, err)
 
 	plain, err := restarted.decrypt(sealed)

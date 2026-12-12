@@ -96,7 +96,12 @@ func TestApplyTargetPolicyChecksResolvedAddressBeforeDial(t *testing.T) {
 
 		return nil, wantDialErr
 	}
+	policy.BlockEmbeddedPort(5433)
 	applyTargetPolicy(cfg, policy)
+	for _, address := range []string{"127.0.0.1:5433", "[::1]:5433", "[::ffff:127.0.0.1]:5433"} {
+		_, err = cfg.DialFunc(t.Context(), "tcp", address)
+		require.ErrorIs(t, err, ErrTargetNotAllowed)
+	}
 
 	_, err = cfg.DialFunc(t.Context(), "tcp", "169.254.169.254:5432")
 	require.ErrorIs(t, err, ErrTargetNotAllowed)

@@ -2697,6 +2697,38 @@ components:
          The start must be less than or equal to the end.
          When the start equals the end, the interval is empty (matches no time).
          When both start and end are unspecified, the interval matches any time.
+    querylane.authz.v1alpha1.Permission:
+      type: string
+      title: Permission
+      enum:
+        - PERMISSION_UNSPECIFIED
+        - PERMISSION_INSTANCES_READ
+        - PERMISSION_ACTIVITY_READ
+        - PERMISSION_CATALOG_READ
+        - PERMISSION_ROLES_READ
+        - PERMISSION_EXTENSIONS_READ
+        - PERMISSION_DATA_READ
+        - PERMISSION_DATA_READ_CELL
+        - PERMISSION_DATA_EXPORT
+        - PERMISSION_METRICS_READ
+        - PERMISSION_INSIGHTS_READ
+        - PERMISSION_RUNNERS_READ
+        - PERMISSION_SQL_QUERY
+        - PERMISSION_SQL_EXPLAIN
+        - PERMISSION_SQL_VALIDATE
+        - PERMISSION_INSTANCES_CREATE
+        - PERMISSION_INSTANCES_UPDATE
+        - PERMISSION_INSTANCES_DELETE
+        - PERMISSION_VIEWS_REFRESH
+        - PERMISSION_INSTANCES_TEST
+        - PERMISSION_SETUP_MANAGE
+        - PERMISSION_ADMIN_READ
+        - PERMISSION_INSTANCES_CONNECTION_READ
+        - PERMISSION_ACTIVITY_SESSIONS_READ
+        - PERMISSION_SYSTEM_PATHS_READ
+        - PERMISSION_DIAGNOSTICS_READ
+        - PERMISSION_INSIGHTS_QUERY_TEXT_READ
+      description: Includes both RPC entry requirements and additional handler capabilities.
     querylane.console.v1alpha1.AdminRunnerExecution:
       type: object
       properties:
@@ -3851,6 +3883,28 @@ components:
           type: string
           title: config_file_path
           description: Path to the server configuration file when one is active.
+        effectivePermissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/querylane.authz.v1alpha1.Permission'
+          title: effective_permissions
+          description: Global permissions after deployment restrictions. Resource checks still apply.
+        workbenchTimeoutMillis:
+          type: integer
+          title: workbench_timeout_millis
+          format: int32
+          description: Workbench ceilings. PostgreSQL may enforce a shorter timeout.
+        workbenchRowLimit:
+          type: integer
+          title: workbench_row_limit
+          format: int32
+        publicDemo:
+          type: boolean
+          title: public_demo
+          description: |-
+            True when the server runs the public demo policy (demo_mode). Clients use
+             it to explain why a feature is unavailable; permissions remain the source
+             of truth for what is allowed.
       title: GetConsoleConfigResponse
       additionalProperties: false
     querylane.console.v1alpha1.GetDatabaseQueryInsightsRequest:
@@ -8418,9 +8472,7 @@ tags:
       AdminService exposes operational introspection of querylane's own backend:
        live replicas, the background runner job queue including lease ownership,
        raw catalog sync state, and metrics sample storage. It is a debugging
-       surface for operators ("why don't my metrics show up?") and is not yet
-       gated by authorization; once authn/authz lands, access will be restricted
-       to admins at the service level.
+       surface for operators ("why don't my metrics show up?") and requires admin.read.
   - name: Console
     description: |-
       ConsoleService provides methods to retrieve metadata about the Querylane

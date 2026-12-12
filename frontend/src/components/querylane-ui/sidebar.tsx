@@ -784,10 +784,17 @@ function SidebarMenuButton({
   tooltip?: string | ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { hoverRevealOpen, isMobile, state } = useSidebar();
-  const comp = (
+  // `triggerProps` carries the tooltip trigger's handlers and ARIA. They must
+  // land on the button itself: BaseUiAgent forwards only its child's props, so
+  // passing the wrapped element as `render` silently dropped them and no
+  // sidebar tooltip ever opened.
+  const renderButton = (triggerProps: ComponentProps<"button"> = {}) => (
     <BaseUiAgent kind="button">
       <SidebarButtonPrimitive
         {...{
+          // Trigger props first: the button's own handlers and attributes
+          // win, the tooltip still gets its hover/focus listeners.
+          ...triggerProps,
           ...props,
           className: cn(
             sidebarMenuButtonVariants({ size, variant }),
@@ -804,7 +811,7 @@ function SidebarMenuButton({
   );
 
   if (!Boolean(tooltip)) {
-    return comp;
+    return renderButton();
   }
 
   const tooltipProps =
@@ -812,7 +819,7 @@ function SidebarMenuButton({
 
   return (
     <Tooltip>
-      <TooltipTrigger render={comp} />
+      <TooltipTrigger render={(triggerProps) => renderButton(triggerProps)} />
       <TooltipContent
         align="center"
         hidden={state !== "collapsed" || isMobile || hoverRevealOpen}

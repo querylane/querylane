@@ -137,6 +137,10 @@ func (s *Service) CreateInstance(ctx context.Context, req *connect.Request[v1alp
 		return nil, err
 	}
 
+	if err := validateAPISecrets(createBody.instance.GetConfig(), createBody.configField); err != nil {
+		return nil, err
+	}
+
 	if err := s.connectionTests.admit(req.Peer().Addr); err != nil {
 		return nil, err
 	}
@@ -212,6 +216,10 @@ func (s *Service) CreateInstance(ctx context.Context, req *connect.Request[v1alp
 func (s *Service) TestInstanceConnection(ctx context.Context, req *connect.Request[v1alpha1.TestInstanceConnectionRequest]) (*connect.Response[v1alpha1.TestInstanceConnectionResponse], error) {
 	if s.readOnly {
 		return nil, configManagedError()
+	}
+
+	if err := validateAPISecrets(req.Msg.GetConfig(), "config"); err != nil {
+		return nil, err
 	}
 
 	if err := s.connectionTests.admit(req.Peer().Addr); err != nil {
@@ -346,6 +354,10 @@ func (s *Service) UpdateInstance(ctx context.Context, req *connect.Request[v1alp
 		)
 	}
 
+	if err := validateAPISecrets(instance.GetConfig(), "instance.config"); err != nil {
+		return nil, err
+	}
+
 	if mask == nil || !mask.IsValid(instance) {
 		return nil, apierrors.NewInvalidArgumentError(
 			apierrors.NewFieldViolation("update_mask", "contains field paths that do not exist in the schema"),
@@ -371,17 +383,7 @@ func (s *Service) UpdateInstance(ctx context.Context, req *connect.Request[v1alp
 			ctx,
 			instance,
 			mask,
-			func(ctx context.Context, mergedInstance *v1alpha1.Instance) error {
-				if err := validatePostgresConfigSSLNegotiation(mergedInstance.GetConfig(), "instance.config"); err != nil {
-					return err
-				}
-
-				if err := s.connManager.TestConnection(ctx, mergedInstance); err != nil {
-					return s.connectionTestError(ctx, "instance.config", instance.GetName(), err)
-				}
-
-				return nil
-			},
+			s.validateUpdatedConnection,
 		)
 	} else {
 		updatedInstance, err = s.instanceRepo.UpdateInstance(ctx, instance, mask)
@@ -1204,4 +1206,26 @@ func createInstanceBodyInstance(displayName string, labels map[string]string, co
 		// Server-managed fields will be set later:
 		// Name, ConnectionState, ConnectionError, CreateTime, UpdateTime
 	}
+}
+
+func validateAPISecrets(cfg *v1alpha1.PostgresConfig, field string) *connect.Error {
+	if src := cfg.GetPasswordSource(); src != nil && src.GetInline() == "" {
+		return apierrors.NewInvalidArgumentError(apierrors.NewFieldViolation(field+".password_source", "only inline credentials are permitted through the API"))
+	}
+	return nil
+}
+
+func (s *Service) validateUpdatedConnection(ctx context.Context, mergedInstance *v1alpha1.Instance) error {
+	if err := validateAPISecrets(mergedInstance.GetConfig(), "instance.config"); err != nil {
+		return err
+	}
+	if err := validatePostgresConfigSSLNegotiation(mergedInstance.GetConfig(), "instance.config"); err != nil {
+		return err
+	}
+
+	if err := s.connManager.TestConnection(ctx, mergedInstance); err != nil {
+		return s.connectionTestError(ctx, "instance.config", mergedInstance.GetName(), err)
+	}
+
+	return nil
 }

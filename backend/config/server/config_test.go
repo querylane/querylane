@@ -72,9 +72,10 @@ func TestConfigEnvDoubleUnderscoreReachesSnakeCaseFields(t *testing.T) {
 	defer cleanup()
 
 	config.SetEnvVars(t, map[string]string{
-		"QUERYLANE_DATABASE__SSL_MODE": "require",
-		"QUERYLANE_HTTP__ACCESS_LOG":   "false",
-		"QUERYLANE_HTTP_PORT":          "9090", // legacy nesting keeps working
+		"QUERYLANE_AUTHORIZATION__ANONYMOUS_ROLE": "viewer",
+		"QUERYLANE_DATABASE__SSL_MODE":            "require",
+		"QUERYLANE_HTTP__ACCESS_LOG":              "false",
+		"QUERYLANE_HTTP_PORT":                     "9090", // legacy nesting keeps working
 	})
 
 	cm, err := config.NewConfigManager(context.Background(), &Config{}, config.WithConfigFile(configFile))
@@ -88,5 +89,27 @@ func TestConfigEnvDoubleUnderscoreReachesSnakeCaseFields(t *testing.T) {
 		"QUERYLANE_DATABASE__SSL_MODE must map to database.ssl_mode")
 	assert.False(t, cfg.HTTP.AccessLogEnabled(),
 		"QUERYLANE_HTTP__ACCESS_LOG must map to http.access_log")
+	require.NotNil(t, cfg.Authorization)
+	assert.Equal(t, "viewer", cfg.Authorization.AnonymousRole)
 	assert.Equal(t, 9090, cfg.HTTP.Port)
+}
+
+func TestAuthorizationConfigValidation(t *testing.T) {
+	t.Parallel()
+	for name, yaml := range map[string]string{
+		"unknown role":        "authorization:\n  anonymous_role: viewr\n",
+		"unselected role":     "authorization:\n  roles:\n    guest:\n      permissions: []\n",
+		"unknown permission":  "authorization:\n  anonymous_role: guest\n  roles:\n    guest:\n      permissions: [sql.writes]\n",
+		"invalid demo opt in": "demo_allow_sql: true\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path, cleanup := config.CreateTempConfigFile(t, yaml, "config.yaml")
+			defer cleanup()
+			defaults := &Config{}
+			defaults.SetDefaults()
+			_, err := config.NewLoader[*Config]().Load(t.Context(), config.Struct{Value: defaults}, config.File(path))
+			require.Error(t, err)
+		})
+	}
 }

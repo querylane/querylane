@@ -30,14 +30,16 @@ import { Spinner } from "@/components/querylane-ui/spinner";
 import { SearchEmptyState } from "@/components/search-empty-state";
 import { ThemeModeMenu } from "@/components/theme-mode-menu";
 import { buttonVariants } from "@/components/ui/button-variants";
-
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { env } from "@/env";
-import { useConfigManagedInstancesStatus } from "@/hooks/api/console";
+import {
+  useConfigManagedInstancesStatus,
+  usePermissions,
+} from "@/hooks/api/console";
 import { useGithubRepoStarsQuery } from "@/hooks/api/github";
 import {
   rolesForInstanceQueryInput,
@@ -50,6 +52,7 @@ import { roleIdOf } from "@/lib/role-display";
 import { useCurrentRouteIds } from "@/lib/route-ids";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { useTheme } from "@/theme-context";
 
 type ConnectionStatus = "connected" | "disconnected" | "error";
@@ -525,6 +528,7 @@ function InstanceSelector({
 }) {
   const { isConfigManaged, isLoaded: isModeLoaded } =
     useConfigManagedInstancesStatus();
+  const canCreate = usePermissions().can(Permission.INSTANCES_CREATE);
   const breadcrumbState = getBreadcrumbQueryState(queryState);
   const hasInstances = instances.length > 0;
   return (
@@ -532,7 +536,7 @@ function InstanceSelector({
       contentWidth="instance"
       emptyContent={
         <InstanceSelectorEmptyState
-          canCreateInstance={isModeLoaded && !isConfigManaged}
+          canCreateInstance={isModeLoaded && !isConfigManaged && canCreate}
         />
       }
       emptyResourceName="instances"
@@ -560,13 +564,17 @@ function InstanceSelector({
               selected={selectedInstance?.id === instance.id}
             />
           ))}
-          {hasInstances ? <CommandSeparator className="my-1" /> : null}
-          <RegisterInstanceCommand
-            close={close}
-            hasInstances={hasInstances}
-            isConfigManaged={isConfigManaged}
-            isModeLoaded={isModeLoaded}
-          />
+          {canCreate || isConfigManaged ? (
+            <>
+              {hasInstances ? <CommandSeparator className="my-1" /> : null}
+              <RegisterInstanceCommand
+                close={close}
+                hasInstances={hasInstances}
+                isConfigManaged={isConfigManaged}
+                isModeLoaded={isModeLoaded}
+              />
+            </>
+          ) : null}
         </>
       )}
     </BreadcrumbDropdown>

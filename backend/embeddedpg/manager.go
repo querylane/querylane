@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	dbUsername = "querylane"
-	dbPassword = "querylane-embedded" //nolint:gosec // G101: Internal credential for local-only embedded DB
-	dbName     = "querylane"
+	dbUsername     = "querylane"
+	legacyPassword = "querylane-embedded" //nolint:gosec // Only for rotating existing pre-upgrade installations.
+	dbName         = "querylane"
 )
 
 var ErrAlreadyRunning = errors.New("embedded postgres is already running")
@@ -90,14 +90,16 @@ func (h HealthStatus) String() string {
 
 // Manager manages the lifecycle of an embedded PostgreSQL instance.
 type Manager struct {
-	cfg        Config
-	autoPort   bool // true when the configured port was 0: pick a free port at start
-	postgres   *embeddedpostgres.EmbeddedPostgres
-	logBuffer  *syncBuffer
-	mu         sync.Mutex // guards postgres, started, adopted, adoptedPID
-	started    bool
-	adopted    bool // true when we adopted a pre-existing process instead of starting our own
-	adoptedPID int  // PID of the adopted process (only valid when adopted == true)
+	keys              credentials
+	bootstrapPassword string
+	cfg               Config
+	autoPort          bool // true when the configured port was 0: pick a free port at start
+	postgres          *embeddedpostgres.EmbeddedPostgres
+	logBuffer         *syncBuffer
+	mu                sync.Mutex // guards postgres, started, adopted, adoptedPID
+	started           bool
+	adopted           bool // true when we adopted a pre-existing process instead of starting our own
+	adoptedPID        int  // PID of the adopted process (only valid when adopted == true)
 	// onStarted runs once PostgreSQL is up (started or adopted), with m.mu
 	// held; it must not call back into the Manager.
 	onStarted    func(ctx context.Context, dataPath string)
@@ -112,6 +114,7 @@ func NewManager(cfg Config) *Manager {
 
 	return &Manager{
 		cfg:       cfg,
+		autoPort:  cfg.Port == 0,
 		logBuffer: &syncBuffer{},
 	}
 }
@@ -234,12 +237,13 @@ func (m *Manager) Stop(ctx context.Context) error {
 // to the existing buildDatabase() / storage.NewPostgresDB() pipeline.
 func (m *Manager) DatabaseConfig() *serverconfig.Database {
 	return &serverconfig.Database{
-		Host:     "127.0.0.1",
-		Port:     m.cfg.Port,
-		Database: dbName,
-		Username: dbUsername,
-		Password: dbPassword,
-		SSLMode:  "disable",
+		Host:             "127.0.0.1",
+		Port:             m.cfg.Port,
+		Database:         dbName,
+		Username:         runtimeUser,
+		Password:         m.keys.runtime,
+		EmbeddedDataPath: m.cfg.DataPath,
+		SSLMode:          "disable",
 	}
 }
 
@@ -286,20 +290,61 @@ func (m *Manager) startLockedFromReadyConfig(ctx context.Context) error {
 		return fmt.Errorf("stale PID check: %w", err)
 	}
 
+	if result.LivePID != 0 && m.autoPort && result.Port != 0 {
+		m.cfg.Port = result.Port
+	}
+	if err := m.discardRecycledPID(ctx, &result); err != nil {
+		return err
+	}
+	if result.LivePID == 0 && !m.autoPort && m.cfg.Port != 0 {
+		if err := checkPortAvailable(ctx, m.cfg.Port); err != nil {
+			return err
+		}
+	}
+	keys, err := loadCredentials(m.cfg.DataPath)
+	if err != nil {
+		return fmt.Errorf("load embedded PostgreSQL credentials: %w", err)
+	}
+	m.keys = keys
+	m.bootstrapPassword = keys.admin
+	if keys.legacy {
+		m.bootstrapPassword = legacyPassword
+	}
+	start := func() error {
+		if result.LivePID != 0 {
+			if result.Port != m.cfg.Port {
+				return errors.New("live embedded database uses a different port")
+			}
+			return m.prepareRuntime(ctx)
+		}
+		if startErr := m.startLocked(ctx); startErr != nil {
+			return startErr
+		}
+		if prepareErr := m.prepareRuntime(ctx); prepareErr != nil {
+			_ = m.postgres.Stop()
+			m.postgres = nil
+			return prepareErr
+		}
+		return nil
+	}
+	if err = start(); err != nil {
+		if !m.keys.pending || keys.legacy || ctx.Err() != nil {
+			return err
+		}
+		m.bootstrapPassword = legacyPassword
+		if err = start(); err != nil {
+			return fmt.Errorf("upgrade legacy embedded database: %w", err)
+		}
+	}
+	if err = m.ping(ctx); err != nil {
+		if m.postgres != nil {
+			_ = m.postgres.Stop()
+			m.postgres = nil
+		}
+		return fmt.Errorf("check embedded runtime role: %w", err)
+	}
 	if result.LivePID != 0 {
-		// In automatic port mode, a still-running instance from a previous
-		// boot listens on whatever port that boot chose — adopt it there.
-		if m.autoPort && result.Port != 0 {
-			m.cfg.Port = result.Port
-		}
-
-		if err := m.handleLivePID(ctx, result.LivePID); err != nil {
-			return err
-		}
-	} else {
-		if err := m.startLocked(ctx); err != nil {
-			return err
-		}
+		m.adoptLocked(result.LivePID)
 	}
 
 	m.started = true
@@ -357,7 +402,7 @@ func (m *Manager) startLocked(ctx context.Context) error {
 			DataPath(m.cfg.DataPath).
 			RuntimePath(rtDir).
 			Username(dbUsername).
-			Password(dbPassword).
+			Password(m.bootstrapPassword).
 			Database(dbName).
 			StartParameters(map[string]string{
 				"listen_addresses": "127.0.0.1",
@@ -477,38 +522,33 @@ func portHasActiveListener(ctx context.Context, port int) bool {
 	return true
 }
 
-// handleLivePID decides what to do when a postmaster.pid references a
-// still-running process. If postgres responds on the configured port we adopt
-// the running instance (crash-recovery). Otherwise the PID was recycled by an
-// unrelated process and we remove the stale PID file to start fresh.
-// The caller must hold m.mu.
-func (m *Manager) handleLivePID(ctx context.Context, pid int) error {
-	if err := m.ping(ctx); err == nil {
-		slog.InfoContext(ctx, "found running postgres on configured port, adopting",
-			slog.Int("pid", pid), slog.Int("port", m.cfg.Port))
-
-		m.adoptLocked(pid)
-
-		return nil
-	}
-
-	// Postgres is not reachable — the PID belongs to an unrelated process.
-	pidFile := filepath.Join(m.cfg.DataPath, "postmaster.pid")
-
-	slog.InfoContext(ctx, "PID file references a non-postgres process (recycled PID), removing",
-		slog.Int("pid", pid), slog.String("path", pidFile))
-
-	if err := os.Remove(pidFile); err != nil {
-		return fmt.Errorf("remove recycled PID file: %w", err)
-	}
-
-	return m.startLocked(ctx)
-}
-
 // adoptLocked marks the manager as having adopted a pre-existing postgres
 // process instead of starting its own. The caller must hold m.mu.
 func (m *Manager) adoptLocked(pid int) {
 	m.adopted = true
 	m.adoptedPID = pid
 	m.postgres = nil
+}
+
+// discardRecycledPID handles a postmaster.pid whose PID is alive while nothing
+// listens where that postmaster would: after a crash or reboot the OS recycled
+// the PID for an unrelated process. It removes the stale PID file and clears
+// result.LivePID so the caller starts fresh; otherwise the install could not
+// start until the user deleted the file by hand. The caller must hold m.mu.
+func (m *Manager) discardRecycledPID(ctx context.Context, result *stalePIDResult) error {
+	if result.LivePID == 0 || (m.cfg.Port != 0 && portHasActiveListener(ctx, m.cfg.Port)) {
+		return nil
+	}
+
+	pidFile := filepath.Join(m.cfg.DataPath, "postmaster.pid")
+	slog.InfoContext(ctx, "PID file references a non-postgres process (recycled PID), removing",
+		slog.Int("pid", result.LivePID), slog.String("path", pidFile))
+
+	if err := os.Remove(pidFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove recycled PID file: %w", err)
+	}
+
+	result.LivePID = 0
+
+	return nil
 }

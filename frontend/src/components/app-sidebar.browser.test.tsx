@@ -16,11 +16,16 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarProvider } from "@/components/querylane-ui/sidebar";
 import { assertNever } from "@/lib/assert-never";
 import { getDefaultPreload } from "@/lib/router-options";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { ConsoleService } from "@/protogen/querylane/console/v1alpha1/console_pb";
 import { createTestQueryClient } from "@/test/query-client";
 import { createTestRouterTransport } from "@/test/router-transport";
 import { ThemeProvider } from "@/theme-provider";
 
+const ALL_PERMISSIONS = Object.values(Permission).filter(
+  (value): value is Permission =>
+    typeof value === "number" && value !== Permission.UNSPECIFIED
+);
 const DATABASE_PATH = "/instances/local/databases/app";
 const WORKBENCH_PATH = "/instances/$instanceId/databases/$databaseId/workbench";
 const SQL_PATH = "/instances/$instanceId/databases/$databaseId/sql";
@@ -62,7 +67,11 @@ function Destination() {
 async function renderSidebarIntent() {
   const queryClient = createTestQueryClient();
   const transport = createTestRouterTransport((rpcRouter) => {
-    rpcRouter.service(ConsoleService, { getConsoleConfig: () => ({}) });
+    rpcRouter.service(ConsoleService, {
+      // Every page reachable: this test is about navigation intent, not
+      // permissions (disabled items render as buttons, not links).
+      getConsoleConfig: () => ({ effectivePermissions: ALL_PERMISSIONS }),
+    });
   });
   const unary = rs.spyOn(transport, "unary");
   const parentLoader = rs.fn();

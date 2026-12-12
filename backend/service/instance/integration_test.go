@@ -496,11 +496,11 @@ func (s *IntegrationTestSuite) TestUpdateInstance() {
 					Instance: &v1alpha1.Instance{
 						Name: "instances/update-test-instance-7",
 						Config: &v1alpha1.PostgresConfig{
-							Host: "new-host.com",
+							Host: "new-host.com", Password: "fresh-password",
 						},
 					},
 					UpdateMask: &fieldmaskpb.FieldMask{
-						Paths: []string{"config.host"},
+						Paths: []string{"config.host", "config.password"},
 					},
 				},
 				wantErr: false,
@@ -578,10 +578,10 @@ func (s *IntegrationTestSuite) TestUpdateInstanceRejectsUntestableConfigIntegrat
 		Instance: &v1alpha1.Instance{
 			Name: "instances/update-test-bad-config",
 			Config: &v1alpha1.PostgresConfig{
-				Host: "bad-host.invalid",
+				Host: "bad-host.invalid", Password: "fresh-password",
 			},
 		},
-		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"config.host"}},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"config.host", "config.password"}},
 	}))
 
 	s.Require().Error(err)
@@ -594,7 +594,8 @@ func (s *IntegrationTestSuite) TestUpdateInstanceRejectsUntestableConfigIntegrat
 		"instance.config.host",
 		"instance.config.port",
 	}, badRequestViolationFields(s.T(), connectErr))
-	s.Len(connManager.testedConfigs, 1)
+	s.Require().Len(connManager.testedConfigs, 1)
+	s.Equal("fresh-password", connManager.testedConfigs[0].GetPassword())
 	s.Equal("bad-host.invalid", connManager.testedConfigs[0].GetHost())
 	s.Equal("testdb", connManager.testedConfigs[0].GetDatabase(), "connection test should use merged persisted config")
 
@@ -626,16 +627,17 @@ func (s *IntegrationTestSuite) TestUpdateInstanceTestsConfigBeforePersistingInte
 		Instance: &v1alpha1.Instance{
 			Name: "instances/update-test-good-config",
 			Config: &v1alpha1.PostgresConfig{
-				Host: "new-host.internal",
+				Host: "new-host.internal", Password: "fresh-password",
 			},
 		},
-		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"config.host"}},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"config.host", "config.password"}},
 	}))
 
 	s.Require().NoError(err)
 	s.Require().NotNil(resp)
 	s.Equal("new-host.internal", resp.Msg.Instance.GetConfig().GetHost())
-	s.Len(connManager.testedConfigs, 1)
+	s.Require().Len(connManager.testedConfigs, 1)
+	s.Equal("fresh-password", connManager.testedConfigs[0].GetPassword())
 	s.Equal("new-host.internal", connManager.testedConfigs[0].GetHost())
 	s.Equal("testdb", connManager.testedConfigs[0].GetDatabase(), "connection test should use merged persisted config")
 	s.Len(connManager.evictedNames, 1)
