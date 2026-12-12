@@ -164,6 +164,12 @@ const orderTriggers = [
 const LIGHTHOUSE_MOCK_RESPONSES = {
   "ConsoleService/GetConsoleConfig": {
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
+    // Measure the orders grid, not the access-denied fallback.
+    effectivePermissions: [
+      "PERMISSION_INSTANCES_READ",
+      "PERMISSION_CATALOG_READ",
+      "PERMISSION_DATA_READ",
+    ],
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   },
   "DatabaseService/GetDatabase": { database: sampleDatabase },

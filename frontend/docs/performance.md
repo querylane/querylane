@@ -41,6 +41,11 @@ Lighthouse always lists some accessibility checks as manual because it cannot
 prove intent, visual order, or focus behavior from static audits alone. Querylane
 keeps those checks covered by Playwright accessibility tests.
 
+The Data Explorer accessibility test uses Lighthouse's configured URL and mock
+responses. It must render an order before scanning, so an access-denied page
+cannot stand in for the grid. The fixture only grants instance, catalog and
+row reads.
+
 Run:
 
 ```bash
