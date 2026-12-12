@@ -1,5 +1,8 @@
 import type { Rspack, SplitChunksConfig } from "@rsbuild/core";
-import { AGENT_TOOLS_MODULE_PATTERN } from "./scripts/agent-bundle-contract";
+import {
+  AGENT_REVIEW_MODULE_PATTERN,
+  AGENT_TOOLS_MODULE_PATTERN,
+} from "./scripts/agent-bundle-contract";
 import { isNonEmptyString } from "./src/lib/value-guards";
 
 const KIB = 1024;
@@ -10,6 +13,13 @@ const MAX_INITIAL_CHUNK_REQUESTS = 20;
 const MIN_SPLIT_SIZE_KIB = 8;
 
 const managedChunkCacheGroups = {
+  agentReview: {
+    chunks: "async",
+    name: "agent-tools.review",
+    priority: 35,
+    reuseExistingChunk: true,
+    test: AGENT_REVIEW_MODULE_PATTERN,
+  },
   agentTools: {
     chunks: "async",
     name: "agent-tools",

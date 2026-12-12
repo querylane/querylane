@@ -93,6 +93,27 @@ function checkedState(element: HTMLElement): boolean | "mixed" {
   return checked === "mixed" ? "mixed" : checked === "true";
 }
 
+// Reflect only the control state read here and in adapterAvailable. Layout,
+// icon, and descendant mutations do not change any of these values.
+const BASE_UI_STATE_ATTRIBUTES = [
+  "aria-checked",
+  "aria-disabled",
+  "aria-expanded",
+  "aria-haspopup",
+  "aria-readonly",
+  "aria-required",
+  "data-agent-hidden",
+  "data-agent-secret",
+  "data-open",
+  "data-querylane-agent-readonly",
+  "data-querylane-agent-value",
+  "disabled",
+  "readonly",
+  "required",
+  "type",
+  "value",
+];
+
 function baseUiState(element: HTMLElement) {
   return {
     value: publicValue(element),
@@ -329,6 +350,7 @@ async function setBaseUiValue(
 }
 
 export {
+  BASE_UI_STATE_ATTRIBUTES,
   baseUiChoices,
   baseUiState,
   nextUiFrame,

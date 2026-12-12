@@ -45,7 +45,6 @@ const TONE_SR_LABEL: Record<HealthRowTone, string> = {
 };
 
 function InstanceHealthRow({ row }: { row: HealthRowModel }) {
-  const detailId = `instance-health-${row.id}-detail`;
   return (
     <li className="list-none">
       <Collapsible
@@ -54,7 +53,6 @@ function InstanceHealthRow({ row }: { row: HealthRowModel }) {
         presentation="health"
       >
         <CollapsibleTrigger
-          aria-controls={detailId}
           className="group/health-row flex w-full items-center text-left"
           presentation="health"
         >
@@ -87,10 +85,7 @@ function InstanceHealthRow({ row }: { row: HealthRowModel }) {
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <dl
-            className="grid gap-x-8 gap-y-2 pt-1 pr-2 pb-3 pl-7 group-data-[tone=error]/health-check:pl-9 sm:grid-cols-2 lg:grid-cols-3"
-            id={detailId}
-          >
+          <dl className="grid gap-x-8 gap-y-2 pt-1 pr-2 pb-3 pl-7 group-data-[tone=error]/health-check:pl-9 sm:grid-cols-2 lg:grid-cols-3">
             {row.detail.map((entry) => (
               <div className="flex min-w-0 flex-col gap-0.5" key={entry.label}>
                 <dt className="text-xs text-muted-foreground group-data-[tone=error]/health-check:text-destructive/80">

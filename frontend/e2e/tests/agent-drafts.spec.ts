@@ -79,8 +79,15 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
   const name = page.getByRole("textbox", { name: "Display name", exact: true });
   await expect(draftReview(page)).toBeHidden();
   // Hidden from people, but agents must still discover the draft primitive.
-  const beforeEdit: unknown = await page.webmcp.callTool("snapshot", {});
-  expect(JSON.stringify(beforeEdit)).toContain("instance-draft");
+  await expect
+    .poll(async () => {
+      const beforeEdit: unknown = await page.webmcp.callTool("snapshot", {});
+      return JSON.stringify(beforeEdit);
+    })
+    .toContain("instance-draft");
+  expect(agentChunks.some((url) => url.includes("/agent-tools.review."))).toBe(
+    true
+  );
   await agentRename(page, "Agent draft name");
   await expect(name).toHaveValue("Agent draft name");
   const snapshot: unknown = await page.webmcp.callTool("snapshot", {});

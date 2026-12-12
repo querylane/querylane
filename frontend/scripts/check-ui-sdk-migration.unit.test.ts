@@ -3,8 +3,8 @@ import { migrationViolations } from "./check-ui-sdk-migration";
 
 const dependencies = {
   "@base-ui/react": "1.9.0",
-  "@ui-sdk/core": "0.1.0-beta.24",
-  "@ui-sdk/react": "0.1.0-beta.24",
+  "@ui-sdk/core": "0.1.0-beta.25",
+  "@ui-sdk/react": "0.1.0-beta.25",
 };
 
 test("accepts pinned Base UI and vendored UI SDK foundations", () => {
@@ -15,6 +15,10 @@ test("accepts pinned Base UI and vendored UI SDK foundations", () => {
         [
           "src/components/ui/button.tsx",
           'import { Button } from "@base-ui/react/button";',
+        ],
+        [
+          "src/components/ui/checkbox.tsx",
+          'import { Checkbox } from "@ui-sdk/react/checkbox";',
         ],
         [
           "src/components/ui/switch.tsx",
@@ -31,14 +35,14 @@ test("rejects unpinned adapters, legacy dependencies, and feature imports", () =
       {
         dependencies: {
           ...dependencies,
-          "@ui-sdk/react": "^0.1.0-beta.24",
+          "@ui-sdk/react": "^0.1.0-beta.25",
           cmdk: "1.1.1",
         },
       },
       new Map([["src/feature.tsx", 'import { Command } from "cmdk";']])
     )
   ).toEqual([
-    "@ui-sdk/react must be pinned to 0.1.0-beta.24",
+    "@ui-sdk/react must be pinned to 0.1.0-beta.25",
     "Remove replaced dependency cmdk",
     "src/feature.tsx still references cmdk",
   ]);
