@@ -99,8 +99,7 @@ export default defineConfig({
       },
     })),
   ] satisfies PlaywrightTestConfig["projects"],
-  // Keep CI logs readable: list prints test names instead of dot progress,
-  // GitHub annotations surface failures, and HTML/JSON keep full artifacts off-log.
+  // CI prints failures with GitHub annotations and keeps test results off-log.
   reporter: e2eEnv.CI ? CI_REPORTERS : [["./llm-reporter.ts"]],
   retries: 0,
   snapshotPathTemplate:

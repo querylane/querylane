@@ -1,8 +1,6 @@
 import path from "node:path";
 import { pluginReact } from "@rsbuild/plugin-react";
 
-export const RSTEST_MAX_WORKERS = 4;
-
 export const RSTEST_TIMEOUTS = {
   browser: 10_000,
   integration: 5000,
@@ -14,8 +12,6 @@ export const RSTEST_SLOW_TEST_THRESHOLDS = {
   integration: 100,
   unit: 50,
 } as const;
-
-export const RSTEST_SETUP_FILE = "./rstest.setup.ts";
 
 export const RSTEST_PROJECT_NAMES = {
   browser: "browser-rstest",
@@ -33,6 +29,23 @@ export function createQuerylaneRstestBuildConfig() {
       alias: {
         "@": path.resolve(import.meta.dirname, "./src"),
       },
+    },
+  };
+}
+
+export function createQuerylaneRstestDomConfig() {
+  return {
+    ...createQuerylaneRstestBuildConfig(),
+    pool: {
+      execArgv: ["--no-experimental-webstorage"],
+      maxWorkers: 4,
+      type: "vmThreads" as const,
+    },
+    setupFiles: ["./rstest.setup.ts"],
+    testEnvironment: {
+      name: "happy-dom" as const,
+      // Rstest's auto prebundle only covers Happy DOM 20, not our pinned 21.
+      prebundle: true,
     },
   };
 }

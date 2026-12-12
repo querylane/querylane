@@ -141,33 +141,47 @@ describe("saved queries", () => {
 
 describe("persisted workbench validation", () => {
   test("does not overwrite rejected work if its recovery copy exceeds storage quota", async () => {
+    const failure = new DOMException(
+      "Storage quota exceeded",
+      "QuotaExceededError"
+    );
+    const report = rs.fn();
+    rs.stubGlobal("reportError", report);
     const key = "querylane.sql-workbench.v1";
     const raw = JSON.stringify({ version: 0, state: { workspaces: "broken" } });
-    localStorage.setItem(key, raw);
-    const write = localStorage.setItem.bind(localStorage);
-    const storageWrite = rs
-      .spyOn(localStorage, "setItem")
-      .mockImplementation((name, value) => {
+    const storage = localStorage;
+    storage.setItem(key, raw);
+    const quotaLimitedStorage: Storage = {
+      get length() {
+        return storage.length;
+      },
+      clear: storage.clear.bind(storage),
+      getItem: storage.getItem.bind(storage),
+      key: storage.key.bind(storage),
+      removeItem: storage.removeItem.bind(storage),
+      setItem(name, value) {
         if (name.endsWith(".recovery")) {
-          throw new DOMException(
-            "Storage quota exceeded",
-            "QuotaExceededError"
-          );
+          throw failure;
         }
-        write(name, value);
-      });
+        storage.setItem(name, value);
+      },
+    };
+    rs.stubGlobal("localStorage", quotaLimitedStorage);
     try {
       await useSqlWorkbenchStore.persist.rehydrate();
       store().ensureWorkspace(SCOPE);
       globalThis.dispatchEvent(new Event("pagehide"));
-      expect(localStorage.getItem(key)).toBe(raw);
+      expect(storage.getItem(key)).toBe(raw);
     } finally {
-      storageWrite.mockRestore();
-      localStorage.clear();
+      rs.unstubAllGlobals();
+      storage.clear();
       await useSqlWorkbenchStore.persist.rehydrate();
     }
+    expect(report).toHaveBeenCalledExactlyOnceWith(failure);
   });
   test("rejects malformed stored data without replacing drafts or deleting recovery bytes", async () => {
+    const report = rs.fn();
+    rs.stubGlobal("reportError", report);
     const tabId = store().addTab(SCOPE);
     store().updateTabText(SCOPE, tabId, "SELECT 'keep this draft'");
     const before = store().workspaces;
@@ -181,5 +195,15 @@ describe("persisted workbench validation", () => {
 
     expect(store().workspaces).toEqual(before);
     expect(localStorage.getItem("querylane.sql-workbench.v1")).toBe(raw);
+    expect(report).toHaveBeenCalledOnce();
+    expect(report.mock.lastCall?.[0]).toMatchObject({
+      issues: [
+        {
+          code: "invalid_type",
+          expected: "record",
+          path: ["state", "workspaces"],
+        },
+      ],
+    });
   });
 });

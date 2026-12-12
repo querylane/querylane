@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, test } from "@rstest/core";
+import { beforeAll, describe, expect, test } from "@rstest/core";
 import { z } from "zod";
 
 const root = resolve(import.meta.dirname, "..");
@@ -963,7 +963,7 @@ test.each([
   }
 });
 
-test.each([
+const typedOxlintProbes = [
   {
     rule: "no-unsafe-class-instance-assignment",
     invalid:
@@ -1017,36 +1017,70 @@ test.each([
       'const name: unknown = "querylane";\nexport const label = name as string;\n',
     valid: 'const name = "querylane";\nexport const label = name;\n',
   },
-])("type-aware Oxlint enforces $rule", ({ rule, invalid, valid }) => {
-  const directory = mkdtempSync(join(root, "src", "quality-probe-"));
-  const source = join(directory, "probe.unit.test.ts");
-  try {
-    for (const [content, status] of [
-      [invalid, 1],
-      [valid, 0],
-    ] as const) {
-      writeFileSync(source, content);
-      const result = spawnSync(
-        join(root, "node_modules/.bin/oxlint"),
-        [
-          "--config",
-          "oxlint.config.ts",
-          "--type-aware",
-          "--deny-warnings",
-          source,
-        ],
-        {
-          cwd: root,
-          encoding: "utf8",
-        }
-      );
-      const output = result.stdout + result.stderr;
-      expect(result.status, output).toBe(status);
-      expect(output.includes(rule)).toBe(status === 1);
+];
+
+const oxlintReportSchema = z.object({
+  diagnostics: z.array(
+    z.object({ code: z.string().optional(), filename: z.string() })
+  ),
+});
+
+function runTypedOxlintBatch(sources: readonly string[], status: 0 | 1) {
+  const result = spawnSync(
+    join(root, "node_modules/.bin/oxlint"),
+    [
+      "--config",
+      "oxlint.config.ts",
+      "--type-aware",
+      "--deny-warnings",
+      "--format",
+      "json",
+      ...sources,
+    ],
+    { cwd: root, encoding: "utf8" }
+  );
+  expect(result.status, result.stdout + result.stderr).toBe(status);
+  return oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
+}
+
+describe("type-aware Oxlint", () => {
+  const codesByRule = new Map<string, (string | undefined)[]>();
+  beforeAll(() => {
+    const directory = mkdtempSync(join(root, "src", "quality-probe-"));
+    const sources = typedOxlintProbes.map((probe) => ({
+      ...probe,
+      source: join(directory, `${probe.rule}.unit.test.ts`),
+    }));
+    const paths = sources.map(({ source }) => source);
+    try {
+      for (const { invalid, source } of sources) {
+        writeFileSync(source, invalid);
+      }
+      const rejected = runTypedOxlintBatch(paths, 1);
+      for (const { rule, source } of sources) {
+        const codes = rejected
+          .filter(({ filename }) => resolve(root, filename) === source)
+          .map(({ code }) => code);
+        codesByRule.set(rule, codes);
+      }
+      for (const { source, valid } of sources) {
+        writeFileSync(source, valid);
+      }
+      expect(runTypedOxlintBatch(paths, 0)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true });
     }
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
+  });
+
+  test.each(typedOxlintProbes)(
+    "enforces $rule in its own fixture",
+    ({ rule }) => {
+      const codes = codesByRule.get(rule) ?? [];
+      expect(codes.some((code) => code?.endsWith(`(${rule})`) === true)).toBe(
+        true
+      );
+    }
+  );
 });
 
 test.each(["biome", "oxlint"])(
