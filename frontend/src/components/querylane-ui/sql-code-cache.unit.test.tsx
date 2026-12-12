@@ -47,7 +47,10 @@ describe("sql code token cache", () => {
     ).toEqual([sql, sql]);
     await waitFor(() => {
       expect(highlighter.creations).toBe(1);
-      expect(highlighter.codeToTokensWithThemes).toHaveBeenCalledTimes(1);
+      expect(highlighter.codeToTokensWithThemes.mock.calls).toEqual([
+        ["SELECT 1"],
+        [sql],
+      ]);
     });
   });
 });

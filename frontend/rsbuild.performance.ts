@@ -95,7 +95,9 @@ const managedChunkCacheGroups = {
     name: "sql-highlighter",
     priority: 30,
     reuseExistingChunk: true,
-    test: /[/\\]node_modules[/\\](?:@shikijs|shiki|oniguruma-parser|oniguruma-to-es)[/\\]/u,
+    // Keep shared Shiki token rendering and cache deferred with the highlighter
+    // runtime so pages without highlighted code never pull them into shared-ui.
+    test: /[/\\](?:node_modules[/\\](?:@shikijs|shiki|oniguruma-parser|oniguruma-to-es)[/\\]|src[/\\]components[/\\]querylane-ui[/\\](?:highlighted-code|syntax-highlight-cache)\.)/u,
   },
   uiVendor: {
     chunks: "async",
