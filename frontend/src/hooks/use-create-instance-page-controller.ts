@@ -32,6 +32,7 @@ import {
 } from "@/hooks/api/instance";
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
 import { handleNavigationError } from "@/lib/navigation-errors";
+import { INLINE_MUTATION_OPTIONS } from "@/lib/query-policy";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { CreateInstanceSpecSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
@@ -129,8 +130,12 @@ export function useCreateInstancePageController(
   const navigate = useNavigate({ from: "/new-instance" });
   const queryClient = useQueryClient();
   const transport = useTransport();
-  const createInstanceMutation = useCreateInstanceMutation();
-  const testInstanceConnectionMutation = useTestInstanceConnectionMutation();
+  const createInstanceMutation = useCreateInstanceMutation(
+    INLINE_MUTATION_OPTIONS
+  );
+  const testInstanceConnectionMutation = useTestInstanceConnectionMutation(
+    INLINE_MUTATION_OPTIONS
+  );
   const initialWorkflow = createInitialWorkflow(initialState);
   const formDefaults = createCreateInstanceDefaultValues(
     initialWorkflow.formState

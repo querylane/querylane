@@ -98,6 +98,7 @@ import { handleNavigationError } from "@/lib/navigation-errors";
 import { parsePostgresPlatform } from "@/lib/postgres-platform";
 import { formatReplicationRole } from "@/lib/protobuf-enums";
 import { handleQueryActionError } from "@/lib/query-action-errors";
+import { INLINE_MUTATION_OPTIONS } from "@/lib/query-policy";
 import { createResourceLoader } from "@/lib/resource-loader";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { normalizeAppUiError } from "@/lib/ui-error";
@@ -1372,8 +1373,12 @@ function BackendInstancePage({
     }
   );
   const isConfigManaged = access.managed;
-  const updateInstanceMutation = useUpdateInstanceMutation();
-  const deleteInstanceMutation = useDeleteInstanceMutation();
+  const updateInstanceMutation = useUpdateInstanceMutation(
+    INLINE_MUTATION_OPTIONS
+  );
+  const deleteInstanceMutation = useDeleteInstanceMutation(
+    INLINE_MUTATION_OPTIONS
+  );
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [configFormResetKey, setConfigFormResetKey] = useState(0);
   const [formNotice, setFormNotice] = useState<{

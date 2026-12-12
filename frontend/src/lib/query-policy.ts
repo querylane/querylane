@@ -35,6 +35,11 @@ export const QUERY_STALE_TIME = {
 
 export const UNAVAILABLE_QUERY_RETRY_LIMIT = 1;
 
+// The form owns the accessible notice. Report the error without a second toast.
+export const INLINE_MUTATION_OPTIONS = {
+  meta: { appErrorSurface: "inline" },
+};
+
 /**
  * Retry only failures where the server said it cannot serve the request right
  * now (e.g. a serverless Postgres instance still waking up). Timeouts are not
