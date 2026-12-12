@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import config from "../blume.config";
+import manifest from "../package.json";
 
 const root = join(import.meta.dir, "..");
 const protoRoot = join(root, "proto/querylane/console/v1alpha1");
@@ -454,31 +455,33 @@ test("documents automatic embedded setup and full-value exports", async () => {
 	);
 });
 
-test("fails docs:audit on offline warnings such as missing image alt text", async () => {
-	const manifest = JSON.parse(
-		await readFile(join(root, "package.json"), "utf8"),
-	) as { scripts?: Record<string, string> };
-	const auditCommand = manifest.scripts?.["docs:audit"] ?? "";
-	expect(auditCommand).toBe("blume audit --strict");
-
-	const blumeBin = join(root, "node_modules/.bin/blume");
-	const auditArgs = auditCommand.split(/\s+/u).slice(1);
+test("docs:audit rejects missing alt text and accepts the repair", async () => {
+	const command = manifest.scripts["docs:audit"];
+	expect(command).toBe("blume audit --strict");
 	const workspace = await mkdtemp(join(tmpdir(), "querylane-blume-audit-"));
-	const renderPage = (imageTag: string) => `<!doctype html>
+	const runAudit = (args: string[], expectedStatus: number) => {
+		const result = spawnSync(
+			join(root, "node_modules/.bin/blume"),
+			[...args, "--only=image_alt_missing"],
+			{ cwd: workspace, encoding: "utf8", timeout: 15_000 },
+		);
+		if (result.error) throw result.error;
+		const output = result.stdout + result.stderr;
+		expect(result.status, output).toBe(expectedStatus);
+		return output;
+	};
+	const writePage = (alt: string) =>
+		writeFile(
+			join(workspace, "dist/index.html"),
+			`<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Probe Page | Audit Probe</title>
-  <meta name="description" content="Sample docs page verifying offline Blume strict audit warnings." />
-</head>
-<body>
-  <main>
-    <h1>Probe Page</h1>
-    ${imageTag}
-  </main>
-</body>
-</html>`;
+<head><title>Querylane audit</title></head>
+<body><main>
+  <h1>Database map</h1>
+  <img src="/diagram.png" width="100" height="100" ${alt} />
+</main></body>
+</html>`,
+		);
 
 	try {
 		await writeFile(
@@ -488,47 +491,13 @@ test("fails docs:audit on offline warnings such as missing image alt text", asyn
 		await mkdir(join(workspace, "docs"));
 		await writeFile(join(workspace, "docs/index.md"), "# Probe\n");
 		await mkdir(join(workspace, "dist"));
-		await writeFile(
-			join(workspace, "dist/index.html"),
-			renderPage('<img src="/diagram.png" width="100" height="100" />'),
-		);
 
-		const defaultAudit = spawnSync(
-			blumeBin,
-			["audit", "--only=image_alt_missing"],
-			{ cwd: workspace, encoding: "utf8" },
-		);
-		expect(
-			defaultAudit.status,
-			defaultAudit.stdout + defaultAudit.stderr,
-		).toBe(0);
-
-		const strictAudit = spawnSync(
-			blumeBin,
-			[...auditArgs, "--only=image_alt_missing"],
-			{ cwd: workspace, encoding: "utf8" },
-		);
-		expect(strictAudit.status, strictAudit.stdout + strictAudit.stderr).toBe(1);
-		expect(strictAudit.stdout + strictAudit.stderr).toContain(
-			"Missing alt text",
-		);
-
-		await writeFile(
-			join(workspace, "dist/index.html"),
-			renderPage(
-				'<img src="/diagram.png" width="100" height="100" alt="Architecture diagram" />',
-			),
-		);
-
-		const repairedAudit = spawnSync(
-			blumeBin,
-			[...auditArgs, "--only=image_alt_missing"],
-			{ cwd: workspace, encoding: "utf8" },
-		);
-		expect(
-			repairedAudit.status,
-			repairedAudit.stdout + repairedAudit.stderr,
-		).toBe(0);
+		const args = command.split(" ").slice(1);
+		await writePage("");
+		expect(runAudit(["audit"], 0)).toContain("Missing alt text");
+		expect(runAudit(args, 1)).toContain("Missing alt text");
+		await writePage('alt="Two tables connected by a foreign key"');
+		expect(runAudit(args, 0)).not.toContain("Missing alt text");
 	} finally {
 		await rm(workspace, { recursive: true, force: true });
 	}
