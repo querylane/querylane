@@ -8,21 +8,19 @@ import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb
 export function AuthorizedTableGrid(
   props: ComponentProps<typeof TableDataGrid>
 ) {
-  const { can, isLoaded, unavailableReason } = usePermissions();
-  if (!isLoaded) {
-    return null;
-  }
-  if (can(Permission.DATA_READ)) {
+  // Only a known denial swaps the grid out. While permissions load (or if the
+  // config request fails) the grid renders and the server decides; returning
+  // nothing here would blank the whole surface the grid's children build.
+  const reason = usePermissions().unavailableReason(
+    Permission.DATA_READ,
+    "Reading table rows"
+  );
+  if (reason === undefined) {
     return <TableDataGrid {...props} />;
   }
   const grid = (
     <div className="p-4">
-      <UnavailableNotice
-        reason={
-          unavailableReason(Permission.DATA_READ, "Reading table rows") ?? ""
-        }
-        title="Rows unavailable"
-      />
+      <UnavailableNotice reason={reason} title="Rows unavailable" />
     </div>
   );
   return props.children ? props.children({ grid, lastFetchedLabel: "" }) : grid;
