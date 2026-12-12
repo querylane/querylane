@@ -338,14 +338,15 @@ function collectBundleBudgetStats({
 
   const indexHtml = readFileSync(indexHtmlPath, "utf-8");
   const files = initialAssetPaths(indexHtml);
-  const initialAssets = files.map((path) => ({
-    path,
-    ...assetSizes(distDir, path),
-  }));
   const allAssets = allBuildAssets(distDir).map((path) => ({
     path,
     ...assetSizes(distDir, path),
   }));
+  // Count every reference in HTML order, but compress each build asset only once.
+  const byPath = new Map(allAssets.map((asset) => [asset.path, asset]));
+  const initialAssets = files.map(
+    (path) => byPath.get(path) ?? { path, ...assetSizes(distDir, path) }
+  );
   const deferredVisualizationAssets = allAssets.filter((asset) =>
     isDeferredVisualizationAsset(distDir, asset.path)
   );

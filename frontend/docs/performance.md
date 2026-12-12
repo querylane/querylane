@@ -12,7 +12,7 @@ bun run perf:lighthouse          # build, run Lighthouse CI, print summary
 bun run perf:lighthouse:public   # one run, upload public Google report links
 bun run test:e2e -- --grep @perf # mocked task-level Data Explorer budgets
 bun run build:profile            # Rsdoctor route chunk analysis
-bun run doctor:full              # React Doctor full health gate
+bun run doctor                   # React Doctor full health gate
 ```
 
 React Scan is local-only and opt-in. `dev:scan` serves the exact pinned package
@@ -27,7 +27,9 @@ for the 5-run baseline, compatibility findings, and raw measurements.
 
 Rsdoctor reports are written to `frontend/node_modules/.cache/rsdoctor`, outside the deployment output.
 
-Lighthouse HTML and JSON reports are written to `frontend/dist/lighthouse`.
+Lighthouse writes HTML and JSON reports to `frontend/test-results/lighthouse`,
+outside the production build. `bun run lighthouse:summary` reads only the latest
+run's manifest. Missing or malformed reports fail the command.
 Public report links use Lighthouse CI temporary public storage. Those links are
 shareable and intended for CI logs or pull request comments. They are not the
 long-term source of truth; keep bundle budgets and local assertions as the hard
@@ -66,32 +68,25 @@ Current route-level coverage:
 - Hard gates: deterministic bundle budgets from `scripts/check-bundle-budget.ts`.
 - Hard gates: Lighthouse desktop category scores must stay 100/100 from local `bun run perf:lighthouse`.
 - User journey gates: Playwright `@perf` specs for mocked Data Explorer readiness and payload budgets.
-- React health gates: React Doctor changed-file checks in `frontend-ci`.
+- React health gates: React Doctor full scans locally and in `frontend-ci`.
 
 The Lighthouse command uses 3 desktop runs and median assertions against a mocked Data Explorer route. The mock API is served only by `scripts/lighthouse-mock-server.ts`; production transport has no public performance-demo flag or fixture branch. Lighthouse uses actual local Chrome timings, not simulated throttling, then writes HTML and JSON reports with performance, accessibility, best practices, SEO, first contentful paint, largest contentful paint, speed index, total blocking time, time to interactive, and cumulative layout shift.
 
+Like the [bundled Go server](../../backend/middleware/spa.go), the mock serves gzip
+when the browser accepts it, not Brotli. This changes transfer sizes compared
+with older Lighthouse reports. The build still measures both formats and reuses
+asset sizes for initial requests without changing the budgets.
+
 ## Current thresholds
 
-| Metric | Initial policy |
+Limits are inclusive. Check the source for the exact thresholds and the
+reason behind each change:
+
+| Gate | What it measures |
 | --- | --- |
-| Initial gzip | Hard fail at 450 KiB |
-| Initial JavaScript gzip | Hard fail at 400 KiB |
-| Core gzip | Hard fail at 950 KiB |
-| Largest async JavaScript gzip | Hard fail at 130 KiB |
-| Deferred visualization gzip | Hard fail at 90 KiB |
-| Lighthouse performance | Hard fail below 100 |
-| Lighthouse accessibility | Hard fail below 100 |
-| Lighthouse best practices | Hard fail below 100 |
-| Lighthouse SEO | Hard fail below 100 |
-| First contentful paint | Hard fail above 0.5 s |
-| Largest contentful paint | Hard fail above 1.2 s |
-| Speed index | Hard fail above 0.7 s |
-| Total blocking time | Hard fail above 50 ms |
-| Time to interactive | Hard fail above 1.0 s |
-| Cumulative layout shift | Hard fail above 0.01 |
-| Data Explorer direct ready | Hard fail at 1200 ms in Playwright perf spec |
-| Data Explorer overview click | Hard fail at 1000 ms in Playwright perf spec |
-| Data Explorer cold payload | Hard fail at 160 KiB gzip in Playwright perf spec |
+| [Bundle budgets](../scripts/check-bundle-budget.ts) | Initial requests, initial JavaScript, core assets, largest async script and deferred features, in gzip bytes |
+| [Lighthouse](../lighthouserc.cjs) | Category score floors and ceilings for paint, speed index, blocking time, time to interactive and layout shift |
+| [Data Explorer](../scripts/perf-budgets.ts) | Direct load and overview click to ready, plus the cold navigation payload in gzip bytes |
 
 ## Next high-confidence upgrades
 
