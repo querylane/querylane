@@ -4,7 +4,6 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { RouteErrorView } from "@/components/route-error-view";
-import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
 import {
   supportsWebMcp,
   useAgentAccessStore,
@@ -73,9 +72,7 @@ if (!rootElement) {
   throw new Error("Missing #root element in index.html");
 }
 
-if (supportsWebMcp()) {
-  initializeUiObservation();
-} else {
+if (!supportsWebMcp()) {
   // Neither registration nor the configuration route should fetch agent code.
   useAgentAccessStore.getState().setEnabled(false);
 }

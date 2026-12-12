@@ -48,26 +48,6 @@ function useBaseUiSafety(props?: unknown): BaseUiSafetyProps {
   };
 }
 
-// The approval dialog is part of the current interaction. A pointer or
-// focus move into it must not dismiss the menu/popover owning the target.
-function keepOpenForAgentApproval<
-  Details extends { event: Event; reason: string; cancel: () => void },
->(onOpenChange: ((open: boolean, details: Details) => void) | undefined) {
-  return (open: boolean, details: Details) => {
-    const { target } = details.event;
-    if (
-      !open &&
-      (details.reason === "outside-press" || details.reason === "focus-out") &&
-      target instanceof Element &&
-      target.closest("[data-querylane-agent-approval]")
-    ) {
-      details.cancel();
-      return;
-    }
-    onOpenChange?.(open, details);
-  };
-}
-
 function baseUiModal(markers: unknown, fallback: boolean) {
   return isRecord(markers) && markers["modal"] !== undefined
     ? markers["modal"] !== false
@@ -83,7 +63,6 @@ export {
   BaseUiSafetyContext,
   type BaseUiSafetyProps,
   baseUiModal,
-  keepOpenForAgentApproval,
   useBaseUiAnchor,
   useBaseUiModal,
   useBaseUiSafety,

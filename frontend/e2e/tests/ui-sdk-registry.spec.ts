@@ -29,7 +29,7 @@ async function expectTools(page: Page) {
     .toEqual(["act", "query", "snapshot"]);
 }
 
-test("the Roles popover stays open for each separately approved native action", async ({
+test("one WebMCP batch changes both Roles filters without interrupting the popover", async ({
   page,
 }) => {
   const reviews: string[] = [];
@@ -73,37 +73,21 @@ test("the Roles popover stays open for each separately approved native action", 
       actions: expect.arrayContaining(["setChecked"]),
     }),
   ]);
-  const step = { ref: "Direct grants", action: "setChecked", args: [true] };
-  const batch = page.webmcp.callTool("act", {
+  const batch: unknown = await page.webmcp.callTool("act", {
     steps: [
-      step,
+      { ref: "Direct grants", action: "setChecked", args: [true] },
       { ref: "Owned objects", action: "setChecked", args: [false] },
     ],
   });
-  const approval = page.getByRole("dialog", {
-    name: "Approve one agent action?",
+  expect(batch).toMatchObject({
+    ok: true,
+    steps: [{ step: 0 }, { step: 1 }],
   });
-  const approve = approval.getByRole("button", { name: "Approve action" });
-  const deny = approval.getByRole("button", { name: "Deny action" });
-  await expect(deny).toBeFocused();
-  await expect(approval).toContainText("Turn Direct grants on");
-  await approve.click();
-  await expect(approval).toContainText("Turn Owned objects off");
-  await expect(deny).toBeFocused();
-  await deny.click();
-  await expect(batch).resolves.toMatchObject({
-    ok: false,
-    error: { step: 1 },
-  });
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(panel).toBeVisible();
   await expect(grants).toBeChecked();
-  await expect(owned).toBeChecked();
-  const retry = page.webmcp.callTool("act", {
-    steps: [{ ref: "Owned objects", action: "setChecked", args: [false] }],
-  });
-  await expect(approval).toContainText("Turn Owned objects off");
-  await approve.click();
-  await expect(retry).resolves.toMatchObject({ ok: true });
   await expect(owned).not.toBeChecked();
+  await expect(grants).toBeFocused();
   await owned.press("Escape");
   await expect(panel).toBeHidden();
   await expect(
@@ -258,7 +242,7 @@ test("without WebMCP, editing a connection does not download agent tools", async
   expect(tools).toEqual([]);
 });
 
-test("approving a menu checkbox preserves the multi-select filter", async ({
+test("a WebMCP checkbox edit preserves the multi-select menu", async ({
   page,
 }) => {
   await mockRolesScreen(page, accessMapFixture());
@@ -267,15 +251,11 @@ test("approving a menu checkbox preserves the multi-select filter", async ({
   const users = page.getByRole("menuitemcheckbox", { name: "Users 5" });
   await expect(users).not.toBeChecked();
   await expectTools(page);
-  const change = page.webmcp.callTool("act", {
+  const change: unknown = await page.webmcp.callTool("act", {
     steps: [{ ref: "Users 5", action: "setChecked", args: [true] }],
   });
-  const approval = page.getByRole("dialog", {
-    name: "Approve one agent action?",
-  });
-  await expect(approval).toContainText("Check Users 5");
-  await approval.getByRole("button", { name: "Approve action" }).click();
-  await expect(change).resolves.toMatchObject({ ok: true });
+  expect(change).toMatchObject({ ok: true });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(users).toBeChecked();
   await users.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();

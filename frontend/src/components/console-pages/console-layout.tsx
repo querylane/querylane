@@ -38,6 +38,7 @@ interface SectionCardProps {
   action?: React.ReactNode | undefined;
   children: React.ReactNode;
   description?: string | undefined;
+  ref?: React.Ref<HTMLDivElement> | undefined;
   title: string;
 }
 interface ResourcePageStateProps {
@@ -208,10 +209,11 @@ export function SectionCard({
   action,
   children,
   description,
+  ref,
   title,
 }: SectionCardProps) {
   return (
-    <Card presentation="bordered">
+    <Card presentation="bordered" ref={ref}>
       <CardHeader
         className="flex flex-col items-start justify-between sm:flex-row"
         presentation="section"

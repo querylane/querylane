@@ -17,19 +17,11 @@ const AGENT_ACCESS_BUTTON = /agent access/iu;
 
 test.use({ launchOptions: { args: ["--enable-features=WebMCP"] } });
 
-async function approve(page: Page) {
-  await expect(
-    page.getByRole("dialog", { name: "Approve one agent action?" })
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Approve action" }).click();
-}
-// An approved agent edit through the generic Display name adapter; the first
-// one reveals the draft review section, which stays hidden from people before.
+// The first generic adapter edit reveals the draft review without interrupting the user.
 async function agentRename(page: Page, value: string) {
   const result = page.webmcp.callTool("act", {
     steps: [{ ref: "Display name", action: "setValue", args: [value] }],
   });
-  await approve(page);
   await expect(result).resolves.toMatchObject({ ok: true });
   await expect(draftReview(page)).toBeVisible();
 }
@@ -40,9 +32,89 @@ async function agentEdit(page: Page, action: string, value: unknown) {
   const result = page.webmcp.callTool("act", {
     steps: [{ ref: "Instance draft", action, args: [value] }],
   });
-  await approve(page);
   await expect(result).resolves.toMatchObject({ ok: true });
 }
+
+async function holdDraftHistory(page: Page) {
+  const history = Promise.withResolvers<void>();
+  await page.route("**/agent-tools.review.*.js", async (route) => {
+    await history.promise;
+    await route.continue();
+  });
+  return history.resolve;
+}
+
+async function expectLoadingDraft(page: Page) {
+  await expect(page.getByText("Loading draft review…")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const tools = await page.webmcp.tools();
+      return tools.length;
+    })
+    .toBe(3);
+}
+
+test("the first automatic edit is undoable even when draft history loads late", async ({
+  page,
+}) => {
+  await mockConsoleResources(page);
+  const release = await holdDraftHistory(page);
+  const name = page.getByRole("textbox", { name: "Display name", exact: true });
+  try {
+    await page.goto(CONFIGURATION_URL, { waitUntil: "domcontentloaded" });
+    await expectLoadingDraft(page);
+    await name.fill("Unsaved human edit");
+    const edit = page.webmcp.callTool("act", {
+      steps: [
+        { ref: "Display name", action: "setValue", args: ["First agent edit"] },
+      ],
+    });
+    await expect(name).toHaveValue("Unsaved human edit");
+    release();
+    await expect(edit).resolves.toMatchObject({ ok: true });
+    await expect(name).toHaveValue("First agent edit");
+    await draftReview(page)
+      .getByRole("button", { name: "Undo agent edits" })
+      .click();
+    await expect(name).toHaveValue("Unsaved human edit");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
+test("leaving a loading draft cancels the edit before it can reach another form", async ({
+  page,
+}) => {
+  await mockConsoleResources(page);
+  const release = await holdDraftHistory(page);
+  const configuration = page.getByRole("link", {
+    name: "Configuration",
+    exact: true,
+  });
+  const name = page.getByRole("textbox", { name: "Display name", exact: true });
+  try {
+    await page.goto(INSTANCE_URL);
+    await configuration.click();
+    await expectLoadingDraft(page);
+    const original = await name.inputValue();
+    const edit = page.webmcp.callTool("act", {
+      steps: [
+        { ref: "Display name", action: "setValue", args: ["Abandoned edit"] },
+      ],
+    });
+    await expect(name).toHaveValue(original);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${INSTANCE_URL}$`, "u"));
+    await expect(edit).resolves.toMatchObject({ ok: false });
+    release();
+    await configuration.click();
+    await expect(name).toHaveValue(original);
+    await expect(draftReview(page)).toBeHidden();
+  } finally {
+    release();
+  }
+});
 
 test("native WebMCP discovers the custom draft primitive and preserves human edits on undo", async ({
   page,
@@ -110,8 +182,6 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
   await page
     .getByRole("button", { name: "Undo agent edits", exact: true })
     .click();
-  await approve(page);
-  await approve(page);
   await expect(name).toHaveValue("Human draft name");
   await expect(
     page.getByText(
@@ -122,7 +192,6 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
   const invalidEdit = page.webmcp.callTool("act", {
     steps: [{ ref: "Instance draft", action: "setDisplayName", args: [""] }],
   });
-  await approve(page);
   await expect(invalidEdit).resolves.toMatchObject({ ok: false });
   await expect(name).toHaveValue("Human draft name");
   await expect(
@@ -177,20 +246,12 @@ test.describe("animated draft review", () => {
     await expect(review).toBeHidden();
     await page.webmcp.callTool("snapshot", {});
     await page.webmcp.callTool("query", { text: "Display name" });
-    const denied = page.webmcp.callTool("act", {
-      steps: [
-        {
-          ref: "Display name",
-          action: "setValue",
-          args: ["Denied draft"],
-        },
-      ],
-    });
-    await page
-      .getByRole("dialog", { name: "Approve one agent action?" })
-      .getByRole("button", { name: "Deny action" })
-      .click();
-    await expect(denied).resolves.toMatchObject({ ok: false });
+    await expect(
+      page.webmcp.callTool("act", {
+        steps: [{ ref: "Save changes", action: "press" }],
+      })
+    ).resolves.toMatchObject({ ok: false });
+    await expect(name).toHaveValue(original);
     await expect(review).toBeHidden();
     await agentRename(page, "Operations — Déjà vu 🌊 / 本番 / فريق");
     await name.fill("Human checkpoint");
@@ -201,7 +262,6 @@ test.describe("animated draft review", () => {
     await page
       .getByRole("button", { name: "Preview revision", exact: true })
       .click();
-    await approve(page);
     await expect(name).toHaveValue(original);
     await expect(
       page.getByRole("button", { name: "Revert preview", exact: true })
@@ -209,7 +269,6 @@ test.describe("animated draft review", () => {
     await page
       .getByRole("button", { name: "Revert preview", exact: true })
       .click();
-    await approve(page);
     await expect(name).toHaveValue("Human checkpoint");
     await expect(
       page.getByText("Preview reverted. Nothing was saved.", { exact: true })
@@ -222,7 +281,6 @@ test.describe("animated draft review", () => {
     await page
       .getByRole("button", { name: "Preview revision", exact: true })
       .click();
-    await approve(page);
     await expect(name).toHaveValue(original);
     await page
       .getByRole("button", { name: "Keep current draft", exact: true })
@@ -239,7 +297,6 @@ test.describe("animated draft review", () => {
     await page
       .getByRole("button", { name: "Restore revision", exact: true })
       .click();
-    await approve(page);
     await expect(
       page.getByText("Draft revision restored. Nothing was saved.", {
         exact: true,
@@ -256,7 +313,6 @@ test.describe("animated draft review", () => {
     await page
       .getByRole("button", { name: "Preview revision", exact: true })
       .click();
-    await approve(page);
     await expect(name).toHaveValue(original);
     await name.fill("Later human edit");
     await page
@@ -269,9 +325,7 @@ test.describe("animated draft review", () => {
       )
     ).toBeVisible();
     await expect(name).toHaveValue("Later human edit");
-    await expect(
-      page.getByRole("dialog", { name: "Approve one agent action?" })
-    ).toBeHidden();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     const image = testInfo.outputPath("agent-draft-review.png");
     await review.screenshot({ path: image });
     await testInfo.attach("Native WebMCP draft review", {
@@ -377,12 +431,10 @@ test("a canceled preview revert reports refusal instead of claiming success", as
   await page
     .getByRole("button", { name: "Preview revision", exact: true })
     .click();
-  await approve(page);
   await expect(name).toHaveValue(original);
   await page
     .getByRole("button", { name: "Revert preview", exact: true })
     .click();
-  await approve(page);
   await expect(name).toHaveValue(original);
   await expect(
     page.getByText(
@@ -392,7 +444,7 @@ test("a canceled preview revert reports refusal instead of claiming success", as
   ).toBeVisible();
 });
 
-test("leaving the form cancels pending draft approval and forgets the history", async ({
+test("leaving the form during a preview forgets the prior draft session", async ({
   page,
 }) => {
   await mockConsoleResources(page);
@@ -411,14 +463,13 @@ test("leaving the form cancels pending draft approval and forgets the history", 
   await page
     .getByRole("button", { name: "Preview revision", exact: true })
     .click();
+  await expect(name).toHaveValue(original);
   await expect(
-    page.getByRole("dialog", { name: "Approve one agent action?" })
-  ).toBeVisible();
+    page.getByRole("button", { name: "Revert preview", exact: true })
+  ).toBeEnabled();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${INSTANCE_URL}$`, "u"));
-  await expect(
-    page.getByRole("dialog", { name: "Approve one agent action?" })
-  ).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: "Configuration", exact: true }).click();
   await expect(name).toHaveValue(original);
   // The fresh form starts with no agent history, so the review stays hidden.
@@ -466,7 +517,6 @@ test("native WebMCP discovers and edits Base UI controls through adapters withou
       },
     ],
   });
-  await approve(page);
   await expect(edit).resolves.toMatchObject({ ok: true });
   await expect(
     page.getByRole("textbox", { name: "Display name", exact: true })
@@ -474,8 +524,6 @@ test("native WebMCP discovers and edits Base UI controls through adapters withou
   const ssl = page.webmcp.callTool("act", {
     steps: [{ ref: "SSL mode", action: "setValue", args: ["verify-full"] }],
   });
-  // SDK owns closed-choice discovery and the approval for this action.
-  await approve(page);
   await expect(ssl).resolves.toMatchObject({ ok: true });
   const snapshot: unknown = await page.webmcp.callTool("snapshot", {});
   expect(snapshot).toEqual(

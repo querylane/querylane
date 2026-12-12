@@ -40,9 +40,9 @@ function askAgent(page: Page, steps: AgentStep[]) {
   }, steps);
 }
 
-test("agent access requires a person and never submits connection changes", async ({
+test("native tools run allowed steps immediately and stop before a manual save", async ({
   page,
-}, testInfo) => {
+}) => {
   // Stub only the experimental browser API, not the SDK, app, or form state.
   await page.addInitScript(() => {
     const tools = new Map<string, BrowserAgentTool>();
@@ -113,7 +113,7 @@ test("agent access requires a person and never submits connection changes", asyn
         name: "query",
         annotations: {
           consequentialHint: false,
-          // SDK query can open a closed control through the approval policy.
+          // SDK query can open a closed control to find a match.
           readOnlyHint: false,
           untrustedContentHint: true,
         },
@@ -156,64 +156,21 @@ test("agent access requires a person and never submits connection changes", asyn
     action: "setValue",
     args: ["Agent preview (not saved)"],
   };
-  const denied = askAgent(page, [step]);
-  const approval = page.getByRole("dialog", {
-    name: "Approve one agent action?",
-  });
-  await expect(approval).toBeVisible();
-  await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue(original);
-  const screenshot = testInfo.outputPath("agent-approval.png");
-  await page.screenshot({ path: screenshot });
-  await testInfo.attach("Agent approval on the configuration page", {
-    path: screenshot,
-    contentType: "image/png",
-  });
-  const visible = await page.evaluate(() =>
-    document.querylaneAgentTestTools?.get("snapshot")?.execute({})
-  );
-  expect(JSON.stringify(visible)).not.toContain("Approve action");
-  await page.getByRole("button", { name: "Deny action" }).click();
-  await expect(denied).resolves.toMatchObject({ ok: false });
-  await expect(approval).toBeHidden();
-  await expect(name).toHaveValue(original);
-
-  const approved = askAgent(page, [step]);
-  await expect(approval).toBeVisible();
-  await page
-    .getByRole("button", { name: "Approve action" })
-    .evaluate((button) =>
-      button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    );
-  await expect(approval).toBeVisible();
-  await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue(original);
-  await page.getByRole("button", { name: "Approve action" }).click();
-  const outcome = await approved;
+  const outcome = await askAgent(page, [step]);
   expect(outcome).toMatchObject({ ok: true });
   expect(JSON.stringify(outcome)).not.toContain("agent-audit-secret");
-  await expect(approval).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(name).toHaveValue("Agent preview (not saved)");
-  await expect(
-    askAgent(page, [{ ref: "Save changes", action: "press" }])
-  ).resolves.toMatchObject({ ok: false });
-  expect(updates).toBe(0);
 
-  const batch = askAgent(page, [
-    { ...step, args: ["Approved batch step"] },
-    { ...step, args: ["Unapproved batch step"] },
+  // The first change takes effect; the protected step ends the batch immediately.
+  const batch = await askAgent(page, [
+    { ...step, args: ["Automatic draft edit"] },
+    { ref: "Save changes", action: "press" },
+    { ...step, args: ["Must not run"] },
   ]);
-  await expect(approval).toBeVisible();
-  await page.getByRole("button", { name: "Approve action" }).click();
-  await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue("Approved batch step");
-  await expect(approval).toBeVisible();
-  await page.getByRole("button", { name: "Deny action" }).click();
-  await expect(batch).resolves.toMatchObject({ ok: false });
-  await expect(name).toHaveValue("Approved batch step");
+  expect(batch).toMatchObject({ ok: false, error: { step: 1 } });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(name).toHaveValue("Automatic draft edit");
   expect(updates).toBe(0);
   await page.reload();
   await expect(name).toHaveValue(original);

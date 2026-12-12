@@ -1,7 +1,6 @@
 import { beforeEach, expect, rs, test } from "@rstest/core";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { DataValuePreviewDialog } from "@/components/data-grid/table-data-grid/data-value-preview-dialog";
 import { PasswordInput } from "@/components/password-input";
@@ -9,15 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
-import {
-  requestAgentApproval,
-  supportsWebMcp,
-  useAgentAccessStore,
-} from "./agent-access";
+import { supportsWebMcp, useAgentAccessStore } from "./agent-access";
+import { agent, canRunAgentAction } from "./agent-tools";
 
-const agent = createAgent({
-  allow: (action, { signal }) => requestAgentApproval(action, signal),
-});
 const rename = {
   steps: [
     { ref: "Connection display name", action: "setValue", args: ["New name"] },
@@ -80,40 +73,49 @@ test("agent access is on by default and refuses every action once switched off",
   ).toHaveProperty("value", "Original name");
 });
 
-test("a change waits for approval and updates application state only after approval", async () => {
+test("an allowed edit updates the controlled field without a prompt", async () => {
   useAgentAccessStore.getState().setEnabled(true);
   render(<ConnectionName />);
-  const pending = agent.act(rename);
-  await waitFor(() => {
-    expect(useAgentAccessStore.getState().approval).not.toBeNull();
+  await act(async () => {
+    await expect(agent.act(rename)).resolves.toMatchObject({ ok: true });
   });
-  expect(screen.getByRole("textbox").getAttribute("value")).toBe(
-    "Original name"
+  expect(screen.getByRole("textbox")).toHaveProperty("value", "New name");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("revoking access in a batch stops the next step", async () => {
+  useAgentAccessStore.getState().setEnabled(true);
+  const later = rs.fn();
+  render(
+    <>
+      <Button
+        onClick={() => {
+          useAgentAccessStore.getState().setEnabled(false);
+        }}
+        type="button"
+      >
+        Revoke
+      </Button>
+      <Button onClick={later} type="button">
+        Next action
+      </Button>
+    </>
   );
   await act(async () => {
-    useAgentAccessStore.getState().approval?.decide(true);
-    const result = await pending;
-    expect(result.ok).toBe(true);
+    await expect(
+      agent.act({
+        steps: [
+          { ref: "Revoke", action: "press" },
+          { ref: "Next action", action: "press" },
+        ],
+      })
+    ).resolves.toMatchObject({ ok: false, error: { step: 1 } });
   });
-  expect(screen.getByRole("textbox").getAttribute("value")).toBe("New name");
+  expect(useAgentAccessStore.getState().enabled).toBe(false);
+  expect(later).not.toHaveBeenCalled();
 });
 
-test("disabling access cancels pending approval without applying it", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  render(<ConnectionName />);
-  const pending = agent.act(rename);
-  await waitFor(() => {
-    expect(useAgentAccessStore.getState().approval).not.toBeNull();
-  });
-  useAgentAccessStore.getState().setEnabled(false);
-  const result = await pending;
-  expect(result.ok).toBe(false);
-  expect(screen.getByRole("textbox").getAttribute("value")).toBe(
-    "Original name"
-  );
-});
-
-test("a late approval cannot toggle a removed switch or its replacement", async () => {
+test("a remembered ref cannot bypass a replacement’s manual-only policy", async () => {
   useAgentAccessStore.getState().setEnabled(true);
   const onChange = rs.fn();
   const { rerender } = render(
@@ -124,23 +126,28 @@ test("a late approval cannot toggle a removed switch or its replacement", async 
       onCheckedChange={onChange}
     />
   );
-  const pending = agent.act({
-    steps: [{ ref: "Direct grants", action: "setChecked", args: [false] }],
-  });
-  await waitFor(() => {
-    expect(useAgentAccessStore.getState().approval).not.toBeNull();
-  });
+  const original = agent
+    .snapshot()
+    .find((entry) => entry.label === "Direct grants");
+  if (!original) {
+    throw new Error("Expected a mounted switch");
+  }
+  // The SDK can map remembered refs to a returning component by label.
+  // A request still has to pass the current control's policy.
   rerender(
     <Switch
       aria-label="Direct grants"
       checked={true}
+      data-agent-confirm="Manual override"
       key="replacement"
       onCheckedChange={onChange}
     />
   );
-  useAgentAccessStore.getState().approval?.decide(true);
-  const result = await pending;
-  expect(result.ok).toBe(false);
+  await expect(
+    agent.act({
+      steps: [{ ref: original.ref, action: "setChecked", args: [false] }],
+    })
+  ).resolves.toMatchObject({ ok: false });
   expect(onChange).not.toHaveBeenCalled();
 });
 
@@ -149,23 +156,18 @@ test.each([
   "data-agent-confirm",
   "disabled",
   "aria-disabled",
-])("adding %s while waiting cancels an earlier permission", async (marker) => {
+])("rechecks the live %s marker before executing a step", (marker) => {
   useAgentAccessStore.getState().setEnabled(true);
-  const ref = mountedRef();
-  const pending = requestAgentApproval(
-    {
-      ref,
-      component: "input",
-      action: "setValue",
-      args: ["New name"],
-    },
-    new AbortController().signal
-  );
-  const { approval } = useAgentAccessStore.getState();
-  expect(approval).not.toBeNull();
+  const action = {
+    ref: mountedRef(),
+    component: "base-input",
+    action: "setValue",
+    args: ["New name"],
+  };
+  const { signal } = new AbortController();
+  expect(canRunAgentAction(action, signal)).toBe(true);
   screen.getByRole("textbox").setAttribute(marker, "true");
-  approval?.decide(true);
-  expect(await pending).toBe(false);
+  expect(canRunAgentAction(action, signal)).toBe(false);
 });
 
 test("secret values stay redacted when visible and query results are absent", async () => {
@@ -206,39 +208,6 @@ test("destructive actions never execute through the bridge", async () => {
   });
   expect(result.ok).toBe(false);
   expect(handleDelete).not.toHaveBeenCalled();
-  expect(useAgentAccessStore.getState().approval).toBeNull();
-});
-
-test("a stale approval cannot clear a later action's approval", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  const action = {
-    ref: mountedRef(),
-    component: "input",
-    action: "setValue",
-    args: ["New name"],
-  };
-  const firstRequest = requestAgentApproval(
-    action,
-    new AbortController().signal
-  );
-  const first = useAgentAccessStore.getState().approval;
-  if (!first) {
-    throw new Error("Expected the first approval");
-  }
-  first.decide(false);
-  expect(await firstRequest).toBe(false);
-  const nextRequest = requestAgentApproval(
-    action,
-    new AbortController().signal
-  );
-  const next = useAgentAccessStore.getState().approval;
-  if (!next) {
-    throw new Error("Expected the next approval");
-  }
-  first.decide(true);
-  expect(useAgentAccessStore.getState().approval).toBe(next);
-  next.decide(false);
-  expect(await nextRequest).toBe(false);
 });
 
 test("full-value result dialogs stay outside the agent snapshot", async () => {
@@ -262,88 +231,39 @@ test("full-value result dialogs stay outside the agent snapshot", async () => {
   expect(snapshot).not.toContain("Copy text");
 });
 
-test("aborting permission clears the prompt and cannot apply a late approval", async () => {
+test("an aborted request does not change the draft", async () => {
   useAgentAccessStore.getState().setEnabled(true);
+  render(<ConnectionName />);
   const controller = new AbortController();
-  const result = requestAgentApproval(
-    {
-      ref: mountedRef(),
-      component: "input",
-      action: "setValue",
-      args: ["Cancelled"],
-    },
-    controller.signal
-  );
-  const { approval } = useAgentAccessStore.getState();
-  if (!approval) {
-    throw new Error("Expected pending approval");
-  }
   controller.abort();
-  expect(await result).toBe(false);
-  expect(useAgentAccessStore.getState().approval).toBeNull();
-  approval.decide(true);
-  expect(useAgentAccessStore.getState().approval).toBeNull();
-});
-
-test("an approval cannot follow the agent onto another route", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  const originalHref = globalThis.location.href;
-  const routeHref = rs.spyOn(globalThis.location, "href", "get");
-  try {
-    const result = requestAgentApproval(
-      {
-        ref: mountedRef(),
-        component: "input",
-        action: "setValue",
-        args: ["Stale"],
-      },
-      new AbortController().signal
-    );
-    const { approval } = useAgentAccessStore.getState();
-    expect(approval).not.toBeNull();
-    routeHref.mockReturnValue(new URL("/another-instance", originalHref).href);
-    expect(globalThis.location.href).not.toBe(originalHref);
-    approval?.decide(true);
-    expect(await result).toBe(false);
-    expect(useAgentAccessStore.getState().approval).toBeNull();
-  } finally {
-    routeHref.mockRestore();
-  }
-});
-
-test("a draft value guard is rechecked after the person approves", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  let current = "Preview";
-  useAgentDraftStore.setState({ approvalGuard: () => current === "Preview" });
-  const result = requestAgentApproval(
-    {
-      ref: mountedRef(),
-      component: "instance-draft",
-      action: "setDisplayName",
-      args: ["Before"],
-    },
-    new AbortController().signal
-  );
-  expect(useAgentAccessStore.getState().approval).not.toBeNull();
-  current = "Later human edit";
-  useAgentAccessStore.getState().approval?.decide(true);
-  expect(await result).toBe(false);
-  expect(useAgentAccessStore.getState().approval).toBeNull();
-});
-
-test("a stale draft operation is refused before showing a permission prompt", async () => {
-  useAgentAccessStore.getState().setEnabled(true);
-  useAgentDraftStore.setState({ approvalGuard: () => false });
   await expect(
-    requestAgentApproval(
-      {
-        ref: mountedRef(),
-        component: "instance-draft",
-        action: "setSslMode",
-        args: ["require"],
-      },
-      new AbortController().signal
-    )
-  ).resolves.toBe(false);
-  expect(useAgentAccessStore.getState().approval).toBeNull();
+    agent.act(rename, { signal: controller.signal })
+  ).resolves.toMatchObject({
+    ok: false,
+  });
+  expect(screen.getByRole("textbox")).toHaveProperty("value", "Original name");
+});
+
+test("manual-only actions and an invalidated draft guard cannot auto-run", () => {
+  useAgentAccessStore.getState().setEnabled(true);
+  const action = {
+    ref: mountedRef(),
+    component: "instance-draft",
+    action: "setDisplayName",
+    args: ["Before"],
+  };
+  const { signal } = new AbortController();
+  expect(
+    canRunAgentAction({ ...action, confirm: "Save changes" }, signal)
+  ).toBe(false);
+  expect(canRunAgentAction(action, AbortSignal.abort())).toBe(false);
+  let current = "Preview";
+  useAgentDraftStore.setState({ actionGuard: () => current === "Preview" });
+  try {
+    expect(canRunAgentAction(action, signal)).toBe(true);
+    current = "Later human edit";
+    expect(canRunAgentAction(action, signal)).toBe(false);
+  } finally {
+    useAgentDraftStore.setState({ actionGuard: null });
+  }
 });
