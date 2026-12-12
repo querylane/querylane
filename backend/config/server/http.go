@@ -2,7 +2,9 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"math"
+	"net/netip"
 )
 
 // DefaultHTTPHost is the listen address used when none is configured.
@@ -10,6 +12,9 @@ const DefaultHTTPHost = "127.0.0.1"
 
 // HTTP represents the configuration for the web server.
 type HTTP struct {
+	PublicOrigins  []string `koanf:"public_origins"`
+	TrustedProxies []string `koanf:"trusted_proxies"`
+
 	Host string `koanf:"host"`
 	Port int    `koanf:"port"`
 
@@ -58,5 +63,19 @@ func (s *HTTP) Validate() error {
 		return errors.New("port is out of range")
 	}
 
+	for _, o := range s.PublicOrigins {
+		if !validOrigin(o) {
+			return fmt.Errorf("invalid public origin %q", o)
+		}
+	}
+	for _, raw := range s.TrustedProxies {
+		if _, err := netip.ParsePrefix(raw); err != nil {
+			return fmt.Errorf("invalid trusted proxy CIDR %q", raw)
+		}
+	}
+	// Older wizards persisted the wildcard even without explicit operator input.
+	if len(s.CORS.AllowedOrigins) == 1 && s.CORS.AllowedOrigins[0] == "*" {
+		s.CORS.AllowedOrigins = nil
+	}
 	return s.CORS.Validate()
 }

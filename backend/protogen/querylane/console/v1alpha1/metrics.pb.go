@@ -19,6 +19,8 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -661,7 +663,7 @@ var File_querylane_console_v1alpha1_metrics_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_metrics_proto_rawDesc = "" +
 	"\n" +
-	"(querylane/console/v1alpha1/metrics.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a\x1agoogle/type/interval.proto\"\xb4\x02\n" +
+	"(querylane/console/v1alpha1/metrics.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a\x1agoogle/type/interval.proto\x1a,querylane/authz/v1alpha1/authorization.proto\"\xb4\x02\n" +
 	"\x13QueryMetricsRequest\x12\"\n" +
 	"\x06target\x18\x01 \x01(\tB\n" +
 	"\xe0A\x02\xbaH\x04r\x02\x10\x01R\x06target\x12M\n" +
@@ -724,9 +726,9 @@ const file_querylane_console_v1alpha1_metrics_proto_rawDesc = "" +
 	"#METRIC_ID_IO_WRITE_BYTES_PER_SECOND\x10\t\x12!\n" +
 	"\x1dMETRIC_ID_DATABASE_SIZE_BYTES\x10\x14\x12\"\n" +
 	"\x1eMETRIC_ID_DATABASE_LIVE_TUPLES\x10\x15\x12\"\n" +
-	"\x1eMETRIC_ID_DATABASE_DEAD_TUPLES\x10\x162\x85\x01\n" +
-	"\x0eMetricsService\x12s\n" +
-	"\fQueryMetrics\x12/.querylane.console.v1alpha1.QueryMetricsRequest\x1a0.querylane.console.v1alpha1.QueryMetricsResponse\"\x00B\x94\x02\n" +
+	"\x1eMETRIC_ID_DATABASE_DEAD_TUPLES\x10\x162\x8b\x01\n" +
+	"\x0eMetricsService\x12y\n" +
+	"\fQueryMetrics\x12/.querylane.console.v1alpha1.QueryMetricsRequest\x1a0.querylane.console.v1alpha1.QueryMetricsResponse\"\x06\xaa\xa1\x1a\x02\x10\tB\x94\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\fMetricsProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

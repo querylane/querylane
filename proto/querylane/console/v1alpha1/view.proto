@@ -8,6 +8,7 @@ import "google/api/client.proto";
 import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // --------------------------------------------------------------------------
 // Service
@@ -16,20 +17,26 @@ import "google/protobuf/timestamp.proto";
 // ViewService exposes views as a separate resource hierarchy.
 service ViewService {
   // Lists views and materialized views in a schema.
-  rpc ListViews(ListViewsRequest) returns (ListViewsResponse) {}
+  rpc ListViews(ListViewsRequest) returns (ListViewsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets a single view.
-  rpc GetView(GetViewRequest) returns (GetViewResponse) {}
+  rpc GetView(GetViewRequest) returns (GetViewResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
+  }
 
   // Gets one direct relation dependency edge for a view.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME: AIP-131 requires returning the resource directly.
   rpc GetViewDependency(GetViewDependencyRequest) returns (ViewDependency) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
     option (google.api.http) = {get: "/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*/viewDependencies/*}"};
     option (google.api.method_signature) = "name";
   }
 
   // Lists direct relation dependencies for a view.
   rpc ListViewDependencies(ListViewDependenciesRequest) returns (ListViewDependenciesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_CATALOG_READ};
     option (google.api.http) = {get: "/v1alpha1/{parent=instances/*/databases/*/schemas/*/views/*}/viewDependencies"};
     option (google.api.method_signature) = "parent";
   }
@@ -44,6 +51,7 @@ service ViewService {
   // FAILED_PRECONDITION when concurrent refresh requirements are unmet, and
   // DEADLINE_EXCEEDED when PostgreSQL cannot finish within the timeout.
   rpc RefreshMaterializedView(RefreshMaterializedViewRequest) returns (RefreshMaterializedViewResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_VIEWS_REFRESH};
     option (google.api.http) = {
       post: "/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*}:refresh"
       body: "*"

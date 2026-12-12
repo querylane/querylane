@@ -80,7 +80,7 @@ func validationSetup(params engine.ValidateQueryParams) string {
 		fmt.Sprintf("SET LOCAL lock_timeout = '%dms'", validateLockTimeout.Milliseconds()),
 	}
 	if params.Timeout > 0 {
-		statements = append(statements, fmt.Sprintf("SET LOCAL statement_timeout = '%dms'", params.Timeout.Milliseconds()))
+		statements = append(statements, statementTimeoutSQL(params.Timeout))
 	}
 
 	if params.DefaultSchema != "" {

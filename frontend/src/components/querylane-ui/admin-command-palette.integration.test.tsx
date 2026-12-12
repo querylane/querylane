@@ -5,9 +5,11 @@ import { KeyboardShortcutsProvider } from "@/components/keyboard-shortcuts";
 import { CommandPaletteProvider } from "@/components/querylane-ui/admin-command-palette";
 import { useCommandPalette } from "@/components/querylane-ui/command-palette-context";
 import { Button } from "@/components/ui/button";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const navigateMock = rs.fn(() => Promise.resolve());
 const commandPaletteMockState = rs.hoisted(() => ({
+  allowedPermissions: null as Set<number> | null,
   catalogInputs: [] as Record<string, unknown>[],
   catalogQuery: {
     data: {
@@ -37,6 +39,16 @@ const commandPaletteMockState = rs.hoisted(() => ({
     isPending: false,
   },
   roleInputs: [] as Record<string, unknown>[],
+  roleOptions: [] as Record<string, unknown>[],
+}));
+
+rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: (permission: number) =>
+      commandPaletteMockState.allowedPermissions === null ||
+      commandPaletteMockState.allowedPermissions.has(permission),
+    isLoaded: true,
+  }),
 }));
 
 rs.mock("@tanstack/react-router", () => ({
@@ -70,14 +82,19 @@ rs.mock("@/hooks/api/database-catalog", () => ({
 rs.mock("@/hooks/api/role", () => ({
   rolesForInstanceQueryInput: (instanceId: string) => ({ instanceId }),
   useListAllRolesQuery: () => commandPaletteMockState.rolesQuery,
-  useListRolesQuery: (input: Record<string, unknown>) => {
+  useListRolesQuery: (
+    input: Record<string, unknown>,
+    options?: Record<string, unknown>
+  ) => {
     commandPaletteMockState.roleInputs.push(input);
+    commandPaletteMockState.roleOptions.push(options ?? {});
     return commandPaletteMockState.rolesQuery;
   },
 }));
 
 beforeEach(() => {
   navigateMock.mockClear();
+  commandPaletteMockState.allowedPermissions = null;
   commandPaletteMockState.catalogInputs = [];
   commandPaletteMockState.catalogQuery.error = null;
   commandPaletteMockState.catalogQuery.isPending = false;
@@ -85,6 +102,7 @@ beforeEach(() => {
   commandPaletteMockState.rolesQuery.error = null;
   commandPaletteMockState.rolesQuery.isPending = false;
   commandPaletteMockState.roleInputs = [];
+  commandPaletteMockState.roleOptions = [];
 });
 
 function CommandPaletteTrigger() {
@@ -192,4 +210,35 @@ test("role errors replace the no-matches state when search cannot resolve", asyn
   expect(
     screen.queryByText("No matches — try a table or role name")
   ).toBeNull();
+});
+
+test("hides restricted pages and disables unauthorized catalog and role queries", async () => {
+  commandPaletteMockState.allowedPermissions = new Set([
+    Permission.INSTANCES_READ,
+  ]);
+  commandPaletteMockState.rolesQuery.error = new Error("permission denied");
+  const user = userEvent.setup();
+  renderAdminCommandPalette();
+
+  await user.click(screen.getByRole("button", { name: "Search or jump to" }));
+  const input = await screen.findByRole("combobox", {
+    name: "Search tables, screens, roles, or saved queries",
+  });
+
+  expect(screen.getByText("Instance overview")).toBeDefined();
+  expect(screen.queryByText("SQL workbench")).toBeNull();
+  expect(screen.queryByText("Data Explorer")).toBeNull();
+  expect(screen.queryByText("Roles")).toBeNull();
+  expect(screen.queryByText("customer_events.public.shipments")).toBeNull();
+
+  await user.type(input, "shipments");
+  expect(screen.queryByText("Could not load roles")).toBeNull();
+  expect(
+    commandPaletteMockState.catalogInputs.every(
+      (call) => call["enabled"] === false
+    )
+  ).toBe(true);
+  expect(
+    commandPaletteMockState.roleOptions.every((opt) => opt["enabled"] === false)
+  ).toBe(true);
 });

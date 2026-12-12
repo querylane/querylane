@@ -24,6 +24,7 @@ import {
 import { SqlResultsPane } from "@/features/sql-workbench/sql-results-pane";
 import type { ResultsTab } from "@/features/sql-workbench/sql-results-tab";
 import {
+  allowedRowLimits,
   DEFAULT_ROW_LIMIT,
   type RowLimit,
 } from "@/features/sql-workbench/sql-row-limit";
@@ -45,9 +46,11 @@ import { SqlWorkbenchToolbar } from "@/features/sql-workbench/sql-workbench-tool
 import { useSqlCompletionNamespace } from "@/features/sql-workbench/use-sql-completion-namespace";
 import { useSqlExecution } from "@/features/sql-workbench/use-sql-execution";
 import { useSqlValidator } from "@/features/sql-workbench/use-sql-validation";
+import { usePermissions } from "@/hooks/api/console";
 import { ExplorerSidebarPortal } from "@/lib/explorer-sidebar-slot";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const EDITOR_PLACEHOLDER =
   "-- Read-only SQL against this database. ⌘/Ctrl + Enter runs the statement under the cursor.";
@@ -268,7 +271,12 @@ function SqlWorkbench({
     }))
   );
   const editorRef = useRef<SqlEditorHandle>(null);
-  const [rowLimit, setRowLimit] = useState<RowLimit>(DEFAULT_ROW_LIMIT);
+  const { can, workbenchRowLimit } = usePermissions();
+  const [requestedLimit, setRowLimit] = useState<RowLimit>(DEFAULT_ROW_LIMIT);
+  const limits = allowedRowLimits(workbenchRowLimit);
+  const rowLimit = limits.includes(requestedLimit)
+    ? requestedLimit
+    : (limits.at(-1) ?? DEFAULT_ROW_LIMIT);
   const [resultsTab, setResultsTab] = useState<ResultsTab>("results");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -406,6 +414,7 @@ function SqlWorkbench({
           onCancelExplain={() => {
             execution.cancelExplain(activeTab.id);
           }}
+          onExample={openStatementInNewTab}
           onExplain={handleAsyncAction(explain)}
           onFormat={handleAsyncAction(formatCurrent)}
           onOpenHistory={() => {
@@ -454,7 +463,7 @@ function SqlWorkbench({
                 placeholder={EDITOR_PLACEHOLDER}
                 ref={editorRef}
                 schema={schema}
-                validate={validate}
+                validate={can(Permission.SQL_VALIDATE) ? validate : undefined}
                 value={activeTab.text}
               />
             </div>

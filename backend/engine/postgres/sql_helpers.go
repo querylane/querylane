@@ -69,7 +69,7 @@ func columnRef(name string) string {
 // setStatementTimeout applies a per-statement timeout to the transaction.
 // PostgreSQL accepts only integer milliseconds for statement_timeout.
 func setStatementTimeout(ctx context.Context, tx *sql.Tx, d time.Duration, profile postgreserrors.Profile) error {
-	stmt := fmt.Sprintf("SET LOCAL statement_timeout = '%dms'", d.Milliseconds())
+	stmt := statementTimeoutSQL(d)
 	if _, err := tx.ExecContext(ctx, stmt); err != nil {
 		return classifyQueryErrorWithProfile("set statement_timeout", err, profile)
 	}
@@ -102,4 +102,10 @@ func classifyQueryErrorWithProfile(op string, err error, profile postgreserrors.
 	}
 
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+// pg_settings reports statement_timeout in milliseconds. Preserve any
+// tighter role/database limit, treating zero as unlimited.
+func statementTimeoutSQL(d time.Duration) string {
+	return fmt.Sprintf("SELECT pg_catalog.set_config('statement_timeout', LEAST(NULLIF(setting::bigint, 0), %d)::text, true) FROM pg_catalog.pg_settings WHERE name='statement_timeout'", max(int64(1), d.Milliseconds()))
 }

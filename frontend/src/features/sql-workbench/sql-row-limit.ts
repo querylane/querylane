@@ -17,20 +17,15 @@ type RowLimit = (typeof ROW_LIMIT_OPTIONS)[number];
 
 const DEFAULT_ROW_LIMIT: RowLimit = ROW_LIMIT_1000;
 
-/**
- * The server's statement timeout cap. Runs send no timeout of their own, so
- * every statement gets this one.
- */
-const STATEMENT_TIMEOUT_SECONDS = 60;
+function allowedRowLimits(ceiling: number | undefined) {
+  return ROW_LIMIT_OPTIONS.filter(
+    (limit) => ceiling === undefined || ceiling === 0 || limit <= ceiling
+  );
+}
 
 function isRowLimit(value: number): value is RowLimit {
   return (ROW_LIMIT_OPTIONS as readonly number[]).includes(value);
 }
 
 export type { RowLimit };
-export {
-  DEFAULT_ROW_LIMIT,
-  isRowLimit,
-  ROW_LIMIT_OPTIONS,
-  STATEMENT_TIMEOUT_SECONDS,
-};
+export { allowedRowLimits, DEFAULT_ROW_LIMIT, isRowLimit, ROW_LIMIT_OPTIONS };

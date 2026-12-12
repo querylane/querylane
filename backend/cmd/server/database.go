@@ -174,6 +174,9 @@ func buildDatabase(ctx context.Context, cfg *serverconfig.Config, bc *dbsetup.Br
 		return nil, fmt.Errorf("configure instance target policy: %w", err)
 	}
 
+	if cfg.Database != nil && cfg.Database.EmbeddedDataPath != "" {
+		targetPolicy.BlockEmbeddedPort(cfg.Database.Port)
+	}
 	connectionTestGuard, err := instancesvc.NewConnectionTestGuard(
 		limits.ConnectionTests.PerCallerPerMinute,
 		limits.ConnectionTests.Burst,
@@ -205,13 +208,19 @@ func buildDatabase(ctx context.Context, cfg *serverconfig.Config, bc *dbsetup.Br
 
 	report(dbsetup.NewEvent(dbsetup.StepInitializingServices, dbsetup.StateInProgress))
 
+	keys, err := storage.LoadMetadataSecrets(cfg.Database.EmbeddedDataPath)
+	if err != nil {
+		report(databaseSetupErrorEvent(dbsetup.StepInitializingServices, err))
+		_ = cl.Close()
+		return nil, fmt.Errorf("load metadata encryption key: %w", err)
+	}
 	configManaged := len(cfg.Instances) > 0
 
 	var instanceRepo storage.InstanceRepository
 	if configManaged {
 		instanceRepo = storage.NewConfigInstanceRepository(cfg.Instances)
 	} else {
-		pgInstanceRepo, err := storage.NewInstanceRepository(cl)
+		pgInstanceRepo, err := keys.NewInstanceRepository(cl)
 		if err != nil {
 			report(databaseSetupErrorEvent(dbsetup.StepInitializingServices, err))
 
@@ -225,7 +234,7 @@ func buildDatabase(ctx context.Context, cfg *serverconfig.Config, bc *dbsetup.Br
 
 	connConfig := poolConfigFromLimits(limits.PostgresPool)
 
-	tokenSigningKey, err := storage.LoadOrCreateTokenSigningKey(ctx, cl)
+	tokenSigningKey, err := keys.LoadOrCreateTokenSigningKey(ctx, cl)
 	if err != nil {
 		report(databaseSetupErrorEvent(dbsetup.StepInitializingServices, err))
 

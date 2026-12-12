@@ -587,7 +587,12 @@ func TestPersistConfigPreservesExistingHTTPConfig(t *testing.T) {
 		t.Skip("unit test: run with -short")
 	}
 
-	cfgMgr := newTestConfigManager(t, `http:
+	cfgMgr := newTestConfigManager(t, `limits:
+  live_queries:
+    timeout: 7s
+instance_targets:
+  allowed_cidrs: ["10.1.0.0/16"]
+http:
   host: "127.0.0.1"
   port: 9191
   access_log: false
@@ -611,6 +616,8 @@ func TestPersistConfigPreservesExistingHTTPConfig(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", persisted.HTTP.Host, "custom http host must survive persisting")
 	assert.Equal(t, 9191, persisted.HTTP.Port, "custom http port must survive persisting")
 	assert.False(t, persisted.HTTP.AccessLogEnabled(), "explicit access_log: false must survive persisting")
+	assert.Equal(t, 7*time.Second, persisted.Limits.LiveQueries.Timeout)
+	assert.Equal(t, []string{"10.1.0.0/16"}, persisted.InstanceTargets.AllowedCIDRs)
 	assert.Equal(t, []string{"https://example.com"}, persisted.HTTP.CORS.AllowedOrigins,
 		"custom CORS origins must survive persisting")
 
@@ -776,4 +783,16 @@ func countEvents(events []dbsetup.ProgressEvent, step dbsetup.StepID, state dbse
 	}
 
 	return count
+}
+
+func TestSetupUnavailableDuringOutage(t *testing.T) {
+	t.Parallel()
+	for name, yaml := range map[string]string{"configured": "database:\n  dsn: postgres://user@localhost/querylane\n", "disabled": "disable_setup: true\n", "embedded": "embedded:\n  mode: persistent\n"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			svc := NewService(newTestConfigManager(t, yaml), newFakeDatabaseInitializer(), nil)
+			err := svc.setupAppDatabase(t.Context(), &v1alpha1.SetupAppDatabaseRequest{}, func(dbsetup.ProgressEvent) error { t.Fatal("setup started"); return nil })
+			require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		})
+	}
 }

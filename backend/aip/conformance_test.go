@@ -65,10 +65,10 @@ func runListConformance(t *testing.T, list conformanceList) {
 
 	t.Run("filter_change_rejected", func(t *testing.T) {
 		t.Parallel()
-		_, token, err := list(t, Params{PageSize: 2, Filter: "env = 'prod'"})
+		_, token, err := list(t, Params{PageSize: 2, Filter: `display_name != "Hidden"`})
 		requireNoErr(t, err)
 		requireNotEmpty(t, token)
-		_, _, err = list(t, Params{PageSize: 2, PageToken: token, Filter: "env = 'dev'"})
+		_, _, err = list(t, Params{PageSize: 2, PageToken: token, Filter: `display_name != "Other"`})
 		requireErrIs(t, err, ErrFilterMismatch)
 	})
 
@@ -163,7 +163,7 @@ func newPlanTokenConformanceList(t *testing.T) conformanceList {
 
 func newConformanceSchema() *Schema[testModel] {
 	return NewSchema("console.querylane.dev/Test", Fields[testModel]{
-		"display_name": {Codec: StringCodec{}, GetValue: func(m *testModel) any { return m.DisplayName }},
+		"display_name": {Filterable: true, Codec: StringCodec{}, GetValue: func(m *testModel) any { return m.DisplayName }},
 		"create_time":  {Codec: TimestampCodec{}, GetValue: func(m *testModel) any { return m.CreatedAt }},
 		"id":           {Codec: StringCodec{}, GetValue: func(m *testModel) any { return m.ID }},
 	}, WithDefaultOrder("display_name", Asc), WithTieBreaker("id", Asc))

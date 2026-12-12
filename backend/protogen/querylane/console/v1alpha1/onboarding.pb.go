@@ -15,6 +15,8 @@ import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -701,7 +703,7 @@ var File_querylane_console_v1alpha1_onboarding_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_onboarding_proto_rawDesc = "" +
 	"\n" +
-	"+querylane/console/v1alpha1/onboarding.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a(querylane/console/v1alpha1/console.proto\x1a)querylane/console/v1alpha1/instance.proto\"\xde\x01\n" +
+	"+querylane/console/v1alpha1/onboarding.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a(querylane/console/v1alpha1/console.proto\x1a)querylane/console/v1alpha1/instance.proto\"\xde\x01\n" +
 	"\x12SetupProgressEvent\x12C\n" +
 	"\astep_id\x18\x01 \x01(\x0e2%.querylane.console.v1alpha1.SetupStepB\x03\xe0A\x03R\x06stepId\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12@\n" +
@@ -748,11 +750,11 @@ const file_querylane_console_v1alpha1_onboarding_proto_rawDesc = "" +
 	"\x18SETUP_METHOD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aSETUP_METHOD_UI_CONFIGURED\x10\x01\x12\x1c\n" +
 	"\x18SETUP_METHOD_MANUAL_YAML\x10\x02\x12\x19\n" +
-	"\x15SETUP_METHOD_EMBEDDED\x10\x032\xa9\x03\n" +
-	"\x11OnboardingService\x12\x85\x01\n" +
-	"\x12GetOnboardingState\x125.querylane.console.v1alpha1.GetOnboardingStateRequest\x1a6.querylane.console.v1alpha1.GetOnboardingStateResponse\"\x00\x12\x81\x01\n" +
-	"\x10SetupAppDatabase\x123.querylane.console.v1alpha1.SetupAppDatabaseRequest\x1a4.querylane.console.v1alpha1.SetupAppDatabaseResponse\"\x000\x01\x12\x87\x01\n" +
-	"\x12WatchConfigChanges\x125.querylane.console.v1alpha1.WatchConfigChangesRequest\x1a6.querylane.console.v1alpha1.WatchConfigChangesResponse\"\x000\x01B\x97\x02\n" +
+	"\x15SETUP_METHOD_EMBEDDED\x10\x032\xbb\x03\n" +
+	"\x11OnboardingService\x12\x8b\x01\n" +
+	"\x12GetOnboardingState\x125.querylane.console.v1alpha1.GetOnboardingStateRequest\x1a6.querylane.console.v1alpha1.GetOnboardingStateResponse\"\x06\xaa\xa1\x1a\x02\b\x01\x12\x87\x01\n" +
+	"\x10SetupAppDatabase\x123.querylane.console.v1alpha1.SetupAppDatabaseRequest\x1a4.querylane.console.v1alpha1.SetupAppDatabaseResponse\"\x06\xaa\xa1\x1a\x02\x10\x140\x01\x12\x8d\x01\n" +
+	"\x12WatchConfigChanges\x125.querylane.console.v1alpha1.WatchConfigChangesRequest\x1a6.querylane.console.v1alpha1.WatchConfigChangesResponse\"\x06\xaa\xa1\x1a\x02\x10\x140\x01B\x97\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\x0fOnboardingProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

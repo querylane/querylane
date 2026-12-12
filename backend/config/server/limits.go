@@ -20,6 +20,8 @@ type Limits struct {
 // applies to one Querylane process; PerInstance spans every database in one
 // managed PostgreSQL instance.
 type LiveQueryLimits struct {
+	Timeout time.Duration `koanf:"timeout"`
+
 	Global      int `koanf:"global"`
 	PerInstance int `koanf:"per_instance"`
 }
@@ -31,8 +33,7 @@ type MaterializedViewRefreshLimit struct {
 }
 
 // ConnectionTestLimits bounds caller-driven PostgreSQL connection probes.
-// PerCallerPerMinute is keyed by the direct socket peer address; forwarding
-// headers are deliberately ignored because no trusted-proxy boundary exists.
+// PerCallerPerMinute is keyed by the socket peer or validated proxy client address.
 type ConnectionTestLimits struct {
 	PerCallerPerMinute int `koanf:"per_caller_per_minute"`
 	Burst              int `koanf:"burst"`
@@ -51,6 +52,9 @@ type PostgresPoolLimits struct {
 // SetDefaults fills in conservative limits that still accommodate normal UI
 // fan-out.
 func (l *Limits) SetDefaults() {
+	if l.LiveQueries.Timeout == 0 {
+		l.LiveQueries.Timeout = time.Minute
+	}
 	if l.LiveQueries.Global == 0 {
 		l.LiveQueries.Global = 32
 	}
@@ -91,6 +95,9 @@ func (l *Limits) SetDefaults() {
 // Validate rejects configurations that could disable admission control or
 // create an internally inconsistent database pool.
 func (l *Limits) Validate() error {
+	if l.LiveQueries.Timeout < time.Millisecond || l.LiveQueries.Timeout > time.Minute {
+		return errors.New("live_queries.timeout must be between 1ms and 60s")
+	}
 	if l.LiveQueries.Global <= 0 {
 		return errors.New("live_queries.global must be positive")
 	}

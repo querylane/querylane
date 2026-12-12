@@ -20,16 +20,17 @@ import {
 } from "@/components/console-pages/database-overview-sections";
 import { DatabaseQueryInsightsDrawer } from "@/components/console-pages/database-query-insights-drawer";
 import { EmptyState } from "@/components/empty-state";
+import { Can, UnavailableNotice } from "@/components/permission-gate";
 import { Button } from "@/components/querylane-ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button-variants";
-
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { usePermissions } from "@/hooks/api/console";
 import {
   databasesForInstanceQueryInput,
   useGetDatabaseQuery,
@@ -49,6 +50,7 @@ import { buildDatabaseName } from "@/lib/console-resources";
 import { createResourceLoader } from "@/lib/resource-loader";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { cn } from "@/lib/utils";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type {
   Database,
   DatabaseQueryInsights,
@@ -82,9 +84,13 @@ function DatabaseOverviewHeader({
 }) {
   // Counts and sizes live in the cards below; the subtitle only carries
   // properties no card repeats.
+  const insightsDenied = usePermissions().unavailableReason(
+    Permission.INSIGHTS_READ,
+    "Viewing query insights"
+  );
   const insightsButton = (
     <Button
-      disabled={insightsUnavailable}
+      disabled={insightsUnavailable || insightsDenied !== undefined}
       focusableWhenDisabled={true}
       onClick={onViewQueryInsights}
       presentation="icon-label"
@@ -131,13 +137,12 @@ function DatabaseOverviewHeader({
         </div>
       </div>
       <div className="flex items-center gap-2">
-        {insightsUnavailable ? (
+        {insightsDenied !== undefined || insightsUnavailable ? (
           <Tooltip>
             <TooltipTrigger render={insightsButton} />
             <TooltipContent>
-              Insights are unavailable because PostgreSQL query and table
-              statistics cannot be queried. Install pg_stat_statements or grant
-              statistics access, then refresh.
+              {insightsDenied ??
+                "Insights are unavailable because PostgreSQL query and table statistics cannot be queried. Install pg_stat_statements or grant statistics access, then refresh."}
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -248,6 +253,7 @@ function DatabaseOverviewGrid({
   onOpenInsights: () => void;
   params: { databaseId: string; instanceId: string };
 }) {
+  const { unavailableReason } = usePermissions();
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
       <DatabaseKpiTiles
@@ -270,11 +276,26 @@ function DatabaseOverviewGrid({
           params={params}
           sizeSeries={seriesFor(metricSeries, MetricId.DATABASE_SIZE_BYTES)}
         />
-        <SlowQueriesCard
-          insights={insights}
-          isPending={insightsPending}
-          onOpenInsights={onOpenInsights}
-        />
+        <Can
+          fallback={
+            <UnavailableNotice
+              reason={
+                unavailableReason(
+                  Permission.INSIGHTS_READ,
+                  "Viewing query insights"
+                ) ?? ""
+              }
+              title="Slow queries"
+            />
+          }
+          permission={Permission.INSIGHTS_READ}
+        >
+          <SlowQueriesCard
+            insights={insights}
+            isPending={insightsPending}
+            onOpenInsights={onOpenInsights}
+          />
+        </Can>
       </div>
       <div className="flex min-w-0 flex-col gap-3 md:col-span-12 xl:col-span-4">
         <TopTablesCard
@@ -291,6 +312,12 @@ function DatabaseOverviewGrid({
         />
       </div>
     </div>
+  );
+}
+
+function hasUnavailableInsights(insights: DatabaseQueryInsights | undefined) {
+  return Boolean(
+    insights && !insights.queryStatsAvailable && !insights.tableStatsAvailable
   );
 }
 
@@ -312,6 +339,7 @@ function BackendDatabasePage({
   const [metricsAnchorMs, setMetricsAnchorMs] = useState(
     quantizedMetricsAnchor
   );
+  const { can } = usePermissions();
   const queryInsightsOpen = queryInsightsDatabaseName === databaseName;
   const enabled = Boolean(instanceId && databaseId);
   const databaseQuery = useGetDatabaseQuery(
@@ -321,11 +349,17 @@ function BackendDatabasePage({
   const catalogQuery = useDatabaseCatalogQuery({ databaseId, instanceId });
   const insightsQuery = useGetDatabaseQueryInsightsQuery(
     { name: databaseName },
-    { enabled, refetchOnWindowFocus: false }
+    {
+      enabled: enabled && can(Permission.INSIGHTS_READ),
+      refetchOnWindowFocus: false,
+    }
   );
   const extensionsQuery = useListAllExtensionsQuery(
     extensionsForDatabaseQueryInput({ databaseId, instanceId }),
-    { enabled, refetchOnWindowFocus: false }
+    {
+      enabled: enabled && can(Permission.EXTENSIONS_READ),
+      refetchOnWindowFocus: false,
+    }
   );
   const databasesQuery = useListAllDatabasesQuery(
     databasesForInstanceQueryInput(instanceId),
@@ -335,7 +369,10 @@ function BackendDatabasePage({
     anchorMs: metricsAnchorMs,
     databaseId,
     instanceId,
-    options: { enabled, refetchOnWindowFocus: false },
+    options: {
+      enabled: enabled && can(Permission.METRICS_READ),
+      refetchOnWindowFocus: false,
+    },
     rangeHours: METRICS_RANGE_HOURS,
   });
   const loader = createResourceLoader(databaseQuery, "console.database");
@@ -343,9 +380,7 @@ function BackendDatabasePage({
   const catalog = catalogQuery.data;
   const catalogPending = catalogQuery.isPending;
   const insights = insightsQuery.data?.queryInsights;
-  const insightsUnavailable = Boolean(
-    insights && !insights.queryStatsAvailable && !insights.tableStatsAvailable
-  );
+  const insightsUnavailable = hasUnavailableInsights(insights);
   const insightsPending = insightsQuery.isPending;
   const extensions = extensionsQuery.data?.extensions ?? [];
   const metricSeries = metricsQuery.data?.series;
@@ -395,19 +430,23 @@ function BackendDatabasePage({
           <DatabaseObjectsSection
             databaseId={databaseId}
             extensions={extensions}
-            extensionsPending={extensionsQuery.isPending}
+            extensionsPending={
+              can(Permission.EXTENSIONS_READ) && extensionsQuery.isPending
+            }
             instanceId={instanceId}
           />
-          <DatabaseQueryInsightsDrawer
-            databaseId={databaseId}
-            instanceId={instanceId}
-            onOpenChange={(open) => {
-              if (!open) {
-                setQueryInsightsDatabaseName(null);
-              }
-            }}
-            open={queryInsightsOpen}
-          />
+          <Can permission={Permission.INSIGHTS_READ}>
+            <DatabaseQueryInsightsDrawer
+              databaseId={databaseId}
+              instanceId={instanceId}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setQueryInsightsDatabaseName(null);
+                }
+              }}
+              open={queryInsightsOpen}
+            />
+          </Can>
         </div>
       ) : null}
     </ResourcePageState>

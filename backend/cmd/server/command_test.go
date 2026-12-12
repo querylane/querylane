@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -321,4 +322,30 @@ func isServerReady(serverURL string) bool {
 	conn.Close()
 
 	return true
+}
+
+func TestBootstrapPolicyDeniesSetupConnectionTests(t *testing.T) { //nolint:paralleltest // startServerWithConfig changes the environment.
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("disable_setup: true\nauthorization:\n  anonymous_role: admin\n"), 0o600))
+	base := startServerWithConfig(t, path)
+	_, err := newInstanceClient(base).TestInstanceConnection(t.Context(), connect.NewRequest(&consolev1alpha1.TestInstanceConnectionRequest{}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestViewerCannotConfigureBootstrap(t *testing.T) { //nolint:paralleltest // startServerWithConfig changes the environment.
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("authorization:\n  anonymous_role: viewer\n"), 0o600))
+	base := startServerWithConfig(t, path)
+	state, err := newOnboardingClient(base).GetOnboardingState(t.Context(), connect.NewRequest(&consolev1alpha1.GetOnboardingStateRequest{}))
+	require.NoError(t, err)
+	assert.Empty(t, state.Msg.HomePath)
+	assert.Empty(t, state.Msg.AvailableMethods)
+	_, err = newInstanceClient(base).TestInstanceConnection(t.Context(), connect.NewRequest(&consolev1alpha1.TestInstanceConnectionRequest{}))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	stream, err := newOnboardingClient(base).SetupAppDatabase(t.Context(), connect.NewRequest(&consolev1alpha1.SetupAppDatabaseRequest{}))
+	if err == nil {
+		require.False(t, stream.Receive())
+		err = stream.Err()
+	}
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
 }

@@ -4,6 +4,7 @@ package querylane.console.v1alpha1;
 
 import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/console.proto";
 import "querylane/console/v1alpha1/instance.proto";
 
@@ -17,17 +18,23 @@ import "querylane/console/v1alpha1/instance.proto";
 service OnboardingService {
   // Returns the current onboarding state including available setup methods,
   // filesystem writability, and database status.
-  rpc GetOnboardingState(GetOnboardingStateRequest) returns (GetOnboardingStateResponse) {}
+  rpc GetOnboardingState(GetOnboardingStateRequest) returns (GetOnboardingStateResponse) {
+    option (querylane.authz.v1alpha1.authz) = {public: true};
+  }
 
   // Configures and initializes the application database using the provided
   // connection details or embedded PostgreSQL settings. Returns a stream of
   // progress events so the client can render a step-by-step UI.
-  rpc SetupAppDatabase(SetupAppDatabaseRequest) returns (stream SetupAppDatabaseResponse) {}
+  rpc SetupAppDatabase(SetupAppDatabaseRequest) returns (stream SetupAppDatabaseResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_SETUP_MANAGE};
+  }
 
   // Subscribes to database setup progress triggered by external config changes
   // (e.g. manual YAML edits detected by the file watcher). Returns a stream of
   // progress events identical in shape to SetupAppDatabase.
-  rpc WatchConfigChanges(WatchConfigChangesRequest) returns (stream WatchConfigChangesResponse) {}
+  rpc WatchConfigChanges(WatchConfigChangesRequest) returns (stream WatchConfigChangesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_SETUP_MANAGE};
+  }
 }
 
 // --------------------------------------------------------------------------

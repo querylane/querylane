@@ -11,6 +11,9 @@ import (
 // Database represents the Querylane metadata database configuration.
 // Supports both DSN and individual field configuration.
 type Database struct {
+	// EmbeddedDataPath is supplied only by the running embedded manager.
+	EmbeddedDataPath string `koanf:"-"`
+
 	// DSN is the full PostgreSQL connection string (e.g., "postgresql://user:pass@host:port/db?sslmode=require").
 	// If provided, individual fields below are ignored.
 	DSN string `koanf:"dsn"`

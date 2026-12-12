@@ -17,6 +17,8 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -938,7 +940,7 @@ var File_querylane_console_v1alpha1_admin_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_admin_proto_rawDesc = "" +
 	"\n" +
-	"&querylane/console/v1alpha1/admin.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a-querylane/console/v1alpha1/catalog_sync.proto\"\x85\x02\n" +
+	"&querylane/console/v1alpha1/admin.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a-querylane/console/v1alpha1/catalog_sync.proto\"\x85\x02\n" +
 	"\aReplica\x12\"\n" +
 	"\n" +
 	"replica_id\x18\x01 \x01(\tB\x03\xe0A\x03R\treplicaId\x12\x1f\n" +
@@ -1013,12 +1015,12 @@ const file_querylane_console_v1alpha1_admin_proto_rawDesc = "" +
 	"\x1dGetMetricsStorageStatsRequest\"\xc3\x01\n" +
 	"\x1eGetMetricsStorageStatsResponse\x12V\n" +
 	"\rsample_tables\x18\x01 \x03(\v2,.querylane.console.v1alpha1.SampleTableStatsB\x03\xe0A\x03R\fsampleTables\x12I\n" +
-	"\x10retention_period\x18\x02 \x01(\v2\x19.google.protobuf.DurationB\x03\xe0A\x03R\x0fretentionPeriod2\xc5\x04\n" +
-	"\fAdminService\x12s\n" +
-	"\fListReplicas\x12/.querylane.console.v1alpha1.ListReplicasRequest\x1a0.querylane.console.v1alpha1.ListReplicasResponse\"\x00\x12\x9a\x01\n" +
-	"\x19ListAdminRunnerExecutions\x12<.querylane.console.v1alpha1.ListAdminRunnerExecutionsRequest\x1a=.querylane.console.v1alpha1.ListAdminRunnerExecutionsResponse\"\x00\x12\x8e\x01\n" +
-	"\x15ListCatalogSyncStates\x128.querylane.console.v1alpha1.ListCatalogSyncStatesRequest\x1a9.querylane.console.v1alpha1.ListCatalogSyncStatesResponse\"\x00\x12\x91\x01\n" +
-	"\x16GetMetricsStorageStats\x129.querylane.console.v1alpha1.GetMetricsStorageStatsRequest\x1a:.querylane.console.v1alpha1.GetMetricsStorageStatsResponse\"\x00B\x92\x02\n" +
+	"\x10retention_period\x18\x02 \x01(\v2\x19.google.protobuf.DurationB\x03\xe0A\x03R\x0fretentionPeriod2\xdd\x04\n" +
+	"\fAdminService\x12y\n" +
+	"\fListReplicas\x12/.querylane.console.v1alpha1.ListReplicasRequest\x1a0.querylane.console.v1alpha1.ListReplicasResponse\"\x06\xaa\xa1\x1a\x02\x10\x15\x12\xa0\x01\n" +
+	"\x19ListAdminRunnerExecutions\x12<.querylane.console.v1alpha1.ListAdminRunnerExecutionsRequest\x1a=.querylane.console.v1alpha1.ListAdminRunnerExecutionsResponse\"\x06\xaa\xa1\x1a\x02\x10\x15\x12\x94\x01\n" +
+	"\x15ListCatalogSyncStates\x128.querylane.console.v1alpha1.ListCatalogSyncStatesRequest\x1a9.querylane.console.v1alpha1.ListCatalogSyncStatesResponse\"\x06\xaa\xa1\x1a\x02\x10\x15\x12\x97\x01\n" +
+	"\x16GetMetricsStorageStats\x129.querylane.console.v1alpha1.GetMetricsStorageStatsRequest\x1a:.querylane.console.v1alpha1.GetMetricsStorageStatsResponse\"\x06\xaa\xa1\x1a\x02\x10\x15B\x92\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\n" +
 	"AdminProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 

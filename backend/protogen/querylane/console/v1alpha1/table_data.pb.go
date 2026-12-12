@@ -18,6 +18,8 @@ import (
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -2227,7 +2229,7 @@ var File_querylane_console_v1alpha1_table_data_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_table_data_proto_rawDesc = "" +
 	"\n" +
-	"+querylane/console/v1alpha1/table_data.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&querylane/console/v1alpha1/table.proto\"\xa1\x01\n" +
+	"+querylane/console/v1alpha1/table_data.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a&querylane/console/v1alpha1/table.proto\"\xa1\x01\n" +
 	"\tRowFilter\x12B\n" +
 	"\x05group\x18\x01 \x01(\v2*.querylane.console.v1alpha1.RowFilterGroupH\x00R\x05group\x12H\n" +
 	"\tpredicate\x18\x02 \x01(\v2(.querylane.console.v1alpha1.RowPredicateH\x00R\tpredicateB\x06\n" +
@@ -2410,12 +2412,12 @@ const file_querylane_console_v1alpha1_table_data_proto_rawDesc = "" +
 	"\x1fPAGINATION_STRATEGY_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aPAGINATION_STRATEGY_KEYSET\x10\x01\x12'\n" +
 	"#PAGINATION_STRATEGY_UNSTABLE_KEYSET\x10\x02\x12\x1e\n" +
-	"\x1aPAGINATION_STRATEGY_OFFSET\x10\x032\xe4\x02\n" +
-	"\x10TableDataService\x12g\n" +
-	"\bReadRows\x12+.querylane.console.v1alpha1.ReadRowsRequest\x1a,.querylane.console.v1alpha1.ReadRowsResponse\"\x00\x12o\n" +
+	"\x1aPAGINATION_STRATEGY_OFFSET\x10\x032\xf6\x02\n" +
+	"\x10TableDataService\x12m\n" +
+	"\bReadRows\x12+.querylane.console.v1alpha1.ReadRowsRequest\x1a,.querylane.console.v1alpha1.ReadRowsResponse\"\x06\xaa\xa1\x1a\x02\x10\x06\x12u\n" +
 	"\n" +
-	"StreamRows\x12-.querylane.console.v1alpha1.StreamRowsRequest\x1a..querylane.console.v1alpha1.StreamRowsResponse\"\x000\x01\x12v\n" +
-	"\rReadCellValue\x120.querylane.console.v1alpha1.ReadCellValueRequest\x1a1.querylane.console.v1alpha1.ReadCellValueResponse\"\x00B\x96\x02\n" +
+	"StreamRows\x12-.querylane.console.v1alpha1.StreamRowsRequest\x1a..querylane.console.v1alpha1.StreamRowsResponse\"\x06\xaa\xa1\x1a\x02\x10\b0\x01\x12|\n" +
+	"\rReadCellValue\x120.querylane.console.v1alpha1.ReadCellValueRequest\x1a1.querylane.console.v1alpha1.ReadCellValueResponse\"\x06\xaa\xa1\x1a\x02\x10\aB\x96\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\x0eTableDataProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

@@ -198,6 +198,12 @@ rs.mock("@tanstack/react-query", () => ({
 }));
 
 rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
   useIsConfigManagedInstances: () => false,
 }));
 

@@ -4,11 +4,14 @@ package sqlsvc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/querylane/querylane/backend/authz"
 	"github.com/querylane/querylane/backend/connectrpc/apierrors"
 	"github.com/querylane/querylane/backend/engine"
 	v1alpha1 "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
@@ -47,11 +50,19 @@ type instanceOpener interface {
 // Service implements the SQLService RPC handlers.
 type Service struct {
 	connManager instanceOpener
+	timeout     time.Duration
 }
 
 // NewService creates a new SQLService.
 func NewService(connManager instanceOpener) *Service {
-	return &Service{connManager: connManager}
+	return NewServiceWithTimeout(connManager, maxTimeout)
+}
+
+func NewServiceWithTimeout(connManager instanceOpener, timeout time.Duration) *Service {
+	if timeout <= 0 {
+		timeout = maxTimeout
+	}
+	return &Service{connManager: connManager, timeout: min(timeout, maxTimeout)}
 }
 
 // ExecuteQuery executes a read-only SQL query and streams results.
@@ -93,9 +104,9 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *connect.Request[v1alpha
 		batchSize = defaultBatchSize
 	}
 
-	timeout := maxTimeout
+	timeout := s.timeout
 	if reqTimeout := req.Msg.GetTimeout(); reqTimeout != nil && reqTimeout.AsDuration() > 0 {
-		timeout = min(reqTimeout.AsDuration(), maxTimeout)
+		timeout = min(reqTimeout.AsDuration(), s.timeout)
 	}
 
 	queryCtx, cancel := context.WithTimeout(ctx, timeoutWithPostgresGrace(timeout))
@@ -123,6 +134,11 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *connect.Request[v1alpha
 	}
 
 	batch := make([]*v1alpha1.TableResultRow, 0, batchSize)
+	var batchBytes, totalBytes int
+	batchLimit, totalLimit := 8<<20, 64<<20
+	if authz.FromContext(ctx).PublicDemo() {
+		batchLimit, totalLimit = 512<<10, 2<<20
+	}
 
 	flushBatch := func() error {
 		if len(batch) == 0 {
@@ -138,12 +154,25 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *connect.Request[v1alpha
 		}
 
 		batch = batch[:0]
+		batchBytes = 0
 
 		return nil
 	}
 
 	for result.Next() {
-		batch = append(batch, result.Row())
+		row := result.Row()
+		rowBytes := proto.Size(row) + 8
+		if rowBytes > batchLimit || totalBytes+rowBytes > totalLimit {
+			return connect.NewError(connect.CodeResourceExhausted, errors.New("SQL result exceeds the size limit. Select fewer or smaller values"))
+		}
+		if batchBytes+rowBytes > batchLimit {
+			if err := flushBatch(); err != nil {
+				return err
+			}
+		}
+		totalBytes += rowBytes
+		batchBytes += rowBytes
+		batch = append(batch, row)
 		if len(batch) < batchSize {
 			continue
 		}
@@ -208,9 +237,9 @@ func (s *Service) ExplainQuery(ctx context.Context, req *connect.Request[v1alpha
 	}
 	defer dbSession.Close()
 
-	timeout := maxTimeout
+	timeout := s.timeout
 	if reqTimeout := req.Msg.GetTimeout(); reqTimeout != nil && reqTimeout.AsDuration() > 0 {
-		timeout = min(reqTimeout.AsDuration(), maxTimeout)
+		timeout = min(reqTimeout.AsDuration(), s.timeout)
 	}
 
 	queryCtx, cancel := context.WithTimeout(ctx, timeoutWithPostgresGrace(timeout))
@@ -258,6 +287,7 @@ func (s *Service) ValidateQuery(ctx context.Context, req *connect.Request[v1alph
 	}
 	defer dbSession.Close()
 
+	validateTimeout := min(validateTimeout, s.timeout)
 	validateCtx, cancel := context.WithTimeout(ctx, timeoutWithPostgresGrace(validateTimeout))
 	defer cancel()
 

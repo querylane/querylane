@@ -137,13 +137,22 @@ func MapEngineErr(ctx context.Context, err error, rctx ResourceCtx) *connect.Err
 	case errors.Is(err, engine.ErrQueryInvalid):
 		field := "statement"
 
-		var iqe *engine.InvalidQueryError
-		if errors.As(err, &iqe) && iqe.Path != "" {
-			field = iqe.Path
+		reason := err.Error()
+
+		if iqe, ok := errors.AsType[*engine.InvalidQueryError](err); ok {
+			reason = iqe.Msg
+			if iqe.Path != "" {
+				field = iqe.Path
+			}
 		}
 
-		return NewInvalidArgumentError(
-			NewFieldViolation(field, err.Error()),
+		// The reason is the whole message: it is shown verbatim in the SQL
+		// workbench, so no "invalid field" or "invalid sql query" prefixes.
+		return NewConnectError(
+			connect.CodeInvalidArgument,
+			errors.New(reason),
+			NewErrorInfo(DomainConsole, consolev1alpha1.ErrorReason_INVALID_ARGUMENT),
+			NewBadRequest(NewFieldViolation(field, reason)),
 		)
 
 	case errors.Is(err, engine.ErrQueryTimeout):

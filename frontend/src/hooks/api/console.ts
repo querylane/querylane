@@ -2,6 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { type UseQueryOptions, useQuery } from "@connectrpc/connect-query";
 import type { SkipToken } from "@connectrpc/connect-query-core";
 import { STATIC_QUERY_OPTIONS } from "@/lib/query-policy";
+import type { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { InstanceManagementMode } from "@/protogen/querylane/console/v1alpha1/console_pb";
 import { getConsoleConfig } from "@/protogen/querylane/console/v1alpha1/console-ConsoleService_connectquery";
 
@@ -51,10 +52,45 @@ function useIsConfigManagedInstances(): boolean {
   return useConfigManagedInstancesStatus().isConfigManaged;
 }
 
+// Only global grants are advertised today. The server checks every request.
+function usePermissions() {
+  const query = useGetConsoleConfigQuery(
+    undefined,
+    CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
+  );
+  const permissions = query.data?.effectivePermissions;
+  const publicDemo = query.data?.publicDemo === true;
+  const can = (permission: Permission) =>
+    query.isSuccess && permissions?.includes(permission) === true;
+  return {
+    can,
+    isLoaded: query.isSuccess || query.isError,
+    publicDemo,
+    /**
+     * Why `feature` is unavailable, or undefined when `permission` is granted.
+     * `feature` is a sentence subject such as "Exporting results".
+     */
+    unavailableReason: (
+      permission: Permission,
+      feature: string
+    ): string | undefined => {
+      if (can(permission)) {
+        return undefined;
+      }
+      return publicDemo
+        ? `${feature} is disabled on this public demo.`
+        : `${feature} isn't included in your access.`;
+    },
+    workbenchRowLimit: query.data?.workbenchRowLimit,
+    workbenchTimeoutMillis: query.data?.workbenchTimeoutMillis,
+  };
+}
+
 export {
   CONSOLE_CONFIG_STATIC_QUERY_OPTIONS,
   useConfigManagedInstancesStatus,
   useConsoleConfigStatus,
   useGetConsoleConfigQuery,
   useIsConfigManagedInstances,
+  usePermissions,
 };

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 
 	serverconfig "github.com/querylane/querylane/backend/config/server"
 	"github.com/querylane/querylane/backend/dbsetup"
+	"github.com/querylane/querylane/backend/embeddedpg"
 	"github.com/querylane/querylane/backend/engine"
 	api "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
 	"github.com/querylane/querylane/backend/storage"
@@ -96,4 +99,23 @@ func TestPoolConfigFromLimits(t *testing.T) {
 	assert.Equal(t, 1, pool.MaxIdleConns)
 	assert.Equal(t, time.Minute, pool.IdleTimeout)
 	assert.Equal(t, time.Hour, pool.ConnMaxLifetime)
+}
+
+func TestIntegrationEmbeddedMetadataKeys(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires embedded PostgreSQL")
+	}
+	t.Setenv("QUERYLANE_INSTANCE_SECRET_KEY", "")
+	mgr := embeddedpg.NewManager(embeddedpg.Config{DataPath: filepath.Join(t.TempDir(), "pgdata")})
+	require.NoError(t, mgr.Start(t.Context()))
+	t.Cleanup(func() { _ = mgr.Stop(t.Context()) })
+	cfg := defaultConfig()
+	cfg.Database = mgr.DatabaseConfig()
+	state, err := buildDatabase(t.Context(), cfg, nil)
+	require.NoError(t, err)
+	t.Cleanup(state.close)
+	assert.Empty(t, os.Getenv("QUERYLANE_INSTANCE_SECRET_KEY"))
+	var encrypted bool
+	require.NoError(t, state.postgresCl.QueryRowContext(t.Context(), "SELECT material LIKE 'qlenc:v1:%' FROM token_signing_key").Scan(&encrypted))
+	assert.True(t, encrypted)
 }

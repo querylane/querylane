@@ -80,6 +80,14 @@ const KIND_FILTER_RE = /^Kind$/u;
 const LAST_FETCHED_RE = /^Last fetched/u;
 const COMMAND_REGION_RE = /command$/u;
 
+rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
+}));
 rs.mock("@tanstack/react-router", () => {
   const linkExportName = "Link";
   return {

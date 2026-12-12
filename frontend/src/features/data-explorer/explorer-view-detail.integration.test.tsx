@@ -120,6 +120,15 @@ const { tableApi, useExplainQueryMock, viewApi } = rs.hoisted(
   })
 );
 
+rs.mock("@/hooks/api/console", () => ({
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
+}));
+
 rs.mock("@tanstack/react-router", () => ({
   Link: MockLink,
 }));

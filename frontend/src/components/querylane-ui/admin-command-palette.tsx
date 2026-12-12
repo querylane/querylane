@@ -17,6 +17,7 @@ import {
   type CommandPaletteController,
 } from "@/components/querylane-ui/command-palette-context";
 import { formatRows } from "@/features/data-explorer/format-rows";
+import { usePermissions } from "@/hooks/api/console";
 import { useDatabaseCatalogSearchQuery } from "@/hooks/api/database-catalog";
 import {
   rolesForInstanceQueryInput,
@@ -38,7 +39,9 @@ import {
   SERVER_FILTER_DEBOUNCE_MS,
 } from "@/lib/domain/aip-filter";
 import { handleNavigationResult } from "@/lib/navigation-errors";
+import { pages } from "@/lib/page-permissions";
 import { deriveRoleKind, ROLE_KIND_LABEL, roleIdOf } from "@/lib/role-display";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 interface NavigationTarget {
   label: string;
@@ -110,9 +113,16 @@ type PaletteRole = NonNullable<
   ReturnType<typeof useListRolesQuery>["data"]
 >["roles"][number];
 
-function selectNavigationTargets(ids: NavigationIds, query: string) {
+function selectNavigationTargets(
+  ids: NavigationIds,
+  query: string,
+  can: (permission: Permission) => boolean
+) {
   const limit = query ? SEARCH_NAVIGATION_LIMIT : DEFAULT_NAVIGATION_LIMIT;
   return NAVIGATION_TARGETS.filter((target) => {
+    if (!can(pages[target.page])) {
+      return false;
+    }
     const routeTarget = resolveCanonicalAdminPageTarget({
       ids,
       page: target.page,
@@ -121,11 +131,20 @@ function selectNavigationTargets(ids: NavigationIds, query: string) {
   }).slice(0, limit);
 }
 
-function selectDatabaseObjects(
-  objects: CatalogObject[],
-  databaseLabel: string,
-  query: string
-) {
+function selectDatabaseObjects({
+  databaseLabel,
+  enabled,
+  objects,
+  query,
+}: {
+  databaseLabel: string;
+  enabled: boolean;
+  objects: CatalogObject[];
+  query: string;
+}) {
+  if (!enabled) {
+    return [];
+  }
   const limit = query
     ? SEARCH_DATABASE_OBJECT_LIMIT
     : DEFAULT_DATABASE_OBJECT_LIMIT;
@@ -139,8 +158,8 @@ function selectDatabaseObjects(
     .slice(0, limit);
 }
 
-function selectRoles(roles: PaletteRole[], query: string) {
-  if (!query) {
+function selectRoles(roles: PaletteRole[], query: string, enabled: boolean) {
+  if (!(enabled && query)) {
     return [];
   }
   return roles
@@ -328,29 +347,28 @@ function PaletteSearchFeedback({
   );
 }
 
-function AdminCommandPaletteContent({
-  onOpenChange,
+function useCommandPaletteData({
+  databaseId,
+  databaseLabel,
+  instanceId,
+  normalizedQuery,
 }: {
-  onOpenChange: (open: boolean) => void;
+  databaseId: string;
+  databaseLabel: string;
+  instanceId: string;
+  normalizedQuery: string;
 }) {
-  const navigate = useNavigate({ from: "/" });
-  const { navigationIds, selectedDatabase } = useDb();
-  const [query, setQuery] = useState("");
-  const commandRef = useRef<HTMLDivElement | null>(null);
-  useShortcut("mod+k", close, {
-    layer: commandRef,
-    description: "Close command palette",
-  });
-  const instanceId = navigationIds.instanceId ?? "";
-  const databaseId = navigationIds.databaseId ?? "";
-  const hasDatabaseScope = Boolean(instanceId && databaseId);
-  const normalizedQuery = query.trim().toLowerCase();
+  const { can } = usePermissions();
+  const canReadCatalog = can(Permission.CATALOG_READ);
+  const canReadRoles = can(Permission.ROLES_READ);
+  const hasDatabaseScope = Boolean(instanceId && databaseId) && canReadCatalog;
   const serverQuery = useDebouncedValue(
     normalizedQuery,
     SERVER_FILTER_DEBOUNCE_MS
   );
   const catalogSearchCanRun = canRunCatalogSearch(serverQuery);
-  const hasRoleSearch = serverQuery.length >= MIN_SERVER_SUBSTRING_LENGTH;
+  const hasRoleSearch =
+    canReadRoles && serverQuery.length >= MIN_SERVER_SUBSTRING_LENGTH;
   const catalogQuery = useDatabaseCatalogSearchQuery({
     databaseId,
     enabled: hasDatabaseScope,
@@ -368,17 +386,62 @@ function AdminCommandPaletteContent({
       : undefined,
     { enabled: Boolean(instanceId && hasRoleSearch) }
   );
+  return {
+    can,
+    catalogQuery,
+    databaseObjects: selectDatabaseObjects({
+      databaseLabel,
+      enabled: canReadCatalog,
+      objects: catalogQuery.data?.objects ?? [],
+      query: normalizedQuery,
+    }),
+    hasCatalogFeedback: hasDatabaseScope && catalogSearchCanRun,
+    hasRoleSearch,
+    roles: selectRoles(
+      rolesQuery.data?.roles ?? [],
+      normalizedQuery,
+      canReadRoles
+    ),
+    rolesQuery,
+  };
+}
+
+function AdminCommandPaletteContent({
+  onOpenChange,
+}: {
+  onOpenChange: (open: boolean) => void;
+}) {
+  const navigate = useNavigate({ from: "/" });
+  const { navigationIds, selectedDatabase } = useDb();
+  const [query, setQuery] = useState("");
+  const commandRef = useRef<HTMLDivElement | null>(null);
+  useShortcut("mod+k", close, {
+    layer: commandRef,
+    description: "Close command palette",
+  });
+  const instanceId = navigationIds.instanceId ?? "";
+  const databaseId = navigationIds.databaseId ?? "";
   const databaseLabel = selectedDatabase?.name ?? databaseId;
+  const normalizedQuery = query.trim().toLowerCase();
+  const {
+    can,
+    catalogQuery,
+    databaseObjects,
+    hasCatalogFeedback,
+    hasRoleSearch,
+    roles,
+    rolesQuery,
+  } = useCommandPaletteData({
+    databaseId,
+    databaseLabel,
+    instanceId,
+    normalizedQuery,
+  });
   const navigationTargets = selectNavigationTargets(
     navigationIds,
-    normalizedQuery
+    normalizedQuery,
+    can
   );
-  const databaseObjects = selectDatabaseObjects(
-    catalogQuery.data?.objects ?? [],
-    databaseLabel,
-    normalizedQuery
-  );
-  const roles = selectRoles(rolesQuery.data?.roles ?? [], normalizedQuery);
 
   function close() {
     onOpenChange(false);
@@ -466,7 +529,7 @@ function AdminCommandPaletteContent({
         <PaletteSearchFeedback
           catalogError={catalogQuery.error}
           catalogIsPending={catalogQuery.isPending}
-          hasDatabaseScope={hasDatabaseScope && catalogSearchCanRun}
+          hasDatabaseScope={hasCatalogFeedback}
           hasRoleSearch={hasRoleSearch}
           rolesError={rolesQuery.error}
           rolesIsPending={rolesQuery.isPending}

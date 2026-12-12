@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { TableDataGrid } from "@/components/data-grid/table-data-grid/table-data-grid";
 import { Tabs, TabsContent } from "@/components/querylane-ui/tabs";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { AuthorizedTableGrid } from "@/features/data-explorer/authorized-table-grid";
 
 import { HeaderStat } from "@/features/data-explorer/explorer-shared-ui";
 import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/columns-tab";
@@ -223,7 +223,7 @@ function TableDetail({
     triggers: triggersQuery.data?.triggers.length,
   };
   return (
-    <TableDataGrid
+    <AuthorizedTableGrid
       foreignKeyReferences={foreignKeyReferences}
       key={tableResourceName}
       name={tableResourceName}
@@ -334,7 +334,7 @@ function TableDetail({
           </Tabs>
         </div>
       )}
-    </TableDataGrid>
+    </AuthorizedTableGrid>
   );
 }
 

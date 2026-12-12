@@ -7,6 +7,7 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // --------------------------------------------------------------------------
 // Service
@@ -16,24 +17,34 @@ import "google/protobuf/timestamp.proto";
 // including direct memberships sourced from pg_auth_members.
 service RoleService {
   // Lists server-level PostgreSQL roles available in a given Instance.
-  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {}
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 
   // Gets the details of a specific Role.
-  rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {}
+  rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 
   // Lists the object-level privileges granted directly to a Role within a
   // specific Database (its rows in pg_database/pg_namespace/pg_class ACLs).
-  rpc ListRoleGrants(ListRoleGrantsRequest) returns (ListRoleGrantsResponse) {}
+  rpc ListRoleGrants(ListRoleGrantsRequest) returns (ListRoleGrantsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 
   // Lists the objects a Role owns within a specific Database. Owners hold every
   // privilege on their objects implicitly, so ownership is a primary source of
   // access that ListRoleGrants does not report.
-  rpc ListRoleOwnedObjects(ListRoleOwnedObjectsRequest) returns (ListRoleOwnedObjectsResponse) {}
+  rpc ListRoleOwnedObjects(ListRoleOwnedObjectsRequest) returns (ListRoleOwnedObjectsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 
   // Lists the default privileges (ALTER DEFAULT PRIVILEGES) that grant access
   // to a Role on objects created later by other roles, within a Database
   // (its rows in pg_default_acl).
-  rpc ListRoleDefaultPrivileges(ListRoleDefaultPrivilegesRequest) returns (ListRoleDefaultPrivilegesResponse) {}
+  rpc ListRoleDefaultPrivileges(ListRoleDefaultPrivilegesRequest) returns (ListRoleDefaultPrivilegesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 
   // Lists the privileges available to PUBLIC within a Database — privileges
   // every role implicitly holds regardless of its own grants. Returns the
@@ -43,7 +54,9 @@ service RoleService {
   // that are not per-object enumerable (EXECUTE on every function, the
   // public-schema USAGE default) are not returned as rows; the UI surfaces those
   // as guidance. Completes the "no direct grants does not mean no access" story.
-  rpc ListPublicGrants(ListPublicGrantsRequest) returns (ListPublicGrantsResponse) {}
+  rpc ListPublicGrants(ListPublicGrantsRequest) returns (ListPublicGrantsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ROLES_READ};
+  }
 }
 
 // --------------------------------------------------------------------------

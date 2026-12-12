@@ -8,8 +8,8 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { TableDataGrid } from "@/components/data-grid/table-data-grid/table-data-grid";
 import { EmptyStatePanel } from "@/components/empty-state-panel";
+import { DisabledReason } from "@/components/permission-gate";
 import {
   Alert,
   AlertDescription,
@@ -38,6 +38,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { AuthorizedTableGrid } from "@/features/data-explorer/authorized-table-grid";
 import { isConcurrentRefreshReady } from "@/features/data-explorer/explorer-materialized-view-model";
 import { HeaderStat } from "@/features/data-explorer/explorer-shared-ui";
 import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/columns-tab";
@@ -58,6 +59,7 @@ import {
 } from "@/features/data-explorer/object-detail-chrome";
 import { OBJECT_DETAIL_PANEL_PADDED_CLASS } from "@/features/data-explorer/object-detail-panel-classes";
 import { viewTypeLabel } from "@/features/data-explorer/view-type-label";
+import { usePermissions } from "@/hooks/api/console";
 import { useExplainQuery } from "@/hooks/api/sql";
 import {
   useListTableColumnsQuery,
@@ -77,6 +79,7 @@ import {
 import { QUERY_STALE_TIME } from "@/lib/query-policy";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { ExplainQueryRequest_Format } from "@/protogen/querylane/console/v1alpha1/sql_pb";
 import type { TableIndex } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
@@ -569,6 +572,35 @@ function DependenciesTab({
   );
 }
 
+/** Opens the refresh dialog; disabled with a reason when not permitted. */
+function RefreshTrigger({
+  onOpen,
+  refreshing,
+}: {
+  onOpen: () => void;
+  refreshing: boolean;
+}) {
+  const deniedReason = usePermissions().unavailableReason(
+    Permission.VIEWS_REFRESH,
+    "Refreshing materialized views"
+  );
+  return (
+    <DisabledReason reason={deniedReason}>
+      <Button
+        disabled={refreshing || deniedReason !== undefined}
+        focusableWhenDisabled={deniedReason !== undefined}
+        onClick={onOpen}
+        size="sm"
+        type="button"
+      >
+        {refreshing ? <Spinner /> : <RefreshCw />}
+        Refresh
+        <span className="sr-only"> materialized view</span>
+      </Button>
+    </DisabledReason>
+  );
+}
+
 function MaterializedRefreshControl({
   name,
   readiness,
@@ -636,19 +668,13 @@ function MaterializedRefreshControl({
   }
   return (
     <>
-      <Button
-        disabled={refreshing}
-        onClick={() => {
+      <RefreshTrigger
+        onOpen={() => {
           setErrorMessage("");
           setDialogOpen(true);
         }}
-        size="sm"
-        type="button"
-      >
-        {refreshing ? <Spinner /> : <RefreshCw />}
-        Refresh
-        <span className="sr-only"> materialized view</span>
-      </Button>
+        refreshing={refreshing}
+      />
       <AlertDialog
         onOpenChange={(open) => {
           if (!refreshing) {
@@ -1097,9 +1123,13 @@ function MaterializedViewDetail({
   }
 
   return (
-    <TableDataGrid allowSqlExport={false} key={view.name} name={view.name}>
+    <AuthorizedTableGrid
+      allowSqlExport={false}
+      key={view.name}
+      name={view.name}
+    >
       {({ grid }) => <MaterializedViewSurface {...surfaceProps} grid={grid} />}
-    </TableDataGrid>
+    </AuthorizedTableGrid>
   );
 }
 

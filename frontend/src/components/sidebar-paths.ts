@@ -37,6 +37,8 @@ type NavKey = AdminPageId;
 
 interface NavItem {
   badge?: string | number | undefined;
+  /** Shown as a tooltip when the item is disabled by permissions. */
+  disabledReason?: string | undefined;
   icon: React.ComponentType<{ className?: string }>;
   isActive?: boolean | undefined;
   isDisabled?: boolean | undefined;

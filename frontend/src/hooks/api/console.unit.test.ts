@@ -5,7 +5,9 @@ import {
   useConsoleConfigStatus,
   useGetConsoleConfigQuery,
   useIsConfigManagedInstances,
+  usePermissions,
 } from "@/hooks/api/console";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { InstanceManagementMode } from "@/protogen/querylane/console/v1alpha1/console_pb";
 import { getConsoleConfig } from "@/protogen/querylane/console/v1alpha1/console-ConsoleService_connectquery";
 
@@ -92,4 +94,15 @@ describe("console config hooks", () => {
       isLoaded: false,
     });
   });
+});
+
+test("permissions are denied until the server supplies a current grant", () => {
+  const data = { effectivePermissions: [Permission.SQL_QUERY] };
+  useQueryMock.mockReturnValue({ isSuccess: false, isError: false });
+  expect(usePermissions().can(Permission.SQL_QUERY)).toBe(false);
+  useQueryMock.mockReturnValue({ isSuccess: true, data });
+  expect(usePermissions().can(Permission.SQL_QUERY)).toBe(true);
+  expect(usePermissions().can(Permission.INSTANCES_UPDATE)).toBe(false);
+  useQueryMock.mockReturnValue({ isSuccess: false, isError: true, data });
+  expect(usePermissions().can(Permission.SQL_QUERY)).toBe(false);
 });

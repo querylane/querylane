@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"strconv"
@@ -101,6 +102,20 @@ func (s *PostgresNoticeSession) Notices() []string {
 	}
 
 	return s.collector.snapshot()
+}
+
+// Discard closes the physical connection after ad hoc SQL. Session-level
+// state (including advisory locks) can outlive a transaction rollback.
+func (s *PostgresNoticeSession) Discard() error {
+	if s == nil || s.conn == nil {
+		return nil
+	}
+	err := s.conn.Raw(func(any) error { return driver.ErrBadConn })
+	s.conn = nil
+	if errors.Is(err, driver.ErrBadConn) || errors.Is(err, sql.ErrConnDone) {
+		return nil
+	}
+	return err
 }
 
 // Close detaches the collector and returns the reserved connection to the pool.

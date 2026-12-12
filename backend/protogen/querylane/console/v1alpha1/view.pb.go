@@ -16,6 +16,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -1080,7 +1082,7 @@ var File_querylane_console_v1alpha1_view_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_view_proto_rawDesc = "" +
 	"\n" +
-	"%querylane/console/v1alpha1/view.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x05\n" +
+	"%querylane/console/v1alpha1/view.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\"\xe8\x05\n" +
 	"\x04View\x12\x1a\n" +
 	"\x04name\x18\x01 \x01(\tB\x06\xe0A\x03\xe0A\bR\x04name\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12K\n" +
@@ -1171,13 +1173,13 @@ const file_querylane_console_v1alpha1_view_proto_rawDesc = "" +
 	"\x1bRefreshMaterializedViewMode\x12.\n" +
 	"*REFRESH_MATERIALIZED_VIEW_MODE_UNSPECIFIED\x10\x00\x12+\n" +
 	"'REFRESH_MATERIALIZED_VIEW_MODE_STANDARD\x10\x01\x12-\n" +
-	")REFRESH_MATERIALIZED_VIEW_MODE_CONCURRENT\x10\x022\x8c\a\n" +
-	"\vViewService\x12j\n" +
-	"\tListViews\x12,.querylane.console.v1alpha1.ListViewsRequest\x1a-.querylane.console.v1alpha1.ListViewsResponse\"\x00\x12d\n" +
-	"\aGetView\x12*.querylane.console.v1alpha1.GetViewRequest\x1a+.querylane.console.v1alpha1.GetViewResponse\"\x00\x12\xd3\x01\n" +
-	"\x11GetViewDependency\x124.querylane.console.v1alpha1.GetViewDependencyRequest\x1a*.querylane.console.v1alpha1.ViewDependency\"\\\xdaA\x04name\x82\xd3\xe4\x93\x02O\x12M/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*/viewDependencies/*}\x12\xe9\x01\n" +
-	"\x14ListViewDependencies\x127.querylane.console.v1alpha1.ListViewDependenciesRequest\x1a8.querylane.console.v1alpha1.ListViewDependenciesResponse\"^\xdaA\x06parent\x82\xd3\xe4\x93\x02O\x12M/v1alpha1/{parent=instances/*/databases/*/schemas/*/views/*}/viewDependencies\x12\xe8\x01\n" +
-	"\x17RefreshMaterializedView\x12:.querylane.console.v1alpha1.RefreshMaterializedViewRequest\x1a;.querylane.console.v1alpha1.RefreshMaterializedViewResponse\"T\xdaA\x04name\x82\xd3\xe4\x93\x02G:\x01*\"B/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*}:refreshB\x91\x02\n" +
+	")REFRESH_MATERIALIZED_VIEW_MODE_CONCURRENT\x10\x022\xaa\a\n" +
+	"\vViewService\x12p\n" +
+	"\tListViews\x12,.querylane.console.v1alpha1.ListViewsRequest\x1a-.querylane.console.v1alpha1.ListViewsResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12j\n" +
+	"\aGetView\x12*.querylane.console.v1alpha1.GetViewRequest\x1a+.querylane.console.v1alpha1.GetViewResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\xd9\x01\n" +
+	"\x11GetViewDependency\x124.querylane.console.v1alpha1.GetViewDependencyRequest\x1a*.querylane.console.v1alpha1.ViewDependency\"b\xdaA\x04name\xaa\xa1\x1a\x02\x10\x03\x82\xd3\xe4\x93\x02O\x12M/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*/viewDependencies/*}\x12\xef\x01\n" +
+	"\x14ListViewDependencies\x127.querylane.console.v1alpha1.ListViewDependenciesRequest\x1a8.querylane.console.v1alpha1.ListViewDependenciesResponse\"d\xdaA\x06parent\xaa\xa1\x1a\x02\x10\x03\x82\xd3\xe4\x93\x02O\x12M/v1alpha1/{parent=instances/*/databases/*/schemas/*/views/*}/viewDependencies\x12\xee\x01\n" +
+	"\x17RefreshMaterializedView\x12:.querylane.console.v1alpha1.RefreshMaterializedViewRequest\x1a;.querylane.console.v1alpha1.RefreshMaterializedViewResponse\"Z\xdaA\x04name\xaa\xa1\x1a\x02\x10\x12\x82\xd3\xe4\x93\x02G:\x01*\"B/v1alpha1/{name=instances/*/databases/*/schemas/*/views/*}:refreshB\x91\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\tViewProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

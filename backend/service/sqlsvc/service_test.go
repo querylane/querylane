@@ -42,7 +42,7 @@ func TestValidateReadOnlyStatementAcceptsReadQueries(t *testing.T) {
 		"WITH recent AS (SELECT 1 AS id) SELECT id FROM recent",
 		"VALUES (1), (2)",
 		"SHOW search_path",
-		"WAIT FOR LSN '0/0306EE20' WITH (TIMEOUT '2s', NO_THROW)",
+		"TABLE customers",
 		"/* explainable */ SELECT ';' AS semicolon",
 		"SELECT $$not a ; delimiter$$ AS body",
 		"SELECT comment, share, start, merge FROM subscriptions ORDER BY start",
@@ -60,10 +60,10 @@ func TestValidateReadOnlyStatementAcceptsReadQueries(t *testing.T) {
 	}
 }
 
-func TestValidateReadOnlyStatementDefersUnknownStartsToPostgres(t *testing.T) {
+func TestValidateReadOnlyStatementRejectsUnknownStarts(t *testing.T) {
 	t.Parallel()
 
-	require.NoError(t, validateReadOnlyStatement("SELEC 1"))
+	require.Error(t, validateReadOnlyStatement("SELEC 1"))
 }
 
 func TestValidateReadOnlyStatementRejectsNonReadQueries(t *testing.T) {
@@ -97,6 +97,11 @@ func TestValidateReadOnlyStatementRejectsNonReadQueries(t *testing.T) {
 		"START TRANSACTION READ ONLY",
 		"SET search_path = public",
 		"EXPLAIN SELECT 1",
+		"COPY sample TO STDOUT",
+		"LOCK TABLE sample",
+		"RESET ALL",
+		"WAIT FOR LSN '0/0306EE20'",
+		"-- comment\rRESET ALL",
 	}
 
 	for _, statement := range statements {

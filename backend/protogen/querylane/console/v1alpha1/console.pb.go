@@ -15,6 +15,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	v1alpha1 "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -256,8 +258,17 @@ type GetConsoleConfigResponse struct {
 	InstanceManagementMode InstanceManagementMode `protobuf:"varint,3,opt,name=instance_management_mode,json=instanceManagementMode,proto3,enum=querylane.console.v1alpha1.InstanceManagementMode" json:"instance_management_mode,omitempty"`
 	// Path to the server configuration file when one is active.
 	ConfigFilePath string `protobuf:"bytes,4,opt,name=config_file_path,json=configFilePath,proto3" json:"config_file_path,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Global permissions after deployment restrictions. Resource checks still apply.
+	EffectivePermissions []v1alpha1.Permission `protobuf:"varint,5,rep,packed,name=effective_permissions,json=effectivePermissions,proto3,enum=querylane.authz.v1alpha1.Permission" json:"effective_permissions,omitempty"`
+	// Workbench ceilings. PostgreSQL may enforce a shorter timeout.
+	WorkbenchTimeoutMillis int32 `protobuf:"varint,6,opt,name=workbench_timeout_millis,json=workbenchTimeoutMillis,proto3" json:"workbench_timeout_millis,omitempty"`
+	WorkbenchRowLimit      int32 `protobuf:"varint,7,opt,name=workbench_row_limit,json=workbenchRowLimit,proto3" json:"workbench_row_limit,omitempty"`
+	// True when the server runs the public demo policy (demo_mode). Clients use
+	// it to explain why a feature is unavailable; permissions remain the source
+	// of truth for what is allowed.
+	PublicDemo    bool `protobuf:"varint,8,opt,name=public_demo,json=publicDemo,proto3" json:"public_demo,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetConsoleConfigResponse) Reset() {
@@ -316,6 +327,34 @@ func (x *GetConsoleConfigResponse) GetConfigFilePath() string {
 		return x.ConfigFilePath
 	}
 	return ""
+}
+
+func (x *GetConsoleConfigResponse) GetEffectivePermissions() []v1alpha1.Permission {
+	if x != nil {
+		return x.EffectivePermissions
+	}
+	return nil
+}
+
+func (x *GetConsoleConfigResponse) GetWorkbenchTimeoutMillis() int32 {
+	if x != nil {
+		return x.WorkbenchTimeoutMillis
+	}
+	return 0
+}
+
+func (x *GetConsoleConfigResponse) GetWorkbenchRowLimit() int32 {
+	if x != nil {
+		return x.WorkbenchRowLimit
+	}
+	return 0
+}
+
+func (x *GetConsoleConfigResponse) GetPublicDemo() bool {
+	if x != nil {
+		return x.PublicDemo
+	}
+	return false
 }
 
 // AppDatabaseStatus describes the current state of the application's metadata database.
@@ -386,7 +425,7 @@ var File_querylane_console_v1alpha1_console_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_console_proto_rawDesc = "" +
 	"\n" +
-	"(querylane/console/v1alpha1/console.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xae\x01\n" +
+	"(querylane/console/v1alpha1/console.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\"\xae\x01\n" +
 	"\tBuildInfo\x12\x1d\n" +
 	"\aversion\x18\x01 \x01(\tB\x03\xe0A\x03R\aversion\x12\"\n" +
 	"\n" +
@@ -394,13 +433,18 @@ const file_querylane_console_v1alpha1_console_proto_rawDesc = "" +
 	"\bbuilt_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\abuiltAt\x12\"\n" +
 	"\n" +
 	"git_branch\x18\x04 \x01(\tB\x03\xe0A\x03R\tgitBranch\"\x19\n" +
-	"\x17GetConsoleConfigRequest\"\xe4\x02\n" +
+	"\x17GetConsoleConfigRequest\"\xde\x04\n" +
 	"\x18GetConsoleConfigResponse\x12I\n" +
 	"\n" +
 	"build_info\x18\x01 \x01(\v2%.querylane.console.v1alpha1.BuildInfoB\x03\xe0A\x03R\tbuildInfo\x12[\n" +
 	"\x0fdatabase_status\x18\x02 \x01(\v2-.querylane.console.v1alpha1.AppDatabaseStatusB\x03\xe0A\x03R\x0edatabaseStatus\x12q\n" +
 	"\x18instance_management_mode\x18\x03 \x01(\x0e22.querylane.console.v1alpha1.InstanceManagementModeB\x03\xe0A\x03R\x16instanceManagementMode\x12-\n" +
-	"\x10config_file_path\x18\x04 \x01(\tB\x03\xe0A\x03R\x0econfigFilePath\"\x86\x02\n" +
+	"\x10config_file_path\x18\x04 \x01(\tB\x03\xe0A\x03R\x0econfigFilePath\x12^\n" +
+	"\x15effective_permissions\x18\x05 \x03(\x0e2$.querylane.authz.v1alpha1.PermissionB\x03\xe0A\x03R\x14effectivePermissions\x12=\n" +
+	"\x18workbench_timeout_millis\x18\x06 \x01(\x05B\x03\xe0A\x03R\x16workbenchTimeoutMillis\x123\n" +
+	"\x13workbench_row_limit\x18\a \x01(\x05B\x03\xe0A\x03R\x11workbenchRowLimit\x12$\n" +
+	"\vpublic_demo\x18\b \x01(\bB\x03\xe0A\x03R\n" +
+	"publicDemo\"\x86\x02\n" +
 	"\x11AppDatabaseStatus\x12N\n" +
 	"\x05state\x18\x01 \x01(\x0e23.querylane.console.v1alpha1.AppDatabaseStatus.StateB\x03\xe0A\x03R\x05state\x12\x19\n" +
 	"\x05error\x18\x02 \x01(\tB\x03\xe0A\x03R\x05error\x12*\n" +
@@ -413,9 +457,9 @@ const file_querylane_console_v1alpha1_console_proto_rawDesc = "" +
 	"\x16InstanceManagementMode\x12(\n" +
 	"$INSTANCE_MANAGEMENT_MODE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cINSTANCE_MANAGEMENT_MODE_API\x10\x01\x12#\n" +
-	"\x1fINSTANCE_MANAGEMENT_MODE_CONFIG\x10\x022\x91\x01\n" +
-	"\x0eConsoleService\x12\x7f\n" +
-	"\x10GetConsoleConfig\x123.querylane.console.v1alpha1.GetConsoleConfigRequest\x1a4.querylane.console.v1alpha1.GetConsoleConfigResponse\"\x00B\x94\x02\n" +
+	"\x1fINSTANCE_MANAGEMENT_MODE_CONFIG\x10\x022\x98\x01\n" +
+	"\x0eConsoleService\x12\x85\x01\n" +
+	"\x10GetConsoleConfig\x123.querylane.console.v1alpha1.GetConsoleConfigRequest\x1a4.querylane.console.v1alpha1.GetConsoleConfigResponse\"\x06\xaa\xa1\x1a\x02\b\x01B\x94\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\fConsoleProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (
@@ -440,20 +484,22 @@ var file_querylane_console_v1alpha1_console_proto_goTypes = []any{
 	(*GetConsoleConfigResponse)(nil), // 4: querylane.console.v1alpha1.GetConsoleConfigResponse
 	(*AppDatabaseStatus)(nil),        // 5: querylane.console.v1alpha1.AppDatabaseStatus
 	(*timestamppb.Timestamp)(nil),    // 6: google.protobuf.Timestamp
+	(v1alpha1.Permission)(0),         // 7: querylane.authz.v1alpha1.Permission
 }
 var file_querylane_console_v1alpha1_console_proto_depIdxs = []int32{
 	6, // 0: querylane.console.v1alpha1.BuildInfo.built_at:type_name -> google.protobuf.Timestamp
 	2, // 1: querylane.console.v1alpha1.GetConsoleConfigResponse.build_info:type_name -> querylane.console.v1alpha1.BuildInfo
 	5, // 2: querylane.console.v1alpha1.GetConsoleConfigResponse.database_status:type_name -> querylane.console.v1alpha1.AppDatabaseStatus
 	0, // 3: querylane.console.v1alpha1.GetConsoleConfigResponse.instance_management_mode:type_name -> querylane.console.v1alpha1.InstanceManagementMode
-	1, // 4: querylane.console.v1alpha1.AppDatabaseStatus.state:type_name -> querylane.console.v1alpha1.AppDatabaseStatus.State
-	3, // 5: querylane.console.v1alpha1.ConsoleService.GetConsoleConfig:input_type -> querylane.console.v1alpha1.GetConsoleConfigRequest
-	4, // 6: querylane.console.v1alpha1.ConsoleService.GetConsoleConfig:output_type -> querylane.console.v1alpha1.GetConsoleConfigResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	7, // 4: querylane.console.v1alpha1.GetConsoleConfigResponse.effective_permissions:type_name -> querylane.authz.v1alpha1.Permission
+	1, // 5: querylane.console.v1alpha1.AppDatabaseStatus.state:type_name -> querylane.console.v1alpha1.AppDatabaseStatus.State
+	3, // 6: querylane.console.v1alpha1.ConsoleService.GetConsoleConfig:input_type -> querylane.console.v1alpha1.GetConsoleConfigRequest
+	4, // 7: querylane.console.v1alpha1.ConsoleService.GetConsoleConfig:output_type -> querylane.console.v1alpha1.GetConsoleConfigResponse
+	7, // [7:8] is the sub-list for method output_type
+	6, // [6:7] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_querylane_console_v1alpha1_console_proto_init() }

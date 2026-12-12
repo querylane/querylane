@@ -3,11 +3,13 @@ import { useEffect } from "react";
 import { AppInlineError } from "@/components/app-error-view";
 import { BrandedLoadingState } from "@/components/branded-loading-state";
 import { OnboardingWizard } from "@/components/onboarding-wizard/wizard";
-import { useConsoleConfigStatus } from "@/hooks/api/console";
+import { AccessDenied } from "@/components/permission-gate";
+import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
 import { useDb } from "@/lib/db-context-state";
 import { logger } from "@/lib/diagnostics";
 import { errorMessageOf } from "@/lib/error-message";
 import { handleNavigationError } from "@/lib/navigation-errors";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { useBlockingErrorStore } from "@/stores/blocking-error-store";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
 import { useSetupStore } from "@/stores/setup-store";
@@ -46,10 +48,16 @@ export function SetupRoutePage() {
   const clearBlockingError = useBlockingErrorStore(
     (state) => state.clearBlockingError
   );
+  const setupDisabled = useSetupStore(
+    (state) =>
+      state.status === "onboarding" &&
+      state.onboardingState?.availableMethods.length === 0
+  );
   const status = useSetupStore((state) => state.status);
   const verifyAfterSetup = useSetupStore((state) => state.verifyAfterSetup);
   const { instances, queryStates } = useDb();
   const instancesState = queryStates.instances;
+  const canCreate = usePermissions().can(Permission.INSTANCES_CREATE);
   const { isConfigManaged, isLoaded: isModeLoaded } = useConsoleConfigStatus();
 
   useEffect(
@@ -65,7 +73,8 @@ export function SetupRoutePage() {
       if (
         !Boolean(instancesState.error) &&
         instances.length === 0 &&
-        !isConfigManaged
+        !isConfigManaged &&
+        canCreate
       ) {
         navigate({ replace: true, to: "/new-instance" }).catch(
           (error: unknown) => {
@@ -85,6 +94,7 @@ export function SetupRoutePage() {
       instances.length,
       instancesState.error,
       instancesState.hasResolved,
+      canCreate,
       isConfigManaged,
       isModeLoaded,
       navigate,
@@ -107,6 +117,14 @@ export function SetupRoutePage() {
     );
   }
 
+  if (setupDisabled) {
+    return (
+      <AccessDenied
+        feature="Setting up Querylane"
+        permission={Permission.SETUP_MANAGE}
+      />
+    );
+  }
   return (
     <main className="min-h-dvh bg-background">
       <div className="flex w-full flex-col">

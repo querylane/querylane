@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 
+	authz "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 	_ "github.com/querylane/querylane/backend/protogen/querylane/common/v1"
 	api "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
 	"github.com/querylane/querylane/backend/resource"
@@ -662,7 +663,7 @@ func aipContractFiles() []protoreflect.FileDescriptor {
 
 	protoregistry.GlobalFiles.RangeFiles(func(file protoreflect.FileDescriptor) bool {
 		packageName := string(file.Package())
-		if strings.HasPrefix(packageName, "querylane.console.") || strings.HasPrefix(packageName, "querylane.common.") {
+		if strings.HasPrefix(packageName, "querylane.authz.") || strings.HasPrefix(packageName, "querylane.console.") || strings.HasPrefix(packageName, "querylane.common.") {
 			files = append(files, file)
 		}
 
@@ -907,4 +908,23 @@ func canonicalPatternVariables(pattern string) string {
 	}
 
 	return strings.Join(parts, "/")
+}
+
+func TestMethodAuthorization(t *testing.T) {
+	t.Parallel()
+	contract := newProtoContract()
+	for _, method := range contract.methods() {
+		t.Run(string(method.FullName()), func(t *testing.T) {
+			t.Parallel()
+			rule, ok := proto.GetExtension(method.Options(), authz.E_Authz).(*authz.MethodAuthz)
+			require.True(t, ok)
+			require.NotNil(t, rule)
+			if rule.GetPublic() {
+				return
+			}
+			permission := rule.GetPermission()
+			require.NotZero(t, permission)
+			assert.NotNil(t, permission.Descriptor().Values().ByNumber(permission.Number()))
+		})
+	}
 }

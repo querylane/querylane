@@ -8,6 +8,7 @@ import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "google/rpc/status.proto";
 import "google/type/interval.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // MetricsService serves the time series collected by querylane's background
 // sampling probes, turned into chart-ready shape: samples are bucketed to a
@@ -20,7 +21,9 @@ import "google/type/interval.proto";
 service MetricsService {
   // QueryMetrics returns one time series per requested metric for a target
   // (an instance or a database) over a time window.
-  rpc QueryMetrics(QueryMetricsRequest) returns (QueryMetricsResponse) {}
+  rpc QueryMetrics(QueryMetricsRequest) returns (QueryMetricsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_METRICS_READ};
+  }
 }
 
 message QueryMetricsRequest {

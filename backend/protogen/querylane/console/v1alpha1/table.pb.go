@@ -17,6 +17,8 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -2406,7 +2408,7 @@ var File_querylane_console_v1alpha1_table_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_table_proto_rawDesc = "" +
 	"\n" +
-	"&querylane/console/v1alpha1/table.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a-querylane/console/v1alpha1/catalog_sync.proto\"\x92\x06\n" +
+	"&querylane/console/v1alpha1/table.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a-querylane/console/v1alpha1/catalog_sync.proto\"\x92\x06\n" +
 	"\x06Column\x12$\n" +
 	"\vcolumn_name\x18\x01 \x01(\tB\x03\xe0A\x03R\n" +
 	"columnName\x12.\n" +
@@ -2632,17 +2634,17 @@ const file_querylane_console_v1alpha1_table_proto_rawDesc = "" +
 	"\x15POLICY_COMMAND_SELECT\x10\x02\x12\x19\n" +
 	"\x15POLICY_COMMAND_INSERT\x10\x03\x12\x19\n" +
 	"\x15POLICY_COMMAND_UPDATE\x10\x04\x12\x19\n" +
-	"\x15POLICY_COMMAND_DELETE\x10\x052\x9d\b\n" +
-	"\fTableService\x12m\n" +
+	"\x15POLICY_COMMAND_DELETE\x10\x052\xcf\b\n" +
+	"\fTableService\x12s\n" +
 	"\n" +
-	"ListTables\x12-.querylane.console.v1alpha1.ListTablesRequest\x1a..querylane.console.v1alpha1.ListTablesResponse\"\x00\x12g\n" +
-	"\bGetTable\x12+.querylane.console.v1alpha1.GetTableRequest\x1a,.querylane.console.v1alpha1.GetTableResponse\"\x00\x12\x9a\x01\n" +
-	"\x19GetTablePartitionMetadata\x12<.querylane.console.v1alpha1.GetTablePartitionMetadataRequest\x1a=.querylane.console.v1alpha1.GetTablePartitionMetadataResponse\"\x00\x12\x7f\n" +
-	"\x10ListTableColumns\x123.querylane.console.v1alpha1.ListTableColumnsRequest\x1a4.querylane.console.v1alpha1.ListTableColumnsResponse\"\x00\x12\x8b\x01\n" +
-	"\x14ListTableConstraints\x127.querylane.console.v1alpha1.ListTableConstraintsRequest\x1a8.querylane.console.v1alpha1.ListTableConstraintsResponse\"\x00\x12\x7f\n" +
-	"\x10ListTableIndexes\x123.querylane.console.v1alpha1.ListTableIndexesRequest\x1a4.querylane.console.v1alpha1.ListTableIndexesResponse\"\x00\x12\x82\x01\n" +
-	"\x11ListTablePolicies\x124.querylane.console.v1alpha1.ListTablePoliciesRequest\x1a5.querylane.console.v1alpha1.ListTablePoliciesResponse\"\x00\x12\x82\x01\n" +
-	"\x11ListTableTriggers\x124.querylane.console.v1alpha1.ListTableTriggersRequest\x1a5.querylane.console.v1alpha1.ListTableTriggersResponse\"\x00B\x92\x02\n" +
+	"ListTables\x12-.querylane.console.v1alpha1.ListTablesRequest\x1a..querylane.console.v1alpha1.ListTablesResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12m\n" +
+	"\bGetTable\x12+.querylane.console.v1alpha1.GetTableRequest\x1a,.querylane.console.v1alpha1.GetTableResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\xa0\x01\n" +
+	"\x19GetTablePartitionMetadata\x12<.querylane.console.v1alpha1.GetTablePartitionMetadataRequest\x1a=.querylane.console.v1alpha1.GetTablePartitionMetadataResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x85\x01\n" +
+	"\x10ListTableColumns\x123.querylane.console.v1alpha1.ListTableColumnsRequest\x1a4.querylane.console.v1alpha1.ListTableColumnsResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x91\x01\n" +
+	"\x14ListTableConstraints\x127.querylane.console.v1alpha1.ListTableConstraintsRequest\x1a8.querylane.console.v1alpha1.ListTableConstraintsResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x85\x01\n" +
+	"\x10ListTableIndexes\x123.querylane.console.v1alpha1.ListTableIndexesRequest\x1a4.querylane.console.v1alpha1.ListTableIndexesResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x88\x01\n" +
+	"\x11ListTablePolicies\x124.querylane.console.v1alpha1.ListTablePoliciesRequest\x1a5.querylane.console.v1alpha1.ListTablePoliciesResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x88\x01\n" +
+	"\x11ListTableTriggers\x124.querylane.console.v1alpha1.ListTableTriggersRequest\x1a5.querylane.console.v1alpha1.ListTableTriggersResponse\"\x06\xaa\xa1\x1a\x02\x10\x03B\x92\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\n" +
 	"TableProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 

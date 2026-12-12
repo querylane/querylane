@@ -268,3 +268,16 @@ func requireConnectionErrorInfo(t *testing.T, connectErr *connect.Error) *errdet
 
 	return nil
 }
+
+func TestAPIRejectsEnvironmentReferencesBeforeAdmission(t *testing.T) {
+	t.Parallel()
+	svc := &Service{}
+	cfg := &v1alpha1.PostgresConfig{PasswordSource: &v1alpha1.SecretSource{Source: &v1alpha1.SecretSource_Env{Env: "DATABASE_PASSWORD"}}}
+	inst := &v1alpha1.Instance{Config: cfg}
+	_, err := svc.CreateInstance(t.Context(), connect.NewRequest(&v1alpha1.CreateInstanceRequest{Instance: inst, ValidateOnly: true}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = svc.TestInstanceConnection(t.Context(), connect.NewRequest(&v1alpha1.TestInstanceConnectionRequest{Config: cfg}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = svc.UpdateInstance(t.Context(), connect.NewRequest(&v1alpha1.UpdateInstanceRequest{Instance: inst}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}

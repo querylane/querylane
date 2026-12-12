@@ -5,6 +5,7 @@ package querylane.console.v1alpha1;
 import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 
 // RunnerService exposes the scheduling state of querylane's background jobs:
 // the sampling probes and maintenance jobs that run against registered
@@ -12,7 +13,9 @@ import "google/protobuf/timestamp.proto";
 // last succeeded per target, and what the last failure was.
 service RunnerService {
   // Lists background runner executions: one entry per (runner, target) pair.
-  rpc ListRunnerExecutions(ListRunnerExecutionsRequest) returns (ListRunnerExecutionsResponse) {}
+  rpc ListRunnerExecutions(ListRunnerExecutionsRequest) returns (ListRunnerExecutionsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_RUNNERS_READ};
+  }
 }
 
 // RunnerExecution is the scheduling state of one background runner against

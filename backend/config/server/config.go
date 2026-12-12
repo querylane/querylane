@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/querylane/querylane/backend/authz"
 	"github.com/querylane/querylane/backend/config"
 )
 
@@ -17,6 +18,12 @@ var _ config.Node = (*Config)(nil)
 
 // Config represents the server configuration.
 type Config struct {
+	Authorization *authz.Config `koanf:"authorization"`
+	DemoAllowSQL  bool          `koanf:"demo_allow_sql"`
+	DemoMode      bool          `koanf:"demo_mode"`
+	DisableSetup  bool          `koanf:"disable_setup"`
+	ReadOnly      bool          `koanf:"read_only"`
+
 	HTTP            HTTP                 `koanf:"http"`
 	Database        *Database            `koanf:"database"`
 	Embedded        *EmbeddedDatabase    `koanf:"embedded"`
@@ -68,6 +75,15 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("instance_targets: %w", err)
 	}
 
+	if c.DemoMode && (c.Database == nil || len(c.Instances) == 0) {
+		return errors.New("demo_mode requires an external metadata database and configured instances")
+	}
+	if c.DemoAllowSQL && (!c.DemoMode || c.Authorization == nil || c.Authorization.AnonymousRole == "admin") {
+		return errors.New("demo_allow_sql requires demo_mode and an explicit non-admin anonymous role")
+	}
+	if _, err := authz.Compile(c.Authorization, authz.Restrictions{Demo: c.DemoMode}); err != nil {
+		return fmt.Errorf("authorization: %w", err)
+	}
 	if c.Database != nil && c.Embedded != nil {
 		return errors.New("cannot specify both 'database' and 'embedded'; use one or the other")
 	}

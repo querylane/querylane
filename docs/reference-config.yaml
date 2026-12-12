@@ -12,12 +12,33 @@ http:
   # Defaults to 127.0.0.1. Querylane has no built-in authentication; listen on
   # all interfaces only behind a private network or an authenticating proxy.
   # The container image sets QUERYLANE_HTTP_HOST=0.0.0.0.
-  host: "0.0.0.0"
+  host: "127.0.0.1"
   port: 8080
   access_log: true
-  cors:
-    allowed_origins:
-      - "*"
+  # List external origins served by a reverse proxy. Preserve Host.
+  # public_origins: ["https://querylane.example.com"]
+  # Only trust proxies that overwrite X-Forwarded-For with one verified IP.
+  # trusted_proxies: ["192.0.2.10/32"]
+  # Leave CORS unset for same-origin access. For a separate frontend only:
+  # cors:
+  #   allowed_origins: ["https://ui.example.com"]
+
+# Operator controls. See SECURITY.md for scope and deployment requirements.
+disable_setup: false
+read_only: false
+demo_mode: false
+# Only with demo_mode, an explicit non-admin role, and isolated synthetic data.
+# See docs/authorization.md before allowing anonymous SQL.
+demo_allow_sql: false
+
+# Ordinary installations default to admin when this section is omitted.
+# Everyone who reaches the server shares the selected role.
+# Built-ins are admin, analyst and viewer. Custom roles are file-only.
+# authorization:
+#   anonymous_role: support
+#   roles:
+#     support:
+#       permissions: [instances.read, catalog.read, activity.read, metrics.read]
 
 
 # -----------------------------------------------------------------------------
@@ -47,7 +68,8 @@ database:
   # Or set QUERYLANE_DATABASE_DSN in the environment instead.
   # When DSN is provided, individual fields above are ignored.
 
-# Option B — Embedded PostgreSQL (zero-setup, good for demos):
+# Option B — Embedded PostgreSQL for local installations.
+# Public demo mode requires option A.
 # embedded:
 #   mode: "persistent"     # persistent | ephemeral
 #   data_path: "~/.querylane/pgdata"
@@ -64,6 +86,8 @@ database:
 
 limits:
   live_queries:
+    # Upper bound on SQL execution, explain and validation.
+    timeout: "60s"
     # Process-local ceiling across all instances on this Querylane replica.
     global: 32
     # Shared by every database in one managed PostgreSQL instance.
@@ -75,8 +99,7 @@ limits:
     timeout: "30s"
 
   # Process-local token bucket for connection tests, creates, and connection
-  # config updates. Callers are keyed by their direct socket IP; forwarding
-  # headers are not trusted. Behind a reverse proxy, callers share its bucket.
+  # config updates. Uses the socket peer unless trusted_proxies is set.
   connection_tests:
     per_caller_per_minute: 10
     burst: 5

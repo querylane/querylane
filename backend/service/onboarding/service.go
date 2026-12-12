@@ -73,14 +73,14 @@ func (s *Service) GetOnboardingState(
 ) (*connect.Response[v1alpha1.GetOnboardingStateResponse], error) {
 	cfg := s.configManager.CurrentConfig()
 	homePath := s.configManager.StandardHomePath()
-	isWritable := s.configManager.CanWriteConfig()
+	isWritable := !cfg.DemoMode && s.configManager.CanWriteConfig()
 
 	// Compute available methods.
 	methods := []v1alpha1.SetupMethod{
 		v1alpha1.SetupMethod_SETUP_METHOD_MANUAL_YAML, // always available
 	}
 
-	if isWritable {
+	if isWritable && !s.setupClosed() {
 		methods = append(methods, v1alpha1.SetupMethod_SETUP_METHOD_UI_CONFIGURED)
 
 		if s.embeddedManager != nil && embeddedpg.CheckRuntime() == nil {
@@ -128,7 +128,7 @@ func (s *Service) WatchConfigChanges(
 	_ *connect.Request[v1alpha1.WatchConfigChangesRequest],
 	stream *connect.ServerStream[v1alpha1.WatchConfigChangesResponse],
 ) error {
-	if s.dbInitializer.IsDatabaseInitialized() {
+	if s.setupClosed() {
 		return connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("database is already configured"))
 	}
@@ -151,9 +151,8 @@ func (s *Service) setupAppDatabase(
 	}
 	defer s.setupMu.Unlock()
 
-	if s.dbInitializer.IsDatabaseInitialized() {
-		return connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("database is already configured"))
+	if s.setupClosed() || !s.configManager.CanWriteConfig() {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("database setup is disabled or already configured"))
 	}
 
 	path, err := resolveSetupPath(msg, s.embeddedManager != nil)
@@ -185,12 +184,14 @@ func (s *Service) setupAppDatabase(
 	// swap) that must not be torn down halfway just because the client went
 	// away. Shutdown of an installed state goes through the App, not this
 	// stream.
-	initCfg := &serverconfig.Config{Database: path.dbCfg}
+	initCfg := *s.configManager.CurrentConfig()
+	initCfg.Database = path.dbCfg
+	initCfg.Embedded = nil
 	initDone := make(chan error, 1)
 	initCtx := context.WithoutCancel(ctx)
 
 	go func() {
-		initDone <- s.dbInitializer.InitializeDatabaseWithConfig(initCtx, initCfg)
+		initDone <- s.dbInitializer.InitializeDatabaseWithConfig(initCtx, &initCfg)
 	}()
 
 	// 5. Forward broadcaster events until init completes or context cancels.
@@ -332,6 +333,9 @@ func resolveSetupPath(msg *v1alpha1.SetupAppDatabaseRequest, embeddedAvailable b
 	switch setup := msg.Setup.(type) {
 	case *v1alpha1.SetupAppDatabaseRequest_PostgresConfig:
 		pgCfg := setup.PostgresConfig
+		if pgCfg == nil || pgCfg.GetPasswordSource() != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("setup requires a PostgreSQL config with no secret references"))
+		}
 		dbCfg := &serverconfig.Database{
 			Host:           pgCfg.Host,
 			Port:           int(pgCfg.Port),
@@ -430,16 +434,12 @@ func (s *Service) persistConfig(
 ) error {
 	_ = sendEvent(dbsetup.NewEvent(dbsetup.StepPersistingConfig, dbsetup.StateInProgress))
 
-	current := s.configManager.CurrentConfig()
-	persisted := &serverconfig.Config{
-		HTTP:      current.HTTP,
-		Database:  cfg.Database,
-		Embedded:  cfg.Embedded,
-		Instances: current.Instances, // config-defined instances survive too
-	}
+	persisted := *s.configManager.CurrentConfig()
+	persisted.Database = cfg.Database
+	persisted.Embedded = cfg.Embedded
 	persisted.SetDefaults()
 
-	if err := s.configManager.UpdateConfig(persisted); err != nil {
+	if err := s.configManager.UpdateConfig(&persisted); err != nil {
 		slog.Error("failed to persist config after successful init", "error", err)
 
 		_ = sendEvent(dbsetup.NewErrorEvent(dbsetup.StepPersistingConfig, err.Error()))
@@ -497,4 +497,9 @@ func buildEmbeddedPersistConfig(embCfg *v1alpha1.EmbeddedSetupConfig) *servercon
 	}
 
 	return &serverconfig.Config{Embedded: embedded}
+}
+
+func (s *Service) setupClosed() bool {
+	cfg := s.configManager.CurrentConfig()
+	return cfg.DisableSetup || cfg.DemoMode || hasAppDatabaseConfig(cfg) || s.dbInitializer.IsDatabaseInitialized()
 }

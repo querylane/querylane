@@ -2,6 +2,7 @@
 
 import {
   Bookmark,
+  BookOpen,
   ChevronDown,
   ListOrdered,
   LoaderCircle,
@@ -39,13 +40,75 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  allowedRowLimits,
   isRowLimit,
-  ROW_LIMIT_OPTIONS,
   type RowLimit,
-  STATEMENT_TIMEOUT_SECONDS,
 } from "@/features/sql-workbench/sql-row-limit";
 import { formatCount } from "@/features/sql-workbench/sql-workbench-format";
+import { usePermissions } from "@/hooks/api/console";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
+
+const MILLIS_PER_SECOND = 1000;
+const examples = [
+  {
+    title: "Tables by schema",
+    statement: `SELECT table_schema, count(*) AS tables
+FROM information_schema.tables
+WHERE table_type = 'BASE TABLE'
+GROUP BY table_schema
+ORDER BY tables DESC;`,
+  },
+  {
+    title: "Explore column types",
+    statement: `SELECT data_type, count(*) AS columns
+FROM information_schema.columns
+WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+GROUP BY data_type
+ORDER BY columns DESC;`,
+  },
+  {
+    title: "Running sales total",
+    statement: `WITH sales (day, revenue) AS (
+  VALUES (DATE '2026-01-01', 120),
+         (DATE '2026-01-02', 175),
+         (DATE '2026-01-03', 95)
+)
+SELECT day, revenue, sum(revenue) OVER (ORDER BY day) AS running_total
+FROM sales;`,
+  },
+];
+
+function ExampleMenu({ onSelect }: { onSelect: (statement: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label="Open example query"
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <BookOpen aria-hidden="true" />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end">
+        {examples.map((example) => (
+          <DropdownMenuItem
+            key={example.title}
+            onClick={() => {
+              onSelect(example.statement);
+            }}
+          >
+            {example.title}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 function ShortcutHint({ keys }: { keys: string[] }) {
   return (
@@ -122,6 +185,10 @@ function RunControl({
   onRunAll: () => void;
   statementCount: number;
 }) {
+  const explainDenied = usePermissions().unavailableReason(
+    Permission.SQL_EXPLAIN,
+    "Explaining queries"
+  );
   if (isRunning) {
     return (
       <Button onClick={onCancel} size="sm" type="button" variant="destructive">
@@ -167,6 +234,7 @@ function RunControl({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
+            disabled={explainDenied !== undefined}
             onClick={() => {
               onExplain(false);
             }}
@@ -176,6 +244,7 @@ function RunControl({
             <DropdownMenuShortcut>estimates</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem
+            disabled={explainDenied !== undefined}
             onClick={() => {
               onExplain(true);
             }}
@@ -184,6 +253,11 @@ function RunControl({
             Explain analyze
             <DropdownMenuShortcut>runs it</DropdownMenuShortcut>
           </DropdownMenuItem>
+          {explainDenied === undefined ? null : (
+            <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+              {explainDenied}
+            </p>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
@@ -197,6 +271,7 @@ function RowLimitSelect({
   onChange: (limit: RowLimit) => void;
   value: RowLimit;
 }) {
+  const { workbenchRowLimit } = usePermissions();
   return (
     <Select
       onValueChange={(next) => {
@@ -218,7 +293,7 @@ function RowLimitSelect({
         </SelectValue>
       </SelectTrigger>
       <SelectContent align="end">
-        {ROW_LIMIT_OPTIONS.map((option) => (
+        {allowedRowLimits(workbenchRowLimit).map((option) => (
           <SelectItem key={option} value={String(option)}>
             {formatCount(option)} rows
           </SelectItem>
@@ -231,6 +306,7 @@ function RowLimitSelect({
 function SqlWorkbenchToolbar({
   canRun,
   historyCount,
+  onExample,
   isExplaining,
   isRunning,
   onCancel,
@@ -248,6 +324,7 @@ function SqlWorkbenchToolbar({
 }: {
   canRun: boolean;
   historyCount: number;
+  onExample: (statement: string) => void;
   isExplaining: boolean;
   isRunning: boolean;
   onCancel: () => void;
@@ -264,6 +341,7 @@ function SqlWorkbenchToolbar({
   schemaSelect?: ReactNode;
   statementCount: number;
 }) {
+  const { workbenchTimeoutMillis } = usePermissions();
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border bg-background p-2">
       <RunControl
@@ -334,11 +412,15 @@ function SqlWorkbenchToolbar({
             }
           />
           <TooltipContent className="max-w-xs">
-            Read-only: statements run inside a read-only transaction with a{" "}
-            {STATEMENT_TIMEOUT_SECONDS} second statement timeout. Writes are
-            rejected by the server.
+            Statements run in a read-only transaction.
+            {workbenchTimeoutMillis !== undefined && workbenchTimeoutMillis > 0
+              ? ` Server timeout up to ${String(
+                  workbenchTimeoutMillis / MILLIS_PER_SECOND
+                )} seconds.`
+              : null}
           </TooltipContent>
         </Tooltip>
+        <ExampleMenu onSelect={onExample} />
         {schemaSelect}
         <RowLimitSelect onChange={onRowLimitChange} value={rowLimit} />
       </div>

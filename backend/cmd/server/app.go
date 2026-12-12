@@ -175,17 +175,44 @@ func (a *App) Routes(ctx context.Context) http.Handler {
 	cfg := a.configManager.CurrentConfig()
 	state := a.state.Load()
 	hasConfig := cfg.Database != nil || cfg.Embedded != nil
+	bootstrap := state == nil && !hasConfig
+	managed := state != nil && state.configManagedInstances
+	policy, err := newRPCPolicy(cfg, bootstrap, managed)
+	if err != nil {
+		slog.ErrorContext(ctx, "invalid authorization configuration", slog.Any("error", err))
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		})
+	}
 
+	policy.current = policySource(policy, a.configManager.CurrentConfig, bootstrap, managed)
 	mux := http.NewServeMux()
+	// Liveness: the process serves HTTP. Deliberately independent of the
+	// metadata database, so a database outage marks pods unready (/readyz)
+	// instead of restarting them.
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if state == nil || (cfg.DemoMode && !state.configManagedInstances) || state.metaDBGate.EnsureAvailable(r.Context()) != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 
-	registerGRPCReflection(mux)
+	if !cfg.DemoMode {
+		registerGRPCReflection(mux)
+	}
 
 	var accessLogger *interceptor.AccessLogger
 	if cfg.HTTP.AccessLogEnabled() {
 		accessLogger = interceptor.NewAccessLoggerInterceptor(slog.With())
 	}
 
-	commonOpts := handlerOptions(withOptionalAccessLog(accessLogger, a.validationInterceptor)...)
+	commonOpts := protectedOptions(policy, accessLogger, a.validationInterceptor)
 
 	// OnboardingService is live in every stage; it is how the wizard reaches
 	// IsDatabaseInitialized/SetupAppDatabase on this App.
@@ -199,12 +226,12 @@ func (a *App) Routes(ctx context.Context) http.Handler {
 	switch {
 	case state != nil:
 		mux.Handle(v1alpha1connect.NewConsoleServiceHandler(a.newConsoleService(ctx, state), commonOpts...))
-		a.mountDBServices(mux, state, accessLogger)
-	case hasConfig:
+		a.mountDBServices(mux, state, accessLogger, policy)
+	case hasConfig || cfg.DisableSetup || cfg.DemoMode:
 		mux.Handle(v1alpha1connect.NewConsoleServiceHandler(a.newConsoleService(ctx, nil), commonOpts...))
-		a.mountStubs(mux, accessLogger, dbUnavailableInterceptor(), nil)
+		a.mountStubs(mux, policy, accessLogger, dbUnavailableInterceptor(), nil)
 	default:
-		stubOpts := handlerOptions(withOptionalAccessLog(accessLogger, dbNotConfiguredInterceptor())...)
+		stubOpts := protectedOptions(policy, accessLogger, dbNotConfiguredInterceptor())
 		mux.Handle(v1alpha1connect.NewConsoleServiceHandler(&v1alpha1connect.UnimplementedConsoleServiceHandler{}, stubOpts...))
 
 		bootstrapInstanceService, err := newBootstrapInstanceService(cfg)
@@ -212,7 +239,7 @@ func (a *App) Routes(ctx context.Context) http.Handler {
 			slog.ErrorContext(ctx, "failed to configure bootstrap connection testing", slog.Any("error", err))
 		}
 
-		a.mountStubs(mux, accessLogger, dbNotConfiguredInterceptor(), bootstrapInstanceService)
+		a.mountStubs(mux, policy, accessLogger, dbNotConfiguredInterceptor(), bootstrapInstanceService)
 	}
 
 	// Serve embedded frontend assets with SPA fallback when compiled in.
@@ -220,13 +247,17 @@ func (a *App) Routes(ctx context.Context) http.Handler {
 		mux.Handle("/", middleware.NewSPA(frontend.DistFS))
 	}
 
-	return middleware.Chain(mux, middleware.NewCORS(*cfg))
+	var handler http.Handler = mux
+	if cfg.DemoMode {
+		handler = demoAdmission(mux, cfg.Limits.LiveQueries.Timeout)
+	}
+	return middleware.Chain(handler, middleware.Security(cfg.HTTP), middleware.NewCORS(*cfg))
 }
 
 func (a *App) newConsoleService(ctx context.Context, state *dbState) *console.Service {
 	var (
 		db                     *sql.DB
-		configManagedInstances bool
+		configManagedInstances = len(a.configManager.CurrentConfig().Instances) > 0
 	)
 
 	if state != nil {
@@ -245,13 +276,11 @@ func (a *App) newConsoleService(ctx context.Context, state *dbState) *console.Se
 // mountDBServices wires the real DB-backed services. The metaDB availability
 // interceptor short-circuits with Unavailable if the meta DB ping fails so an
 // outage surfaces before each handler runs its own queries.
-func (a *App) mountDBServices(mux *http.ServeMux, state *dbState, accessLogger *interceptor.AccessLogger) {
-	opts := handlerOptions(
-		withOptionalAccessLog(
-			accessLogger,
-			a.validationInterceptor,
-			newMetaDBAvailabilityInterceptor(state.metaDBGate),
-		)...,
+func (a *App) mountDBServices(mux *http.ServeMux, state *dbState, accessLogger *interceptor.AccessLogger, policy rpcPolicy) {
+	cfg := policy.cfg
+	opts := protectedOptions(policy, accessLogger,
+		a.validationInterceptor,
+		newMetaDBAvailabilityInterceptor(state.metaDBGate),
 	)
 
 	// The catalog cache is shared with the background runner (see
@@ -289,7 +318,11 @@ func (a *App) mountDBServices(mux *http.ServeMux, state *dbState, accessLogger *
 		opts...,
 	))
 	mux.Handle(v1alpha1connect.NewTableDataServiceHandler(tabledata.NewService(state.connManager, state.tokenCodec, state.liveQueryLimiter), opts...))
-	mux.Handle(v1alpha1connect.NewSQLServiceHandler(sqlsvc.NewService(liveSessions), opts...))
+	sqlTimeout := cfg.Limits.LiveQueries.Timeout
+	if cfg.DemoMode {
+		sqlTimeout = min(sqlTimeout, demoTimeout)
+	}
+	mux.Handle(v1alpha1connect.NewSQLServiceHandler(sqlsvc.NewServiceWithTimeout(liveSessions, sqlTimeout), opts...))
 }
 
 // mountStubs wires Unimplemented handlers for all DB-dependent services. The
@@ -297,21 +330,19 @@ func (a *App) mountDBServices(mux *http.ServeMux, state *dbState, accessLogger *
 // bootstrap stage, Unavailable for the degraded stage).
 func (a *App) mountStubs(
 	mux *http.ServeMux,
+	policy rpcPolicy,
 	accessLogger *interceptor.AccessLogger,
 	gate connect.Interceptor,
 	bootstrapInstanceService v1alpha1connect.InstanceServiceHandler,
 ) {
-	opts := handlerOptions(withOptionalAccessLog(accessLogger, gate)...)
+	opts := protectedOptions(policy, accessLogger, gate)
 
 	if bootstrapInstanceService == nil {
 		mux.Handle(v1alpha1connect.NewInstanceServiceHandler(&v1alpha1connect.UnimplementedInstanceServiceHandler{}, opts...))
 	} else {
-		instanceOpts := handlerOptions(
-			withOptionalAccessLog(
-				accessLogger,
-				bootstrapInstanceInterceptor{},
-				a.validationInterceptor,
-			)...,
+		instanceOpts := protectedOptions(policy, accessLogger,
+			bootstrapInstanceInterceptor{},
+			a.validationInterceptor,
 		)
 		mux.Handle(v1alpha1connect.NewInstanceServiceHandler(bootstrapInstanceService, instanceOpts...))
 	}
@@ -384,6 +415,8 @@ func handlerOptions(interceptors ...connect.Interceptor) []connect.HandlerOption
 	return []connect.HandlerOption{
 		connect.WithInterceptors(interceptors...),
 		connect.WithCompressMinBytes(rpcCompressMinBytes),
+		connect.WithReadMaxBytes(4 << 20),
+		connect.WithSendMaxBytes(128 << 20),
 	}
 }
 
@@ -444,4 +477,13 @@ func (a *App) setState(state *dbState) {
 	if prev := a.state.Swap(state); prev != nil && prev != state {
 		prev.close()
 	}
+}
+
+func protectedOptions(policy rpcPolicy, accessLogger *interceptor.AccessLogger, rest ...connect.Interceptor) []connect.HandlerOption {
+	interceptors := withOptionalAccessLog(accessLogger, append([]connect.Interceptor{policy}, rest...)...)
+	opts := handlerOptions(interceptors...)
+	if policy.cfg.DemoMode {
+		opts = append(opts, connect.WithReadMaxBytes(256<<10), connect.WithSendMaxBytes(2<<20))
+	}
+	return opts
 }

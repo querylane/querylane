@@ -2,6 +2,7 @@
 
 import { useNavigate } from "@tanstack/react-router";
 import { useSidebar } from "@/components/querylane-ui/sidebar-context";
+import { usePermissions } from "@/hooks/api/console";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import {
   navigateToCanonicalAdminTarget,
@@ -10,13 +11,18 @@ import {
 import type { AdminPageId } from "@/lib/admin-page";
 import { useDb } from "@/lib/db-context-state";
 import { handleNavigationResult } from "@/lib/navigation-errors";
+import { pages } from "@/lib/page-permissions";
 
 function AdminKeyboardShortcuts() {
   const navigate = useNavigate({ from: "/" });
   const { navigationIds } = useDb();
   const { toggleSidebar } = useSidebar();
+  const { can } = usePermissions();
 
   function navigateToPage(page: AdminPageId) {
+    if (!can(pages[page])) {
+      return;
+    }
     const target = resolveCanonicalAdminPageTarget({
       ids: navigationIds,
       page,

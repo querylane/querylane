@@ -18,6 +18,8 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	_ "github.com/querylane/querylane/backend/protogen/querylane/authz/v1alpha1"
 )
 
 const (
@@ -1080,7 +1082,7 @@ var File_querylane_console_v1alpha1_database_proto protoreflect.FileDescriptor
 
 const file_querylane_console_v1alpha1_database_proto_rawDesc = "" +
 	"\n" +
-	")querylane/console/v1alpha1/database.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a,querylane/console/v1alpha1/observation.proto\"\xd5\x03\n" +
+	")querylane/console/v1alpha1/database.proto\x12\x1aquerylane.console.v1alpha1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/rpc/status.proto\x1a,querylane/authz/v1alpha1/authorization.proto\x1a,querylane/console/v1alpha1/observation.proto\"\xd5\x03\n" +
 	"\bDatabase\x12\x1a\n" +
 	"\x04name\x18\x01 \x01(\tB\x06\xe0A\x03\xe0A\bR\x04name\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12(\n" +
@@ -1182,11 +1184,12 @@ const file_querylane_console_v1alpha1_database_proto_rawDesc = "" +
 	"\n" +
 	"do_analyze\x18\n" +
 	" \x01(\bB\x03\xe0A\x03R\tdoAnalyze\x12*\n" +
-	"\x0efor_wraparound\x18\v \x01(\bB\x03\xe0A\x03R\rforWraparound2\x95\x03\n" +
-	"\x0fDatabaseService\x12v\n" +
-	"\rListDatabases\x120.querylane.console.v1alpha1.ListDatabasesRequest\x1a1.querylane.console.v1alpha1.ListDatabasesResponse\"\x00\x12p\n" +
-	"\vGetDatabase\x12..querylane.console.v1alpha1.GetDatabaseRequest\x1a/.querylane.console.v1alpha1.GetDatabaseResponse\"\x00\x12\x97\x01\n" +
-	"\x18GetDatabaseQueryInsights\x12;.querylane.console.v1alpha1.GetDatabaseQueryInsightsRequest\x1a<.querylane.console.v1alpha1.GetDatabaseQueryInsightsResponse\"\x00B\x95\x02\n" +
+	"\x0efor_wraparound\x18\v \x01(\bB\x03\xe0A\x03R\rforWraparound2\xa7\x03\n" +
+	"\x0fDatabaseService\x12|\n" +
+	"\rListDatabases\x120.querylane.console.v1alpha1.ListDatabasesRequest\x1a1.querylane.console.v1alpha1.ListDatabasesResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12v\n" +
+	"\vGetDatabase\x12..querylane.console.v1alpha1.GetDatabaseRequest\x1a/.querylane.console.v1alpha1.GetDatabaseResponse\"\x06\xaa\xa1\x1a\x02\x10\x03\x12\x9d\x01\n" +
+	"\x18GetDatabaseQueryInsights\x12;.querylane.console.v1alpha1.GetDatabaseQueryInsightsRequest\x1a<.querylane.console.v1alpha1.GetDatabaseQueryInsightsResponse\"\x06\xaa\xa1\x1a\x02\x10\n" +
+	"B\x95\x02\n" +
 	"\x1ecom.querylane.console.v1alpha1B\rDatabaseProtoP\x01ZZgithub.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1;consolev1alpha1\xa2\x02\x03QCX\xaa\x02\x1aQuerylane.Console.V1alpha1\xca\x02\x1aQuerylane\\Console\\V1alpha1\xe2\x02&Querylane\\Console\\V1alpha1\\GPBMetadata\xea\x02\x1cQuerylane::Console::V1alpha1b\x06proto3"
 
 var (

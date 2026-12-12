@@ -541,7 +541,21 @@ function configurationFieldErrors(
   return fieldErrors;
 }
 
+function instanceConfigurationDescription(
+  isConfigManaged: boolean,
+  isReadOnly: boolean
+): string {
+  if (isConfigManaged) {
+    return "Connection details are read-only because this instance is managed in the server configuration file. Update that file and restart Querylane to make changes.";
+  }
+  if (isReadOnly) {
+    return "Connection details are read-only with your current permissions.";
+  }
+  return "Update the registered connection details used by Querylane.";
+}
+
 function InstanceConfigurationSection({
+  canEdit,
   formNotice,
   instance,
   isConfigManaged,
@@ -549,6 +563,7 @@ function InstanceConfigurationSection({
   onSave,
   pending,
 }: {
+  canEdit?: boolean | undefined;
   formNotice: { message: string; variant: "error" | "success" } | null;
   instance: InstanceRecord;
   isConfigManaged: boolean;
@@ -559,6 +574,7 @@ function InstanceConfigurationSection({
   ) => unknown;
   pending: boolean;
 }) {
+  const isReadOnly = isConfigManaged || canEdit === false;
   const agentEnabled = useAgentAccessStore((state) => state.enabled);
   const [draftRefusal, setDraftRefusal] = useState<string | null>(null);
   const credentialGuidanceId = useId();
@@ -654,7 +670,7 @@ function InstanceConfigurationSection({
   }
   const draft = usePrimitive(instanceDraft, {
     ...draftValue,
-    disabled: isConfigManaged,
+    disabled: isReadOnly,
     pending,
     onDisplayNameChange(value, details) {
       if (allowDraftChange("displayName", value, details)) {
@@ -744,10 +760,15 @@ function InstanceConfigurationSection({
     }
   };
 
+  const sectionDescription = instanceConfigurationDescription(
+    isConfigManaged,
+    isReadOnly
+  );
+
   return (
     <SectionCard
       action={
-        isConfigManaged ? null : (
+        isReadOnly ? null : (
           <DisabledReasonButton
             data-agent-confirm="Updates the saved instance connection. Ask the person to save these changes manually."
             disabled={pending}
@@ -760,11 +781,7 @@ function InstanceConfigurationSection({
           </DisabledReasonButton>
         )
       }
-      description={
-        isConfigManaged
-          ? "Connection details are read-only because this instance is managed in the server configuration file. Update that file and restart Querylane to make changes."
-          : "Update the registered connection details used by Querylane."
-      }
+      description={sectionDescription}
       title="Configuration"
     >
       <InstanceCredentialAlert
@@ -779,7 +796,7 @@ function InstanceConfigurationSection({
         credentialsUnreadable={credentialsUnreadable}
         fieldErrors={fieldErrors}
         form={form}
-        isConfigManaged={isConfigManaged}
+        isConfigManaged={isReadOnly}
         onDraftFieldChange={changeDraftField}
         sslMode={sslMode}
         sslNegotiation={sslNegotiation}
@@ -787,7 +804,7 @@ function InstanceConfigurationSection({
 
       <InstanceConfigurationLabels
         error={fieldErrors.labels}
-        isConfigManaged={isConfigManaged}
+        isConfigManaged={isReadOnly}
         labels={labels}
         onChange={(value, source = "programmatic") =>
           changeDraftField("labels", value, source)

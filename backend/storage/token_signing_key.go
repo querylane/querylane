@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
-	"errors"
 	"fmt"
 
 	"github.com/go-jet/jet/v2/postgres"
@@ -22,13 +21,16 @@ const (
 // LoadOrCreateTokenSigningKey returns the shared HMAC key used for opaque API
 // tokens. Concurrent callers all receive the same persisted key.
 func LoadOrCreateTokenSigningKey(ctx context.Context, db *sql.DB) ([]byte, error) {
-	secrets, err := newSecretCipherFromEnv()
-	if errors.Is(err, ErrMissingInstanceSecretKey) {
-		secrets = nil
-	} else if err != nil {
-		return nil, fmt.Errorf("initialize token signing key encryption: %w", err)
+	keys, err := LoadMetadataSecrets("")
+	if err != nil {
+		return nil, err
 	}
+	return keys.LoadOrCreateTokenSigningKey(ctx, db)
+}
 
+func (keys MetadataSecrets) LoadOrCreateTokenSigningKey(ctx context.Context, db *sql.DB) ([]byte, error) {
+	secrets := keys.cipher
+	var err error
 	candidate := make([]byte, tokenSigningKeySize)
 	if _, err := rand.Read(candidate); err != nil {
 		return nil, fmt.Errorf("generate token signing key: %w", err)

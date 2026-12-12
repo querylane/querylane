@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -28,8 +29,9 @@ var defaultBlockedTargetPrefixes = []netip.Prefix{
 // TargetPolicy is an immutable allow/deny policy evaluated against resolved
 // IP addresses immediately before each managed PostgreSQL socket dial.
 type TargetPolicy struct {
-	allowed []netip.Prefix
-	denied  []netip.Prefix
+	embeddedPort string
+	allowed      []netip.Prefix
+	denied       []netip.Prefix
 }
 
 // NewTargetPolicy parses an outbound target policy. A nonempty allowlist is
@@ -129,7 +131,7 @@ func applyTargetPolicy(cfg *pgx.ConnConfig, policy *TargetPolicy) {
 			return nil, fmt.Errorf("%w: network %q is unsupported", ErrTargetNotAllowed, network)
 		}
 
-		host, _, err := net.SplitHostPort(address)
+		host, port, err := net.SplitHostPort(address)
 		if err != nil {
 			return nil, fmt.Errorf("%w: invalid resolved socket address", ErrTargetNotAllowed)
 		}
@@ -139,6 +141,9 @@ func applyTargetPolicy(cfg *pgx.ConnConfig, policy *TargetPolicy) {
 			return nil, fmt.Errorf("%w: resolved host is not an IP address", ErrTargetNotAllowed)
 		}
 
+		if addr.Unmap().IsLoopback() && port == policy.embeddedPort {
+			return nil, ErrTargetNotAllowed
+		}
 		if err := policy.Check(addr); err != nil {
 			return nil, err
 		}
@@ -146,3 +151,6 @@ func applyTargetPolicy(cfg *pgx.ConnConfig, policy *TargetPolicy) {
 		return dial(ctx, network, address)
 	}
 }
+
+// BlockEmbeddedPort reserves the running local meta database before pool creation.
+func (p *TargetPolicy) BlockEmbeddedPort(port int) { p.embeddedPort = strconv.Itoa(port) }

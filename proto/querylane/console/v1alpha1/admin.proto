@@ -6,29 +6,36 @@ import "buf/validate/validate.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "querylane/authz/v1alpha1/authorization.proto";
 import "querylane/console/v1alpha1/catalog_sync.proto";
 
 // AdminService exposes operational introspection of querylane's own backend:
 // live replicas, the background runner job queue including lease ownership,
 // raw catalog sync state, and metrics sample storage. It is a debugging
-// surface for operators ("why don't my metrics show up?") and is not yet
-// gated by authorization; once authn/authz lands, access will be restricted
-// to admins at the service level.
+// surface for operators ("why don't my metrics show up?") and requires admin.read.
 service AdminService {
   // Lists querylane backend replicas known from their heartbeats.
-  rpc ListReplicas(ListReplicasRequest) returns (ListReplicasResponse) {}
+  rpc ListReplicas(ListReplicasRequest) returns (ListReplicasResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ADMIN_READ};
+  }
 
   // Lists background runner executions with lease ownership details. The
   // admin counterpart of RunnerService.ListRunnerExecutions, which hides
   // lease owners.
-  rpc ListAdminRunnerExecutions(ListAdminRunnerExecutionsRequest) returns (ListAdminRunnerExecutionsResponse) {}
+  rpc ListAdminRunnerExecutions(ListAdminRunnerExecutionsRequest) returns (ListAdminRunnerExecutionsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ADMIN_READ};
+  }
 
   // Lists catalog sync state per scope with raw, unsanitized errors.
-  rpc ListCatalogSyncStates(ListCatalogSyncStatesRequest) returns (ListCatalogSyncStatesResponse) {}
+  rpc ListCatalogSyncStates(ListCatalogSyncStatesRequest) returns (ListCatalogSyncStatesResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ADMIN_READ};
+  }
 
   // Reports storage consumed by the metrics sample tables and the
   // configured retention period.
-  rpc GetMetricsStorageStats(GetMetricsStorageStatsRequest) returns (GetMetricsStorageStatsResponse) {}
+  rpc GetMetricsStorageStats(GetMetricsStorageStatsRequest) returns (GetMetricsStorageStatsResponse) {
+    option (querylane.authz.v1alpha1.authz) = {permission: PERMISSION_ADMIN_READ};
+  }
 }
 
 // Replica is one querylane backend process, registered via periodic

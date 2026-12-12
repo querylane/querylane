@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/querylane/querylane/backend/engine"
 	"github.com/querylane/querylane/backend/postgreserrors"
 	api "github.com/querylane/querylane/backend/protogen/querylane/console/v1alpha1"
@@ -32,7 +34,7 @@ func beginNoticeCapture(ctx context.Context, db *sql.DB) (txBeginner, *engine.Po
 func closeNoticeSession(session *engine.PostgresNoticeSession) {
 	// Error paths already have a primary failure; notice capture cleanup is
 	// best-effort so it does not hide the query error.
-	_ = session.Close()
+	_ = session.Discard()
 }
 
 // ExecuteQuery runs an ad-hoc SQL statement provided by the user and
@@ -74,7 +76,7 @@ func (*Postgres) ExecuteQuery(ctx context.Context, db *sql.DB, params engine.Exe
 	// sink when the rows close, so stats can name the command that ran.
 	queryCtx, commandTag := engine.WithCommandTagSink(ctx)
 
-	rows, err := tx.QueryContext(queryCtx, params.Statement)
+	rows, err := tx.QueryContext(queryCtx, params.Statement, pgx.QueryExecModeDescribeExec)
 	if err != nil {
 		_ = tx.Rollback()
 
@@ -142,13 +144,14 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 
 	start := time.Now()
 
-	rows, err := tx.QueryContext(ctx, buildExplainStatement(params, features))
+	rows, err := tx.QueryContext(ctx, buildExplainStatement(params, features), pgx.QueryExecModeDescribeExec)
 	if err != nil {
 		return nil, classifySQLConsoleError("explain query", err)
 	}
 	defer rows.Close()
 
 	var planLines []string
+	planBytes := 0
 
 	for rows.Next() {
 		var line string
@@ -156,6 +159,10 @@ func (*Postgres) ExplainQuery(ctx context.Context, db *sql.DB, params engine.Exp
 			return nil, classifySQLConsoleError("scan explain", err)
 		}
 
+		planBytes += len(line) + 1
+		if planBytes > 8<<20 {
+			return nil, engine.NewInvalidQueryError("statement", "query plan exceeds 8 MiB")
+		}
 		planLines = append(planLines, line)
 	}
 
@@ -302,7 +309,7 @@ func (s *queryStream) closeResources() {
 		}
 	}
 
-	if err := s.notices.Close(); err != nil && s.err == nil {
+	if err := s.notices.Discard(); err != nil && s.err == nil {
 		s.err = classifySQLConsoleError("close notice capture", err)
 	}
 }

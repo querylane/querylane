@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"sync"
@@ -277,8 +278,9 @@ func TestIntegrationInstanceRepository_UpdateInstanceReplacesConfig(t *testing.T
 		assert.Equal(t, "new-password", updated.GetConfig().GetPassword())
 
 		// Redaction round-trip: responses wipe config.password, and clients send
-		// that empty value back. The stored password must survive a config replace.
-		updated, err = repo.UpdateInstance(t.Context(), &api.Instance{
+		// that empty value back. A changed destination must be rejected before
+		// validation runs, and the original credentials must remain intact.
+		_, err = repo.UpdateInstanceWithValidation(t.Context(), &api.Instance{
 			Name: "instances/replace-test",
 			Config: &api.PostgresConfig{
 				Host:     "db2.internal",
@@ -286,9 +288,11 @@ func TestIntegrationInstanceRepository_UpdateInstanceReplacesConfig(t *testing.T
 				Database: "prod",
 				Username: "querylane",
 			},
-		}, &fieldmaskpb.FieldMask{Paths: []string{"config"}})
+		}, &fieldmaskpb.FieldMask{Paths: []string{"config"}}, func(context.Context, *api.Instance) error { t.Fatal("validation must not run"); return nil })
+		require.ErrorIs(t, err, ErrInvalidInput)
+		updated, err = repo.GetInstance(t.Context(), "instances/replace-test")
 		require.NoError(t, err)
-		assert.Equal(t, "db2.internal", updated.GetConfig().GetHost())
+		assert.Equal(t, "db.internal", updated.GetConfig().GetHost())
 		assert.Equal(t, "new-password", updated.GetConfig().GetPassword())
 	})
 }

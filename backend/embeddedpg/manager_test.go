@@ -62,8 +62,8 @@ func TestManager_DatabaseConfig(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", dbCfg.Host)
 	assert.Equal(t, 5555, dbCfg.Port)
 	assert.Equal(t, "querylane", dbCfg.Database)
-	assert.Equal(t, "querylane", dbCfg.Username)
-	assert.Equal(t, "querylane-embedded", dbCfg.Password)
+	assert.Equal(t, runtimeUser, dbCfg.Username)
+	assert.Empty(t, dbCfg.Password)
 	assert.Equal(t, "disable", dbCfg.SSLMode)
 }
 

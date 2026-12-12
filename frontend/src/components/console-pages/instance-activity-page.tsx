@@ -20,6 +20,7 @@ import {
 } from "@/components/console-pages/instance-activity-model";
 import { Pg19LockStatisticsCard } from "@/components/console-pages/pg19-lock-statistics-card";
 import { EmptyState } from "@/components/empty-state";
+import { UnavailableNotice } from "@/components/permission-gate";
 import { Badge } from "@/components/querylane-ui/badge";
 import { Button } from "@/components/querylane-ui/button";
 import {
@@ -42,6 +43,7 @@ import { DataTable, SortableHeader } from "@/components/ui/data-table";
 import { DataTableFilterToolbar } from "@/components/ui/data-table-filter-toolbar";
 import type { DataTableFilterFacet } from "@/components/ui/data-table-filter-toolbar-types";
 import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { usePermissions } from "@/hooks/api/console";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import type { DbConnectionStatus } from "@/lib/console-resources";
 import { handleAsyncAction } from "@/lib/ui-action";
@@ -52,6 +54,7 @@ import {
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Status } from "@/protogen/google/rpc/status_pb";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type {
   ConnectionActivityHealth,
   LockStatistics,
@@ -730,6 +733,21 @@ function ActivityPageHeader({
   );
 }
 
+/**
+ * Without session access the server omits individual sessions: explain that
+ * instead of rendering an empty sessions table.
+ */
+function SessionsAccess({ children }: { children: React.ReactNode }) {
+  const reason = usePermissions().unavailableReason(
+    Permission.ACTIVITY_SESSIONS_READ,
+    "Viewing individual sessions"
+  );
+  if (reason === undefined) {
+    return children;
+  }
+  return <UnavailableNotice reason={reason} title="Sessions" />;
+}
+
 function InstanceActivityPage({
   activity,
   lockStatistics,
@@ -839,44 +857,46 @@ function InstanceActivityPage({
         stats={stats}
       />
 
-      <AsyncSectionState
-        emptyState={
-          <ActivityUnavailable
-            connectionStatus={connectionStatus}
-            partialErrors={partialErrors}
-          />
-        }
-        hasContent={hasActivity}
-        isPending={connectionStatus === "connected" && pending}
-        loadingMessage="Loading activity…"
-      >
-        {blockingChains.length > 0 ? (
-          <BlockingChainCard chains={blockingChains} />
-        ) : null}
+      <SessionsAccess>
+        <AsyncSectionState
+          emptyState={
+            <ActivityUnavailable
+              connectionStatus={connectionStatus}
+              partialErrors={partialErrors}
+            />
+          }
+          hasContent={hasActivity}
+          isPending={connectionStatus === "connected" && pending}
+          loadingMessage="Loading activity…"
+        >
+          {blockingChains.length > 0 ? (
+            <BlockingChainCard chains={blockingChains} />
+          ) : null}
 
-        <section className="flex flex-col gap-3">
-          <DataTable
-            columns={ACTIVITY_COLUMNS}
-            data={rows}
-            emptyResourceName="sessions"
-            initialSorting={[{ desc: true, id: "duration" }]}
-            onRowClick={(row) => {
-              setSelectedPid(row.pid);
-            }}
-            tableKey="instance-activity-sessions"
-            toolbarFilters={
-              <DataTableFilterToolbar
-                dataSlot="activity-filter-bar"
-                facets={facets}
-                onClearAll={handleClearAll}
-                onSearchChange={handleAsyncAction(setSearch)}
-                searchPlaceholder="Search query, user, app…"
-                searchValue={search}
-              />
-            }
-          />
-        </section>
-      </AsyncSectionState>
+          <section className="flex flex-col gap-3">
+            <DataTable
+              columns={ACTIVITY_COLUMNS}
+              data={rows}
+              emptyResourceName="sessions"
+              initialSorting={[{ desc: true, id: "duration" }]}
+              onRowClick={(row) => {
+                setSelectedPid(row.pid);
+              }}
+              tableKey="instance-activity-sessions"
+              toolbarFilters={
+                <DataTableFilterToolbar
+                  dataSlot="activity-filter-bar"
+                  facets={facets}
+                  onClearAll={handleClearAll}
+                  onSearchChange={handleAsyncAction(setSearch)}
+                  searchPlaceholder="Search query, user, app…"
+                  searchValue={search}
+                />
+              }
+            />
+          </section>
+        </AsyncSectionState>
+      </SessionsAccess>
 
       {connectionStatus === "connected" ? (
         <Pg19LockStatisticsCard statistics={lockStatistics} />

@@ -77,6 +77,7 @@ import {
 import {
   CONSOLE_CONFIG_STATIC_QUERY_OPTIONS,
   useGetConsoleConfigQuery,
+  usePermissions,
 } from "@/hooks/api/console";
 import { buildCanonicalRolesSearch } from "@/lib/admin-navigation";
 import {
@@ -94,6 +95,7 @@ import { useDb } from "@/lib/db-context-state";
 import type { ScopeLevel } from "@/lib/db-navigation";
 import type { PostgresDatabase } from "@/lib/db-resource-mappers";
 import { useExplorerSidebarSlotRegistration } from "@/lib/explorer-sidebar-slot-context";
+import { pageFeatures, pages } from "@/lib/page-permissions";
 import { preloadRouteCode } from "@/lib/route-code-preload";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import type { AppUiError } from "@/lib/ui-error-types";
@@ -478,15 +480,28 @@ function renderSidebarNavigationItem({
     ? { render: renderNavLink(itemLinkProps, router) }
     : {};
 
+  // A permission reason is shown in every sidebar state (not only when
+  // collapsed): it explains why the item is disabled.
   return (
     <SidebarMenuItem key={item.key}>
       <SidebarMenuButton
+        aria-description={item.disabledReason}
+        className={
+          item.disabledReason === undefined
+            ? undefined
+            : "cursor-not-allowed aria-disabled:pointer-events-auto"
+        }
         disabled={item.isDisabled === true || !itemLinkProps}
+        focusableWhenDisabled={item.disabledReason !== undefined}
         nativeButton={!itemLinkProps}
         role={itemLinkProps ? "link" : undefined}
         {...activeProps}
         {...renderProps}
-        tooltip={`${sectionTitle} ${item.label}`}
+        tooltip={
+          item.disabledReason === undefined
+            ? `${sectionTitle} ${item.label}`
+            : { children: item.disabledReason, hidden: false }
+        }
       >
         <span className="flex min-w-0 items-center gap-2 overflow-hidden">
           <item.icon className="size-4 shrink-0" />
@@ -768,11 +783,25 @@ export function AppSidebar({ page }: { page?: AdminPageId | undefined }) {
   const linkProps = buildNavLinkProps({ currentPage, ids });
   const { aboutMetadata, footerError, retryFooter } = useSidebarFooterState();
   const isCollapsed = state === "collapsed" && !isMobile && !hoverRevealOpen;
+  const { unavailableReason } = usePermissions();
+  // Pages outside the current permissions stay visible but disabled, with the
+  // reason on hover, so visitors know the feature exists and why it is off.
   const sections = getNavForScope({
     active,
     paths,
     scopeLevel,
-  });
+  }).map((section) => ({
+    ...section,
+    items: section.items.map((item) => {
+      const disabledReason = unavailableReason(
+        pages[item.key],
+        pageFeatures[item.key]
+      );
+      return disabledReason === undefined
+        ? item
+        : { ...item, disabledReason, isDisabled: true };
+    }),
+  }));
   const nextStepHint = getNextStepHint(scopeLevel);
   // The explorer and the SQL workbench swap the nav for an object browser.
   const isDrillInMode =
