@@ -1,10 +1,13 @@
 # Querylane UI
 
-The accordion, avatar, collapsible, progress, separator, and switch in `src/components/ui` come from shadcn’s official `ui-sdk-vega` registry. The [new shadcn base](https://github.com/shadcn-ui/ui/pull/12942) copies styled React source, not the SDK runtime. Querylane reapplies its slots, styling, and compatibility on top. Both UI directories receive the full quality gates.
+Querylane owns the styled React source. The [official shadcn `ui-sdk-vega` registry](https://github.com/shadcn-ui/ui/pull/12942) provides the starting point; the SDK runtime stays pinned in `package.json`. Tailwind tokens, slots, and the public `variant`, `size`, and `presentation` props stay local.
 
-UI SDK beta.24 owns those six components and the existing SDK behaviors, including WebMCP. Base UI 1.9.0 still owns buttons, inputs, selection, tabs, menus, dialogs, popovers, tooltips, radio, and the navigation drawer. Preserve the existing `variant`, `size`, and finite `presentation` APIs. Do not add a second behavior owner.
+**One behavior owner per control.**
 
-For a registry refresh, copy the frontend to a scratch directory and use the pinned shadcn CLI there (for example, `shadcn add accordion avatar collapsible progress separator switch --overwrite`). Compare the source before bringing it into the app; unlike the raw registry output, local progress accepts the indeterminate default explicitly, and accordions preserve Querylane’s existing height transitions.
+- **UI SDK beta.25:** Accordion, Avatar, Checkbox, Collapsible, Progress, Separator, and Switch. These use native discovery where supported. The checkbox maps mixed state to the SDK’s `indeterminate` value. A disclosure lets the SDK link the mounted panel to its trigger.
+- **Base UI 1.9.0:** buttons, inputs, selects, tabs, menus (including checkbox items), dialogs, popovers, tooltips, radio, and navigation drawer. Keep the button on Base UI: nesting a native SDK button in a Base UI popup trigger exposes two agent targets for one control.
+
+Preview with `bun run registry:preview <item>` from `frontend/`. In a **scratch copy only**, run `bun run shadcn add accordion avatar checkbox collapsible progress separator switch --overwrite`. Diff the source and reapply Querylane’s changes, including the indeterminate progress default and accordion height transitions. Run the same quality gates on both UI directories.
 
 UI SDK owns `data-slot`; Querylane styling and test hooks use `data-querylane-slot`. Native state selectors follow their owner: Base UI tabs expose `data-active`, for example, while SDK components may expose `data-selected`. Preserve native ARIA roles rather than forcing the two libraries to produce identical markup.
 
@@ -22,17 +25,22 @@ Start with the matching example in the [UI SDK sink](https://ui-sdk.dev/sink) an
 
 ### Explicit Base UI agent adapters
 
-SDK discovery does not automatically cover Base UI. `features/ui-agent` binds passive SDK primitives to the actual Base UI DOM using `usePrimitive` and `usePart`, without extra wrapper elements or interaction handlers. Each adapter declares an action allowlist. Reflected value/checked/open state is read-only metadata, not another owner of control state.
+SDK discovery does not automatically cover Base UI. `features/ui-agent` binds passive SDK primitives to the actual Base UI DOM using `usePrimitive` and `usePart`, without extra wrapper elements or interaction handlers. Each adapter declares an action allowlist. Reflection watches only state attributes on the control itself and input events on value controls, not layout, icons, or descendants. Keep the attribute list beside `baseUiState` in sync with its reads.
 
-Actions invoke the native control's callbacks or enabled item elements; selects support labels and exact multi-selection sets. Invalid values and disabled/read-only targets are refused. Clearing a mixed checkbox is refused rather than toggling it to the opposite requested state. Async actions publish SDK `pending`/`error` state so the bridge waits for completion instead of reporting an unfinished edit as success. Route changes, revocation, and unmounts invalidate pending selection work. Input/Select callbacks retain SDK source attribution and cancellation; canceled uncontrolled input edits restore the last accepted draft.
+Actions invoke the native control's callbacks or enabled item elements; selects support labels and exact multi-selection sets. Invalid values and disabled/read-only targets are refused. Agents cannot clear a mixed checkbox. Async actions publish SDK `pending`/`error` state so the bridge waits for completion instead of reporting an unfinished edit as success. Route changes, revocation, and unmounts invalidate pending selection work. Input/Select callbacks retain SDK source attribution and cancellation; canceled uncontrolled input edits restore the last accepted draft.
 
 Secret inputs are masked before their value getter is read. Root safety markers and the trigger's DOM ancestry propagate across Base UI portals, including nested explicit-false markers; mutation observers and refs are cleaned up on unmount. Sensitive final actions remain manual. Generic discovery does not expand the draft-history whitelist.
 
 ## Agent access
 
-Every tab registers the SDK's native WebMCP `snapshot`, `query`, and `act` tools via `registerTools` from `@ui-sdk/react/agent`; there is no user-facing switch. No separate MCP server or model API key is needed. Every `act` step requires approval. Snapshot and ordinary query do not open controls; a query with `closed: true` requires approval before opening a section to inspect it. If the agent tooling fails to load, access switches off for the session (`setEnabled(false)`), which cancels pending approval and unregisters the tools. Password and connection-string fields are secret even when a password is visible; Onboarding, the SQL workbench, and row data (including full-value dialogs and query plans) are hidden from the bridge. Saving or creating instance connections, materialized-view refreshes, destructive buttons, and submit buttons carry `data-agent-confirm` and remain human-operated. Mark other sensitive final actions explicitly when adding them.
+In browsers with `document.modelContext.registerTool`, each tab registers `snapshot`, `query`, and `act` through `@ui-sdk/react/agent`. There is no opt-in switch, separate server, or model key. Unsupported browsers skip the bridge, activity log, and draft review. A bridge load or setup exception disables the integration for the session. The SDK handles browser rejections of individual tools.
 
-These permissions govern UI SDK tools, not arbitrary same-origin JavaScript or browser automation. Registration requires browser support for `document.modelContext.registerTool`; browsers without it do not register tools, and the ordinary UI remains usable. The agent client must support discovering and invoking the browser's WebMCP tools. No backend agent endpoint or credential persistence is added.
+- Reading visible controls needs no prompt. Every `act` step, and opening a closed control to answer a query, requires a separate human decision. Deny gets focus. The prompt describes the direction of a toggle without echoing free-form arguments. Interacting with it does not dismiss the source popover or menu.
+- Approval applies to the same mounted control on the same route. Recheck the target, safety markers, cancellation, and any draft guard when the person decides.
+- Passwords and connection strings remain secret even if revealed on screen. Keep Onboarding, the SQL workbench, Query Insights, SQL snippets and copy actions, activity query search, result rows, full-value dialogs, and plans out of the bridge. A label can contain SQL too: mark the enclosing control, not just its child text.
+- Saving or creating a connection, refreshing a materialized view, destructive actions, and submits remain human-only. Mark sensitive actions with `data-agent-confirm`; keep `data-agent-hidden` on protected portal roots.
+
+These rules govern SDK tools, not arbitrary same-origin JavaScript or browser automation. They add no server permissions or credential storage.
 
 ## Core behaviors and draft review
 
@@ -48,7 +56,7 @@ History is local to the active form and records at most 100 revisions. Saving su
 
 Long-lived subscriptions belong to the committed primitive **instance**, not a speculative React rendering handle. The history anchor is the primitive's leaf summary part; keep unrelated interactive controls outside it so only the whitelisted draft keys enter history. Async preview guards also bind to that element, route, and session lifetime.
 
-The agent/history/review chunk is loaded after startup and has its own 23 KiB gzip cap. Source-map checks keep agent modules out of the initial download and charge mixed/eager modules to core.
+The WebMCP bridge loads after startup. Only instance configuration loads the extra history and review chunk. Both share a 23.5 KiB gzip cap; source-map checks reject eager agent tools and charge mixed chunks to core.
 
 Read the installed `docs/core.md`, `docs/rendering.md`, and `docs/agents.md` before changing these contracts. Custom primitives are checked with `@ui-sdk/core/testing` (`checkPattern`, `checkServer`, `checkDirection`). `e2e/tests/agent-drafts.spec.ts` uses Playwright's native `page.webmcp` client and a disposable Chromium launched with WebMCP enabled; it does not stub browser registration, the SDK, or the app. The launch flag affects only that test browser, not personal browser settings. Normal supported-browser feature detection and per-action approval remain required in production.
 

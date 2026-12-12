@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "@rstest/core";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { SqlCodeBlock } from "@/components/querylane-ui/sql-code-block";
 
 afterEach(() => {
@@ -16,10 +16,14 @@ SELECT 'active' AS status;`;
 
     const { container } = render(<SqlCodeBlock sql={sql} />);
 
-    await waitFor(() => {
-      expect(
-        container.querySelector("[data-syntax-highlighter]")
-      ).not.toBeNull();
+    const snippet = container.querySelector("pre");
+    expect(snippet?.textContent).toBe(sql);
+    const copy = screen.getByRole("button", { name: "Copy SQL" });
+    expect(copy.closest("[data-agent-hidden]")?.contains(snippet)).toBe(true);
+
+    // Await the real lazy module, not a polling deadline for cold Shiki startup.
+    await act(async () => {
+      await import("@/components/querylane-ui/sql-syntax-highlight-content");
     });
     const code = container.querySelector(
       'code.language-sql[data-syntax-highlighter="shiki"]'

@@ -887,6 +887,7 @@ function InstanceActivityPage({
                 <DataTableFilterToolbar
                   dataSlot="activity-filter-bar"
                   facets={facets}
+                  hideSearchFromAgent={true}
                   onClearAll={handleClearAll}
                   onSearchChange={handleAsyncAction(setSearch)}
                   searchPlaceholder="Search query, user, app…"

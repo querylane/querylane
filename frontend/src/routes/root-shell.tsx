@@ -12,6 +12,7 @@ import { RouteErrorView } from "@/components/route-error-view";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
+import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import { DbProvider } from "@/lib/db-context";
 import { ThemeProvider } from "@/theme-provider";
 
@@ -23,7 +24,9 @@ const LazyDatabaseLayout = lazy(() =>
 
 export function RootComponent() {
   useEffect(function observeUiChanges() {
-    return initializeUiObservation();
+    return useAgentAccessStore.getState().enabled
+      ? initializeUiObservation()
+      : undefined;
   }, []);
   return (
     <ThemeProvider defaultTheme="system">

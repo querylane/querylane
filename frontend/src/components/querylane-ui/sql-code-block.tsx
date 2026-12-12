@@ -123,7 +123,10 @@ export function SqlCodeBlock({
   const inline = variant === "inline";
 
   return (
-    <div className={cn("relative max-w-full min-w-0", inline && "w-full")}>
+    <div
+      className={cn("relative max-w-full min-w-0", inline && "w-full")}
+      data-agent-hidden={true}
+    >
       <pre
         className={cn(
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",

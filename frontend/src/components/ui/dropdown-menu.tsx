@@ -9,16 +9,22 @@ import { BaseUiSafetyBoundary } from "@/features/ui-agent/base-ui-safety";
 import {
   type BaseUiSafetyProps,
   baseUiModal,
+  keepOpenForAgentApproval,
   useBaseUiModal,
   useBaseUiSafety,
 } from "@/features/ui-agent/base-ui-safety-context";
 
 function DropdownMenu({
+  onOpenChange,
   ...props
 }: MenuPrimitive.Root.Props & BaseUiSafetyProps) {
   return (
     <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, true)}>
-      <MenuPrimitive.Root data-querylane-slot="dropdown-menu" {...props} />
+      <MenuPrimitive.Root
+        data-querylane-slot="dropdown-menu"
+        onOpenChange={keepOpenForAgentApproval(onOpenChange)}
+        {...props}
+      />
     </BaseUiSafetyBoundary>
   );
 }

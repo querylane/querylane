@@ -7,8 +7,13 @@ import { DataValuePreviewDialog } from "@/components/data-grid/table-data-grid/d
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
-import { requestAgentApproval, useAgentAccessStore } from "./agent-access";
+import {
+  requestAgentApproval,
+  supportsWebMcp,
+  useAgentAccessStore,
+} from "./agent-access";
 
 const agent = createAgent({
   allow: (action, { signal }) => requestAgentApproval(action, signal),
@@ -30,8 +35,38 @@ function ConnectionName() {
   );
 }
 
+function mountedRef() {
+  render(<ConnectionName />);
+  const control = agent
+    .snapshot()
+    .find((entry) => entry.label === "Connection display name");
+  if (!control) {
+    throw new Error("Expected a registered connection field");
+  }
+  return control.ref;
+}
+
 beforeEach(() => {
   useAgentAccessStore.getState().setEnabled(false);
+});
+
+test("denied access to the browser tool host does not block startup", () => {
+  const previous = Object.getOwnPropertyDescriptor(document, "modelContext");
+  Object.defineProperty(document, "modelContext", {
+    configurable: true,
+    get() {
+      throw new DOMException("Blocked by policy", "SecurityError");
+    },
+  });
+  try {
+    expect(supportsWebMcp()).toBe(false);
+  } finally {
+    if (previous) {
+      Object.defineProperty(document, "modelContext", previous);
+    } else {
+      Reflect.deleteProperty(document, "modelContext");
+    }
+  }
 });
 
 test("agent access is on by default and refuses every action once switched off", async () => {
@@ -78,6 +113,61 @@ test("disabling access cancels pending approval without applying it", async () =
   );
 });
 
+test("a late approval cannot toggle a removed switch or its replacement", async () => {
+  useAgentAccessStore.getState().setEnabled(true);
+  const onChange = rs.fn();
+  const { rerender } = render(
+    <Switch
+      aria-label="Direct grants"
+      checked={true}
+      key="original"
+      onCheckedChange={onChange}
+    />
+  );
+  const pending = agent.act({
+    steps: [{ ref: "Direct grants", action: "setChecked", args: [false] }],
+  });
+  await waitFor(() => {
+    expect(useAgentAccessStore.getState().approval).not.toBeNull();
+  });
+  rerender(
+    <Switch
+      aria-label="Direct grants"
+      checked={true}
+      key="replacement"
+      onCheckedChange={onChange}
+    />
+  );
+  useAgentAccessStore.getState().approval?.decide(true);
+  const result = await pending;
+  expect(result.ok).toBe(false);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test.each([
+  "data-agent-hidden",
+  "data-agent-confirm",
+  "disabled",
+  "aria-disabled",
+])("adding %s while waiting cancels an earlier permission", async (marker) => {
+  useAgentAccessStore.getState().setEnabled(true);
+  const ref = mountedRef();
+  const pending = requestAgentApproval(
+    {
+      ref,
+      component: "input",
+      action: "setValue",
+      args: ["New name"],
+    },
+    new AbortController().signal
+  );
+  const { approval } = useAgentAccessStore.getState();
+  expect(approval).not.toBeNull();
+  screen.getByRole("textbox").setAttribute(marker, "true");
+  approval?.decide(true);
+  expect(await pending).toBe(false);
+});
+
 test("secret values stay redacted when visible and query results are absent", async () => {
   const { unmount } = render(
     <>
@@ -122,7 +212,7 @@ test("destructive actions never execute through the bridge", async () => {
 test("a stale approval cannot clear a later action's approval", async () => {
   useAgentAccessStore.getState().setEnabled(true);
   const action = {
-    ref: "name",
+    ref: mountedRef(),
     component: "input",
     action: "setValue",
     args: ["New name"],
@@ -177,7 +267,7 @@ test("aborting permission clears the prompt and cannot apply a late approval", a
   const controller = new AbortController();
   const result = requestAgentApproval(
     {
-      ref: "name",
+      ref: mountedRef(),
       component: "input",
       action: "setValue",
       args: ["Cancelled"],
@@ -201,7 +291,12 @@ test("an approval cannot follow the agent onto another route", async () => {
   const routeHref = rs.spyOn(globalThis.location, "href", "get");
   try {
     const result = requestAgentApproval(
-      { ref: "name", component: "input", action: "setValue", args: ["Stale"] },
+      {
+        ref: mountedRef(),
+        component: "input",
+        action: "setValue",
+        args: ["Stale"],
+      },
       new AbortController().signal
     );
     const { approval } = useAgentAccessStore.getState();
@@ -222,7 +317,7 @@ test("a draft value guard is rechecked after the person approves", async () => {
   useAgentDraftStore.setState({ approvalGuard: () => current === "Preview" });
   const result = requestAgentApproval(
     {
-      ref: "draft",
+      ref: mountedRef(),
       component: "instance-draft",
       action: "setDisplayName",
       args: ["Before"],
@@ -242,7 +337,7 @@ test("a stale draft operation is refused before showing a permission prompt", as
   await expect(
     requestAgentApproval(
       {
-        ref: "draft",
+        ref: mountedRef(),
         component: "instance-draft",
         action: "setSslMode",
         args: ["require"],

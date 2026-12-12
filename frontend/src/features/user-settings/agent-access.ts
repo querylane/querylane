@@ -1,6 +1,8 @@
+import { elementOf } from "@ui-sdk/core/observe";
 import type { AgentAction } from "@ui-sdk/react/agent";
 import { create } from "zustand";
 import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
+import { isRecord } from "@/lib/value-guards";
 
 interface AgentApproval {
   action: AgentAction;
@@ -13,9 +15,8 @@ interface AgentAccessState {
   setEnabled: (enabled: boolean) => void;
 }
 
-// WebMCP tools are registered by default; every agent action still needs a
-// person to approve it, and SQL and database writes stay manual. `setEnabled`
-// remains the internal kill switch when the agent tooling fails to load.
+// Supported browsers register by default. The browser entry point turns this
+// off before rendering if there is no native tool host.
 const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
   approval: null,
   enabled: true,
@@ -29,11 +30,33 @@ const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
   },
 }));
 
+function supportsWebMcp() {
+  try {
+    const context =
+      "modelContext" in document ? document.modelContext : undefined;
+    return isRecord(context) && typeof context["registerTool"] === "function";
+  } catch {
+    // A browser policy can deny access to the experimental API.
+    return false;
+  }
+}
+
+function canApprove(target: Element | undefined): target is Element {
+  return (
+    target?.isConnected === true &&
+    !target.closest(
+      '[data-agent-hidden]:not([data-agent-hidden="false"]), [data-agent-confirm], :disabled, [aria-disabled="true"]'
+    )
+  );
+}
+
 function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
   const state = useAgentAccessStore.getState();
-  // Database writes and SQL remain human-operated, even after session opt-in.
+  const target = elementOf(action.ref);
+  // Approval belongs to one mounted control, never a replacement with the
+  // same label on the same route. Database writes and SQL stay manual.
   if (
-    !state.enabled ||
+    !(state.enabled && canApprove(target)) ||
     action.confirm !== undefined ||
     signal.aborted ||
     state.approval
@@ -57,6 +80,8 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
       resolve(
         approved &&
           useAgentAccessStore.getState().enabled &&
+          canApprove(target) &&
+          elementOf(action.ref) === target &&
           globalThis.location.href === location &&
           !signal.aborted &&
           (!approvalGuard || approvalGuard(action))
@@ -70,4 +95,4 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
   });
 }
 
-export { requestAgentApproval, useAgentAccessStore };
+export { requestAgentApproval, supportsWebMcp, useAgentAccessStore };

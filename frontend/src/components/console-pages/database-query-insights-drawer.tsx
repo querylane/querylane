@@ -37,7 +37,7 @@ function DatabaseQueryInsightsDrawer({
   open: boolean;
 }) {
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
+    <Sheet data-agent-hidden={true} onOpenChange={onOpenChange} open={open}>
       <SheetContent
         className="!w-full !max-w-none overflow-hidden sm:!w-[80vw] sm:!max-w-5xl"
         presentation="detail"

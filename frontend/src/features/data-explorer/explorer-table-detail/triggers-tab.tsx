@@ -196,6 +196,7 @@ function TriggerSqlCopyButton({
       <Button
         aria-label={`Copy SQL for ${triggerName}`}
         className="h-6"
+        data-agent-hidden={true}
         onClick={handleAsyncAction(handleCopyTriggerSql)}
         presentation="compact"
         size="xs"

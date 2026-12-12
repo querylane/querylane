@@ -6,15 +6,21 @@ import { BaseUiSafetyBoundary } from "@/features/ui-agent/base-ui-safety";
 import {
   type BaseUiSafetyProps,
   baseUiModal,
+  keepOpenForAgentApproval,
   useBaseUiSafety,
 } from "@/features/ui-agent/base-ui-safety-context";
 
 function Popover({
+  onOpenChange,
   ...props
 }: PopoverPrimitive.Root.Props & BaseUiSafetyProps) {
   return (
     <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, false)}>
-      <PopoverPrimitive.Root data-querylane-slot="popover" {...props} />
+      <PopoverPrimitive.Root
+        data-querylane-slot="popover"
+        onOpenChange={keepOpenForAgentApproval(onOpenChange)}
+        {...props}
+      />
     </BaseUiSafetyBoundary>
   );
 }

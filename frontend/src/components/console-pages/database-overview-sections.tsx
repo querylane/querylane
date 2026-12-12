@@ -573,6 +573,7 @@ function SlowQueriesSetupRow() {
         </code>
         <CopyIconButton
           ariaLabel="Copy CREATE EXTENSION statement"
+          data-agent-hidden={true}
           size="icon-xs"
           value={PG_STAT_STATEMENTS_DDL}
         />
@@ -590,6 +591,7 @@ function SlowQueryRow({
 }) {
   return (
     <Button
+      data-agent-hidden={true}
       onClick={onOpen}
       presentation="overview-row"
       type="button"
