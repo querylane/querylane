@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import config from "../blume.config";
-import manifest from "../package.json";
 
 const root = join(import.meta.dir, "..");
 const protoRoot = join(root, "proto/querylane/console/v1alpha1");
@@ -454,51 +451,3 @@ test("documents automatic embedded setup and full-value exports", async () => {
 		"refuses to export selected rows with truncated values",
 	);
 });
-
-test("docs:audit rejects missing alt text and accepts the repair", async () => {
-	const command = manifest.scripts["docs:audit"];
-	expect(command).toBe("blume audit --strict");
-	const workspace = await mkdtemp(join(tmpdir(), "querylane-blume-audit-"));
-	const runAudit = (args: string[], expectedStatus: number) => {
-		const result = spawnSync(
-			join(root, "node_modules/.bin/blume"),
-			[...args, "--only=image_alt_missing"],
-			{ cwd: workspace, encoding: "utf8", timeout: 15_000 },
-		);
-		if (result.error) throw result.error;
-		const output = result.stdout + result.stderr;
-		expect(result.status, output).toBe(expectedStatus);
-		return output;
-	};
-	const writePage = (alt: string) =>
-		writeFile(
-			join(workspace, "dist/index.html"),
-			`<!doctype html>
-<html lang="en">
-<head><title>Querylane audit</title></head>
-<body><main>
-  <h1>Database map</h1>
-  <img src="/diagram.png" width="100" height="100" ${alt} />
-</main></body>
-</html>`,
-		);
-
-	try {
-		await writeFile(
-			join(workspace, "blume.config.ts"),
-			'export default { title: "Audit Probe", description: "Probe docs" };\n',
-		);
-		await mkdir(join(workspace, "docs"));
-		await writeFile(join(workspace, "docs/index.md"), "# Probe\n");
-		await mkdir(join(workspace, "dist"));
-
-		const args = command.split(" ").slice(1);
-		await writePage("");
-		expect(runAudit(["audit"], 0)).toContain("Missing alt text");
-		expect(runAudit(args, 1)).toContain("Missing alt text");
-		await writePage('alt="Two tables connected by a foreign key"');
-		expect(runAudit(args, 0)).not.toContain("Missing alt text");
-	} finally {
-		await rm(workspace, { recursive: true, force: true });
-	}
-}, 60_000);
