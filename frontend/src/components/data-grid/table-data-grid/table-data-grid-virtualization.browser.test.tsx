@@ -4,6 +4,8 @@ import { expect, test } from "@rstest/core";
 import { ScreenshotFrame } from "@/__tests__/browser-test-utils";
 import { render } from "@/__tests__/render-ui";
 import { TableDetail } from "@/features/data-explorer/explorer-table-detail";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
+import { ConsoleService } from "@/protogen/querylane/console/v1alpha1/console_pb";
 import { TableDataService } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   GetTablePartitionMetadataResponseSchema,
@@ -30,6 +32,12 @@ test("table detail uses available height while keeping 500-row pages virtualized
       listTableTriggers: () => create(ListTableTriggersResponseSchema),
     });
     router.service(TableDataService, services.tableData);
+    // The grid only renders with row-read access.
+    router.service(ConsoleService, {
+      getConsoleConfig: () => ({
+        effectivePermissions: [Permission.CATALOG_READ, Permission.DATA_READ],
+      }),
+    });
   });
 
   await render(

@@ -3056,6 +3056,38 @@ func (s *PostgresEngineIntegrationTestSuite) TestListPublicGrants() {
 	}
 }
 
+// Session-level advisory locks survive the workbench transaction's rollback.
+// The request must release them before its connection returns to the pool,
+// or one visitor's SELECT pg_advisory_lock() blocks everyone else's.
+func (s *PostgresEngineIntegrationTestSuite) TestExecuteQueryReleasesSessionAdvisoryLocks() {
+	ctx := context.Background()
+
+	testDB := s.getTestDBConnection()
+	defer testDB.Close()
+	testDB.SetMaxOpenConns(1)
+
+	stream, err := s.eng.ExecuteQuery(ctx, testDB, engine.ExecuteQueryParams{
+		Statement: "SELECT pg_advisory_lock(424242)",
+		Timeout:   5 * time.Second,
+	})
+	s.Require().NoError(err)
+	for stream.Next() {
+	}
+	s.Require().NoError(stream.Err())
+	s.Require().NoError(stream.Close())
+
+	// With one pooled connection, this runs on the same backend the query used.
+	var held int
+	s.Require().NoError(testDB.QueryRowContext(ctx,
+		"SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()").Scan(&held))
+	s.Equal(0, held, "advisory lock leaked into the pooled connection")
+
+	// The connection is reused, not reconnected per request.
+	var reused int
+	s.Require().NoError(testDB.QueryRowContext(ctx, "SELECT 1").Scan(&reused))
+	s.Equal(1, reused)
+}
+
 func (s *PostgresEngineIntegrationTestSuite) createWarningFunction(ctx context.Context, db *sql.DB) {
 	s.T().Helper()
 

@@ -11,6 +11,9 @@ import { ExplorerRailFrame } from "@/__tests__/explorer-rail-test-utils";
 import { render } from "@/__tests__/render-ui";
 import { DataExplorerPage } from "@/features/data-explorer/data-explorer-page";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
+import * as actualConsoleHooks from "@/hooks/api/console" with {
+  rstest: "importActual",
+};
 import { cn } from "@/lib/utils";
 import {
   GetSchemaResponseSchema,
@@ -59,6 +62,17 @@ rs.mock("@/components/data-grid/table-data-grid/table-data-grid", () => {
     },
   };
 });
+
+// Layout states, not permissions: grant everything so the grid renders.
+rs.mock("@/hooks/api/console", () => ({
+  ...actualConsoleHooks,
+  usePermissions: () => ({
+    can: () => true,
+    isLoaded: true,
+    publicDemo: false,
+    unavailableReason: () => undefined,
+  }),
+}));
 
 rs.mock("@tanstack/react-router", () => {
   const linkExportName = "Link";

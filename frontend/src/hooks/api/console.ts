@@ -74,7 +74,9 @@ function usePermissions() {
       permission: Permission,
       feature: string
     ): string | undefined => {
-      if (can(permission)) {
+      // Unknown until the console config arrives: no reason yet, so nothing
+      // flashes as disabled while permissions load.
+      if (!query.isSuccess || can(permission)) {
         return undefined;
       }
       return publicDemo

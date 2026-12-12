@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,13 +69,62 @@ func columnRef(name string) string {
 
 // setStatementTimeout applies a per-statement timeout to the transaction.
 // PostgreSQL accepts only integer milliseconds for statement_timeout.
+//
+// A tighter role or database statement_timeout is preserved. Both steps are
+// utility statements (SHOW, SET LOCAL) on purpose: a SELECT here would take a
+// snapshot, and statements that require a snapshot-free transaction (for
+// example PostgreSQL 19's WAIT FOR LSN) then fail with SQLSTATE 55000.
 func setStatementTimeout(ctx context.Context, tx *sql.Tx, d time.Duration, profile postgreserrors.Profile) error {
-	stmt := statementTimeoutSQL(d)
+	var current string
+	if err := tx.QueryRowContext(ctx, "SHOW statement_timeout").Scan(&current); err != nil {
+		return classifyQueryErrorWithProfile("read statement_timeout", err, profile)
+	}
+
+	stmt := fmt.Sprintf("SET LOCAL statement_timeout = '%dms'", effectiveStatementTimeout(current, d).Milliseconds())
 	if _, err := tx.ExecContext(ctx, stmt); err != nil {
 		return classifyQueryErrorWithProfile("set statement_timeout", err, profile)
 	}
 
 	return nil
+}
+
+// effectiveStatementTimeout returns the lower of the requested timeout and the
+// session's current setting (as SHOW prints it, e.g. "15s", "1min", "0").
+// Zero means unlimited; an unparseable value keeps the requested timeout.
+func effectiveStatementTimeout(current string, requested time.Duration) time.Duration {
+	requested = max(requested, time.Millisecond)
+	existing, ok := parsePostgresDuration(current)
+	if !ok || existing <= 0 {
+		return requested
+	}
+	return min(existing, requested)
+}
+
+// parsePostgresDuration parses a time GUC as SHOW prints it: an integer with
+// an optional unit (us, ms, s, min, h, d). A bare number is milliseconds,
+// statement_timeout's base unit.
+func parsePostgresDuration(value string) (time.Duration, bool) {
+	value = strings.TrimSpace(value)
+	end := 0
+	for end < len(value) && value[end] >= '0' && value[end] <= '9' {
+		end++
+	}
+	if end == 0 {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(value[:end], 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	units := map[string]time.Duration{
+		"": time.Millisecond, "us": time.Microsecond, "ms": time.Millisecond,
+		"s": time.Second, "min": time.Minute, "h": time.Hour, "d": 24 * time.Hour,
+	}
+	unit, ok := units[strings.TrimSpace(value[end:])]
+	if !ok {
+		return 0, false
+	}
+	return time.Duration(n) * unit, true
 }
 
 func classifyQueryError(op string, err error) error {
