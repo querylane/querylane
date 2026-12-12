@@ -528,7 +528,7 @@ function assertDeclarationCompleteness(
   }
 }
 
-async function assertQualityBoundaries(root: string) {
+async function assertLintBoundaries(root: string) {
   const inventory = boundaryInventorySchema.parse(
     readConfig(root, "quality/rule-inventory.json")
   );
@@ -553,10 +553,13 @@ async function assertQualityBoundaries(root: string) {
     inventory.overrideExceptions.oxlint
   );
   assertDoctor(doctor);
+}
+
+function assertCompilerBoundaries(root: string) {
   for (const project of compilerProjects) {
     assertCompiler(root, project);
   }
   return new Set(trueCompilerOptions);
 }
 
-export { assertQualityBoundaries, ruleSeverity };
+export { assertCompilerBoundaries, assertLintBoundaries, ruleSeverity };

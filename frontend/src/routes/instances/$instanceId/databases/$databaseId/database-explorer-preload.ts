@@ -1,3 +1,4 @@
+import { handleNavigationError } from "@/lib/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface TableDetailPreloadSearch {
@@ -6,7 +7,7 @@ interface TableDetailPreloadSearch {
   schema?: string | undefined;
 }
 
-let tableDetailPreloadPromise: Promise<unknown> | undefined;
+let tableDetailPreloadStarted = false;
 
 function shouldPreloadTableDetail(search: TableDetailPreloadSearch) {
   return Boolean(
@@ -16,24 +17,18 @@ function shouldPreloadTableDetail(search: TableDetailPreloadSearch) {
   );
 }
 
-async function preloadTableDetail() {
-  try {
-    await import("@/features/data-explorer/explorer-table-detail");
-  } catch {
-    // Speculative loads must not block navigation; allow the next attempt to retry.
-    tableDetailPreloadPromise = undefined;
-  }
-}
-
 function preloadSelectedTableDetail(search: TableDetailPreloadSearch) {
-  if (
-    tableDetailPreloadPromise !== undefined ||
-    !shouldPreloadTableDetail(search)
-  ) {
+  if (tableDetailPreloadStarted || !shouldPreloadTableDetail(search)) {
     return;
   }
 
-  tableDetailPreloadPromise = preloadTableDetail();
+  tableDetailPreloadStarted = true;
+  import("@/features/data-explorer/explorer-table-detail").catch(
+    (error: unknown) => {
+      tableDetailPreloadStarted = false;
+      handleNavigationError(error, { area: "data-explorer.table-preload" });
+    }
+  );
 }
 
 export { preloadSelectedTableDetail, shouldPreloadTableDetail };

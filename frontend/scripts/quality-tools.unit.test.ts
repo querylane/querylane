@@ -13,46 +13,6 @@ import { z } from "zod";
 const root = resolve(import.meta.dirname, "..");
 const compilers = ["tsrs", "tsc"];
 
-function lintBiome(file: string) {
-  return spawnSync(
-    join(root, "node_modules/.bin/biome"),
-    ["lint", "--error-on-warnings", file],
-    {
-      cwd: root,
-      encoding: "utf8",
-    }
-  );
-}
-
-test("default imports require a default export", () => {
-  const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
-  const file = join(directory, "consumer.ts");
-  const lint = () => lintBiome(file);
-  try {
-    writeFileSync(
-      join(directory, "source.ts"),
-      'export function read() { return "ready"; }\n'
-    );
-    writeFileSync(
-      file,
-      'import read from "./source"; export const value = read();\n'
-    );
-    const invalid = lint();
-    expect(invalid.status).toBe(1);
-    expect(invalid.stdout + invalid.stderr).toContain(
-      "noUnresolvedDefaultImport"
-    );
-    writeFileSync(
-      file,
-      'import { read } from "./source"; export const value = read();\n'
-    );
-    const valid = lint();
-    expect(valid.status, valid.stdout + valid.stderr).toBe(0);
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
-});
-
 test("rejects oversized authored files instead of passing a skipped scan", () => {
   const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
   const file = join(directory, "oversized.ts");
@@ -76,7 +36,14 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
   }
 });
 
-test.each([
+const biomeProbes = [
+  {
+    name: "default imports require a default export",
+    rule: "noUnresolvedDefaultImport",
+    suffix: "ts",
+    invalid: 'import read from "./source"; export const value = read();\n',
+    valid: 'import { read } from "./source"; export const value = read();\n',
+  },
   {
     name: "explicit buffer creation",
     rule: "noBufferConstructor",
@@ -121,21 +88,67 @@ test.each([
     valid:
       'export async function read(input: Promise<{ id: number }>) { return { ...(await input), status: "ready" }; }\n',
   },
-])("biome enforces $name without rejecting valid alternatives", (probe) => {
-  const directory = mkdtempSync(join(root, "scripts", "quality-probe-"));
-  const file = join(directory, `probe.${probe.suffix}`);
-  const lint = () => lintBiome(file);
-  try {
-    writeFileSync(file, probe.invalid);
-    const invalid = lint();
-    expect(invalid.status).toBe(1);
-    expect(invalid.stdout + invalid.stderr).toContain(probe.rule);
-    writeFileSync(file, probe.valid);
-    const valid = lint();
-    expect(valid.status, valid.stdout + valid.stderr).toBe(0);
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
+];
+
+const biomeReport = z.object({
+  diagnostics: z.array(
+    z.object({
+      category: z.string(),
+      location: z.object({ path: z.string() }),
+    })
+  ),
+});
+
+function runBiomeBatch(files: readonly string[], status: 0 | 1) {
+  const result = spawnSync(
+    join(root, "node_modules/.bin/biome"),
+    ["lint", "--reporter=json", "--error-on-warnings", ...files],
+    { cwd: root, encoding: "utf8" }
+  );
+  expect(result.status, result.stdout + result.stderr).toBe(status);
+  return biomeReport.parse(JSON.parse(result.stdout)).diagnostics;
+}
+
+describe("biome", () => {
+  const rulesByFile = new Map<string, string>();
+  beforeAll(() => {
+    const directory = mkdtempSync(join(root, "scripts", "quality-probe-"));
+    const sources = biomeProbes.map((probe, index) => ({
+      ...probe,
+      file: join(directory, `probe-${index}.${probe.suffix}`),
+    }));
+    const files = sources.map(({ file }) => file);
+    try {
+      writeFileSync(
+        join(directory, "source.ts"),
+        'export function read() { return "ready"; }\n'
+      );
+      for (const { file, invalid } of sources) {
+        writeFileSync(file, invalid);
+      }
+      const rejected = runBiomeBatch(files, 1);
+      for (const { file, rule, valid } of sources) {
+        const violation = rejected.find(
+          ({ category, location }) =>
+            resolve(root, location.path) === file &&
+            category.endsWith(`/${rule}`)
+        );
+        if (violation) {
+          rulesByFile.set(rule, violation.category);
+        }
+        writeFileSync(file, valid);
+      }
+      expect(runBiomeBatch(files, 0)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true });
+    }
+  });
+  test.each(biomeProbes)(
+    "enforces $name without rejecting valid alternatives",
+    ({ rule }) => {
+      expect(rulesByFile.get(rule)).toContain(rule);
+    }
+  );
 });
 
 test("domain formatter and typed fixes converge without contradictory rewrites", () => {

@@ -5,11 +5,12 @@ import {
   RSTEST_SLOW_TEST_THRESHOLDS,
   RSTEST_TIMEOUTS,
 } from "./rstest.shared";
+import { unitTests } from "./scripts/test-patterns";
 
 export default {
   ...createQuerylaneRstestDomConfig(),
   clearMocks: true,
-  include: ["scripts/**/*.unit.test.{ts,tsx}", "src/**/*.unit.test.{ts,tsx}"],
+  include: unitTests,
   name: RSTEST_PROJECT_NAMES.unit,
   passWithNoTests: false,
   slowTestThreshold: RSTEST_SLOW_TEST_THRESHOLDS.unit,

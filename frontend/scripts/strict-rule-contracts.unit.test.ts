@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@rstest/core";
@@ -11,9 +18,11 @@ const diagnosticSchema = z.object({
 });
 
 test("the real Oxlint configuration runs all four Landmines plugins and typed checks", () => {
-  const directory = mkdtempSync(join(tmpdir(), "querylane-rule-contracts-"));
+  const directory = realpathSync(
+    mkdtempSync(join(tmpdir(), "querylane-rule-contracts-"))
+  );
   function lint(name: string, source: string) {
-    const file = join(directory, name);
+    const file = join(directory, "src", name);
     writeFileSync(file, source);
     writeFileSync(
       join(directory, "tsconfig.json"),
@@ -41,6 +50,7 @@ test("the real Oxlint configuration runs all four Landmines plugins and typed ch
   }
 
   try {
+    mkdirSync(join(directory, "src"));
     symlinkSync(
       join(frontend, "node_modules"),
       join(directory, "node_modules"),

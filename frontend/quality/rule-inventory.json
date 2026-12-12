@@ -15463,7 +15463,22 @@
     {
       "rule": "querylane/no-manual-memoization",
       "decision": "error",
-      "reason": "React Compiler owns memoization. Reject named imports, namespace/default member aliases and destructuring; preserve unrelated namespaces, type-only imports, and passthrough mocks."
+      "reason": "React Compiler owns memoization. Reject named imports, namespace/default member aliases and destructuring; preserve unrelated namespaces and type-only imports."
+    },
+    {
+      "rule": "querylane/no-rstest-doubles",
+      "decision": "error",
+      "reason": "Landmines recognizes other runners' module replacements but not Rstest controls. Keep the real dependency and exercise RPCs over loopback."
+    },
+    {
+      "rule": "querylane/no-runner-overrides",
+      "decision": "error",
+      "reason": "Prevent suite-local Playwright retries and test timeout overrides from masking failures."
+    },
+    {
+      "rule": "querylane/test-boundaries",
+      "decision": "error",
+      "reason": "Require tests to match a real runner and prevent production imports of test-only modules."
     }
   ],
   "landmines": [

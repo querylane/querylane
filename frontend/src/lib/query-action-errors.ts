@@ -2,7 +2,7 @@ import { logger } from "@/lib/diagnostics";
 import { errorMessageOf } from "@/lib/error-message";
 
 interface QueryActionErrorContext {
-  action: "load-more" | "retry";
+  action: "load-more" | "refresh" | "retry";
   area: string;
 }
 

@@ -81,31 +81,31 @@ function readReport(rawOutput: string) {
   try {
     return doctorReportSchema.parse(JSON.parse(rawOutput));
   } catch (error) {
-    stderr.write(
-      `Could not parse React Doctor JSON output: ${String(error)}\n`
-    );
-    return null;
+    throw new Error("Could not parse React Doctor JSON output", {
+      cause: error,
+    });
   }
 }
 
 function summarize(report: DoctorReport) {
-  const summary = report.summary ?? {};
-  const diagnostics = report.diagnostics ?? [];
-  const score =
-    summary.score ??
-    report.projects?.find((project) => project.score)?.score?.score;
-  const scoreLabel =
-    summary.scoreLabel ??
-    report.projects?.find((project) => project.score)?.score?.label ??
-    "Unknown";
+  const { summary, diagnostics } = report;
+  const project = report.projects?.find((entry) => entry.score)?.score;
+  const score = summary.score ?? project?.score;
+  const label = summary.scoreLabel ?? project?.label;
+  const scoreText =
+    typeof score === "number"
+      ? `${score} / 100 ${label ?? ""}`.trim()
+      : undefined;
+  const { errorCount, warningCount, totalDiagnosticCount } = summary;
   return {
-    affectedFileCount: summary.affectedFileCount ?? 0,
+    ...summary,
     diagnostics,
-    errorCount: summary.errorCount ?? 0,
-    score,
-    scoreLabel,
-    totalDiagnosticCount: summary.totalDiagnosticCount ?? diagnostics.length,
-    warningCount: summary.warningCount ?? 0,
+    scoreText,
+    hasIssues:
+      errorCount > 0 ||
+      warningCount > 0 ||
+      totalDiagnosticCount > 0 ||
+      diagnostics.length > 0,
   };
 }
 
@@ -130,18 +130,19 @@ function renderDiagnostic(diagnostic: DoctorDiagnostic) {
   return `| ${escapeTableCell(diagnostic.severity ?? "unknown")} | ${escapeTableCell(diagnostic.rule ?? "unknown")} | ${escapeTableCell(tags)} | ${escapeTableCell(location)} | ${escapeTableCell(diagnostic.message ?? diagnostic.title ?? "")} |`;
 }
 
-function renderMarkdown(report: DoctorReport, commitSha: string | undefined) {
-  const summary = summarize(report);
-  const score =
-    typeof summary.score === "number"
-      ? `${summary.score} / 100 ${summary.scoreLabel}`
-      : summary.scoreLabel;
+function renderMarkdown(
+  summary: ReturnType<typeof summarize>,
+  headline: string,
+  commitSha?: string
+) {
   const lines = [
     COMMENT_MARKER,
     "",
-    `**React Doctor** ${summary.totalDiagnosticCount === 0 ? "found no new issues. 🎉" : "found blocking diagnostics."}`,
+    `**React Doctor** ${headline}`,
     "",
-    `Score: **${score}**`,
+    ...(isNonEmptyString(summary.scoreText)
+      ? [`Score: **${summary.scoreText}**`]
+      : []),
     `Errors: **${summary.errorCount}** · Warnings: **${summary.warningCount}** · Affected files: **${summary.affectedFileCount}**`,
   ];
 
@@ -173,13 +174,31 @@ function renderMarkdown(report: DoctorReport, commitSha: string | undefined) {
   return `${lines.join("\n")}\n`;
 }
 
-function buildStatusDescription(report: DoctorReport) {
+function evaluateDoctorOutput(
+  result: { stdout: string; status: number | null },
+  commitSha?: string
+) {
+  const report = readReport(result.stdout);
   const summary = summarize(report);
-  const score =
-    typeof summary.score === "number"
-      ? `${summary.score}/100`
-      : summary.scoreLabel;
-  return `Score ${score}, ${summary.errorCount} errors, ${summary.warningCount} warnings`;
+  const passed =
+    result.status === 0 &&
+    report.ok &&
+    report.error === null &&
+    !summary.hasIssues;
+  let headline = "could not complete the check. See the workflow logs.";
+  if (passed) {
+    headline = "found no new issues. 🎉";
+  } else if (summary.hasIssues) {
+    headline = "found blocking diagnostics.";
+  }
+  return {
+    markdown: renderMarkdown(summary, headline, commitSha),
+    state: passed ? "success" : "failure",
+    description:
+      passed || summary.hasIssues
+        ? `${summary.errorCount} errors, ${summary.warningCount} warnings`
+        : "React Doctor did not complete",
+  };
 }
 
 function buildHeaders(token: string) {
@@ -228,15 +247,12 @@ function buildRunUrl(repository: string) {
 }
 
 async function publishGitHubResult(
-  report: DoctorReport,
-  markdown: string,
-  passed: boolean
+  result: ReturnType<typeof evaluateDoctorOutput>,
+  pullNumber: number | undefined,
+  commitSha: string | undefined
 ) {
   const token = getEnv("GITHUB_TOKEN");
   const repository = getEnv("GITHUB_REPOSITORY");
-  const event = readPullRequestEvent();
-  const pullNumber = event?.pull_request?.number;
-  const commitSha = event?.pull_request?.head?.sha ?? getEnv("GITHUB_SHA");
 
   if (
     !(
@@ -278,7 +294,7 @@ async function publishGitHubResult(
       ? `/repos/${owner}/${repo}/issues/comments/${existingComment.id}`
       : `/repos/${owner}/${repo}/issues/${pullNumber}/comments`,
     {
-      body: { body: markdown },
+      body: { body: result.markdown },
       method: existingComment ? "PATCH" : "POST",
       token,
     }
@@ -288,8 +304,8 @@ async function publishGitHubResult(
     await githubRequest(`/repos/${owner}/${repo}/statuses/${commitSha}`, {
       body: {
         context: "React Doctor",
-        description: buildStatusDescription(report),
-        state: passed ? "success" : "failure",
+        description: result.description,
+        state: result.state,
         target_url: buildRunUrl(repository),
       },
       method: "POST",
@@ -298,57 +314,42 @@ async function publishGitHubResult(
   }
 }
 
-const analysisScope = "full";
-
-const result = spawnSync(
-  "bun",
-  [
-    "react-doctor",
-    ".",
-    "-y",
-    "--scope",
-    analysisScope,
-    "--blocking",
-    "warning",
-    "--no-respect-inline-disables",
-    "--supply-chain",
-    "--no-score",
-    "--json",
-    "--json-compact",
-  ],
-  {
-    encoding: "utf-8",
-  }
-);
-
-if (result.stderr) {
-  stderr.write(result.stderr);
-}
-
-const doctorReport = readReport(result.stdout);
-if (!doctorReport) {
-  stdout.write(result.stdout);
-  exit(1);
-}
-const success =
-  result.status === 0 && doctorReport.ok && doctorReport.error === null;
-
-const event = readPullRequestEvent();
-const headCommitSha = event?.pull_request?.head?.sha ?? getEnv("GITHUB_SHA");
-const summaryMarkdown = renderMarkdown(doctorReport, headCommitSha);
-const stepSummaryPath = getEnv("GITHUB_STEP_SUMMARY");
-if (isNonEmptyString(stepSummaryPath)) {
-  appendFileSync(stepSummaryPath, summaryMarkdown);
-}
-stdout.write(summaryMarkdown);
-
-try {
-  await publishGitHubResult(doctorReport, summaryMarkdown, success);
-} catch (error) {
-  stderr.write(
-    `Could not publish React Doctor GitHub result: ${String(error)}\n`
+if (import.meta.main) {
+  const result = spawnSync(
+    "bun",
+    [
+      "react-doctor",
+      ".",
+      "-y",
+      "--scope",
+      "full",
+      "--blocking",
+      "warning",
+      "--no-respect-inline-disables",
+      "--supply-chain",
+      "--no-score",
+      "--json",
+      "--json-compact",
+    ],
+    {
+      encoding: "utf-8",
+    }
   );
-  exit(1);
+
+  if (result.stderr) {
+    stderr.write(result.stderr);
+  }
+
+  const event = readPullRequestEvent();
+  const headCommitSha = event?.pull_request?.head?.sha ?? getEnv("GITHUB_SHA");
+  const check = evaluateDoctorOutput(result, headCommitSha);
+  const stepSummaryPath = getEnv("GITHUB_STEP_SUMMARY");
+  if (isNonEmptyString(stepSummaryPath)) {
+    appendFileSync(stepSummaryPath, check.markdown);
+  }
+  stdout.write(check.markdown);
+  await publishGitHubResult(check, event?.pull_request?.number, headCommitSha);
+  exit(check.state === "success" ? 0 : 1);
 }
 
-exit(success ? 0 : 1);
+export { evaluateDoctorOutput };

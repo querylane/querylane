@@ -1,4 +1,4 @@
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
@@ -44,14 +44,17 @@ test("ui sdk input updates React state on native input and agent changes", async
 });
 
 test("ui sdk button invokes the application action", async () => {
-  const handlePress = rs.fn();
+  let applied = 0;
+  function handlePress() {
+    applied += 1;
+  }
   render(
     <Button onClick={handlePress} type="button">
       Apply
     </Button>
   );
   await userEvent.setup().click(screen.getByRole("button", { name: "Apply" }));
-  expect(handlePress).toHaveBeenCalledOnce();
+  expect(applied).toBe(1);
 });
 
 test("disabled action stays named and keyboard focusable", () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCcw } from "lucide-react";
+import { useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -9,25 +10,29 @@ import {
   CardHeader,
 } from "@/components/querylane-ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  canReloadChunk,
+  reloadPage,
+  reserveChunkLoadReloadAttempt,
+} from "@/lib/chunk-load-recovery";
 import { cn } from "@/lib/utils";
 
 interface ChunkLoadRecoveryPageProps {
-  autoReloading?: boolean | undefined;
-  className?: string | undefined;
   containerClassName?: string | undefined;
-  reloadPage?: (() => void) | undefined;
-}
-
-function reloadWindow() {
-  globalThis.window.location.reload();
+  error: unknown;
 }
 
 export function ChunkLoadRecoveryPage({
-  autoReloading = false,
-  className,
   containerClassName,
-  reloadPage = reloadWindow,
+  error,
 }: ChunkLoadRecoveryPageProps) {
+  const autoReloading = canReloadChunk(error);
+  useEffect(() => {
+    if (autoReloading && reserveChunkLoadReloadAttempt(error)) {
+      reloadPage();
+    }
+  }, [autoReloading, error]);
+
   return (
     <main
       className={cn(
@@ -35,7 +40,7 @@ export function ChunkLoadRecoveryPage({
         containerClassName
       )}
     >
-      <Card className={cn("w-full max-w-xl", className)}>
+      <Card className="w-full max-w-xl">
         <CardHeader presentation="spacious">
           <div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
             <RefreshCcw aria-hidden="true" className="size-5" />

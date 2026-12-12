@@ -1,4 +1,10 @@
-import type { Page } from "playwright/test";
+import {
+  headerContentType,
+  headerProtocolVersion,
+  parseContentType,
+  protocolVersion,
+} from "@connectrpc/connect/protocol-connect";
+import type { Page, Route } from "playwright/test";
 import {
   type HttpHandler,
   serveLoopback,
@@ -7,18 +13,50 @@ import { e2eEnv } from "../env";
 import { shouldGuardApiRequest } from "./api-request-policy.test-utils";
 import { readRpcRequestBody } from "./read-rpc-request-body.test-utils";
 
-const REGEXP_METACHARACTERS = /[.*+?^${}()|[\]\\]/gu;
+const apiBase = new URL(
+  e2eEnv.PUBLIC_API_BASE_URL ??
+    e2eEnv.QUERYLANE_API_URL ??
+    "http://localhost:8080"
+);
+type RpcMethod = `${string}/${string}`;
 const GITHUB_API_ORIGIN = "https://api.github.com";
 const STAR_COUNT_PATH = "/github-stars";
 const STAR_COUNT = 1200;
 
 interface ScenarioHandler {
-  once: boolean;
-  path: RegExp;
+  once?: boolean;
+  path: string;
   reply: HttpHandler;
+  stream: boolean;
+}
+
+function assertConnectRequest(request: Request, handler: ScenarioHandler) {
+  const media = parseContentType(request.headers.get(headerContentType));
+  if (
+    request.headers.get(headerProtocolVersion) !== protocolVersion ||
+    media?.stream !== handler.stream ||
+    media.binary
+  ) {
+    const kind = handler.stream ? "streaming" : "unary";
+    throw new Error(`Expected Connect v1 ${kind} JSON for ${handler.path}`);
+  }
+}
+
+async function forwardRpc(route: Route, destination: URL) {
+  const response = await route.fetch({
+    url: destination.href,
+    maxRedirects: 0,
+  });
+  try {
+    await route.fulfill({ response });
+  } finally {
+    await response.dispose();
+  }
 }
 
 async function startRpcFixture(page: Page) {
+  const inFlight = new Set<Promise<void>>();
+  let stopping = false;
   const handlers: ScenarioHandler[] = [];
   const server = await serveLoopback((request) => {
     const path = new URL(request.url).pathname;
@@ -26,12 +64,13 @@ async function startRpcFixture(page: Page) {
       return Response.json({ stargazers_count: STAR_COUNT });
     }
 
-    const index = handlers.findIndex((entry) => entry.path.test(path));
+    const index = handlers.findIndex((entry) => path.endsWith(entry.path));
     const handler = handlers[index];
     if (request.method !== "POST" || handler === undefined) {
       throw new Error(`Unhandled Querylane RPC: ${request.method} ${path}`);
     }
-    if (handler.once) {
+    assertConnectRequest(request, handler);
+    if (handler.once === true) {
       handlers.splice(index, 1);
     }
     return handler.reply(request);
@@ -46,10 +85,10 @@ async function startRpcFixture(page: Page) {
         !(
           isGitHubApi ||
           shouldGuardApiRequest({
-            apiBaseUrl: e2eEnv.QUERYLANE_API_URL ?? "http://localhost:8080",
+            apiOrigin: apiBase.origin,
             headers: request.headers(),
             method: request.method(),
-            url: request.url(),
+            url,
           })
         )
       ) {
@@ -57,17 +96,19 @@ async function startRpcFixture(page: Page) {
         return;
       }
 
+      if (stopping) {
+        await route.abort();
+        return;
+      }
       const destination = new URL(server.origin);
       destination.pathname = isGitHubApi ? STAR_COUNT_PATH : url.pathname;
       destination.search = url.search;
-      const response = await route.fetch({
-        url: destination.href,
-        maxRedirects: 0,
-      });
+      const forwarded = forwardRpc(route, destination);
+      inFlight.add(forwarded);
       try {
-        await route.fulfill({ response });
+        await forwarded;
       } finally {
-        await response.dispose();
+        inFlight.delete(forwarded);
       }
     });
   } catch (error) {
@@ -75,7 +116,18 @@ async function startRpcFixture(page: Page) {
     throw error;
   }
 
-  return { handlers, server };
+  return {
+    handlers,
+    async close() {
+      stopping = true;
+      try {
+        await Promise.all(inFlight);
+      } finally {
+        await server.close();
+        server.assertHealthy();
+      }
+    },
+  };
 }
 
 const fixtures = new WeakMap<Page, ReturnType<typeof startRpcFixture>>();
@@ -83,11 +135,10 @@ const fixtures = new WeakMap<Page, ReturnType<typeof startRpcFixture>>();
 async function installRpcFixture(page: Page) {
   const starting = startRpcFixture(page);
   fixtures.set(page, starting);
-  const { server } = await starting;
+  const fixture = await starting;
   return async () => {
     fixtures.delete(page);
-    await server.close();
-    server.assertHealthy();
+    await fixture.close();
   };
 }
 
@@ -95,15 +146,17 @@ type RpcResolver = (
   request: Record<string, unknown>
 ) => Response | Promise<Response>;
 
-function rpcPath(method: string) {
-  const escapedMethod = method.replaceAll(REGEXP_METACHARACTERS, "\\$&");
-  return new RegExp(`(?:\\.|/)${escapedMethod}$`, "u");
+function rpcPathSuffix(method: RpcMethod) {
+  const name = method.includes(".")
+    ? method
+    : `querylane.console.v1alpha1.${method}`;
+  return `/${name}`;
 }
 
 async function registerRpc(
   page: Page,
-  method: string,
-  { reply, once = false }: { reply: HttpHandler; once?: boolean }
+  method: RpcMethod,
+  handler: Omit<ScenarioHandler, "path">
 ) {
   const fixture = fixtures.get(page);
   if (fixture === undefined) {
@@ -112,19 +165,23 @@ async function registerRpc(
     );
   }
   const { handlers } = await fixture;
-  handlers.unshift({ path: rpcPath(method), once, reply });
+  handlers.unshift({ ...handler, path: rpcPathSuffix(method) });
 }
 
 function mockRpcStream(
   page: Page,
-  method: string,
-  { once = false, respond }: { once?: boolean; respond: HttpHandler }
+  method: RpcMethod,
+  { respond }: { respond: HttpHandler }
 ) {
-  return registerRpc(page, method, { reply: respond, once });
+  return registerRpc(page, method, {
+    stream: true,
+    reply: respond,
+  });
 }
 
-function mockRpcResponse(page: Page, method: string, respond: RpcResolver) {
+function mockRpcResponse(page: Page, method: RpcMethod, respond: RpcResolver) {
   return registerRpc(page, method, {
+    stream: false,
     reply: async (request) =>
       await respond(readRpcRequestBody(await request.json())),
   });
@@ -132,27 +189,27 @@ function mockRpcResponse(page: Page, method: string, respond: RpcResolver) {
 
 function waitForRpc(
   page: Page,
-  method: string,
+  method: RpcMethod,
   matches: (body: Record<string, unknown>) => boolean = () => true
 ) {
-  const path = rpcPath(method);
+  const path = rpcPathSuffix(method);
   return page
     .waitForRequest(
       (request) =>
         request.method() === "POST" &&
-        path.test(new URL(request.url()).pathname) &&
+        new URL(request.url()).pathname.endsWith(path) &&
         matches(readRpcRequestBody(request.postDataJSON()))
     )
     .then((request) => readRpcRequestBody(request.postDataJSON()));
 }
 
-function mockRpc(page: Page, method: string, body: Record<string, unknown>) {
+function mockRpc(page: Page, method: RpcMethod, body: Record<string, unknown>) {
   return mockRpcResponse(page, method, () => Response.json(body));
 }
 
 function mockRpcWith(
   page: Page,
-  method: string,
+  method: RpcMethod,
   respond: (request: Record<string, unknown>) => Record<string, unknown>
 ) {
   return mockRpcResponse(page, method, (request) =>
@@ -169,13 +226,14 @@ function mockRpcError({
   once = false,
 }: {
   page: Page;
-  method: string;
+  method: RpcMethod;
   message: string;
   code?: string;
   status?: number;
   once?: boolean;
 }) {
   return registerRpc(page, method, {
+    stream: false,
     reply: () => Response.json({ code, message }, { status }),
     once,
   });

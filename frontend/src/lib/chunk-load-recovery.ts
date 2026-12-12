@@ -8,15 +8,6 @@ const RSPACK_CHUNK_LOAD_ERROR_PATTERNS = [
 ];
 const TANSTACK_ROUTER_RELOAD_KEY_PREFIX = "tanstack_router_reload:";
 
-interface ChunkLoadReloadAttemptOptions {
-  error: unknown;
-  storage: Storage;
-}
-
-interface ReloadChunkLoadErrorOptions extends ChunkLoadReloadAttemptOptions {
-  reloadPage: () => void;
-}
-
 function readErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -39,64 +30,37 @@ function isChunkLoadError(error: unknown) {
   return isTanStackModuleNotFoundError(error) || isRspackChunkLoadError(error);
 }
 
-function getChunkLoadReloadStorageKey(error: unknown) {
+function reloadKey(error: unknown) {
   return `${TANSTACK_ROUTER_RELOAD_KEY_PREFIX}${readErrorMessage(error)}`;
 }
 
-function hasChunkLoadReloadAttempt({
-  error,
-  storage,
-}: ChunkLoadReloadAttemptOptions) {
+function canReloadChunk(error: unknown) {
   try {
-    return storage.getItem(getChunkLoadReloadStorageKey(error)) === "1";
+    return globalThis.sessionStorage.getItem(reloadKey(error)) !== "1";
   } catch {
-    return true;
+    return false;
   }
 }
 
-function reserveChunkLoadReloadAttempt({
-  error,
-  storage,
-}: ChunkLoadReloadAttemptOptions) {
+function reserveChunkLoadReloadAttempt(error: unknown) {
+  if (!canReloadChunk(error)) {
+    return false;
+  }
   try {
-    if (hasChunkLoadReloadAttempt({ error, storage })) {
-      return false;
-    }
-    storage.setItem(getChunkLoadReloadStorageKey(error), "1");
+    globalThis.sessionStorage.setItem(reloadKey(error), "1");
     return true;
   } catch {
     return false;
   }
 }
 
-function getChunkLoadSessionStorage() {
-  if (typeof globalThis === "undefined") {
-    return undefined;
-  }
-
-  try {
-    return globalThis.sessionStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-function reloadChunkLoadErrorOnce({
-  error,
-  reloadPage,
-  storage,
-}: ReloadChunkLoadErrorOptions) {
-  if (!reserveChunkLoadReloadAttempt({ error, storage })) {
-    return false;
-  }
-
-  reloadPage();
-  return true;
+function reloadPage() {
+  globalThis.window.location.reload();
 }
 
 export {
-  getChunkLoadSessionStorage,
+  canReloadChunk,
   isChunkLoadError,
-  reloadChunkLoadErrorOnce,
+  reloadPage,
   reserveChunkLoadReloadAttempt,
 };

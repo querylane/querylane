@@ -1,4 +1,4 @@
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { withSource } from "@ui-sdk/core/observe";
 import { checkServer, partAttrs } from "@ui-sdk/core/testing";
 import { draftRevisions } from "./draft-revisions";
@@ -65,11 +65,12 @@ test("core change callbacks can cancel an agent draft without changing the contr
 });
 
 test("malformed labels and non-text inputs never enter draft state", () => {
-  const changed = rs.fn();
   const draft = instanceDraft({
     id: "draft",
     ...original,
-    onLabelsChange: changed,
+    onLabelsChange() {
+      throw new Error("Invalid labels reached the controlled owner");
+    },
   });
   try {
     expect(() =>
@@ -81,7 +82,6 @@ test("malformed labels and non-text inputs never enter draft state", () => {
     expect(() => draft.api.setDisplayName({ password: "private" })).toThrow(
       "strings"
     );
-    expect(changed).not.toHaveBeenCalled();
     expect(draft.get().labels).toEqual(original.labels);
     expect(partAttrs(draft.part("root", {}))).toMatchObject({ role: "group" });
   } finally {

@@ -86,6 +86,8 @@ Ultracite 8.3.2's Oxlint Landmines preset is materialized alongside the core, Re
 - Testing: exercise real code; wait for an observable signal instead of sleeping or polling blindly. Do not hide flakes with retries, skips, or per-test timeout increases. Loopback HTTP fixtures fail on unhandled requests. The strict-MSW rule remains enabled, but Querylane does not depend on MSW.
 - Source: express intent in code. Keep functional directives, public API TSDoc, and warnings about recurring hazards. Infer implementation return types; use typed values and function signatures where callers need an explicit contract.
 
+The Querylane plugin fills gaps specific to these runners: uncollected test files, Rstest mock controls, suite retries and timeouts, and production imports of test support. The runner patterns are shared with the plugin. The options snapshot covers the CI test commands as well as the lint entrypoint, so a successful no-op cannot stand in for a suite. See the [test ownership guide](../docs/testing/landmines.md).
+
 Tests cover the real policy at its boundaries rather than reenacting every vendor rule. The actual Oxlint invocation checks one representative diagnostic from each Landmines plugin and proves typed lint still runs. The inventory gate checks every installed rule on each lint run.
 
 Some deliberate decisions:

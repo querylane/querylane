@@ -6,11 +6,7 @@ import { AppErrorView } from "@/components/app-error-view";
 import { ChunkLoadRecoveryPage } from "@/components/chunk-load-recovery-page";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/config-managed-guidance";
 import { InternalStorageRecoveryDialog } from "@/components/internal-storage-recovery";
-import {
-  getChunkLoadSessionStorage,
-  isChunkLoadError,
-  reloadChunkLoadErrorOnce,
-} from "@/lib/chunk-load-recovery";
+import { isChunkLoadError } from "@/lib/chunk-load-recovery";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useSetupStore } from "@/stores/setup-store";
@@ -18,17 +14,11 @@ import { useSetupStore } from "@/stores/setup-store";
 interface RouteErrorViewProps
   extends Pick<ErrorComponentProps, "error" | "reset"> {
   fillViewport?: boolean;
-  reloadPage?: (() => void) | undefined;
-}
-
-function reloadWindow() {
-  globalThis.window.location.reload();
 }
 
 export function RouteErrorView({
   fillViewport = false,
   error,
-  reloadPage = reloadWindow,
   reset,
 }: RouteErrorViewProps) {
   const router = useRouter();
@@ -51,16 +41,10 @@ export function RouteErrorView({
   };
 
   if (isChunkLoadError(error)) {
-    const storage = getChunkLoadSessionStorage();
-    const autoReloading = storage
-      ? reloadChunkLoadErrorOnce({ error, reloadPage, storage })
-      : false;
-
     return (
       <ChunkLoadRecoveryPage
-        autoReloading={autoReloading}
         containerClassName={fillViewport ? "min-h-[60vh]" : undefined}
-        reloadPage={reloadPage}
+        error={error}
       />
     );
   }

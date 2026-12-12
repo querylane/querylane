@@ -1,4 +1,4 @@
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { act, render, waitFor } from "@testing-library/react";
 import { withSource } from "@ui-sdk/core/observe";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
@@ -51,16 +51,20 @@ function LargePage({
 }
 
 test("draft undo works beyond the agent's capped page snapshot", async () => {
-  const ready = rs.fn<(draft: ReturnType<typeof instanceDraft>) => void>();
-  const page = render(<LargePage onReady={ready} />);
-  const draft = ready.mock.calls[0]?.[0];
-  if (!draft) {
-    throw new Error("Expected a committed draft");
-  }
+  const { promise: committedDraft, resolve: handleReady } =
+    Promise.withResolvers<ReturnType<typeof instanceDraft>>();
+  const page = render(<LargePage onReady={handleReady} />);
+  const draft = await committedDraft;
   const anchor = page.getByRole("group", { name: "Instance draft" });
-  const publish = rs.fn();
+  let busy = false;
   useAgentAccessStore.getState().setEnabled(true);
-  const session = createAgentDraftSession(anchor, () => draft.get(), publish);
+  const session = createAgentDraftSession(
+    anchor,
+    () => draft.get(),
+    ({ busy: pending }) => {
+      busy = pending;
+    }
+  );
   try {
     expect(
       agent.snapshot().some((component) => component.component === "more")
@@ -78,11 +82,13 @@ test("draft undo works beyond the agent's capped page snapshot", async () => {
     await waitFor(() => {
       expect(useAgentAccessStore.getState().approval).not.toBeNull();
     });
+    expect(busy).toBe(true);
     await act(async () => {
       useAgentAccessStore.getState().approval?.decide(true);
       await undo;
     });
     expect(draft.get().displayName).toBe("Original");
+    expect(busy).toBe(false);
   } finally {
     session.destroy();
     page.unmount();

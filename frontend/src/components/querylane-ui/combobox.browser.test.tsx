@@ -1,6 +1,6 @@
 import { page } from "@rstest/browser";
 import { render } from "@rstest/browser-react";
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
 import {
   Combobox,
@@ -57,7 +57,10 @@ function AsyncDatabasePicker({
 }
 
 test("async results highlight after typing and duplicate labels retain distinct values", async () => {
-  const onValueChange = rs.fn();
+  const selections: (string | null)[] = [];
+  function onValueChange(id: string | null) {
+    selections.push(id);
+  }
   const { rerender } = await render(
     <AsyncDatabasePicker onValueChange={onValueChange} options={[]} />
   );
@@ -86,10 +89,7 @@ test("async results highlight after typing and duplicate labels retain distinct 
   await input.press("ArrowDown");
   await expect.element(options.nth(1)).toHaveAttribute("data-highlighted", "");
   await input.press("Enter");
-  expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
-    "replica",
-    expect.anything()
-  );
+  expect(selections).toEqual(["replica"]);
   await expect.element(page.getByRole("listbox")).toBeDetached();
   await expect
     .element(page.getByRole("combobox", { name: "Pick database" }))

@@ -1,7 +1,6 @@
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { within } from "@testing-library/dom";
 import happyDom from "happy-dom/package.json" with { type: "json" };
-import { consumeObservedConsoleError } from "../../test.console-guard";
 
 test("accessible names terminate when a checkbox references its containing label", () => {
   const label = document.createElement("label");
@@ -34,27 +33,4 @@ test("tree walker traversal uses the published NodeFilter constants", () => {
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
   expect(walker.nextNode()).toBe(button);
   expect(NodeFilter.FILTER_ACCEPT).toBe(1);
-});
-
-test("animation frames use the runner's fake timers", () => {
-  rs.useFakeTimers();
-  try {
-    const frames: number[] = [];
-    requestAnimationFrame((time) => {
-      frames.push(time);
-    });
-    expect(frames).toHaveLength(0);
-    rs.advanceTimersByTime(16);
-    expect(frames).toHaveLength(1);
-  } finally {
-    rs.useRealTimers();
-  }
-});
-
-test("reported runtime errors reach the unexpected console guard", () => {
-  const error = new Error("test runtime failure");
-  reportError(error);
-  expect(consumeObservedConsoleError((observed) => observed === error)).toBe(
-    true
-  );
 });

@@ -33,7 +33,7 @@
       "correctness/noUndeclaredDependencies": {
         "devDependencies": [
           "**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-          "**/*.test-utils.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+          "**/src/test/*.test-utils.{ts,tsx}",
           "**/e2e/**",
           "**/tests/**",
           "**/scripts/**",
@@ -459,6 +459,14 @@
     "doctor:dead-code": "react-doctor . -y --scope full --no-lint --blocking warning --no-respect-inline-disables --no-score",
     "quality:gate": "bun run lint && bun run doctor && bun run type:check && bun run build && bun run test:unit && bun run test:integration",
     "quality:changed": "bun run lint && bun run doctor:changed && bun run type:check && bun run test:unit:changed && bun run test:integration:changed && bun run test:browser:changed",
+    "test:unit": "rstest --config rstest.unit.config.ts --bail=1",
+    "test:unit:ci": "rstest --config rstest.unit.config.ts --bail=1",
+    "test:integration": "rstest --config rstest.integration.config.ts --bail=1",
+    "test:integration:ci": "rstest --config rstest.integration.config.ts --bail=1",
+    "test:browser:ci": "NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT rstest --config rstest.browser.config.ts --bail=1 && NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT rstest --config rstest.browser.dark.config.ts --bail=1",
+    "test:e2e:ci": "env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 playwright test --config=e2e/playwright.config.ts --project=chromium --workers=2",
+    "test:visual": "env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 playwright test --config=e2e/playwright.config.ts --project=visual-light --project=visual-dark",
+    "test:docs": "env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 playwright test --config=e2e/docs.config.ts",
     "type:check": "bun run type:check:ui && tsrs -p tsconfig.node.json --pretty false && tsrs -p tsconfig.browser-js.json --pretty false && tsrs -p tsconfig.authored-declarations.json --pretty false && tsrs -b tsconfig.declarations.json --pretty false && tsrs -p tsconfig.json --incremental false --pretty false && bun run type:check:canary",
     "type:check:ui": "tsrs -p tsconfig.ui.json --pretty false",
     "type:check:canary": "tsc -p tsconfig.ui.json --outDir node_modules/.tmp/tsconfig.ui-canary --pretty false && tsc -p tsconfig.node.json --pretty false && tsc -p tsconfig.browser-js.json --pretty false && tsc -p tsconfig.authored-declarations.json --pretty false && tsc -b tsconfig.declarations.json --pretty false && tsc -p tsconfig.json --incremental false --pretty false",

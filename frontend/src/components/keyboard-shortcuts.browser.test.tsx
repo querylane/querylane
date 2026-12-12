@@ -72,17 +72,13 @@ function commandsRun() {
 test("sdk shortcuts preserve chords, discard interrupted chords, and leave typing alone", async () => {
   await render(<ShortcutHarness />);
   const body = page.locator("body");
-  await body.press("g");
-  await body.press("d");
+  await body.pressSequentially("gd");
   await expect.element(commandsRun()).toHaveText("1");
-  await body.press("g");
-  await body.press("x");
-  await body.press("d");
+  await body.pressSequentially("gxd");
   await expect.element(commandsRun()).toHaveText("1");
   const input = page.getByRole("textbox", { name: "Draft", exact: true });
   await input.click();
-  await input.press("g");
-  await input.press("d");
+  await input.pressSequentially("gd");
   await expect.element(commandsRun()).toHaveText("1");
   await expect.element(input).toHaveValue("gd");
   await input.press(primaryShortcut());
@@ -100,8 +96,7 @@ test("page shortcuts pause for a modal and resume after dismissal", async () => 
     .toHaveText("0");
 
   await page.getByRole("heading", { name: "Settings" }).click();
-  await page.locator("body").press("g");
-  await page.locator("body").press("d");
+  await page.locator("body").pressSequentially("gd");
 
   await expect
     .element(page.locator('output[aria-label="Commands run"]'))
@@ -124,11 +119,9 @@ test("shortcut registrations use the latest handler and clean up across remounts
   await expect.element(commandsRun()).toHaveText("11");
   await page.getByRole("button", { name: "Toggle commands" }).click();
   await body.press(primaryShortcut());
-  await body.press("g");
-  await body.press("d");
+  await body.pressSequentially("gd");
   await expect.element(commandsRun()).toHaveText("11");
   await page.getByRole("button", { name: "Toggle commands" }).click();
-  await body.press("g");
-  await body.press("d");
+  await body.pressSequentially("gd");
   await expect.element(commandsRun()).toHaveText("21");
 });

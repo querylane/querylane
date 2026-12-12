@@ -5,6 +5,10 @@ import {
   devices,
   type PlaywrightTestConfig,
 } from "playwright/test";
+import {
+  playwrightDirectories,
+  playwrightTests,
+} from "../scripts/test-patterns";
 import { e2eEnv } from "./env";
 import { CI_REPORTERS } from "./reporters";
 
@@ -68,7 +72,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testDir: "./journeys",
+      testDir: playwrightDirectories.journeys,
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: CHROMIUM_LAUNCH_OPTIONS,
@@ -88,7 +92,7 @@ export default defineConfig({
       name: `visual-${colorScheme}`,
 
       default: false,
-      testDir: "./visual",
+      testDir: playwrightDirectories.visual,
       use: {
         ...devices["Desktop Chrome"],
         colorScheme,
@@ -99,10 +103,11 @@ export default defineConfig({
   ] satisfies PlaywrightTestConfig["projects"],
 
   reporter: e2eEnv.CI ? CI_REPORTERS : [["./llm-reporter.ts"]],
+  failOnFlakyTests: true,
   retries: 0,
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{testFileBaseName}/{projectName}/{arg}{ext}",
-  testMatch: "**/*.e2e.test.ts",
+  testMatch: playwrightTests,
   timeout: e2eEnv.CI ? CI_TEST_TIMEOUT_MS : LOCAL_TEST_TIMEOUT_MS,
 
   updateSnapshots: "none",

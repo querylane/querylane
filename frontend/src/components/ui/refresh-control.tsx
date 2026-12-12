@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
+import { handleQueryActionError } from "@/lib/query-action-errors";
 import { cn } from "@/lib/utils";
 
 interface RefreshControlProps {
@@ -38,7 +39,9 @@ function RefreshControl({
         aria-label={ariaLabel}
         disabled={isRefreshing}
         onClick={() => {
-          onRefresh()?.catch(() => undefined);
+          onRefresh()?.catch((error: unknown) => {
+            handleQueryActionError(error, { action: "refresh", area: "table" });
+          });
         }}
         size="icon-xs"
         type="button"

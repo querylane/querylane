@@ -163,21 +163,13 @@ function listTextFiles(root: string) {
   return { files, reservedDirectories, symbolicLinks };
 }
 
-function findSuppressionViolations({
-  files,
-  projectRoot,
-  readFile = readFileSync,
-}: {
-  files: readonly string[];
-  projectRoot: string;
-  readFile?: (path: string, encoding: BufferEncoding) => string;
-}) {
+function inspectFiles(projectRoot: string, files: readonly string[]) {
   const violations: SuppressionViolation[] = [];
 
   for (const absolutePath of files) {
     const path = relative(projectRoot, absolutePath);
     if (allowsSuppression(path)) {
-      const header = readFile(absolutePath, "utf8")
+      const header = readFileSync(absolutePath, "utf8")
         .split("\n")
         .slice(0, PROTOBUF_HEADER_LINES)
         .join("\n");
@@ -197,7 +189,7 @@ function findSuppressionViolations({
     }
     violations.push(
       ...findCoverageViolations(path),
-      ...findFileSuppressionViolations({ absolutePath, path, readFile })
+      ...findFileSuppressionViolations(path, readFileSync(absolutePath, "utf8"))
     );
   }
 
@@ -226,17 +218,9 @@ function findCoverageViolations(path: string) {
   return violations;
 }
 
-function findFileSuppressionViolations({
-  absolutePath,
-  path,
-  readFile,
-}: {
-  absolutePath: string;
-  path: string;
-  readFile: (path: string, encoding: BufferEncoding) => string;
-}) {
+function findFileSuppressionViolations(path: string, contents: string) {
   const violations: SuppressionViolation[] = [];
-  const lines = readFile(absolutePath, "utf8").split("\n");
+  const lines = contents.split("\n");
   if (
     path !== "src/routeTree.gen.ts" &&
     lines
@@ -259,11 +243,11 @@ function findFileSuppressionViolations({
   return violations;
 }
 
-function runSuppressionCheck(projectRoot = cwd()) {
+function findSuppressionViolations(projectRoot: string) {
   const { files, reservedDirectories, symbolicLinks } =
     listTextFiles(projectRoot);
-  const violations = [
-    ...findSuppressionViolations({ files, projectRoot }),
+  return [
+    ...inspectFiles(projectRoot, files),
     ...reservedDirectories.map((path) => ({
       path: relative(projectRoot, path),
       line: 1,
@@ -275,7 +259,10 @@ function runSuppressionCheck(projectRoot = cwd()) {
       pattern: "symbolic link outside dependency artifacts",
     })),
   ];
+}
 
+function runSuppressionCheck() {
+  const violations = findSuppressionViolations(cwd());
   if (violations.length === 0) {
     console.log("No disallowed suppression comments found.");
     return SUCCESS_EXIT_CODE;
@@ -294,4 +281,4 @@ if (import.meta.main) {
   exit(runSuppressionCheck());
 }
 
-export { findSuppressionViolations, runSuppressionCheck };
+export { findSuppressionViolations };

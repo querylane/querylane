@@ -1,4 +1,4 @@
-import { beforeEach, expect, rs, test } from "@rstest/core";
+import { beforeEach, expect, test } from "@rstest/core";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
@@ -105,7 +105,10 @@ test("secret values stay redacted when visible and query results are absent", as
 
 test("destructive actions never execute through the bridge", async () => {
   useAgentAccessStore.getState().setEnabled(true);
-  const handleDelete = rs.fn();
+  let deleted = false;
+  function handleDelete() {
+    deleted = true;
+  }
   render(
     <Button onClick={handleDelete} type="button" variant="destructive">
       Delete database forever
@@ -115,7 +118,7 @@ test("destructive actions never execute through the bridge", async () => {
     steps: [{ ref: "Delete database forever", action: "press" }],
   });
   expect(result.ok).toBe(false);
-  expect(handleDelete).not.toHaveBeenCalled();
+  expect(deleted).toBe(false);
   expect(useAgentAccessStore.getState().approval).toBeNull();
 });
 

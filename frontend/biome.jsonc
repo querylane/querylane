@@ -273,7 +273,7 @@
           "options": {
             "devDependencies": [
               "**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-              "**/*.test-utils.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+              "**/src/test/*.test-utils.{ts,tsx}",
               "**/e2e/**",
               "**/tests/**",
               "**/scripts/**",

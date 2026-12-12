@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run a frontend command in the same Linux Playwright image the visual CI job uses.
-# Usage: scripts/playwright-container.sh bun run test:visual [playwright args]
+# Usage: scripts/playwright-container.sh [--dry-run] bun run test:visual [playwright args]
 set -euo pipefail
 
 frontend_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,14 +12,27 @@ image="mcr.microsoft.com/playwright:v${playwright_version}-noble"
 # Keep dependencies and build output private: a host build must not replace the
 # visual harness while this container's preview server is using it.
 # A private tool prefix also avoids overwriting Node already shipped in the image.
-docker run --rm --ipc=host \
+dry_run=false
+if [[ "${1:-}" == --dry-run ]]; then
+  dry_run=true
+  shift
+fi
+
+set -- docker run --rm --ipc=host \
   --volume "${frontend_dir}:/work" \
   --volume /work/node_modules \
   --volume /work/dist \
   --workdir /work \
   --env CI=1 \
   "${image}" \
-  bash -c "npm install --global --prefix /tmp/querylane-playwright-toolchain --silent node@${node_version} bun@${bun_version} \
-    && export PATH=/tmp/querylane-playwright-toolchain/bin:\$PATH \
-    && bun install --frozen-lockfile --ignore-scripts \
-    && $*"
+  bash -ec 'npm install --global --prefix /tmp/querylane-playwright-toolchain --silent node@"$1" bun@"$2"
+    export PATH=/tmp/querylane-playwright-toolchain/bin:$PATH
+    shift 2
+    bun install --frozen-lockfile --ignore-scripts --cache-dir=/work/node_modules/.cache/bun
+    exec "$@"' querylane-playwright "$node_version" "$bun_version" "$@"
+
+if [[ "$dry_run" == true ]]; then
+  bun -e 'console.log(JSON.stringify(process.argv.slice(1), null, 2))' "$@"
+else
+  exec "$@"
+fi

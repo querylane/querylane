@@ -22,6 +22,31 @@ const RUN_BUTTON_NAME_RE = /^Run/u;
 const DEFAULT_SCHEMA_NAME = /^Default schema/u;
 const WORKBENCH_STORAGE_KEY = "querylane.sql-workbench.v1";
 
+test("a missing editor chunk refreshes once before offering manual recovery", async ({
+  page,
+}) => {
+  await mockConsoleResources(page);
+  const editorChunk = "**/static/js/async/sql-editor.*.js";
+  const url = `${DATABASE_URL}/workbench`;
+  const navigations: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      navigations.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.route(editorChunk, (route) => route.abort());
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByText("Automatic refresh paused", { exact: false })
+  ).toBeVisible();
+  expect(navigations).toEqual([url, url]);
+
+  await page.unroute(editorChunk);
+  await page.getByRole("button", { name: "Refresh now" }).click();
+  await expect(page.getByRole("textbox", { name: "SQL editor" })).toBeVisible();
+  expect(navigations).toEqual([url, url, url]);
+});
+
 test("invalid saved SQL work stays recoverable after creating a new draft", async ({
   page,
 }) => {
@@ -106,22 +131,19 @@ test("workbench recovers from an error and inspects the live execution plan", as
 }) => {
   await mockConsoleResources(page);
   await mockRpc(page, "SQLService/ValidateQuery", {});
-  const executeMethod = "SQLService/ExecuteQuery";
   const rowLimits: number[] = [];
-  await mockRpcStream(page, executeMethod, {
+  await mockRpcStream(page, "SQLService/ExecuteQuery", {
     respond: async (request) => {
       const { rowLimit } = await readWorkbenchExecution(request);
       rowLimits.push(rowLimit);
+      if (rowLimits.length === 1) {
+        return connectStreamResponse(
+          [],
+          new ConnectError("query connection interrupted", Code.Aborted)
+        );
+      }
       return connectStreamResponse(workbenchQueryMessages({ truncated: true }));
     },
-  });
-  await mockRpcStream(page, executeMethod, {
-    once: true,
-    respond: () =>
-      connectStreamResponse(
-        [],
-        new ConnectError("query connection interrupted", Code.Aborted)
-      ),
   });
   await mockRpc(page, "SQLService/ExplainQuery", {
     plan: EXPLAIN_ANALYZE_FIXTURE,
@@ -144,7 +166,14 @@ test("workbench recovers from an error and inspects the live execution plan", as
   await expect(
     page.getByText("Stopped at the 5,000 row limit", { exact: true })
   ).toBeVisible();
-  expect(rowLimits).toEqual([5000]);
+  const firstRow = page.getByRole("grid").getByRole("row").nth(1);
+  await expect(firstRow).toContainText("ML-2026-048292");
+  await page
+    .getByRole("button", { name: "Open options for column ref" })
+    .click();
+  await page.getByRole("menuitemcheckbox", { name: "Sort descending" }).click();
+  await expect(firstRow).toContainText("ML-2026-048296");
+  expect(rowLimits).toEqual([5000, 5000]);
   await page.getByRole("button", { name: "More ways to run" }).click();
   await page.getByRole("menuitem", { name: "Explain analyze" }).click();
   await expect(
@@ -185,7 +214,13 @@ test("workbench recovers from an error and inspects the live execution plan", as
     page.getByRole("columnheader", { name: "Shared blocks" })
   ).toBeVisible();
   await checkAccessibility();
-  await expect(page).toHaveURL(url);
+  await expect(page).toHaveURL(({ pathname }) => pathname === url);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "SQL editor" })).toContainText(
+    "SELECT * FROM shipping.shipments;"
+  );
+  await expect(page.getByText("No results yet", { exact: true })).toBeVisible();
+  expect(rowLimits).toEqual([5000, 5000]);
 });
 
 test("schema search retries its failed query and applies context without executing SQL", async ({

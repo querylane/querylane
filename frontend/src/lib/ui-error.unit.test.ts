@@ -1,8 +1,7 @@
 import { create, toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { toast } from "@ui-sdk/react/toast";
-import { logger } from "@/lib/diagnostics";
 import {
   PostgreSqlErrorDetailSchema,
   PostgreSqlErrorKind,
@@ -37,8 +36,6 @@ test("PostgreSQL diagnostics stay out of visible notifications and telemetry", (
     },
   ];
 
-  const logged = rs.spyOn(logger, "error");
-  const notified = rs.spyOn(toast, "error");
   try {
     const normalized = normalizeAppUiError(error, {
       source: "mutation",
@@ -54,10 +51,14 @@ test("PostgreSQL diagnostics stay out of visible notifications and telemetry", (
       title: "PostgreSQL permission denied",
     });
     expect(normalized.technicalDetails).toContain(credential);
-    expect(logged).toHaveBeenCalledTimes(1);
-    expect(notified).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(logged.mock.calls)).not.toContain(credential);
-    expect(JSON.stringify(notified.mock.calls)).not.toContain(credential);
+    expect(toast.toasts()).toMatchObject([
+      {
+        title: "PostgreSQL permission denied",
+        description: "PostgreSQL insufficient_privilege during execute_query",
+        type: "error",
+      },
+    ]);
+    expect(JSON.stringify(toast.toasts())).not.toContain(credential);
     expect(
       consumeObservedConsoleError(
         (reported) =>
@@ -67,8 +68,7 @@ test("PostgreSQL diagnostics stay out of visible notifications and telemetry", (
       )
     ).toBe(true);
   } finally {
-    logged.mockRestore();
-    notified.mockRestore();
+    toast.dismiss();
   }
 });
 

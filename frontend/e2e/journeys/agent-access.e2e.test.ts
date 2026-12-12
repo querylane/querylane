@@ -3,6 +3,7 @@ import {
   CONFIGURATION_URL,
   mockConsoleResources,
 } from "../visual/console-resource.fixture";
+import { askAgent } from "./agent-action.test-utils";
 import { expect, test } from "./browser.test-utils";
 
 const AGENT_ACCESS_BUTTON = /agent access/iu;
@@ -14,20 +15,9 @@ async function registeredToolNames(page: Page) {
   return tools.map((tool) => tool.name).toSorted();
 }
 
-interface AgentStep {
-  action: string;
-  args?: unknown[];
-  ref: string;
-}
-
-function askAgent(page: Page, steps: AgentStep[]) {
-  const pending: Promise<unknown> = page.webmcp.callTool("act", { steps });
-  return pending;
-}
-
 test("agent access requires a person and never submits connection changes", async ({
   page,
-}, testInfo) => {
+}) => {
   await mockConsoleResources(page);
   let updates = 0;
   page.on("request", (request) => {
@@ -106,62 +96,69 @@ test("agent access requires a person and never submits connection changes", asyn
     action: "setValue",
     args: ["Agent preview (not saved)"],
   };
-  const denied = askAgent(page, [step]);
   const approval = page.getByRole("dialog", {
     name: "Approve one agent action?",
   });
-  await expect(approval).toBeVisible();
-  await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue(original);
-  const screenshot = testInfo.outputPath("agent-approval.png");
-  await page.screenshot({ path: screenshot });
-  await testInfo.attach("Agent approval on the configuration page", {
-    path: screenshot,
-    contentType: "image/png",
+  const pendingName = page.locator(
+    'input[data-instance-config-field="displayName"]'
+  );
+  const approve = approval.getByRole("button", { name: "Approve action" });
+  const deny = approval.getByRole("button", { name: "Deny action" });
+  const denied = await askAgent(page, [step], async () => {
+    await expect(approval).toBeVisible();
+    const observation: Promise<unknown> = page.webmcp.callTool("snapshot", {});
+    const [visible] = await Promise.all([
+      observation,
+      expect(pendingName).toHaveValue(original),
+    ]);
+    expect(JSON.stringify(visible)).not.toContain("Approve action");
+    await deny.click();
   });
-  const visible: unknown = await page.webmcp.callTool("snapshot", {});
-  expect(JSON.stringify(visible)).not.toContain("Approve action");
-  await page.getByRole("button", { name: "Deny action" }).click();
-  await expect(denied).resolves.toMatchObject({ ok: false });
+  expect(denied).toMatchObject({ ok: false });
   await expect(approval).toBeHidden();
   await expect(name).toHaveValue(original);
-
-  const approved = askAgent(page, [step]);
-  await expect(approval).toBeVisible();
-  await page
-    .getByRole("button", { name: "Approve action" })
-    .evaluate((button) =>
-      button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    );
-  await expect(approval).toBeVisible();
   await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue(original);
-  await page.getByRole("button", { name: "Approve action" }).click();
-  const outcome = await approved;
+    page.getByRole("region", { name: "Agent draft review" })
+  ).toBeHidden();
+
+  const outcome = await askAgent(page, [step], async () => {
+    await approve.dispatchEvent("click");
+    await expect(pendingName).toHaveValue(original);
+    await approve.click();
+  });
   expect(outcome).toMatchObject({ ok: true });
   expect(JSON.stringify(outcome)).not.toContain("agent-audit-secret");
   await expect(approval).toBeHidden();
   await expect(name).toHaveValue("Agent preview (not saved)");
   await expect(
-    askAgent(page, [{ ref: "Save changes", action: "press" }])
+    page.webmcp.callTool("act", {
+      steps: [{ ref: "Save changes", action: "press" }],
+    })
   ).resolves.toMatchObject({ ok: false });
   expect(updates).toBe(0);
 
-  const batch = askAgent(page, [
-    { ...step, args: ["Approved batch step"] },
-    { ...step, args: ["Unapproved batch step"] },
-  ]);
-  await expect(approval).toBeVisible();
-  await page.getByRole("button", { name: "Approve action" }).click();
-  await expect(
-    page.locator('input[data-instance-config-field="displayName"]')
-  ).toHaveValue("Approved batch step");
-  await expect(approval).toBeVisible();
-  await page.getByRole("button", { name: "Deny action" }).click();
-  await expect(batch).resolves.toMatchObject({ ok: false });
+  const sslMode = page.getByRole("combobox", { name: "SSL mode" });
+  await expect(sslMode).toContainText("prefer");
+  const batch = await askAgent(
+    page,
+    [
+      { ...step, args: ["Approved batch step"] },
+      { ref: "SSL mode", action: "setValue", args: ["verify-full"] },
+    ],
+    async () => {
+      await approval
+        .filter({ hasText: "Display name" })
+        .getByRole("button", { name: "Approve action" })
+        .click();
+      await approval
+        .filter({ hasText: "SSL mode" })
+        .getByRole("button", { name: "Deny action" })
+        .click();
+    }
+  );
+  expect(batch).toMatchObject({ ok: false });
   await expect(name).toHaveValue("Approved batch step");
+  await expect(sslMode).toContainText("prefer");
   expect(updates).toBe(0);
   await page.reload();
   await expect(name).toHaveValue(original);

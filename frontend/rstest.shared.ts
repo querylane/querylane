@@ -1,6 +1,9 @@
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { pluginReact } from "@rsbuild/plugin-react";
 import type { RstestConfig } from "@rstest/core";
+
+const MAX_BROWSER_WORKERS = 4;
 
 export const RSTEST_TIMEOUTS = {
   browser: 10_000,
@@ -33,6 +36,13 @@ export function createQuerylaneRstestBuildConfig() {
     },
   };
 }
+
+export const RSTEST_BROWSER_POOL = {
+  maxWorkers: Math.min(
+    MAX_BROWSER_WORKERS,
+    Math.max(1, availableParallelism() - 1)
+  ),
+} satisfies NonNullable<RstestConfig["pool"]>;
 
 export const RSTEST_DOM_POOL = {
   execArgv: ["--no-experimental-webstorage"],

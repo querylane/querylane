@@ -25,6 +25,10 @@ export const e2eEnv = createEnv({
     PLAYWRIGHT_BASE_URL: z.url().optional(),
     PLAYWRIGHT_PORT: optionalPort,
     PORT: optionalPort,
+    PUBLIC_API_BASE_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.url().optional()
+    ),
     QUERYLANE_API_URL: z.url().optional(),
     QUERYLANE_E2E_SKIP_BUILD: booleanFlag,
   },

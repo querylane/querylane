@@ -10,6 +10,14 @@ The [Ultracite 8.3 Landmines preset](https://www.ultracite.ai/changelog/ultracit
 
 These rules are syntactic checks, not a coverage metric or a proof that a test is useful. For example, the package-exports rule rejects unrestricted source globs in the manifest; it does not independently audit every runner's resolution settings. The tests still need review for whether a regression would fail them at the right boundary. Interfere's reported throughput is not a Querylane benchmark.
 
+## How tests reach CI
+
+`scripts/test-patterns.ts` supplies the filename patterns to Rstest, Playwright, and the Querylane Oxlint plugin. A bare `foo.test.ts` or `foo.e2e.ts` fails lint instead of silently running nowhere. Use `.unit.test.ts(x)` in `src/` or `scripts/`, `.integration.test.ts(x)` and `.browser.test.ts(x)` in `src/`, and `.e2e.test.ts` in the Playwright project that owns the flow. The documentation suite uses its own Playwright command. Rstest runs at most four Chromium workers to reduce CPU contention without relaxing interaction timeouts.
+
+Landmines does not recognize every Rstest or Playwright API. Querylane also rejects Rstest mock controls, skipped or inverted tests, local retry and timeout overrides, and production imports of test helpers. Every Rstest case must actually execute an assertion. Rstest blocks second attempts and Playwright fails flaky runs, even when retries are requested at the command line. Use real events, state, and returned data instead of maintaining a second implementation of a dependency.
+
+The pin matters: Ultracite 8.3.2 imports four plugin entry points from `@interfere/landmines` 0.1.x. Standalone 0.4 uses a single entry point and a different rule set. Migrating to it requires decisions about the mandatory Bun scripts and the explorer latency budget, not just a version bump.
+
 ## Test ownership
 
 - Unit tests own pure, consequential transformations: identifiers, request construction, SQL and filter values, and other domain rules.

@@ -73,9 +73,11 @@ export async function serveService<S extends DescService>(
             }
             return Response.json(toJson(method.output, response));
           } catch (error) {
-            const connectError = ConnectError.from(error);
-            return Response.json(errorToJson(connectError, undefined), {
-              status: codeToHttpStatus(connectError.code),
+            if (!(error instanceof ConnectError)) {
+              throw error;
+            }
+            return Response.json(errorToJson(error, undefined), {
+              status: codeToHttpStatus(error.code),
             });
           }
         }

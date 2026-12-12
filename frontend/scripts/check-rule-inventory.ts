@@ -10,7 +10,11 @@ import shadcn from "@shadcn/lint";
 import { z } from "zod";
 import oxlintConfig from "../oxlint.config";
 import { isRecord } from "../src/lib/value-guards";
-import { assertQualityBoundaries, ruleSeverity } from "./quality-boundaries";
+import {
+  assertCompilerBoundaries,
+  assertLintBoundaries,
+  ruleSeverity,
+} from "./quality-boundaries";
 import { assertReviewedQualityOptions } from "./quality-options";
 import querylanePlugin from "./querylane-lint.config";
 
@@ -319,10 +323,7 @@ async function assertPlaywrightPresetRules(rules: Record<string, unknown>) {
   }
 }
 
-async function assertDoctorRuleLevels(
-  entries: z.infer<typeof ruleEntry>[],
-  doctor: { key: string; severity: string }[]
-) {
+async function assertDoctorConfig() {
   const { default: doctorConfig } = await import("../doctor.config");
   if (
     (doctorConfig.ignore?.rules?.length ?? 0) > 0 ||
@@ -333,6 +334,12 @@ async function assertDoctorRuleLevels(
       "Doctor rule, tag and per-file suppressions are not permitted"
     );
   }
+}
+
+function assertDoctorRuleLevels(
+  entries: z.infer<typeof ruleEntry>[],
+  doctor: { key: string; severity: string }[]
+) {
   const severities = new Map(
     doctor.map((entry) => [entry.key, entry.severity])
   );
@@ -430,44 +437,7 @@ async function assertDelegatedOwners(
   }
 }
 
-async function checkRuleInventory() {
-  const inventory = inventorySchema.parse(
-    readJson(join(ROOT, "quality/rule-inventory.json"))
-  );
-  const compiler = await assertQualityBoundaries(ROOT);
-  const native = z
-    .array(z.object({ scope: z.string(), value: z.string() }))
-    .parse(toolJson("oxlint", ["--rules", "--format", "json"]));
-  const doctor = z
-    .array(z.object({ key: z.string(), severity: z.string() }))
-    .parse(toolJson("react-doctor", ["rules", "list", "--json"]));
-  assertReviewedRuleIds(
-    inventory.oxlint.map((entry) => entry.rule),
-    native.map((entry) => `${entry.scope}/${entry.value}`)
-  );
-  assertReviewedRuleIds(
-    inventory.reactDoctor.map((entry) => entry.rule),
-    doctor.map((entry) => entry.key)
-  );
-  assertReviewedRuleIds(
-    inventory.biome.map((entry) => entry.rule),
-    biomeRuleIds()
-  );
-  assertPluginRules(inventory.shadcn, [
-    { alias: "shadcn", specifier: "@shadcn/lint", rules: shadcn.rules },
-  ]);
-  assertPluginRules(inventory.querylane, [
-    {
-      alias: "querylane",
-      specifier: "./scripts/querylane-lint.config.ts",
-      rules: querylanePlugin.rules,
-    },
-  ]);
-  assertPluginRules(inventory.landmines, landminesPlugins);
-  await assertBiomeRuleLevels(inventory.biome);
-  assertNativeRuleLevels(inventory.oxlint);
-  await assertDoctorRuleLevels(inventory.reactDoctor, doctor);
-  await assertDelegatedOwners(inventory, compiler);
+function assertToolVersions(inventory: z.infer<typeof inventorySchema>) {
   const manifest = z
     .object({
       dependencies: z.record(z.string(), z.string()),
@@ -492,7 +462,50 @@ async function checkRuleInventory() {
       );
     }
   }
+}
+
+async function checkRuleInventory() {
+  const inventory = inventorySchema.parse(
+    readJson(join(ROOT, "quality/rule-inventory.json"))
+  );
+  await assertLintBoundaries(ROOT);
+  assertReviewedRuleIds(
+    inventory.biome.map((entry) => entry.rule),
+    biomeRuleIds()
+  );
+  assertPluginRules(inventory.shadcn, [
+    { alias: "shadcn", specifier: "@shadcn/lint", rules: shadcn.rules },
+  ]);
+  assertPluginRules(inventory.querylane, [
+    {
+      alias: "querylane",
+      specifier: "./scripts/querylane-lint.config.ts",
+      rules: querylanePlugin.rules,
+    },
+  ]);
+  assertPluginRules(inventory.landmines, landminesPlugins);
+  await assertBiomeRuleLevels(inventory.biome);
+  await assertDoctorConfig();
+  assertToolVersions(inventory);
   await assertReviewedQualityOptions(ROOT);
+  const compiler = assertCompilerBoundaries(ROOT);
+  await assertDelegatedOwners(inventory, compiler);
+  const native = z
+    .array(z.object({ scope: z.string(), value: z.string() }))
+    .parse(toolJson("oxlint", ["--rules", "--format", "json"]));
+  const doctor = z
+    .array(z.object({ key: z.string(), severity: z.string() }))
+    .parse(toolJson("react-doctor", ["rules", "list", "--json"]));
+  assertReviewedRuleIds(
+    inventory.oxlint.map((entry) => entry.rule),
+    native.map((entry) => `${entry.scope}/${entry.value}`)
+  );
+  assertReviewedRuleIds(
+    inventory.reactDoctor.map((entry) => entry.rule),
+    doctor.map((entry) => entry.key)
+  );
+  assertNativeRuleLevels(inventory.oxlint);
+  assertDoctorRuleLevels(inventory.reactDoctor, doctor);
   console.log("Every installed rule has a recorded policy decision.");
 }
 

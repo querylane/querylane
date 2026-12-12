@@ -1,11 +1,8 @@
 import { Permission } from "../../src/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { anyPack, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
-import {
-  BadRequestSchema,
-  ErrorInfoSchema,
-} from "../../src/protogen/google/rpc/error_details_pb";
+import { BadRequestSchema } from "../../src/protogen/google/rpc/error_details_pb";
 
 import {
   AppDatabaseStatus_State,
@@ -14,7 +11,6 @@ import {
   InstanceManagementMode,
 } from "../../src/protogen/querylane/console/v1alpha1/console_pb";
 import {
-  type DatabaseQueryInsightsSchema,
   type DatabaseSchema,
   type DatabaseService,
   GetDatabaseQueryInsightsResponseSchema,
@@ -30,7 +26,6 @@ import {
   CheckInstanceActivityResponseSchema,
   CheckInstanceHealthResponseSchema,
   type ConnectionActivityHealthSchema,
-  DeleteInstanceResponseSchema,
   GetInstanceOverviewResponseSchema,
   GetInstanceResponseSchema,
   HealthCheckStatus,
@@ -40,13 +35,9 @@ import {
   ListInstancesResponseSchema,
   PostgresConfig_SslMode,
   ServerInfo_ReplicationRole,
-  UpdateInstanceResponseSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/instance_pb";
 import {
-  MetricId,
-  MetricKind,
   type MetricsService,
-  MetricUnit,
   QueryMetricsResponseSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/metrics_pb";
 import {
@@ -80,7 +71,6 @@ type ActivityInit = MessageInitShape<typeof ConnectionActivityHealthSchema>;
 type DatabaseInit = MessageInitShape<typeof DatabaseSchema>;
 type ExtensionInit = MessageInitShape<typeof ExtensionSchema>;
 type InstanceInit = MessageInitShape<typeof InstanceSchema>;
-type QueryInsightsInit = MessageInitShape<typeof DatabaseQueryInsightsSchema>;
 
 const consoleInstance: InstanceInit = {
   config: {
@@ -356,138 +346,6 @@ const consoleCatalog: CatalogFixture = {
     ],
   },
 };
-
-function queryInsights({
-  queryStatsAvailable = true,
-  tableStatsAvailable = true,
-} = {}) {
-  return {
-    observedAt: timestampFromDate(CONSOLE_FIXED_NOW),
-    queryStatsAvailable,
-    sequentialScanHotspots: tableStatsAvailable
-      ? [
-          {
-            estimatedLiveRows: 50_000n,
-            indexScans: 3n,
-            schemaName: "public",
-            sequentialScanRatio: 0.8,
-            sequentialScans: 12n,
-            sequentialTuplesRead: 120_000n,
-            tableName: "events",
-            totalSizeBytes: 268_435_456n,
-          },
-        ]
-      : [],
-    tableCacheHits: tableStatsAvailable
-      ? [
-          {
-            heapBlocksHit: 900n,
-            heapBlocksRead: 100n,
-            hitRatio: 0.9,
-            schemaName: "public",
-            tableName: "events",
-            totalSizeBytes: 268_435_456n,
-          },
-          {
-            heapBlocksHit: 500n,
-            heapBlocksRead: 250n,
-            hitRatio: 0.67,
-            schemaName: "analytics",
-            tableName: "daily_rollup_cache",
-            totalSizeBytes: 134_217_728n,
-          },
-        ]
-      : [],
-    tableStatsAvailable,
-    topQueries: queryStatsAvailable
-      ? [
-          {
-            calls: 42n,
-            meanTimeMs: 20,
-            query: "SELECT * FROM events WHERE account_id = $1",
-            queryId: 123n,
-            totalTimeMs: 840,
-            totalTimeRatio: 1,
-          },
-          {
-            calls: 8n,
-            meanTimeMs: 26.25,
-            query: "UPDATE events SET processed_at = $1 WHERE id = $2",
-            queryId: 456n,
-            totalTimeMs: 210,
-            totalTimeRatio: 0.25,
-          },
-        ]
-      : [],
-  };
-}
-
-const METRIC_START = Date.parse("2026-05-20T11:00:00Z");
-const METRIC_WINDOW_MS = 3_600_000;
-const METRIC_STEP_SECONDS = 300n;
-
-function samples(unit: MetricUnit, values: string) {
-  return { unit, values: values.split(" ").map(Number) };
-}
-
-const METRIC_VALUES: Partial<Record<MetricId, ReturnType<typeof samples>>> = {
-  [MetricId.CACHE_HIT_RATIO]: samples(
-    MetricUnit.RATIO,
-    "0.982 0.985 0.981 0.988 0.986 0.989 0.987 0.991 0.99 0.988 0.992 0.989 0.991"
-  ),
-  [MetricId.CONNECTIONS_TOTAL]: samples(
-    MetricUnit.COUNT,
-    "68 70 69 72 71 74 73 76 74 75 77 74 74"
-  ),
-  [MetricId.DATABASE_DEAD_TUPLES]: samples(
-    MetricUnit.COUNT,
-    "8100 7900 7600 8300 8800 8600 8200 7800 7500 7300 7100 6900 6700"
-  ),
-  [MetricId.DATABASE_LIVE_TUPLES]: samples(
-    MetricUnit.COUNT,
-    "1220000 1225000 1228000 1232000 1238000 1241000 1245000 1249000 1252000 1257000 1261000 1265000 1270000"
-  ),
-  [MetricId.DATABASE_SIZE_BYTES]: samples(
-    MetricUnit.BYTES,
-    "58900000 59000000 59100000 59300000 59500000 59700000 59900000 60000000 60100000 60200000 60300000 60400000 60500000"
-  ),
-  [MetricId.STORAGE_TOTAL_BYTES]: samples(
-    MetricUnit.BYTES,
-    "1.17e12 1.18e12 1.19e12 1.2e12 1.21e12 1.22e12 1.23e12 1.24e12 1.25e12 1.26e12 1.27e12 1.28e12 1.29e12"
-  ),
-};
-
-function metricsResponse(metrics: MetricId[]) {
-  const startTime = timestampFromDate(new Date(METRIC_START));
-  return create(QueryMetricsResponseSchema, {
-    interval: {
-      endTime: timestampFromDate(new Date(METRIC_START + METRIC_WINDOW_MS)),
-      startTime,
-    },
-    series: metrics.flatMap((metric) => {
-      const series = METRIC_VALUES[metric];
-      return series
-        ? [
-            {
-              delta: {
-                currentValue: series.values.at(-1) ?? 0,
-                percentChange: 4.2,
-              },
-              kind: MetricKind.GAUGE,
-              metric,
-              points: {
-                startTime,
-                step: { seconds: METRIC_STEP_SECONDS },
-                values: series.values,
-              },
-              unit: series.unit,
-            },
-          ]
-        : [];
-    }),
-  });
-}
-
 const LONG_INSTANCE_NAME = "Production Analytics Writer With Long Display Name";
 const LONG_DATABASE_NAME = "customer_events_with_long_identifier";
 
@@ -529,27 +387,15 @@ const ADMIN_SHELL_FIXTURE = {
   instance: { ...consoleInstance, displayName: LONG_INSTANCE_NAME },
 } satisfies Partial<ConsoleResourceFixture>;
 
-type ConsoleRpc = "checkInstanceActivity" | "listInstances";
-
 interface ConsoleResourceFixture {
-  activity: ActivityInit | null;
+  activity: ActivityInit;
   catalog: CatalogFixture;
   configManaged: boolean;
   database: DatabaseInit;
   databases: DatabaseInit[];
   extensions: ExtensionInit[];
   instance: InstanceInit;
-
-  metaDatabaseUnavailable: boolean;
-  metrics: boolean;
-
   passwordRejection?: string;
-
-  pending: readonly ConsoleRpc[];
-  queryInsights: QueryInsightsInit;
-  schemasTruncated: boolean;
-
-  serverInfoError?: string;
 }
 
 function consoleResourceFixture(
@@ -577,14 +423,6 @@ function consoleResourceFixture(
       }),
     ],
     instance: consoleInstance,
-    metaDatabaseUnavailable: false,
-    metrics: false,
-    pending: [],
-    queryInsights: queryInsights({
-      queryStatsAvailable: false,
-      tableStatsAvailable: false,
-    }),
-    schemasTruncated: false,
     ...overrides,
   };
 }
@@ -593,67 +431,12 @@ function leafId(resourceName: string) {
   return resourceName.split("/").at(-1) ?? "";
 }
 
-const NEVER = Promise.withResolvers<never>().promise;
-
-function metaDatabaseUnavailableError() {
-  return new ConnectError(
-    "meta database is unavailable",
-    Code.Unavailable,
-    undefined,
-    [
-      {
-        desc: ErrorInfoSchema,
-        value: {
-          domain: "console.querylane.dev",
-          reason: "ERROR_REASON_APP_DATABASE_UNAVAILABLE",
-        },
-      },
-    ]
-  );
-}
-
-function serverInfoPartialError(message: string) {
-  return {
-    details: [
-      anyPack(
-        ErrorInfoSchema,
-        create(ErrorInfoSchema, {
-          metadata: { metric: "server_info" },
-          reason: "METRIC_UNAVAILABLE",
-        })
-      ),
-    ],
-    message,
-  };
-}
-
 function consoleResourceServices(fixture: ConsoleResourceFixture) {
-  function answer<T>(rpc: ConsoleRpc, response: () => T) {
-    return fixture.pending.includes(rpc) ? NEVER : Promise.resolve(response());
-  }
-  function instanceLoad<T>(response: () => T) {
-    return fixture.metaDatabaseUnavailable
-      ? Promise.reject(metaDatabaseUnavailableError())
-      : Promise.resolve(response());
-  }
-
   const instance: Partial<ServiceImpl<typeof InstanceService>> = {
     checkInstanceActivity: () =>
-      answer("checkInstanceActivity", () =>
-        create(
-          CheckInstanceActivityResponseSchema,
-          fixture.activity
-            ? { activity: fixture.activity }
-            : {
-                partialErrors: [
-                  {
-                    code: Code.PermissionDenied,
-                    message: "permission denied for pg_stat_activity",
-                  },
-                ],
-              }
-        )
-      ),
+      create(CheckInstanceActivityResponseSchema, {
+        activity: fixture.activity,
+      }),
     checkInstanceHealth: () =>
       create(CheckInstanceHealthResponseSchema, {
         health: {
@@ -669,62 +452,44 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
           },
         },
       }),
-    deleteInstance: () => create(DeleteInstanceResponseSchema),
     getInstance: () =>
-      instanceLoad(() =>
-        create(
-          GetInstanceResponseSchema,
-          fixture.serverInfoError === undefined
-            ? {
-                instance: fixture.instance,
-                serverInfo: {
-                  maxConnections: 250,
-                  replicationRole: ServerInfo_ReplicationRole.PRIMARY,
-                  versionNum: 170_004,
-                  versionShort: "17.4",
-                },
-              }
-            : {
-                instance: fixture.instance,
-                partialErrors: [
-                  serverInfoPartialError(fixture.serverInfoError),
-                ],
-              }
-        )
-      ),
+      create(GetInstanceResponseSchema, {
+        instance: fixture.instance,
+        serverInfo: {
+          maxConnections: 250,
+          replicationRole: ServerInfo_ReplicationRole.PRIMARY,
+          versionNum: 170_004,
+          versionShort: "17.4",
+        },
+      }),
     getInstanceOverview: () =>
-      instanceLoad(() =>
-        create(GetInstanceOverviewResponseSchema, {
-          instanceOverview: {
-            cache: {
-              blocksHit: 987_654n,
-              blocksRead: 12_345n,
-              hitRatio: 0.988,
-            },
-            connections: {
-              activeConnections: 18,
-              idleConnections: 56,
-              maxConnections: 250,
-              totalConnections: 74,
-            },
-            storage: { totalSizeBytes: 1_250_000_000_000n },
+      create(GetInstanceOverviewResponseSchema, {
+        instanceOverview: {
+          cache: {
+            blocksHit: 987_654n,
+            blocksRead: 12_345n,
+            hitRatio: 0.988,
           },
-        })
-      ),
+          connections: {
+            activeConnections: 18,
+            idleConnections: 56,
+            maxConnections: 250,
+            totalConnections: 74,
+          },
+          storage: { totalSizeBytes: 1_250_000_000_000n },
+        },
+      }),
     listInstances: () =>
-      answer("listInstances", () =>
-        create(ListInstancesResponseSchema, {
-          instances: [fixture.instance, archiveInstance],
-        })
-      ),
-    updateInstance: ({ instance: updated }) => {
-      if (fixture.passwordRejection === undefined) {
-        return create(UpdateInstanceResponseSchema, {
-          instance: updated ?? {},
-        });
-      }
+      create(ListInstancesResponseSchema, {
+        instances: [fixture.instance, archiveInstance],
+      }),
+  };
+
+  const { passwordRejection } = fixture;
+  if (passwordRejection !== undefined) {
+    instance.updateInstance = () => {
       throw new ConnectError(
-        fixture.passwordRejection,
+        passwordRejection,
         Code.InvalidArgument,
         undefined,
         [
@@ -733,7 +498,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
             value: {
               fieldViolations: [
                 {
-                  description: fixture.passwordRejection,
+                  description: passwordRejection,
                   field: "instance.config.password",
                 },
               ],
@@ -741,8 +506,8 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
           },
         ]
       );
-    },
-  };
+    };
+  }
 
   const console: Partial<ServiceImpl<typeof ConsoleService>> = {
     getConsoleConfig: () =>
@@ -766,7 +531,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
       create(GetDatabaseResponseSchema, { database: fixture.database }),
     getDatabaseQueryInsights: () =>
       create(GetDatabaseQueryInsightsResponseSchema, {
-        queryInsights: fixture.queryInsights,
+        queryInsights: { observedAt: timestampFromDate(CONSOLE_FIXED_NOW) },
       }),
     listDatabases: () =>
       create(ListDatabasesResponseSchema, { databases: fixture.databases }),
@@ -783,15 +548,11 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
     } satisfies Partial<ServiceImpl<typeof ExtensionService>>,
     instance,
     metrics: {
-      queryMetrics: ({ metrics }) =>
-        fixture.metrics
-          ? metricsResponse(metrics)
-          : create(QueryMetricsResponseSchema),
+      queryMetrics: () => create(QueryMetricsResponseSchema),
     } satisfies Partial<ServiceImpl<typeof MetricsService>>,
     schema: {
       listSchemas: () =>
         create(ListSchemasResponseSchema, {
-          nextPageToken: fixture.schemasTruncated ? "next" : "",
           schemas: fixture.catalog.schemas,
         }),
     } satisfies Partial<ServiceImpl<typeof SchemaService>>,

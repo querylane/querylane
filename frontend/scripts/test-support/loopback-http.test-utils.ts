@@ -58,7 +58,7 @@ async function respond(
 
 async function serveLoopback(handle: HttpHandler) {
   const failures: unknown[] = [];
-  const server = createServer((input, output) => {
+  const server = createServer({ keepAliveTimeout: 0 }, (input, output) => {
     respond(input, output, { origin, handle }).catch((error: unknown) => {
       failures.push(error);
       output.writeHead(HTTP_INTERNAL_SERVER_ERROR);

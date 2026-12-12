@@ -1,30 +1,30 @@
 interface ApiRequest {
-  apiBaseUrl: string;
+  apiOrigin: string;
   headers: Readonly<Record<string, string>>;
   method: string;
-  url: string;
+  url: URL;
 }
 
 function shouldGuardApiRequest({
-  apiBaseUrl,
+  apiOrigin,
   headers,
   method,
   url,
 }: ApiRequest) {
-  if (method !== "POST") {
-    return false;
-  }
-
-  if (headers["connect-protocol-version"] === "1") {
+  const contentType = headers["content-type"] ?? "";
+  if (
+    headers["connect-protocol-version"] !== undefined ||
+    contentType.startsWith("application/connect+") ||
+    url.searchParams.get("connect") === "v1" ||
+    url.pathname.includes("/querylane.console.")
+  ) {
     return true;
   }
-  if (!(headers["content-type"] ?? "").includes("json")) {
-    return false;
-  }
-  const parsedUrl = new URL(url);
   return (
-    parsedUrl.origin === new URL(apiBaseUrl).origin ||
-    (parsedUrl.hostname === "localhost" && parsedUrl.port === "8080")
+    method === "POST" &&
+    contentType.includes("json") &&
+    (url.origin === apiOrigin ||
+      (url.hostname === "localhost" && url.port === "8080"))
   );
 }
 

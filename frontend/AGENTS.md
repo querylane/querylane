@@ -118,6 +118,7 @@ All commits must follow: `type(scope): description`
 ## Test policy (all contributors and coding agents)
 
 - The shared CI lint gate runs the pinned Ultracite 8.3.2 presets and all ten Landmines rules at error. Fix the cause of a finding; do not add test allowlists, suppressions, or runner shortcuts.
+- Import named Rstest test APIs, not `rs` or `rstest`. Do not skip, focus, invert failures, retry, or override timeouts in a test or suite. Do not import fixtures or helpers into production code.
 - Test an observable behavior at the strongest practical boundary. Keep one owner for each contract. Use the real implementation and SDK; use a loopback HTTP fixture only for controlled upstream responses. Await visible state, completion, or an explicit event, not a fixed delay, a recorder poll, or a retry.
 - Colocate module tests. Use `<subject>.unit.test.ts`, `<subject>.integration.test.tsx`, or `<subject>.browser.test.tsx` to choose the Rstest project; Playwright journeys use `*.e2e.test.ts`. Name support files `*.fixture.ts` and `*.test-utils.ts`.
 - Infer implementation return types. Type the receiving value or use `satisfies` where the contract needs context. Keep durable rationale in docs or the PR, not inline narration.

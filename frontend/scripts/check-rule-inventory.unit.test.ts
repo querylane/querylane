@@ -21,7 +21,7 @@ function addAuthoredDeclaration(root: string, extension?: string) {
   }
 }
 
-test.each([
+const policyCases = [
   {
     config: "biome.jsonc",
     original: '"root": true',
@@ -57,6 +57,13 @@ test.each([
     original: '"lint": "bun scripts/check-rule-inventory.ts && biome ',
     replacement: '"lint": "bun scripts/check-rule-inventory.ts && echo ',
     rule: "successful no-op lint entrypoint",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "package.json",
+    original: '"test:e2e:ci": "env ',
+    replacement: '"test:e2e:ci": "echo ',
+    rule: "successful no-op browser journey command",
     message: "Reviewed quality options changed",
   },
   {
@@ -191,84 +198,95 @@ test.each([
     rule: "hidden Landmines waiver",
     message: "Unreviewed Oxlint override",
   },
-])("enforces reviewed quality policy: $rule -> $replacement", (scenario) => {
-  const source = resolve(import.meta.dirname, "..");
-  const root = mkdtempSync(join(tmpdir(), "querylane-rule-policy-"));
-  try {
-    for (const file of [
-      "scripts/check-rule-inventory.ts",
-      "scripts/quality-boundaries.ts",
-      "scripts/quality-options.ts",
-      "quality/rule-options.json",
-      "scripts/querylane-lint.config.ts",
-      "src/lib/value-guards.ts",
-      "quality/rule-inventory.json",
-      "package.json",
-      "tsconfig.strict.json",
-      "tsconfig.json",
-      "tsconfig.node.json",
-      "tsconfig.browser-js.json",
-      "tsconfig.ui.json",
-      "tsconfig.declarations.json",
-      "tsconfig.authored-declarations.json",
-      "src/import-meta-env.d.ts",
-      "src/types/css.d.ts",
-      "biome.jsonc",
-      "oxlint.config.ts",
-      "doctor.config.ts",
-    ]) {
-      mkdirSync(dirname(join(root, file)), { recursive: true });
-      cpSync(join(source, file), join(root, file));
-    }
-    symlinkSync(join(source, "node_modules"), join(root, "node_modules"));
-    mkdirSync(join(root, "public"), { recursive: true });
-    writeFileSync(
-      join(root, "public/quality-probe.js"),
-      "export const ready = true;\n"
-    );
-    writeFileSync(
-      join(root, "quality/unreviewed-oxlint.json"),
-      JSON.stringify({
-        overrides: [
-          {
-            files: ["src/features/**"],
-            rules: { "typescript/no-floating-promises": "off" },
-          },
-        ],
-      })
-    );
-    addAuthoredDeclaration(root, scenario.extraDeclaration);
-    const config = join(root, scenario.config);
-    const original = readFileSync(config, "utf8");
-    const modified = original.replace(scenario.original, scenario.replacement);
-    expect(modified).not.toBe(original);
-    writeFileSync(config, modified);
-    if (scenario.inventoryChange !== undefined) {
-      const inventoryPath = join(root, "quality/rule-inventory.json");
-      const inventory = readFileSync(inventoryPath, "utf8");
-      const changedInventory = inventory.replace(
-        scenario.inventoryChange.original,
-        scenario.inventoryChange.replacement
-      );
-      if (changedInventory === inventory) {
-        throw new Error(
-          `Missing fixture version: ${scenario.inventoryChange.original}`
-        );
+].map((scenario) => ({
+  status: 1,
+  message: `Reviewed error rule is not enforced: ${scenario.rule}`,
+  ...scenario,
+}));
+
+test.each(policyCases)(
+  "enforces reviewed quality policy: $rule -> $replacement",
+  (scenario) => {
+    const source = resolve(import.meta.dirname, "..");
+    const root = mkdtempSync(join(tmpdir(), "querylane-rule-policy-"));
+    try {
+      for (const file of [
+        "scripts/check-rule-inventory.ts",
+        "scripts/quality-boundaries.ts",
+        "scripts/quality-options.ts",
+        "quality/rule-options.json",
+        "scripts/querylane-lint.config.ts",
+        "scripts/test-patterns.ts",
+        "src/lib/value-guards.ts",
+        "quality/rule-inventory.json",
+        "package.json",
+        "tsconfig.strict.json",
+        "tsconfig.json",
+        "tsconfig.node.json",
+        "tsconfig.browser-js.json",
+        "tsconfig.ui.json",
+        "tsconfig.declarations.json",
+        "tsconfig.authored-declarations.json",
+        "src/import-meta-env.d.ts",
+        "src/types/css.d.ts",
+        "biome.jsonc",
+        "oxlint.config.ts",
+        "doctor.config.ts",
+      ]) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        cpSync(join(source, file), join(root, file));
       }
-      writeFileSync(inventoryPath, changedInventory);
+      symlinkSync(join(source, "node_modules"), join(root, "node_modules"));
+      mkdirSync(join(root, "public"), { recursive: true });
+      writeFileSync(
+        join(root, "public/quality-probe.js"),
+        "export const ready = true;\n"
+      );
+      writeFileSync(
+        join(root, "quality/unreviewed-oxlint.json"),
+        JSON.stringify({
+          overrides: [
+            {
+              files: ["src/features/**"],
+              rules: { "typescript/no-floating-promises": "off" },
+            },
+          ],
+        })
+      );
+      addAuthoredDeclaration(root, scenario.extraDeclaration);
+      const config = join(root, scenario.config);
+      const original = readFileSync(config, "utf8");
+      const modified = original.replace(
+        scenario.original,
+        scenario.replacement
+      );
+      expect(modified).not.toBe(original);
+      writeFileSync(config, modified);
+      if (scenario.inventoryChange !== undefined) {
+        const inventoryPath = join(root, "quality/rule-inventory.json");
+        const inventory = readFileSync(inventoryPath, "utf8");
+        const changedInventory = inventory.replace(
+          scenario.inventoryChange.original,
+          scenario.inventoryChange.replacement
+        );
+        if (changedInventory === inventory) {
+          throw new Error(
+            `Missing fixture version: ${scenario.inventoryChange.original}`
+          );
+        }
+        writeFileSync(inventoryPath, changedInventory);
+      }
+      const result = spawnSync(
+        "bun",
+        [join(root, "scripts/check-rule-inventory.ts")],
+        { cwd: root, encoding: "utf8" }
+      );
+      expect(result.status, result.stdout + result.stderr).toBe(
+        scenario.status
+      );
+      expect(result.stdout + result.stderr).toContain(scenario.message);
+    } finally {
+      rmSync(root, { recursive: true });
     }
-    const result = spawnSync(
-      "bun",
-      [join(root, "scripts/check-rule-inventory.ts")],
-      { cwd: root, encoding: "utf8" }
-    );
-    expect(result.status).toBe("status" in scenario ? scenario.status : 1);
-    expect(result.stdout + result.stderr).toContain(
-      "message" in scenario
-        ? scenario.message
-        : `Reviewed error rule is not enforced: ${scenario.rule}`
-    );
-  } finally {
-    rmSync(root, { recursive: true });
   }
-});
+);

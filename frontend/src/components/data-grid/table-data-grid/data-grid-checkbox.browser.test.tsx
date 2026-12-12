@@ -1,5 +1,5 @@
 import { page } from "@rstest/browser";
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
 import { DataGridCheckbox } from "@/components/data-grid/table-data-grid/data-grid-checkbox";
 import { render } from "@/test/render-ui.test-utils";
@@ -11,7 +11,9 @@ test("renders the select-all indeterminate state without a tooltip layer", async
       checked={false}
       disabled={false}
       indeterminate={true}
-      onChange={rs.fn()}
+      onChange={() => {
+        throw new Error("Mounting the checkbox must not select rows");
+      }}
       tabIndex={0}
     />
   );
@@ -31,14 +33,17 @@ test("renders the select-all indeterminate state without a tooltip layer", async
 });
 
 test("forwards Shift selection through the native checkbox", async () => {
-  const onChange = rs.fn();
+  const selection = { checked: false, shift: false };
   await render(
     <DataGridCheckbox
       aria-label="Select"
       checked={false}
       disabled={false}
       indeterminate={false}
-      onChange={onChange}
+      onChange={(checked, shift) => {
+        selection.checked = checked;
+        selection.shift = shift;
+      }}
       tabIndex={0}
     />
   );
@@ -47,5 +52,5 @@ test("forwards Shift selection through the native checkbox", async () => {
   await expect.element(checkbox).toBeVisible();
   await checkbox.dispatchEvent("click", { bubbles: true, shiftKey: true });
 
-  expect(onChange).toHaveBeenCalledWith(true, true);
+  expect(selection).toEqual({ checked: true, shift: true });
 });

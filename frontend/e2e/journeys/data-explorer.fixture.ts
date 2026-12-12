@@ -191,13 +191,13 @@ function readRowsResponse({
 }
 
 function mockSelectedSchema(page: Page) {
-  return mockRpcWith(page, "GetSchema", ({ name }) => ({
+  return mockRpcWith(page, "SchemaService/GetSchema", ({ name }) => ({
     schema: schemaRows.find((row) => row.name === name) ?? schemaRows[0],
   }));
 }
 
 function mockSelectedTable(page: Page) {
-  return mockRpcResponse(page, "GetTable", ({ name }) => {
+  return mockRpcResponse(page, "TableService/GetTable", ({ name }) => {
     const table = [...publicTables, ...billingTables].find(
       (row) => row.name === name
     );
@@ -208,7 +208,7 @@ function mockSelectedTable(page: Page) {
 }
 
 function mockSelectedView(page: Page) {
-  return mockRpcWith(page, "GetView", ({ name }) => ({
+  return mockRpcWith(page, "ViewService/GetView", ({ name }) => ({
     view: {
       comment: "Customers with an active subscription",
       displayName:
@@ -231,38 +231,49 @@ async function mockExplorerShell(page: Page) {
     nextPageToken: "",
     schemas: schemaRows,
   });
-  await mockRpc(page, "ListSchemas", {
+  await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: schemaRows,
   });
-  await mockRpc(page, "ListViews", { nextPageToken: "", views: [] });
+  await mockRpc(page, "ViewService/ListViews", {
+    nextPageToken: "",
+    views: [],
+  });
   await mockSelectedSchema(page);
   await mockSelectedView(page);
 }
 
 async function mockTableCatalog(page: Page) {
   await mockSelectedTable(page);
-  await mockRpcWith(page, "ListTables", ({ parent }) => ({
+  await mockRpcWith(page, "TableService/ListTables", ({ parent }) => ({
     nextPageToken: "",
     tables:
       typeof parent === "string" && parent.includes("/schemas/billing")
         ? billingTables
         : publicTables,
   }));
-  await mockRpc(page, "ListTableColumns", { columns: orderColumns });
-  await mockRpc(page, "GetTablePartitionMetadata", {
+  await mockRpc(page, "TableService/ListTableColumns", {
+    columns: orderColumns,
+  });
+  await mockRpc(page, "TableService/GetTablePartitionMetadata", {
     partitionMetadata: { childPartitions: [] },
   });
-  await mockRpc(page, "ListTableIndexes", { indexes: orderIndexes });
-  await mockRpc(page, "ListTableConstraints", {
+  await mockRpc(page, "TableService/ListTableIndexes", {
+    indexes: orderIndexes,
+  });
+  await mockRpc(page, "TableService/ListTableConstraints", {
     constraints: orderConstraints,
   });
-  await mockRpc(page, "ListTablePolicies", { policies: orderPolicies });
-  await mockRpc(page, "ListTableTriggers", { triggers: orderTriggers });
+  await mockRpc(page, "TableService/ListTablePolicies", {
+    policies: orderPolicies,
+  });
+  await mockRpc(page, "TableService/ListTableTriggers", {
+    triggers: orderTriggers,
+  });
 }
 
 async function mockDefaultReadRows(page: Page) {
-  await mockRpc(page, "ReadRows", {
+  await mockRpc(page, "TableDataService/ReadRows", {
     nextPageToken: "page-2",
     resultSet: {
       ...readRowsResponse().resultSet,
@@ -282,7 +293,7 @@ async function mockDefaultReadRows(page: Page) {
 }
 
 function mockPaginatedReadRows(page: Page) {
-  return mockRpcWith(page, "ReadRows", ({ pageToken }) =>
+  return mockRpcWith(page, "TableDataService/ReadRows", ({ pageToken }) =>
     readRowsResponse({
       nextPageToken:
         typeof pageToken === "string" && pageToken.length > 0 ? "" : "page-2",

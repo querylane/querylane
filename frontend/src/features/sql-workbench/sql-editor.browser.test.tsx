@@ -1,19 +1,25 @@
 import { page } from "@rstest/browser";
-import { expect, rs, test } from "@rstest/core";
+import { expect, test } from "@rstest/core";
 import userEvent from "@testing-library/user-event";
 import { SqlEditor } from "@/features/sql-workbench/sql-editor";
 import { render } from "@/test/render-ui.test-utils";
 
 test("tab and Shift+Tab still indent when no completion is open", async () => {
   const user = userEvent.setup();
-  const onChange = rs.fn();
+  let sql = "";
+  function onChange(value: string) {
+    sql = value;
+  }
+  function unexpectedAction() {
+    throw new Error("Indenting must not format or run SQL");
+  }
   await render(
     <SqlEditor
       ariaLabel="SQL editor"
       onChange={onChange}
-      onFormat={rs.fn()}
-      onRunAll={rs.fn()}
-      onRunCurrent={rs.fn()}
+      onFormat={unexpectedAction}
+      onRunAll={unexpectedAction}
+      onRunCurrent={unexpectedAction}
       schema={{}}
       value=""
     />
@@ -23,7 +29,7 @@ test("tab and Shift+Tab still indent when no completion is open", async () => {
   await expect.element(page.getByRole("listbox")).toBeDetached();
 
   await user.keyboard("{Tab}");
-  expect(onChange).toHaveBeenLastCalledWith("  SELECT 1;");
+  expect(sql).toBe("  SELECT 1;");
   await user.keyboard("{Shift>}{Tab}{/Shift}");
-  expect(onChange).toHaveBeenLastCalledWith("SELECT 1;");
+  expect(sql).toBe("SELECT 1;");
 });

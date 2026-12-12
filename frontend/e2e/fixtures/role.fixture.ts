@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import type { ServiceImpl } from "@connectrpc/connect";
 import {
   DatabaseSchema,
   type DatabaseService,
@@ -29,12 +29,6 @@ type OwnedObjectInit = MessageInitShape<typeof OwnedObjectSchema>;
 type DefaultPrivilegeInit = MessageInitShape<typeof RoleDefaultPrivilegeSchema>;
 type RoleInit = MessageInitShape<typeof RoleSchema>;
 
-type RoleAccessRpc =
-  | "listPublicGrants"
-  | "listRoleDefaultPrivileges"
-  | "listRoleGrants"
-  | "listRoleOwnedObjects";
-
 interface RoleDatabaseAccess {
   defaultPrivileges?: DefaultPrivilegeInit[];
   grants?: GrantInit[];
@@ -44,15 +38,8 @@ interface RoleDatabaseAccess {
 interface RoleFixture {
   access: Record<string, RoleDatabaseAccess>;
   databases: string[];
-
-  failing?: readonly string[];
-
-  pending?: readonly RoleAccessRpc[];
-
   publicGrants: Record<string, GrantInit[]>;
   roles: RoleInit[];
-
-  truncated?: readonly RoleAccessRpc[];
 }
 
 function membership(roleName: string) {
@@ -267,66 +254,27 @@ function roleFixtureDatabase(id: string) {
   });
 }
 
-const NEVER = Promise.withResolvers<never>().promise;
-
 function roleFixtureServices(fixture: RoleFixture) {
-  const truncated = new Set(fixture.truncated);
-  const pending = new Set(fixture.pending);
-  const failing = new Set(fixture.failing);
-
-  function answer<T>(rpc: RoleAccessRpc, key: string, response: () => T) {
-    if (pending.has(rpc)) {
-      return NEVER;
-    }
-    if (failing.has(`${rpc}:${key}`)) {
-      return Promise.reject(
-        new ConnectError("role access unavailable", Code.Unavailable)
-      );
-    }
-    return Promise.resolve(response());
-  }
-  const nextPageToken = (rpc: RoleAccessRpc) =>
-    truncated.has(rpc) ? "next" : "";
-  const accessFor = (parent: string, database: string) => {
-    const key = `${leafId(parent)}@${leafId(database)}`;
-    return { key, value: fixture.access[key] ?? {} };
-  };
+  const accessFor = (parent: string, database: string) =>
+    fixture.access[`${leafId(parent)}@${leafId(database)}`];
 
   const roleService: Partial<ServiceImpl<typeof RoleService>> = {
     listPublicGrants: ({ parent }) =>
-      answer("listPublicGrants", leafId(parent), () =>
-        create(ListPublicGrantsResponseSchema, {
-          grants: fixture.publicGrants[leafId(parent)] ?? [],
-          nextPageToken: nextPageToken("listPublicGrants"),
-        })
-      ),
-    listRoleDefaultPrivileges: ({ database, parent }) => {
-      const { key, value } = accessFor(parent, database);
-      return answer("listRoleDefaultPrivileges", key, () =>
-        create(ListRoleDefaultPrivilegesResponseSchema, {
-          defaultPrivileges: value.defaultPrivileges ?? [],
-          nextPageToken: nextPageToken("listRoleDefaultPrivileges"),
-        })
-      );
-    },
-    listRoleGrants: ({ database, parent }) => {
-      const { key, value } = accessFor(parent, database);
-      return answer("listRoleGrants", key, () =>
-        create(ListRoleGrantsResponseSchema, {
-          grants: value.grants ?? [],
-          nextPageToken: nextPageToken("listRoleGrants"),
-        })
-      );
-    },
-    listRoleOwnedObjects: ({ database, parent }) => {
-      const { key, value } = accessFor(parent, database);
-      return answer("listRoleOwnedObjects", key, () =>
-        create(ListRoleOwnedObjectsResponseSchema, {
-          nextPageToken: nextPageToken("listRoleOwnedObjects"),
-          ownedObjects: value.ownedObjects ?? [],
-        })
-      );
-    },
+      create(ListPublicGrantsResponseSchema, {
+        grants: fixture.publicGrants[leafId(parent)] ?? [],
+      }),
+    listRoleDefaultPrivileges: ({ database, parent }) =>
+      create(ListRoleDefaultPrivilegesResponseSchema, {
+        defaultPrivileges: accessFor(parent, database)?.defaultPrivileges ?? [],
+      }),
+    listRoleGrants: ({ database, parent }) =>
+      create(ListRoleGrantsResponseSchema, {
+        grants: accessFor(parent, database)?.grants ?? [],
+      }),
+    listRoleOwnedObjects: ({ database, parent }) =>
+      create(ListRoleOwnedObjectsResponseSchema, {
+        ownedObjects: accessFor(parent, database)?.ownedObjects ?? [],
+      }),
     listRoles: () =>
       create(ListRolesResponseSchema, {
         roles: fixture.roles.map((init) => create(RoleSchema, init)),

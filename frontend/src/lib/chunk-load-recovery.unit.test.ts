@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, rs, test } from "@rstest/core";
+import { afterEach, describe, expect, test } from "@rstest/core";
 
 import {
   isChunkLoadError,
-  reloadChunkLoadErrorOnce,
   reserveChunkLoadReloadAttempt,
 } from "@/lib/chunk-load-recovery";
 
@@ -26,45 +25,13 @@ describe("chunk load recovery", () => {
     );
   });
 
-  test("reserves one automatic reload per missing module message", () => {
+  test("reserves one reload per missing file in this tab", () => {
+    expect(reserveChunkLoadReloadAttempt(RSPACK_CHUNK_ERROR)).toBe(true);
     expect(
-      reserveChunkLoadReloadAttempt({
-        error: RSPACK_CHUNK_ERROR,
-        storage: globalThis.window.sessionStorage,
-      })
-    ).toBe(true);
-    expect(
-      reserveChunkLoadReloadAttempt({
-        error: RSPACK_CHUNK_ERROR,
-        storage: globalThis.window.sessionStorage,
-      })
+      reserveChunkLoadReloadAttempt(new Error(RSPACK_CHUNK_ERROR.message))
     ).toBe(false);
-    expect(
-      reserveChunkLoadReloadAttempt({
-        error: NATIVE_DYNAMIC_IMPORT_ERROR,
-        storage: globalThis.window.sessionStorage,
-      })
-    ).toBe(true);
-  });
-
-  test("reloads once and then returns false so callers can render loop-safe copy", () => {
-    const reloadPage = rs.fn();
-
-    expect(
-      reloadChunkLoadErrorOnce({
-        error: RSPACK_CHUNK_ERROR,
-        reloadPage,
-        storage: globalThis.window.sessionStorage,
-      })
-    ).toBe(true);
-    expect(reloadPage).toHaveBeenCalledTimes(1);
-    expect(
-      reloadChunkLoadErrorOnce({
-        error: RSPACK_CHUNK_ERROR,
-        reloadPage,
-        storage: globalThis.window.sessionStorage,
-      })
-    ).toBe(false);
-    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(reserveChunkLoadReloadAttempt(NATIVE_DYNAMIC_IMPORT_ERROR)).toBe(
+      true
+    );
   });
 });

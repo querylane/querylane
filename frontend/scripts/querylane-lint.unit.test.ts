@@ -1,12 +1,19 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { expect, test } from "@rstest/core";
+import { dirname, join, relative, resolve } from "node:path";
+import { beforeAll, expect, test } from "@rstest/core";
 import { z } from "zod";
 
 const frontend = resolve(import.meta.dirname, "..");
-const cases = [
+const memoizationCases = [
   [
     "named",
     'import {useMemo as cached} from "react"; export const value = cached(() => 1, []);',
@@ -62,56 +69,197 @@ const cases = [
     'import type {memo} from "react"; export type Wrapped = typeof memo;',
     0,
   ],
-  [
-    "mock",
-    'import * as actual from "react" with {rstest:"importActual"}; export const value = {...actual};',
-    0,
-  ],
 ] as const;
 
-test.each(cases)("memoization policy: %s", (_name, source, expected) => {
-  const root = mkdtempSync(join(tmpdir(), "querylane-memo-policy-"));
+const cases = [
+  ...memoizationCases.map(([name, source, expected]) => ({
+    file: `src/${name}.tsx`,
+    source,
+    rule: expected === 1 ? "no-manual-memoization" : null,
+  })),
+  {
+    file: "src/lib/alias.unit.test.ts",
+    source:
+      'import {rs as alternate} from "@rstest/core"; alternate.mock("./utils", () => ({}));',
+    rule: "no-rstest-doubles",
+  },
+  {
+    file: "src/lib/namespace.integration.test.ts",
+    source:
+      'import * as runner from "@rstest/core"; runner.rs.spyOn(console, "warn");',
+    rule: "no-rstest-doubles",
+  },
+  {
+    file: "e2e/journeys/retry.e2e.test.ts",
+    source:
+      'import { test } from "playwright/test"; test.describe.configure({ retries: 1 });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "e2e/docs/timeout.e2e.test.ts",
+    source: 'import { test } from "playwright/test"; test.setTimeout(60000);',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/retry.unit.test.ts",
+    source:
+      'import {test as scenario} from "@rstest/core"; scenario("first attempt", {retry: 1}, () => { throw new Error(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/alias-skip.unit.test.ts",
+    source:
+      'import {test} from "@rstest/core"; const scenario = test; scenario.skip("lost", () => { throw new Error(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/context-skip.unit.test.ts",
+    source:
+      'import {expect, test} from "@rstest/core"; test("lost", (ctx) => { expect(1).toBe(1); ctx.skip(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/skip-binding.unit.test.ts",
+    source:
+      'import {expect, test} from "@rstest/core"; test("lost", ({skip: omit}) => { expect(1).toBe(1); omit(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "e2e/journeys/info.e2e.test.ts",
+    source:
+      'import {test} from "./browser.test-utils"; test("broken", async ({page}, info) => { info.fail(); await page.reload(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/locals.unit.test.ts",
+    source:
+      'import {test as scenario} from "@rstest/core"; scenario("ok", (ctx) => ctx.expect(1).toBe(1)); export const next = (ctx) => ctx.skip();',
+    rule: null,
+  },
+  {
+    file: "src/lib/conditional.unit.test.ts",
+    source:
+      'import {it as scenario} from "@rstest/core"; scenario.skipIf(true)("lost", () => { throw new Error(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/expected-failure.unit.test.ts",
+    source:
+      'import {test} from "@rstest/core"; test.fails("broken", () => { throw new Error(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/timeout.unit.test.ts",
+    source:
+      'import {test} from "@rstest/core"; test.each([1])("slow", () => {}, 60000);',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "e2e/journeys/expected-failure.e2e.test.ts",
+    source:
+      'import {test} from "./browser.test-utils"; test("broken", () => { test.fail(); throw new Error(); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "e2e/journeys/lost.e2e.ts",
+    source:
+      'import {test} from "./browser.test-utils"; test("lost", () => { throw new Error(); });',
+    rule: "test-boundaries",
+  },
+  {
+    file: "src/lib/unrouted.ts",
+    source:
+      'import {it as scenario} from "@rstest/core"; scenario("lost", () => { throw new Error(); });',
+    rule: "test-boundaries",
+  },
+  {
+    file: "src/orphan.test.ts",
+    source:
+      'import {test} from "@rstest/core"; test("lost", () => { throw new Error(); });',
+    rule: "test-boundaries",
+  },
+  {
+    file: "scripts/lost.browser.test.tsx",
+    source: "export const title = 1;",
+    rule: "test-boundaries",
+  },
+  {
+    file: "src/feature.ts",
+    source: 'export {render} from "@/test/render-ui.test-utils";',
+    rule: "test-boundaries",
+  },
+  {
+    file: "src/feature.browser.test.tsx",
+    source:
+      'import {expect, test} from "@rstest/core"; import {render} from "@/test/render-ui.test-utils"; test("render", () => expect(render).toBeDefined());',
+    rule: null,
+  },
+  {
+    file: "scripts/check.unit.test.ts",
+    source:
+      'import { spawnSync } from "node:child_process"; spawnSync("bun", [], {timeout: 5000});',
+    rule: null,
+  },
+  {
+    file: "e2e/visual/overview.e2e.test.ts",
+    source:
+      'import {test} from "playwright/test"; test.use({colorScheme: "dark"});',
+    rule: null,
+  },
+].map(({ file, source, rule }) => ({
+  file,
+  source,
+  expected: rule === null ? [] : [`querylane(${rule})`],
+}));
+
+const findings = new Map<string, string[]>();
+
+beforeAll(() => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "querylane-lint-")));
   try {
-    const config = join(root, "oxlint.json");
-    writeFileSync(
-      config,
-      JSON.stringify({
-        plugins: [],
-        categories: {
-          correctness: "off",
-          suspicious: "off",
-          perf: "off",
-          style: "off",
-          pedantic: "off",
-          restriction: "off",
-          nursery: "off",
-        },
-        jsPlugins: [
-          {
-            name: "querylane",
-            specifier: join(frontend, "scripts/querylane-lint.config.ts"),
-          },
-        ],
-        rules: { "querylane/no-manual-memoization": "error" },
-      })
+    symlinkSync(
+      join(frontend, "node_modules"),
+      join(root, "node_modules"),
+      "dir"
     );
-    const file = join(root, "probe.tsx");
-    writeFileSync(file, source);
+    for (const { file, source } of cases) {
+      const path = join(root, file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, source);
+    }
     const result = spawnSync(
       join(frontend, "node_modules/.bin/oxlint"),
-      ["--config", config, "--format", "json", file],
-      { cwd: frontend, encoding: "utf8" }
+      [
+        "--config",
+        join(frontend, "oxlint.config.ts"),
+        "--disable-nested-config",
+        "--format",
+        "json",
+        ...cases.map(({ file }) => file),
+      ],
+      { cwd: root, encoding: "utf8" }
     );
-    expect(result.status, result.stdout + result.stderr).toBe(expected);
+    expect(result.status, result.stdout + result.stderr).toBe(1);
     const report = z
-      .object({ diagnostics: z.array(z.object({ code: z.string() })) })
+      .object({
+        diagnostics: z.array(
+          z.object({ code: z.string(), filename: z.string() })
+        ),
+        number_of_files: z.number(),
+      })
       .parse(JSON.parse(result.stdout));
-    expect(
-      report.diagnostics.some((diagnostic) =>
-        diagnostic.code.includes("no-manual-memoization")
-      )
-    ).toBe(expected === 1);
+    expect(report.number_of_files).toBe(cases.length);
+    for (const { code, filename } of report.diagnostics) {
+      if (code.startsWith("querylane(")) {
+        const file = relative(root, resolve(root, filename));
+        findings.set(file, [...(findings.get(file) ?? []), code]);
+      }
+    }
   } finally {
     rmSync(root, { recursive: true });
   }
+});
+
+test.each(cases)("querylane policy: $file", ({ file, expected }) => {
+  expect(findings.get(file) ?? []).toEqual(expected);
 });

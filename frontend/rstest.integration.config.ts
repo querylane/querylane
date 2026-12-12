@@ -7,6 +7,7 @@ import {
   RSTEST_SLOW_TEST_THRESHOLDS,
   RSTEST_TIMEOUTS,
 } from "./rstest.shared";
+import { integrationTests } from "./scripts/test-patterns";
 
 const rpcSetup = "./scripts/test-support/connect.test-utils.ts";
 const integrationConfig = {
@@ -39,7 +40,7 @@ export default {
       ...domConfig,
       ...integrationConfig,
       exclude: nodeTests,
-      include: ["src/**/*.integration.test.{ts,tsx}"],
+      include: integrationTests,
       name: "integration-dom",
       setupFiles: [rpcSetup, ...domConfig.setupFiles],
     }),

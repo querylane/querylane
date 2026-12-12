@@ -1,3 +1,4 @@
+import type { Locator } from "playwright/test";
 import { expect, test } from "./browser.test-utils";
 import {
   mockDataExplorerApp,
@@ -29,57 +30,6 @@ const SORT_WITH_ONE_COLUMN_RE = /Sort 1/u;
 const FILTER_BUTTON_NAME = /^Filter(?: \d+)?$/u;
 const EMAIL_FILTER_OPTION_NAME = /^email /u;
 
-async function collectTabFocusSnapshots(
-  page: Parameters<typeof mockDataExplorerApp>[0],
-  steps: number
-) {
-  const snapshots: {
-    isInObjectBrowser: boolean;
-    label: string;
-    role: string | null;
-    tagName: string;
-  }[] = [];
-
-  async function collectNextSnapshot(remainingSteps: number) {
-    if (remainingSteps <= 0) {
-      return;
-    }
-
-    await page.keyboard.press("Tab");
-    snapshots.push(
-      await page.evaluate(() => {
-        const { activeElement } = document;
-        if (!(activeElement instanceof HTMLElement)) {
-          return {
-            isInObjectBrowser: false,
-            label: "",
-            role: null,
-            tagName: "",
-          };
-        }
-
-        return {
-          isInObjectBrowser: Boolean(
-            activeElement.closest('aside[aria-label="Database objects"]')
-          ),
-          label:
-            activeElement.getAttribute("aria-label") ??
-            activeElement.getAttribute("placeholder") ??
-            activeElement.textContent?.replaceAll(/\s+/gu, " ").trim() ??
-            "",
-          role: activeElement.getAttribute("role"),
-          tagName: activeElement.tagName.toLowerCase(),
-        };
-      })
-    );
-    await collectNextSnapshot(remainingSteps - 1);
-  }
-
-  await collectNextSnapshot(steps);
-
-  return snapshots;
-}
-
 async function gotoExplorer(
   page: Parameters<typeof mockDataExplorerApp>[0],
   search = ""
@@ -104,45 +54,43 @@ test("data explorer: Lighthouse route covers manual accessibility contracts", {
 
   await checkAccessibility();
   await expect(page.getByRole("main")).toBeVisible();
-  await expect(
-    page.getByRole("complementary", { name: "Database objects" })
-  ).toBeVisible();
+  const objects = page.getByRole("complementary", { name: "Database objects" });
+  const dataTab = page.getByRole("tab", { name: "Data", exact: true });
+  await expect(objects).toBeVisible();
   await expect(page.getByRole("tablist").first()).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Data" })).toHaveAttribute(
-    "aria-selected",
-    "true"
-  );
-  await expect(page.getByPlaceholder("Filter…")).toBeVisible();
+  await expect(dataTab).toHaveAttribute("aria-selected", "true");
   const refreshRowsButton = page.getByRole("button", { name: "Refresh rows" });
   await expect(refreshRowsButton).toBeVisible();
   await refreshRowsButton.focus();
   await expect(refreshRowsButton).toBeFocused();
 
-  const filterInput = page.getByPlaceholder("Filter…");
+  const filterInput = objects.getByPlaceholder("Filter…");
+  await expect(filterInput).toBeVisible();
   await filterInput.focus();
   await expect(filterInput).toBeFocused();
 
-  const tabFocusSnapshots = await collectTabFocusSnapshots(page, 30);
-  const meaningfulFocusTargets = tabFocusSnapshots.filter(
-    (snapshot) =>
-      snapshot.label.length > 0 ||
-      snapshot.role !== null ||
-      snapshot.tagName === "input"
-  );
+  async function tabTo(target: Locator) {
+    await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+  }
 
-  expect(meaningfulFocusTargets.length).toBeGreaterThanOrEqual(6);
-  expect(tabFocusSnapshots.some((snapshot) => snapshot.isInObjectBrowser)).toBe(
-    true
+  await tabTo(objects.getByRole("button", { name: "public", exact: true }));
+  await tabTo(objects.getByRole("button", { name: "Tables", exact: true }));
+  await tabTo(objects.getByRole("button", { name: "orders" }));
+  await tabTo(objects.getByRole("button", { name: "customers" }));
+  await tabTo(objects.getByRole("button", { name: "billing", exact: true }));
+  await tabTo(
+    page.getByRole("button", { name: "Instance: Production Postgres" })
   );
-  expect(
-    tabFocusSnapshots.some((snapshot) => !snapshot.isInObjectBrowser)
-  ).toBe(true);
-  expect(
-    tabFocusSnapshots.some((snapshot) => snapshot.label.includes("Filter"))
-  ).toBe(true);
+  await tabTo(page.getByRole("button", { name: "Database: appdb" }));
+  await tabTo(page.getByRole("link", { name: "Querylane on GitHub" }));
+  await tabTo(page.getByRole("button", { name: "Switch to dark mode" }));
+  await tabTo(dataTab);
+  await tabTo(page.getByRole("tabpanel", { name: "Data", exact: true }));
+  await tabTo(page.getByRole("button", { name: FILTER_BUTTON_NAME }));
 });
 
-test("data explorer: sorting and pagination update ReadRows inputs", {
+test("data explorer: projecting visible columns keeps the sort but resets the row cursor", {
   tag: ["@feat:data-explorer", "@flow:query"],
 }, async ({ page }) => {
   await mockExplorerShell(page);
@@ -156,7 +104,7 @@ test("data explorer: sorting and pagination update ReadRows inputs", {
 
   await page.getByRole("button", { name: "Sort" }).click();
   await page.getByText("Add sort column").click();
-  const sorted = waitForRpc(page, "ReadRows");
+  const sorted = waitForRpc(page, "TableDataService/ReadRows");
   await page.getByRole("option", { name: "email" }).click();
   await expect(
     page.getByRole("button", { name: SORT_WITH_ONE_COLUMN_RE })
@@ -165,10 +113,24 @@ test("data explorer: sorting and pagination update ReadRows inputs", {
     orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
   });
 
-  const next = waitForRpc(page, "ReadRows");
+  const next = waitForRpc(page, "TableDataService/ReadRows");
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("grace@example.com")).toBeVisible();
   expect(await next).toMatchObject({ pageToken: "page-2" });
+
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
+  await page.getByRole("checkbox", { name: "payload", exact: true }).click();
+  const projection = waitForRpc(page, "TableDataService/ReadRows");
+  await page
+    .getByRole("switch", { name: "Fetch visible columns only" })
+    .click();
+  const request = await projection;
+  expect(request).toMatchObject({
+    orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
+    selectedColumns: ["email", "id"],
+  });
+  expect(request.pageToken ?? "").toBe("");
+  await expect(page.getByText("ada@example.com")).toBeVisible();
 });
 
 test("data explorer: switching schema clears stale table search state", {
@@ -226,7 +188,7 @@ for (const { label, operator } of [
 
     const filtered = waitForRpc(
       page,
-      "ReadRows",
+      "TableDataService/ReadRows",
       ({ filter }) => filter !== undefined
     );
     await editor.press("Enter");
@@ -256,7 +218,7 @@ test("data explorer distinguishes unenforced check constraints from unvalidated 
   await mockExplorerShell(page);
   await mockTableCatalog(page);
   await mockDefaultReadRows(page);
-  await mockRpc(page, "ListTableConstraints", {
+  await mockRpc(page, "TableService/ListTableConstraints", {
     constraints: [
       {
         columnNames: ["status"],
@@ -297,19 +259,39 @@ test("data explorer distinguishes unenforced check constraints from unvalidated 
   );
 });
 
-test("data explorer: row drawer fetches a truncated cell full value", {
+test("data explorer: SQL copy and row details resolve a truncated cell", {
   tag: ["@feat:data-explorer", "@flow:query"],
 }, async ({ page }) => {
   await mockExplorerShell(page);
   await mockTableCatalog(page);
   await mockDefaultReadRows(page);
-  await mockRpc(page, "ReadCellValue", {
+  await mockRpc(page, "TableDataService/ReadCellValue", {
     value: { value: { jsonValue: '{"preview":false,"full":true}' } },
   });
 
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
   );
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  await page
+    .getByText("ada@example.com", { exact: true })
+    .click({ button: "right" });
+  const fullValue = waitForRpc(page, "TableDataService/ReadCellValue");
+  await page.getByRole("menuitem", { name: "Copy row as INSERT" }).click();
+  expect(await fullValue).toMatchObject({ fullValueToken: "payload-token-1" });
+  await expect(
+    page
+      .getByRole("region", { name: "Notifications" })
+      .getByText("Copied", { exact: true })
+  ).toBeVisible();
+  const sql = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sql).toContain('INSERT INTO "public"."orders"');
+  expect(sql).toContain("ada@example.com");
+  expect(sql).toContain('{"preview":false,"full":true}');
+  expect(sql).not.toContain('{"preview":true}');
+
   await page.getByRole("button", { name: "Expand row" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("public.orders");
   await page
@@ -346,7 +328,7 @@ test("data explorer: stale catalog notices persist across schema navigation", {
     ],
     syncMetadata: { isStale: true, syncStatus: "CATALOG_SYNC_STATUS_SYNCING" },
   });
-  await mockRpc(page, "ListSchemas", {
+  await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: [
       {
@@ -372,8 +354,11 @@ test("data explorer: stale catalog notices persist across schema navigation", {
       owner: "app_owner",
     },
   });
-  await mockRpc(page, "ListViews", { nextPageToken: "", views: [] });
-  await mockRpc(page, "ListTables", {
+  await mockRpc(page, "ViewService/ListViews", {
+    nextPageToken: "",
+    views: [],
+  });
+  await mockRpc(page, "TableService/ListTables", {
     nextPageToken: "",
     syncMetadata: {
       syncError: "upstream unavailable",

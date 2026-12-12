@@ -1,15 +1,21 @@
 import path from "node:path";
 import { defineConfig, devices } from "playwright/test";
+import {
+  playwrightDirectories,
+  playwrightTests,
+} from "../scripts/test-patterns";
 import { e2eEnv } from "./env";
 
 const BASE_URL_KEY = "baseURL";
 const baseUrl = e2eEnv.DOCS_BASE_URL ?? "http://127.0.0.1:4184";
 
 export default defineConfig({
-  testDir: "./docs",
-  testMatch: "**/*.e2e.test.ts",
+  testDir: playwrightDirectories.docs,
+  testMatch: playwrightTests,
   outputDir: "../test-results/docs",
   reporter: "list",
+  failOnFlakyTests: true,
+  forbidOnly: e2eEnv.CI,
   retries: 0,
   workers: 1,
   timeout: 30_000,

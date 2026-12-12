@@ -211,7 +211,6 @@ async function mockOverviewSupportData(page: Page) {
 async function mockRoles(page: Page, roles: MockRole[] = sampleRoles) {
   const body = { nextPageToken: "", roles };
   await mockRpc(page, "RoleService/ListRoles", body);
-  await mockRpc(page, "ListRoles", body);
 }
 
 async function mockReadyEmptyApp(page: Page) {
