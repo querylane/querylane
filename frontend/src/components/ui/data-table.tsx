@@ -6,12 +6,13 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import { PaginationFooter } from "@/components/querylane-ui/pagination-footer";
 import { SearchEmptyState } from "@/components/search-empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RefreshControl } from "@/components/ui/refresh-control";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -102,6 +103,7 @@ function sortedHeaderLabel(sorted: string | false) {
 
 function DataTableFilter({
   onChange,
+  onCommit,
   placeholder = "Filter...",
   value,
 }: DataTableFilterProps) {
@@ -115,6 +117,12 @@ function DataTableFilter({
         aria-label={placeholder}
         className="h-8 pl-8 text-sm"
         name="table-filter"
+        onBlur={onCommit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            onCommit?.();
+          }
+        }}
         onValueChange={onChange}
         placeholder={placeholder}
         value={value}
@@ -193,8 +201,10 @@ function useDataTableState<Row extends RowData>({
   filterColumn,
   filterValue,
   onFilterChange,
+  onSortingChange,
   initialSorting,
   pageSize = DEFAULT_PAGE_SIZE,
+  sorting: providedSorting,
   tableKey,
 }: DataTableProps<Row>) {
   const fallbackTableId = useId();
@@ -205,13 +215,14 @@ function useDataTableState<Row extends RowData>({
   const fallbackColumnSelection = useListColumnSelection(tableKey, definitions);
   const columnSelection = providedColumnSelection ?? fallbackColumnSelection;
   const { visibleIds, columnOrder } = columnSelection;
-  const { sorting, setSorting } = useListSorting(
+  const fallbackSorting = useListSorting(
     tableKey,
     definitions.flatMap((column) =>
       column.sortable === true ? [column.id] : []
     ),
     initialSorting
   );
+  const sorting = providedSorting ?? fallbackSorting.sorting;
   const visible = new Set(visibleIds);
   const columnVisibility = Object.fromEntries(
     definitions.map((column) => [column.id, visible.has(column.id)])
@@ -234,7 +245,12 @@ function useDataTableState<Row extends RowData>({
         columnSelection.setColumnOrder(functionalUpdate(updater, columnOrder));
       },
       onSortingChange: (updater) => {
-        setSorting(functionalUpdate(updater, sorting));
+        const next = functionalUpdate(updater, sorting);
+        if (providedSorting === undefined) {
+          fallbackSorting.setSorting(next);
+        } else {
+          onSortingChange?.(next);
+        }
       },
       initialState: {
         pagination: { pageIndex: 0, pageSize },
@@ -254,20 +270,23 @@ function useDataTableState<Row extends RowData>({
   );
   const sortingKey = JSON.stringify(sorting);
   const filterKey = JSON.stringify(table.state.columnFilters);
+  const resetPage = useEffectEvent(() => {
+    table.setPageIndex(0);
+  });
   const previousPageInputsRef = useRef({ data, sortingKey, filterKey });
   useEffect(
     function resetPageAfterSortOrFilterChange() {
       const previous = previousPageInputsRef.current;
+      previousPageInputsRef.current = { data, sortingKey, filterKey };
       if (
         previous.data !== data ||
         previous.sortingKey !== sortingKey ||
         previous.filterKey !== filterKey
       ) {
-        table.setPageIndex(0);
+        resetPage();
       }
-      previousPageInputsRef.current = { data, sortingKey, filterKey };
     },
-    [table, data, sortingKey, filterKey]
+    [data, sortingKey, filterKey]
   );
   useEffect(
     function syncControlledFilterValue() {
@@ -303,6 +322,7 @@ function useDataTableState<Row extends RowData>({
   return {
     table,
     controlled,
+    controlledFilterValue,
     sorting,
     pageCount,
     totalRows,
@@ -373,16 +393,154 @@ function DataTableControls<Row extends RowData>({
   ) : null;
 }
 
+const PENDING_ROW_IDS = [
+  "pending-a",
+  "pending-b",
+  "pending-c",
+  "pending-d",
+  "pending-e",
+];
+
+function DataTableStatus({
+  busy,
+  pendingMessage,
+  resourceName,
+  showSkeleton,
+}: {
+  busy: boolean;
+  pendingMessage: string | undefined;
+  resourceName: string;
+  showSkeleton: boolean;
+}) {
+  if (!busy) {
+    return null;
+  }
+  const message = showSkeleton
+    ? (pendingMessage ?? `Loading ${resourceName}…`)
+    : `Refreshing ${resourceName}…`;
+  return (
+    <p className="sr-only" role="status">
+      {message}
+    </p>
+  );
+}
+
+function DataTableBody<Row extends RowData>({
+  emptyResourceName,
+  getRowProps,
+  isFiltered,
+  onRowClick,
+  showSkeleton,
+  table,
+}: {
+  emptyResourceName: string;
+  getRowProps: DataTableProps<Row>["getRowProps"];
+  isFiltered: boolean;
+  onRowClick: DataTableProps<Row>["onRowClick"];
+  showSkeleton: boolean;
+  table: DataTableInstance<Row>;
+}) {
+  if (showSkeleton) {
+    return (
+      <TableBody>
+        {PENDING_ROW_IDS.map((id) => (
+          <TableRow
+            aria-hidden="true"
+            className="border-border hover:bg-transparent"
+            key={id}
+          >
+            {table.getVisibleLeafColumns().map((column) => (
+              <TableCell key={column.id}>
+                <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    );
+  }
+  const { rows } = table.getRowModel();
+  if (rows.length === 0) {
+    return (
+      <TableBody>
+        <TableRow className="border-border">
+          <TableCell
+            className="p-0"
+            colSpan={table.getVisibleLeafColumns().length}
+          >
+            {isFiltered ? (
+              <SearchEmptyState
+                className="min-h-24 py-8"
+                resourceName={emptyResourceName}
+              />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No {emptyResourceName} available.
+              </p>
+            )}
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    );
+  }
+  return (
+    <TableBody>
+      {rows.map((row) =>
+        renderDataTableRow({ row, table, getRowProps, onRowClick })
+      )}
+    </TableBody>
+  );
+}
+
+function headerSortAnnouncement(
+  header: { column: { getCanSort: () => boolean; id: string } },
+  sorting: readonly { desc: boolean; id: string }[]
+) {
+  if (!header.column.getCanSort()) {
+    return undefined;
+  }
+  return listSortDirection(header.column.id, sorting) ?? "none";
+}
+
+function renderDataTableHeaderContent<Row extends RowData>(
+  table: DataTableInstance<Row>,
+  header: ReturnType<
+    DataTableInstance<Row>["getHeaderGroups"]
+  >[number]["headers"][number]
+) {
+  if (header.isPlaceholder) {
+    return null;
+  }
+  if (
+    typeof header.column.columnDef.header === "string" &&
+    header.column.getCanSort()
+  ) {
+    return (
+      <SortableHeader column={header.column}>
+        {header.column.columnDef.header}
+      </SortableHeader>
+    );
+  }
+  return <table.FlexRender header={header} />;
+}
+
 function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
   const {
+    data,
+    distinguishEmpty = false,
     emptyResourceName = "results",
-    onRowClick,
     getRowProps,
+    hasActiveFilters = false,
+    isPending = false,
+    isRefreshing,
+    onRowClick,
+    pendingMessage,
     tableClassName,
   } = props;
   const {
     table,
     controlled,
+    controlledFilterValue,
     sorting,
     pageCount,
     totalRows,
@@ -391,36 +549,32 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
     start,
     end,
   } = useDataTableState(props);
+  const showSkeleton = isPending && data.length === 0;
+  const busy =
+    isPending || (props.isPending !== undefined && isRefreshing === true);
+  const isFiltered =
+    !distinguishEmpty ||
+    hasActiveFilters ||
+    Boolean(controlledFilterValue) ||
+    table.state.columnFilters.length > 0;
   function renderHeader(
     header: ReturnType<typeof table.getHeaderGroups>[number]["headers"][number]
   ) {
-    let content: React.ReactNode = null;
-    if (!header.isPlaceholder) {
-      content =
-        typeof header.column.columnDef.header === "string" &&
-        header.column.getCanSort() ? (
-          <SortableHeader column={header.column}>
-            {header.column.columnDef.header}
-          </SortableHeader>
-        ) : (
-          <table.FlexRender header={header} />
-        );
-    }
+    const headerLabel =
+      typeof header.column.columnDef.header === "string"
+        ? header.column.columnDef.header
+        : undefined;
     return (
       <TableHead
-        aria-label={
-          typeof header.column.columnDef.header === "string"
-            ? header.column.columnDef.header
-            : undefined
-        }
-        aria-sort={listSortDirection(header.column.id, sorting)}
+        aria-label={headerLabel}
+        aria-sort={headerSortAnnouncement(header, sorting)}
         className={cn(
           "text-xs text-muted-foreground",
           header.column.columnDef.meta?.headerClassName
         )}
         key={header.id}
       >
-        {content}
+        {renderDataTableHeaderContent(table, header)}
       </TableHead>
     );
   }
@@ -429,11 +583,18 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
     <div className="flex min-w-0 flex-col gap-3">
       <DataTableControls controlled={controlled} props={props} table={table} />
 
+      <DataTableStatus
+        busy={busy}
+        pendingMessage={pendingMessage}
+        resourceName={emptyResourceName}
+        showSkeleton={showSkeleton}
+      />
+
       <div
         className="overflow-hidden rounded-lg border border-border"
         data-agent-hidden={true}
       >
-        <Table className={tableClassName}>
+        <Table aria-busy={busy ? true : undefined} className={tableClassName}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow
@@ -444,54 +605,53 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
-              <TableRow className="border-border">
-                <TableCell
-                  className="p-0"
-                  colSpan={table.getVisibleLeafColumns().length}
-                >
-                  <SearchEmptyState
-                    className="min-h-24 py-8"
-                    resourceName={emptyResourceName}
-                  />
-                </TableCell>
-              </TableRow>
-            ) : (
-              table
-                .getRowModel()
-                .rows.map((row) =>
-                  renderDataTableRow({ row, table, getRowProps, onRowClick })
-                )
-            )}
-          </TableBody>
+          <DataTableBody
+            emptyResourceName={emptyResourceName}
+            getRowProps={getRowProps}
+            isFiltered={isFiltered}
+            onRowClick={onRowClick}
+            showSkeleton={showSkeleton}
+            table={table}
+          />
         </Table>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        {totalRows > 0 ? (
-          <span className="shrink-0 tabular-nums">
-            Showing {start}&ndash;{end} of {totalRows}
-          </span>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <PaginationFooter
-            hasNext={table.getCanNextPage()}
-            hasPrev={table.getCanPreviousPage()}
-            onNext={() => {
-              table.nextPage();
-            }}
-            onPageSizeChange={(nextPageSize) => {
-              table.setPageSize(nextPageSize);
-            }}
-            onPrev={() => {
-              table.previousPage();
-            }}
-            pageLabel={`Page ${pageIndex + 1} of ${pageCount}`}
-            pageSize={currentPageSize}
-            pageSizeOptions={PAGE_SIZE_OPTIONS}
+      <div
+        className="flex min-h-8 flex-wrap items-center gap-4 text-xs text-muted-foreground"
+        data-querylane-slot="data-table-footer"
+      >
+        {showSkeleton ? (
+          <Skeleton
+            aria-hidden="true"
+            className="h-8 w-full motion-reduce:animate-none"
           />
-        </div>
+        ) : (
+          <>
+            {totalRows > 0 ? (
+              <span className="shrink-0 tabular-nums">
+                Showing {start}&ndash;{end} of {totalRows}
+              </span>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <PaginationFooter
+                hasNext={table.getCanNextPage()}
+                hasPrev={table.getCanPreviousPage()}
+                onNext={() => {
+                  table.nextPage();
+                }}
+                onPageSizeChange={(nextPageSize) => {
+                  table.setPageSize(nextPageSize);
+                }}
+                onPrev={() => {
+                  table.previousPage();
+                }}
+                pageLabel={`Page ${pageIndex + 1} of ${pageCount}`}
+                pageSize={currentPageSize}
+                pageSizeOptions={PAGE_SIZE_OPTIONS}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
