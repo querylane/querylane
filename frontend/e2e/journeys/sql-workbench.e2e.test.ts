@@ -362,6 +362,8 @@ test("schema search retries its failed query and applies context without executi
 
   await expect(status).toHaveText("1 schema loaded.");
 
+  await expect(status).toHaveAttribute("aria-live", "polite");
+
   await checkAccessibility();
 
   await option.click();

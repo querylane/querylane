@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
-  cpSync,
+  copyFileSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -202,15 +203,20 @@ const policyCases = [
   ...scenario,
 }));
 
+const source = resolve(import.meta.dirname, "../..");
+
+const policySources = globSync("quality/{policy,lint}/*.ts", {
+  cwd: source,
+  exclude: ["**/*.unit.test.ts"],
+});
+
 function runPolicy(scenario: (typeof policyCases)[number]) {
-  const source = resolve(import.meta.dirname, "../..");
   const root = mkdtempSync(join(tmpdir(), "querylane-rule-policy-"));
 
   try {
     for (const file of [
       "Taskfile.yaml",
-      "quality/policy",
-      "quality/lint",
+      ...policySources,
       "quality/rule-options.json",
       "quality/testing/test-patterns.ts",
       "src/lib/value-guards.ts",
@@ -231,11 +237,7 @@ function runPolicy(scenario: (typeof policyCases)[number]) {
     ]) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
 
-      cpSync(join(source, file), join(root, file), {
-        recursive: true,
-        filter: (path) =>
-          !(path.endsWith(".unit.test.ts") || path.includes("quality-probe-")),
-      });
+      copyFileSync(join(source, file), join(root, file));
     }
 
     symlinkSync(join(source, "node_modules"), join(root, "node_modules"));

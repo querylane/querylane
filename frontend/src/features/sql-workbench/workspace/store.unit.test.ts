@@ -1,11 +1,9 @@
-import { beforeEach, describe, expect, test } from "@rstest/core";
-import { $ZodError } from "zod/v4/core";
+import { afterEach, describe, expect, test } from "@rstest/core";
 import {
   MAX_HISTORY_ENTRIES,
   scopeKey,
   useSqlWorkbenchStore,
 } from "@/features/sql-workbench/workspace/store";
-import { consumeObservedConsoleError } from "../../../../test.console-guard";
 
 const SCOPE = scopeKey("local", "postgres");
 
@@ -13,14 +11,10 @@ function store() {
   return useSqlWorkbenchStore.getState();
 }
 
-beforeEach(() => {
-  localStorage.clear();
+afterEach(() => {
+  useSqlWorkbenchStore.setState(useSqlWorkbenchStore.getInitialState(), true);
 
-  useSqlWorkbenchStore.setState({
-    history: {},
-    savedQueries: {},
-    workspaces: {},
-  });
+  useSqlWorkbenchStore.persist.clearStorage();
 });
 
 describe("tabs", () => {
@@ -166,40 +160,5 @@ describe("saved queries", () => {
     expect(
       store().workspaces[SCOPE]?.tabs.find((t) => t.id === tabId)?.savedQueryId
     ).toBeUndefined();
-  });
-});
-
-describe("persisted workbench validation", () => {
-  test("rejects malformed stored data without replacing drafts or deleting recovery bytes", async () => {
-    const tabId = store().addTab(SCOPE);
-
-    store().updateTabText(SCOPE, tabId, "SELECT 'keep this draft'");
-
-    const before = store().workspaces;
-
-    const raw = JSON.stringify({
-      version: 0,
-      state: { history: {}, savedQueries: {}, workspaces: "broken" },
-    });
-
-    localStorage.setItem("querylane.sql-workbench.v1", raw);
-
-    await useSqlWorkbenchStore.persist.rehydrate();
-
-    expect(store().workspaces).toEqual(before);
-    expect(localStorage.getItem("querylane.sql-workbench.v1")).toBe(raw);
-
-    expect(
-      consumeObservedConsoleError(
-        (error) =>
-          error instanceof $ZodError &&
-          error.issues.some(
-            (issue) =>
-              issue.code === "invalid_type" &&
-              issue.expected === "record" &&
-              issue.path.join(".") === "state.workspaces"
-          )
-      )
-    ).toBe(true);
   });
 });

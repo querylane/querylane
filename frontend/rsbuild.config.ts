@@ -9,6 +9,7 @@ import { createEnv } from "@t3-oss/env-core";
 import { tanstackRouter } from "@tanstack/router-plugin/rspack";
 import { pluginDevtoolsJson } from "rsbuild-plugin-devtools-json";
 import { z } from "zod";
+import manifest from "./package.json" with { type: "json" };
 import { runBundleBudgetCheck } from "./quality/bundles/check-bundle-budget";
 import { resolveReactPerformanceMode } from "./quality/bundles/react-performance-mode.ts";
 import { bundleContractRules } from "./quality/bundles/rsdoctor-bundle-contracts.ts";
@@ -26,6 +27,9 @@ const RSPACK_BUILD_DEPENDENCIES = [
   path.resolve(import.meta.dirname, "bun.lock"),
   path.resolve(import.meta.dirname, "index.html"),
   path.resolve(import.meta.dirname, "package.json"),
+  ...Object.values(manifest.patchedDependencies).map((patch) =>
+    path.resolve(import.meta.dirname, patch)
+  ),
   path.resolve(import.meta.dirname, "postcss.config.mjs"),
   path.resolve(import.meta.dirname, "tsconfig.json"),
   path.resolve(import.meta.dirname, "tsconfig.ui.json"),

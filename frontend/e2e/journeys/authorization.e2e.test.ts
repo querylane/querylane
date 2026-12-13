@@ -18,6 +18,7 @@ import {
 } from "./rpc-network.test-utils";
 
 const SEARCH_DEBOUNCE_WINDOW_MS = 250;
+const ANNOUNCEMENT_WINDOW_MS = 650;
 
 const privatePaletteRpcs = [
   "SchemaService/ListSchemas",
@@ -101,10 +102,10 @@ test("a viewer cannot open the SQL workbench through a deep link", async ({
   ).toHaveCount(0);
 });
 
-test("the command palette does not request catalog objects or roles without access", async ({
+test("the command palette announces allowed matches without requesting restricted data", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-06-15T12:00:00Z") });
 
   await mockConsoleResources(page);
 
@@ -144,17 +145,37 @@ test("the command palette does not request catalog objects or roles without acce
 
   await expect(dialog.getByText("Roles", { exact: true })).toHaveCount(0);
 
-  await dialog
-    .getByRole("combobox", {
-      name: "Search tables, screens, roles, or saved queries",
-    })
-    .fill("shipments");
+  await page.clock.pauseAt(new Date("2026-06-15T12:01:00Z"));
+
+  const search = dialog.getByRole("combobox", {
+    name: "Search tables, screens, roles, or saved queries",
+  });
+
+  const announcements = page.getByRole("status");
+
+  await search.fill("Instance overview");
+
+  await page.clock.runFor(ANNOUNCEMENT_WINDOW_MS);
+
+  await expect(announcements.filter({ hasText: "1 result" })).toHaveText(
+    "1 result"
+  );
+
+  await search.fill("shipments");
 
   await page.clock.runFor(SEARCH_DEBOUNCE_WINDOW_MS);
 
   await expect(
     dialog.getByText("No matches: try a table or role name")
   ).toBeVisible();
+
+  await search.press("Escape");
+
+  await page.clock.runFor(ANNOUNCEMENT_WINDOW_MS);
+
+  await expect(dialog).toBeHidden();
+
+  await expect(announcements.filter({ hasText: "No results" })).toHaveCount(0);
 });
 
 test("example queries open in a new tab without running", async ({ page }) => {

@@ -1,0 +1,92 @@
+diff --git a/dist/components/command/command-parts.js b/dist/components/command/command-parts.js
+index 273035497d4ba8c532f12def88628cb8b1496b29..f38698f11464e76eef9b98e84a45a4dd4b7dd17a 100644
+--- a/dist/components/command/command-parts.js
++++ b/dist/components/command/command-parts.js
+@@ -74,8 +74,9 @@ var commandSlots = (slot) => ({
+       "aria-controls": `${context.id}-list`
+     }),
+     bind(el, context) {
++      let cancelNameCheck;
+       if (dev) {
+-        warnIfUnnamed(
++        cancelNameCheck = warnIfUnnamed(
+           el,
+           "The search field has no accessible name. Add an aria-label or a label.",
+           {
+@@ -84,7 +85,11 @@ var commandSlots = (slot) => ({
+           }
+         );
+       }
+-      return field.bind(el, context);
++      const unbind = field.bind(el, context);
++      return () => {
++        cancelNameCheck?.();
++        unbind();
++      };
+     }
+   }),
+   list: slot({
+diff --git a/dist/foundation/lists/autocomplete-core.js b/dist/foundation/lists/autocomplete-core.js
+index 4642c5153b86e6e7c6404bcd3a83ced5b2afc3fc..96335d606e89d00db90276f5079d8f24b1846d40 100644
+--- a/dist/foundation/lists/autocomplete-core.js
++++ b/dist/foundation/lists/autocomplete-core.js
+@@ -143,7 +143,7 @@ function createAutocompleteCore(context, config) {
+     autoMode = mode;
+     queueMicrotask(() => settle(false, { reason: "imperative" }));
+   });
+-  announceResults({
++  const stopAnnouncements = announceResults({
+     store,
+     query: config.query,
+     count: () => listbox.count(),
+@@ -152,6 +152,7 @@ function createAutocompleteCore(context, config) {
+     silent: () => elements(context, "status").length > 0,
+     announcement: () => options().announcement
+   });
++  context.onDestroy(stopAnnouncements);
+   return {
+     listbox,
+     itemProps,
+diff --git a/dist/foundation/lists/listbox-parts.js b/dist/foundation/lists/listbox-parts.js
+index b47a9de1f3039053139a3ff166179c0fe7fbfdfd..6523ecb23850a7ff13a0e0677c461429b140cf40 100644
+--- a/dist/foundation/lists/listbox-parts.js
++++ b/dist/foundation/lists/listbox-parts.js
+@@ -53,12 +53,13 @@ function warnIfUnnamed(el, message, from, named = () => false) {
+   if (!isBrowser) {
+     return;
+   }
+-  setTimeout(() => {
++  const timer = setTimeout(() => {
+     if (!el.isConnected || named() || el.getAttribute("aria-labelledby") || el.getAttribute("aria-label") || labelsOf(el).length) {
+       return;
+     }
+     warn(message, from);
+   }, 300);
++  return () => clearTimeout(timer);
+ }
+ function positionAttrs(index, listbox) {
+   if (index === void 0) {
+diff --git a/dist/foundation/lists/listbox-search.js b/dist/foundation/lists/listbox-search.js
+index 71372060b96fa47400488d2a504a4a6393d5bc64..210bace42b7c4c712c71d4930769a1337f6b3711 100644
+--- a/dist/foundation/lists/listbox-search.js
++++ b/dist/foundation/lists/listbox-search.js
+@@ -111,7 +111,7 @@ function announceResults({
+     }
+     waiting = change.loading;
+   };
+-  store.subscribe(() => {
++  const unsubscribe = store.subscribe(() => {
+     const next = query();
+     const nowLoading = loading();
+     const typed = next !== previousQuery;
+@@ -124,6 +124,10 @@ function announceResults({
+     clearTimeout(timer);
+     timer = setTimeout(say, ANNOUNCE_DELAY);
+   });
++  return () => {
++    unsubscribe();
++    clearTimeout(timer);
++  };
+ }
+ function createLoadMore({
+   count,

@@ -47,6 +47,7 @@ export default {
   projects: [
     defineInlineProject({
       ...domConfig,
+      output: { externals: ["react"] },
       ...integrationConfig,
       exclude: nodeTests,
       include: integrationTests,

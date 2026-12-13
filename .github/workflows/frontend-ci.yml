@@ -67,7 +67,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: &bun_cache_key ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock', 'frontend/patches/**') }}
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -111,7 +111,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -142,7 +142,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -176,7 +176,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -225,7 +225,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
@@ -285,7 +285,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
@@ -345,7 +345,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -353,7 +353,7 @@ jobs:
         uses: *action_cache
         with:
           path: frontend/node_modules/.cache/rsbuild
-          key: ${{ runner.os }}-rsbuild-${{ hashFiles('frontend/bun.lock', 'frontend/package.json', 'frontend/rsbuild.config.ts', 'frontend/tsconfig.json') }}
+          key: ${{ runner.os }}-rsbuild-${{ hashFiles('frontend/bun.lock', 'frontend/patches/**', 'frontend/package.json', 'frontend/rsbuild.config.ts', 'frontend/tsconfig.json') }}
           restore-keys: |
             ${{ runner.os }}-rsbuild-
       - name: Build frontend and verify emitted bundle contracts

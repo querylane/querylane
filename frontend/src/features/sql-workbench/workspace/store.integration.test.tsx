@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from "@rstest/core";
+import { act, render, screen } from "@testing-library/react";
+import { toast } from "@ui-sdk/react/toast";
 import { $ZodError } from "zod/v4/core";
+import { Toaster } from "@/components/ui/feedback/toast";
 import {
   scopeKey,
   useSqlWorkbenchStore,
@@ -8,13 +11,37 @@ import { consumeObservedConsoleError } from "../../../../test.console-guard";
 
 const STORAGE_KEY = "querylane.sql-workbench.v1";
 
-afterEach(async () => {
-  globalThis.dispatchEvent(new Event("pagehide"));
+afterEach(() => {
+  useSqlWorkbenchStore.setState(useSqlWorkbenchStore.getInitialState(), true);
 
-  localStorage.clear();
+  useSqlWorkbenchStore.persist.clearStorage();
 
-  await useSqlWorkbenchStore.persist.rehydrate();
+  localStorage.removeItem(`${STORAGE_KEY}.recovery`);
 });
+
+async function loadRejectedWorkspace(rejected: string) {
+  localStorage.setItem(STORAGE_KEY, rejected);
+
+  const view = render(<Toaster />);
+
+  try {
+    await act(() => useSqlWorkbenchStore.persist.rehydrate());
+
+    const messages = screen.getByRole("region", {
+      name: "Notifications",
+    }).textContent;
+
+    expect(messages).toContain("Saved SQL work could not be loaded");
+
+    expect(messages).toContain(
+      "Check browser storage for recovery data before clearing it."
+    );
+  } finally {
+    view.unmount();
+
+    toast.dismiss();
+  }
+}
 
 test("recovers a workspace whose active tab is missing and persists new drafts without losing recovery data", async () => {
   const scope = scopeKey("local", "postgres");
@@ -41,9 +68,7 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
     },
   });
 
-  localStorage.setItem(STORAGE_KEY, rejected);
-
-  await useSqlWorkbenchStore.persist.rehydrate();
+  await loadRejectedWorkspace(rejected);
 
   useSqlWorkbenchStore.getState().ensureWorkspace(scope);
 
@@ -89,6 +114,42 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
             issue.code === "custom" &&
             issue.message === "The active SQL tab is missing" &&
             issue.path.join(".") === `state.workspaces.${scope}`
+        )
+    )
+  ).toBe(true);
+});
+
+test("rejects malformed stored data without replacing drafts or deleting recovery bytes", async () => {
+  const scope = scopeKey("local", "postgres");
+
+  const tabId = useSqlWorkbenchStore.getState().addTab(scope);
+
+  useSqlWorkbenchStore
+    .getState()
+    .updateTabText(scope, tabId, "SELECT 'keep this draft'");
+
+  const before = useSqlWorkbenchStore.getState().workspaces;
+
+  const raw = JSON.stringify({
+    version: 0,
+    state: { history: {}, savedQueries: {}, workspaces: "broken" },
+  });
+
+  await loadRejectedWorkspace(raw);
+
+  expect(useSqlWorkbenchStore.getState().workspaces).toEqual(before);
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+  expect(localStorage.getItem(`${STORAGE_KEY}.recovery`)).toBe(raw);
+
+  expect(
+    consumeObservedConsoleError(
+      (error) =>
+        error instanceof $ZodError &&
+        error.issues.some(
+          (issue) =>
+            issue.code === "invalid_type" &&
+            issue.expected === "record" &&
+            issue.path.join(".") === "state.workspaces"
         )
     )
   ).toBe(true);
