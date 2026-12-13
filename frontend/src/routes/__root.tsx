@@ -1,7 +1,7 @@
 import type { Transport } from "@connectrpc/connect";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext } from "@tanstack/react-router";
-import { listColumnsSearchSchema } from "@/lib/list-columns";
+import { listColumnsSearchSchema } from "@/lib/lists/search";
 import {
   RootComponent,
   RootErrorComponent,

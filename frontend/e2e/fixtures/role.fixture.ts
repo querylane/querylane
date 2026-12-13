@@ -25,8 +25,11 @@ const ROLE_FIXTURE_INSTANCE_ID = "production";
 const INSTANCE = `instances/${ROLE_FIXTURE_INSTANCE_ID}`;
 
 type GrantInit = MessageInitShape<typeof ObjectGrantSchema>;
+
 type OwnedObjectInit = MessageInitShape<typeof OwnedObjectSchema>;
+
 type DefaultPrivilegeInit = MessageInitShape<typeof RoleDefaultPrivilegeSchema>;
+
 type RoleInit = MessageInitShape<typeof RoleSchema>;
 
 interface RoleDatabaseAccess {
@@ -121,6 +124,7 @@ function accessMapFixture(
   overrides: Partial<RoleFixture> & { extraDirectGrantCount?: number } = {}
 ) {
   const { extraDirectGrantCount = 0, ...rest } = overrides;
+
   return {
     access: {
       "analytics_reader@billing": {
@@ -280,6 +284,7 @@ function roleFixtureServices(fixture: RoleFixture) {
         roles: fixture.roles.map((init) => create(RoleSchema, init)),
       }),
   };
+
   const databaseService: Partial<ServiceImpl<typeof DatabaseService>> = {
     getDatabase: ({ name }) =>
       create(GetDatabaseResponseSchema, {
@@ -310,6 +315,7 @@ function filteredRoleGrantsFixture() {
 }
 
 export type { RoleFixture };
+
 export {
   accessMapFixture,
   filteredRoleGrantsFixture,

@@ -25,6 +25,8 @@ export async function mockOnboardingRequiredScenario(page: Page) {
     "OnboardingService/GetOnboardingState",
     onboardingRequiredState
   );
+
   await mockApiManagedConsoleConfig(page);
+
   await mockEmptyInstanceCatalog(page);
 }

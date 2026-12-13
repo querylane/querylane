@@ -9,11 +9,11 @@ import { useEffect, useState } from "react";
 import { useOnboardingWizardControllerContext } from "@/components/onboarding-wizard/hooks/use-onboarding-wizard-controller-context";
 import { buildConfigPreview } from "@/components/onboarding-wizard/phases/manual-yaml-config-preview";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { Badge } from "@/components/querylane-ui/content/badge";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 const COPY_RESET_DELAY_MS = 1500;
 
@@ -21,56 +21,70 @@ const writeClipboard = async (value: string) => {
   if (!Boolean(navigator.clipboard)) {
     throw new Error("Clipboard unavailable");
   }
+
   await navigator.clipboard.writeText(value);
 };
 
 export function ManualYamlPhase() {
   const onboardingState = useSetupStore((state) => state.onboardingState);
+
   const startProgress = useOnboardingWizardStore(
     (state) => state.startProgress
   );
+
   const { goBackToMethodSelection } = useOnboardingWizardControllerContext();
+
   const configFilePath =
     onboardingState?.configFilePath ?? "~/.querylane/config.yaml";
+
   const [copyState, setCopyState] = useState<"copied" | "idle">("idle");
   const [pathCopyState, setPathCopyState] = useState<"copied" | "idle">("idle");
   const configPreview = buildConfigPreview(configFilePath);
+
   useEffect(
     function resetCopyFeedback() {
       if (copyState === "idle") {
         return undefined;
       }
+
       const timer = globalThis.window.setTimeout(() => {
         setCopyState("idle");
       }, COPY_RESET_DELAY_MS);
+
       return (() => {
         globalThis.window.clearTimeout(timer);
       }) satisfies (() => void) | undefined;
     },
     [copyState]
   );
+
   useEffect(
     function resetPathCopyFeedback() {
       if (pathCopyState === "idle") {
         return undefined;
       }
+
       const timer = globalThis.window.setTimeout(() => {
         setPathCopyState("idle");
       }, COPY_RESET_DELAY_MS);
+
       return (() => {
         globalThis.window.clearTimeout(timer);
       }) satisfies (() => void) | undefined;
     },
     [pathCopyState]
   );
+
   const copyPath = async () => {
     try {
       await writeClipboard(configFilePath);
+
       setPathCopyState("copied");
     } catch {
       setPathCopyState("idle");
     }
   };
+
   return (
     <WizardPage
       description="Create the config file with your PostgreSQL connection details. Querylane watches this file and picks up changes automatically."
@@ -147,6 +161,7 @@ export function ManualYamlPhase() {
               onClick={handleAsyncAction(async () => {
                 try {
                   await writeClipboard(configPreview);
+
                   setCopyState("copied");
                 } catch {
                   setCopyState("idle");

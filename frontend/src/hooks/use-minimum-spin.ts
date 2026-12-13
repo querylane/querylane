@@ -16,6 +16,7 @@ function useMinimumSpin(active: boolean) {
     holding: active,
     sequence: active ? 1 : 0,
   });
+
   if (cycle.active !== active) {
     setCycle({
       active,
@@ -23,21 +24,26 @@ function useMinimumSpin(active: boolean) {
       sequence: cycle.sequence + Number(active),
     });
   }
+
   const { sequence } = cycle;
+
   useEffect(
     function expireMinimumSpin() {
       if (sequence === 0) {
         return undefined;
       }
+
       const timer = globalThis.setTimeout(() => {
         setCycle((current) => ({ ...current, holding: false }));
       }, MIN_SPIN_DURATION_MS);
+
       return (() => {
         globalThis.clearTimeout(timer);
       }) satisfies (() => void) | undefined;
     },
     [sequence]
   );
+
   return active || cycle.holding;
 }
 

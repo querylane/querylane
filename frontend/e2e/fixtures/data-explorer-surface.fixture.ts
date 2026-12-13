@@ -53,9 +53,13 @@ const EXPLORER_DATABASE_ID = "appdb";
 const DATABASE = `instances/${EXPLORER_INSTANCE_ID}/databases/${EXPLORER_DATABASE_ID}`;
 
 type ColumnInit = MessageInitShape<typeof ColumnSchema>;
+
 type ConstraintInit = MessageInitShape<typeof TableConstraintSchema>;
+
 type IndexInit = MessageInitShape<typeof TableIndexSchema>;
+
 type TableInit = MessageInitShape<typeof TableSchema> & { name: string };
+
 type ViewInit = MessageInitShape<typeof ViewSchema> & { name: string };
 
 interface RelationDetail {
@@ -150,34 +154,44 @@ function readRowsResponse(columns: ColumnInit[]) {
 function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
   const failing = new Set(catalog.failing);
   const truncated = new Set(catalog.truncatedSchemas);
+
   const schemas = new Map(
     catalog.schemas.map((schema) => [schemaResource(schema.name), schema])
   );
+
   const tables = new Map<string, TableFixture>();
   const views = new Map<string, ViewFixture>();
+
   for (const schema of catalog.schemas) {
     for (const fixture of schema.tables) {
       tables.set(fixture.table.name, fixture);
     }
+
     const viewFixtures = schema.views ?? [];
+
     for (const fixture of viewFixtures) {
       views.set(fixture.view.name, fixture);
     }
   }
+
   const detail: (name: string) => RelationDetail = (name) =>
     tables.get(name) ?? views.get(name) ?? {};
 
   function answer<T>(method: string, resource: string, response: () => T) {
     catalog.requests?.push(`${method}:${resource}`);
+
     if (failing.has(method) || failing.has(resource)) {
       throw new ConnectError(`${method} failed`, Code.Unavailable);
     }
+
     return response();
   }
+
   function found<T>(name: string, value: T | undefined) {
     if (value === undefined) {
       throw new ConnectError(`${name} not found`, Code.NotFound);
     }
+
     return value;
   }
 
@@ -195,6 +209,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
         })
       ),
   };
+
   const tableService: Partial<ServiceImpl<typeof TableService>> = {
     getTable: ({ name }) =>
       answer("GetTable", name, () =>
@@ -235,6 +250,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
     listTables: ({ parent }) =>
       answer("ListTables", parent, () => {
         const fixture = schemas.get(parent);
+
         return create(ListTablesResponseSchema, {
           nextPageToken: fixture && truncated.has(fixture.name) ? "next" : "",
           tables: fixture?.tables.map((row) => row.table) ?? [],
@@ -250,6 +266,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
         })
       ),
   };
+
   const viewService: Partial<ServiceImpl<typeof ViewService>> = {
     getView: ({ name }) =>
       answer("GetView", name, () =>
@@ -268,6 +285,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
         })
       ),
   };
+
   const sqlService: Partial<ServiceImpl<typeof SQLService>> = {
     explainQuery: ({ parent }) =>
       answer("ExplainQuery", parent, () =>
@@ -277,6 +295,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
         })
       ),
   };
+
   const tableDataService: Partial<ServiceImpl<typeof TableDataService>> = {
     readRows: ({ name }) =>
       answer("ReadRows", name, () =>
@@ -399,6 +418,7 @@ function mapTable(
   columns: ColumnInit[]
 ) {
   const [schemaName = "", tableName = ""] = qualifiedName.split(".");
+
   return {
     columns,
     constraints: Object.entries(references).map(
@@ -413,6 +433,23 @@ function mapTable(
     table: table(schemaName, tableName, { rowCount, sizeBytes: 128n }),
   };
 }
+
+const SHARED_KEY_SCHEMA: SchemaFixture = {
+  name: "shipping",
+  tables: [
+    mapTable("shipping.shipments", { rowCount: 8n }, [
+      mapColumn("id", "uuid", true),
+    ]),
+    mapTable(
+      "shipping.deliveries",
+      { references: { shipment_id: "shipments" }, rowCount: 2n },
+      [
+        mapColumn("shipment_id", "uuid", true),
+        mapColumn("delivered_on", "date"),
+      ]
+    ),
+  ],
+};
 
 const SCHEMA_MAP_SCHEMAS: SchemaFixture[] = [
   {
@@ -528,9 +565,11 @@ const MATERIALIZED_VIEW_SCHEMA: SchemaFixture = {
 };
 
 export type { ExplorerSurfaceCatalog };
+
 export {
   explorerSurfaceServices,
   MATERIALIZED_VIEW_SCHEMA,
   SCHEMA_MAP_SCHEMAS,
   SCHEMA_SUMMARY,
+  SHARED_KEY_SCHEMA,
 };

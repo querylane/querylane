@@ -9,11 +9,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, test } from "@rstest/core";
 import { file_google_rpc_error_details } from "@/protogen/google/rpc/error_details_pb";
 import { StatusSchema } from "@/protogen/google/rpc/status_pb";
-import {
-  extractConnectErrorContext,
-  extractFieldViolations,
-  formatConnectError,
-} from "./format-error";
+import { extractConnectErrorContext } from "./connect-error-context";
+import { extractFieldViolations, formatConnectError } from "./format-error";
 
 const GOOGLE_STATUS_WIRE =
   "CAMSD2ludmFsaWQgcmVxdWVzdBqOAQoodHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLkVycm9ySW5mbxJiChRJTlNUQU5DRV9VTlJFQUNIQUJMRRIVY29uc29sZS5xdWVyeWxhbmUuZGV2Gh4KCnJlcXVlc3RfaWQSEGZhbGxiYWNrLXJlcXVlc3QaEwoEaG9zdBILZGIuaW50ZXJuYWwatwEKKXR5cGUuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLnJwYy5CYWRSZXF1ZXN0EokBClwKFGluc3RhbmNlLmNvbmZpZy5ob3N0EhVIb3N0IGlzIG5vdCByZWFjaGFibGUaC1VOUkVBQ0hBQkxFIiAKBWVuLVVTEhdDaG9vc2UgYSByZWFjaGFibGUgaG9zdAopChVpbnN0YW5jZS5kaXNwbGF5X25hbWUSEE5hbWUgaXMgcmVxdWlyZWQaZwoydHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLlByZWNvbmRpdGlvbkZhaWx1cmUSMQovCgVTVEFURRIRaW5zdGFuY2VzL3ByaW1hcnkaE0luc3RhbmNlIGlzIG9mZmxpbmUafwordHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLlJlc291cmNlSW5mbxJQCh5jb25zb2xlLnF1ZXJ5bGFuZS5kZXYvSW5zdGFuY2USEWluc3RhbmNlcy9wcmltYXJ5GglvcGVyYXRvcnMiEFByaW1hcnkgZGF0YWJhc2UaNgoodHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLlJldHJ5SW5mbxIKCggIAhCAyrXuARpPCih0eXBlLmdvb2dsZWFwaXMuY29tL2dvb2dsZS5ycGMuRGVidWdJbmZvEiMKBGRpYWwKB2Nvbm5lY3QSEmNvbm5lY3Rpb24gcmVmdXNlZBqdAQordHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLlF1b3RhRmFpbHVyZRJuCmwKEWluc3RhbmNlcy9wcmltYXJ5EhBDb25uZWN0aW9uIGxpbWl0GhVjb25zb2xlLnF1ZXJ5bGFuZS5kZXYiC2Nvbm5lY3Rpb25zKgxwZXItaW5zdGFuY2UyDwoGcmVnaW9uEgVsb2NhbDgUQBkaRQoqdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLlJlcXVlc3RJbmZvEhcKCnJlcXVlc3QtNDISCXJlcGxpY2EtYRpWCiN0eXBlLmdvb2dsZWFwaXMuY29tL2dvb2dsZS5ycGMuSGVscBIvCi0KD0Nvbm5lY3Rpb24gaGVscBIaaHR0cHM6Ly9xdWVyeWxhbmUuZGV2L2hlbHAaWgovdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLkxvY2FsaXplZE1lc3NhZ2USJwoFZW4tR0ISHkNhbm5vdCBjb25uZWN0IHRvIHRoZSBpbnN0YW5jZQ==";
@@ -99,6 +96,7 @@ const expectedDetails = [
 test("decodes populated Google Any details from an independent backend wire fixture", () => {
   const registry = createRegistry(file_google_rpc_error_details);
   const status = fromBinary(StatusSchema, base64Decode(GOOGLE_STATUS_WIRE));
+
   expect(toJson(StatusSchema, status, { registry })).toEqual({
     code: Code.InvalidArgument,
     message: "invalid request",
@@ -114,18 +112,23 @@ test("decodes populated Google Any details from an independent backend wire fixt
     },
     { registry }
   );
+
   const error = new ConnectError(jsonStatus.message, Code.InvalidArgument);
+
   error.details = jsonStatus.details.map((detail) => ({
     type: detail.typeUrl.slice(detail.typeUrl.lastIndexOf("/") + 1),
     value: detail.value,
   }));
+
   expect(extractFieldViolations(error)).toEqual([
     { field: "instance.config.host", description: "Host is not reachable" },
     { field: "instance.display_name", description: "Name is required" },
   ]);
+
   expect(formatConnectError(error)).toBe(
     "invalid request — instance.config.host: Host is not reachable; instance.display_name: Name is required (code: invalid_argument)"
   );
+
   expect(extractConnectErrorContext(error)).toEqual({
     code: "invalid_argument",
     message: "Cannot connect to the instance",

@@ -1,29 +1,26 @@
-import { availableParallelism } from "node:os";
 import path from "node:path";
 import { pluginReact } from "@rsbuild/plugin-react";
-import type { RstestConfig } from "@rstest/core";
+import { RSTEST_DOM_POOL } from "./quality/testing/worker-pools";
 
-const MAX_BROWSER_WORKERS = 4;
-
-export const RSTEST_TIMEOUTS = {
+const RSTEST_TIMEOUTS = {
   browser: 10_000,
   integration: 5000,
   unit: 3000,
 } as const;
 
-export const RSTEST_SLOW_TEST_THRESHOLDS = {
+const RSTEST_SLOW_TEST_THRESHOLDS = {
   browser: 250,
   integration: 100,
   unit: 50,
 } as const;
 
-export const RSTEST_PROJECT_NAMES = {
+const RSTEST_PROJECT_NAMES = {
   browser: "browser-rstest",
   integration: "integration",
   unit: "unit",
 } as const;
 
-export function createQuerylaneRstestBuildConfig() {
+function createQuerylaneRstestBuildConfig() {
   return {
     performance: {
       buildCache: true,
@@ -37,20 +34,7 @@ export function createQuerylaneRstestBuildConfig() {
   };
 }
 
-export const RSTEST_BROWSER_POOL = {
-  maxWorkers: Math.min(
-    MAX_BROWSER_WORKERS,
-    Math.max(1, availableParallelism() - 1)
-  ),
-} satisfies NonNullable<RstestConfig["pool"]>;
-
-export const RSTEST_DOM_POOL = {
-  execArgv: ["--no-experimental-webstorage"],
-  maxWorkers: 4,
-  type: "vmThreads",
-} satisfies NonNullable<RstestConfig["pool"]>;
-
-export function createQuerylaneRstestDomConfig() {
+function createQuerylaneRstestDomConfig() {
   return {
     ...createQuerylaneRstestBuildConfig(),
     pool: RSTEST_DOM_POOL,
@@ -61,3 +45,11 @@ export function createQuerylaneRstestDomConfig() {
     },
   };
 }
+
+export {
+  createQuerylaneRstestBuildConfig,
+  createQuerylaneRstestDomConfig,
+  RSTEST_PROJECT_NAMES,
+  RSTEST_SLOW_TEST_THRESHOLDS,
+  RSTEST_TIMEOUTS,
+};

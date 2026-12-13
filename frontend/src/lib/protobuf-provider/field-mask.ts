@@ -30,18 +30,22 @@ const valuesEqual: (left: unknown, right: unknown) => boolean = (
   if (Object.is(left, right)) {
     return true;
   }
+
   if (left instanceof Date && right instanceof Date) {
     return left.getTime() === right.getTime();
   }
+
   if (left instanceof Uint8Array && right instanceof Uint8Array) {
     return byteArraysEqual(left, right);
   }
+
   if (Array.isArray(left) && Array.isArray(right)) {
     return (
       left.length === right.length &&
       left.every((value, index) => valuesEqual(value, right[index]))
     );
   }
+
   if (!(isRecord(left) && isRecord(right))) {
     return false;
   }
@@ -62,6 +66,7 @@ const recordValuesEqual: (left: FormRecord, right: FormRecord) => boolean = (
 ) => {
   const leftKeys = Object.keys(left);
   const rightKeys = Object.keys(right);
+
   return (
     leftKeys.length === rightKeys.length &&
     leftKeys.every(
@@ -74,23 +79,28 @@ function dirtyFieldsFromValues(current: unknown, initial: unknown) {
   if (valuesEqual(current, initial)) {
     return {} satisfies FormRecord;
   }
+
   if (!(isRecord(current) && isRecord(initial))) {
     return {} satisfies FormRecord;
   }
 
   const dirtyFields: FormRecord = {};
   const keys = new Set([...Object.keys(current), ...Object.keys(initial)]);
+
   for (const key of keys) {
     const currentValue = current[key];
     const initialValue = initial[key];
+
     if (valuesEqual(currentValue, initialValue)) {
       continue;
     }
+
     dirtyFields[key] =
       isRecord(currentValue) && isRecord(initialValue)
         ? dirtyFieldsFromValues(currentValue, initialValue)
         : true;
   }
+
   return dirtyFields;
 }
 
@@ -98,12 +108,15 @@ const hasDirtyValue: (value: unknown) => boolean = (value) => {
   if (value === true) {
     return true;
   }
+
   if (Array.isArray(value)) {
     return value.some((item) => hasDirtyValue(item));
   }
+
   if (isRecord(value)) {
     return Object.values(value).some((item) => hasDirtyValue(item));
   }
+
   return false;
 };
 
@@ -116,6 +129,7 @@ function isUpdatableField(field: DescField) {
     field.proto.options ?? create(FieldOptionsSchema),
     fieldBehaviorExtension
   );
+
   return behaviors.every((behavior) => !NON_UPDATABLE_BEHAVIORS.has(behavior));
 }
 
@@ -134,17 +148,21 @@ function normalizeFieldPath(schema: DescMessage, path: string) {
   }
 
   const segments = path.split(".").filter(Boolean);
+
   if (segments.length === 0) {
     throw new Error("Field mask paths cannot be empty.");
   }
 
   const normalized: string[] = [];
   let currentSchema = schema;
+
   for (const [index, segment] of segments.entries()) {
     const field = findField(currentSchema, segment);
+
     if (!field) {
       throw new Error(`Unknown field mask path: ${path}`);
     }
+
     normalized.push(field.name);
 
     if (
@@ -154,11 +172,14 @@ function normalizeFieldPath(schema: DescMessage, path: string) {
     ) {
       break;
     }
+
     if (field.fieldKind !== "message") {
       throw new Error(`Field mask path cannot traverse scalar field: ${path}`);
     }
+
     currentSchema = field.message;
   }
+
   return normalized.join(".");
 }
 
@@ -169,17 +190,23 @@ function fieldOrder(schema: DescMessage, path: string) {
 
   const order: number[] = [];
   let currentSchema = schema;
+
   for (const segment of path.split(".")) {
     const index = currentSchema.fields.findIndex(
       (candidate) => candidate.name === segment
     );
+
     order.push(index);
+
     const field = currentSchema.fields[index];
+
     if (field?.fieldKind !== "message") {
       break;
     }
+
     currentSchema = field.message;
   }
+
   return order;
 }
 
@@ -187,12 +214,15 @@ function compareFieldOrder(schema: DescMessage, left: string, right: string) {
   const leftOrder = fieldOrder(schema, left);
   const rightOrder = fieldOrder(schema, right);
   const length = Math.max(leftOrder.length, rightOrder.length);
+
   for (let index = 0; index < length; index += 1) {
     const difference = (leftOrder[index] ?? -1) - (rightOrder[index] ?? -1);
+
     if (difference !== 0) {
       return difference;
     }
   }
+
   return left.localeCompare(right);
 }
 
@@ -200,15 +230,19 @@ function createFieldMask(schema: DescMessage, paths: readonly string[]) {
   const normalizedPaths = [
     ...new Set(paths.map((path) => normalizeFieldPath(schema, path))),
   ];
+
   if (normalizedPaths.includes("*")) {
     return create(FieldMaskSchema, { paths: ["*"] });
   }
+
   const minimizedPaths = normalizedPaths.filter((path) =>
     normalizedPaths.every(
       (candidate) => candidate === path || !path.startsWith(`${candidate}.`)
     )
   );
+
   minimizedPaths.sort((left, right) => compareFieldOrder(schema, left, right));
+
   return create(FieldMaskSchema, { paths: minimizedPaths });
 }
 
@@ -236,6 +270,7 @@ const collectFieldPaths: ({
   }
 
   const path = fieldPath(prefix, field);
+
   if (
     dirtyValue === true ||
     field.fieldKind === "list" ||
@@ -243,6 +278,7 @@ const collectFieldPaths: ({
   ) {
     return [path];
   }
+
   if (field.fieldKind !== "message" || !isRecord(dirtyValue)) {
     return [path];
   }
@@ -254,6 +290,7 @@ const collectFieldPaths: ({
     initialValues: isRecord(initialValue) ? initialValue : {},
     prefix: path,
   });
+
   return nestedPaths.length > 0 ? nestedPaths : [path];
 };
 
@@ -284,16 +321,21 @@ const collectOneofPaths: ({
     isRecord(currentValue) && typeof currentValue["case"] === "string"
       ? currentValue
       : initialValue;
+
   if (!isRecord(selectedOneof)) {
     return [];
   }
+
   const selectedCase = selectedOneof["case"];
+
   if (typeof selectedCase !== "string") {
     return [];
   }
+
   const selectedField = oneof.fields.find(
     (field) => field.localName === selectedCase
   );
+
   if (!selectedField) {
     return [];
   }
@@ -304,9 +346,11 @@ const collectOneofPaths: ({
     hasDirtyValue(dirtyValue["value"])
       ? dirtyValue["value"]
       : true;
+
   const initialOneofValue = isRecord(initialValue)
     ? initialValue["value"]
     : undefined;
+
   return collectFieldPaths({
     field: selectedField,
     dirtyValue: nestedDirtyValue,
@@ -345,6 +389,7 @@ const collectMessagePaths: ({
         prefix,
       });
     }
+
     return collectFieldPaths({
       field: member,
       dirtyValue: dirtyFields[member.localName],
@@ -371,6 +416,7 @@ function createUpdateMask({
     currentValues: isRecord(currentValues) ? currentValues : {},
     initialValues: isRecord(initialValues) ? initialValues : {},
   });
+
   return createFieldMask(schema, paths);
 }
 

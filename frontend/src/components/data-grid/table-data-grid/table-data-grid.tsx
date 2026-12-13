@@ -1,55 +1,42 @@
 "use client";
 
 import { create } from "@bufbuild/protobuf";
-import { toast } from "@ui-sdk/react/toast";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { SortColumn } from "react-data-grid";
-import { AppInlineError } from "@/components/app-error-view";
 import type {
   RenderOpenReferencedTableLink,
   TableForeignKeyReference,
-} from "@/components/data-grid/table-data-grid/foreign-key-reference-state";
-import { buildPageLabel } from "@/components/data-grid/table-data-grid/grid-helpers";
-import { ResultDataGrid } from "@/components/data-grid/table-data-grid/result-data-grid";
+} from "@/components/data-grid/table-data-grid/cell/reference-state";
 import {
   useSelectedTableColumns,
   useTableColumnLayout,
-} from "@/components/data-grid/table-data-grid/use-table-column-layout";
-import { Button } from "@/components/querylane-ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { formatLastFetchedLabel } from "@/features/data-explorer/last-fetched-label";
-import {
-  serializeTableFilterSearch,
-  type TableFilterLogic,
-  type TableFilterRule,
-} from "@/features/data-explorer/table-data/filter-state";
-import {
-  type FetchFullCell,
-  READ_CELL_MAX_BYTES,
-} from "@/features/data-explorer/table-data/full-cell-resolver";
+} from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
+import { buildPageLabel } from "@/components/data-grid/table-data-grid/grid-helpers";
+import { ResultDataGrid } from "@/components/data-grid/table-data-grid/result-data-grid";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
+import { serializeTableFilterSearch } from "@/features/data-explorer/table-data/filters/search";
 import { buildGridStatusItems } from "@/features/data-explorer/table-data/grid-status";
 import {
   parseSortSearch,
   serializeSortSearch,
   useTableDataQuery,
 } from "@/features/data-explorer/table-data/table-data-query";
+import { useListLayout } from "@/lib/lists/columns";
+import { parseRelationQualifiedName } from "@/lib/resources/parse";
 import {
-  type RefreshIntervalMs,
-  useRefreshSettingsStore,
-} from "@/features/user-settings/refresh-settings";
-import { useReadCellValueMutation } from "@/hooks/api/table-data";
-import { observeTask } from "@/lib/background-task";
-import { parseRelationQualifiedName } from "@/lib/console-resources";
-import { useListLayout } from "@/lib/list-columns";
-import { normalizeAppUiError } from "@/lib/ui-error";
-import {
-  ReadCellValueRequestSchema,
   type ReadRowsResponse,
   type TableCell,
   type TableResultColumn,
   TableResultColumnSchema,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import type { Column as TableColumn } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { TableDataGridAlerts } from "./table/alerts";
+import {
+  navigationStateKey,
+  useDataGridRefreshState,
+  useReadCellValueFetcher,
+} from "./table/live-rows";
 
 interface TableDataGridProps {
   allowSqlExport?: boolean | undefined;
@@ -64,194 +51,13 @@ interface TableDataGridProps {
 }
 
 const DEFAULT_PAGE_SIZE = 50;
+
 const EMPTY_RESULT_COLUMNS: TableResultColumn[] = [];
+
 const EMPTY_RESULT_ROWS: {
   rowKey: string;
   values: TableCell[];
 }[] = [];
-
-function reportAutoRefreshError(error: unknown) {
-  toast.error("Auto refresh failed", {
-    description:
-      error instanceof Error
-        ? error.message
-        : "Refresh the table manually to try again.",
-  });
-}
-
-function useAutoRefresh({
-  dataUpdatedAt,
-  intervalMs,
-  isFetching,
-  onRefresh,
-}: {
-  dataUpdatedAt: number;
-  intervalMs: RefreshIntervalMs;
-  isFetching: boolean;
-  onRefresh: () => Promise<unknown> | undefined;
-}) {
-  const [manualRefreshAt, setManualRefreshAt] = useState(0);
-  const refreshRef = useRef(onRefresh);
-  const timerEpochMs = Math.max(dataUpdatedAt, manualRefreshAt);
-
-  useEffect(function keepRefreshHandlerCurrent() {
-    refreshRef.current = onRefresh;
-  });
-
-  useEffect(
-    function scheduleAutoRefresh() {
-      if (intervalMs === null || isFetching) {
-        return undefined;
-      }
-      const startAt = timerEpochMs > 0 ? timerEpochMs : Date.now();
-      const remaining = Math.max(0, startAt + intervalMs - Date.now());
-      const timeoutId = globalThis.window.setTimeout(() => {
-        setManualRefreshAt(Date.now());
-        observeTask(
-          Promise.resolve(refreshRef.current()),
-          reportAutoRefreshError
-        );
-      }, remaining);
-      return (() => {
-        globalThis.window.clearTimeout(timeoutId);
-      }) satisfies (() => void) | undefined;
-    },
-    [intervalMs, isFetching, timerEpochMs]
-  );
-
-  function refreshNow() {
-    setManualRefreshAt(Date.now());
-    return refreshRef.current();
-  }
-
-  return {
-    refreshNow,
-  };
-}
-
-function useDataGridRefreshState({
-  dataUpdatedAt,
-  isFetching,
-  refetch,
-}: {
-  dataUpdatedAt: number;
-  isFetching: boolean;
-  refetch: () => Promise<unknown> | undefined;
-}) {
-  const refreshIntervalMs = useRefreshSettingsStore(
-    (state) => state.refreshIntervalMs
-  );
-  const autoRefresh = useAutoRefresh({
-    dataUpdatedAt,
-    intervalMs: refreshIntervalMs,
-    isFetching,
-    onRefresh: refetch,
-  });
-  return {
-    lastFetchedLabel: formatLastFetchedLabel(dataUpdatedAt),
-    refreshNow: autoRefresh.refreshNow,
-  };
-}
-
-function navigationStateKey({
-  currentPageIndex,
-  filterLogic,
-  filterRules,
-  name,
-  pageSize,
-  sortColumns,
-}: {
-  currentPageIndex: number;
-  filterLogic: TableFilterLogic;
-  filterRules: TableFilterRule[];
-  name: string;
-  pageSize: number;
-  sortColumns: SortColumn[];
-}) {
-  return `${name}:${currentPageIndex}:${pageSize}:${
-    serializeTableFilterSearch({ logic: filterLogic, rules: filterRules }) ?? ""
-  }:${serializeSortSearch(sortColumns) ?? ""}`;
-}
-
-function useReadCellValueFetcher(name: string) {
-  const readCellValue = useReadCellValueMutation();
-  return (async (fullValueToken) => {
-    const awaitedResult1 = await readCellValue.mutateAsync(
-      create(ReadCellValueRequestSchema, {
-        fullValueToken,
-        maxBytes: READ_CELL_MAX_BYTES,
-        name,
-      })
-    );
-    return awaitedResult1.value;
-  }) satisfies FetchFullCell;
-}
-
-function TableDataGridAlerts({
-  hasStaleRows,
-  invalidFilterRules,
-  onClearFilters,
-  onRetry,
-  queryError,
-}: {
-  hasStaleRows: boolean;
-  invalidFilterRules: {
-    id: string;
-    message: string;
-  }[];
-  onClearFilters: () => void;
-  onRetry: () => Promise<unknown> | undefined;
-  queryError: Error | null;
-}) {
-  if (queryError) {
-    return (
-      <div className="space-y-2">
-        <AppInlineError
-          error={normalizeAppUiError(queryError, {
-            action: "read_rows",
-            area: "data-explorer.table-data-grid.rows",
-            endpoint: "ReadRows",
-            source: "query",
-            surface: "inline",
-          })}
-          onRetry={onRetry}
-          retryLabel="Retry"
-        />
-        {hasStaleRows ? (
-          <p className="text-xs text-muted-foreground" role="status">
-            Showing the last loaded rows until retry succeeds.
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-  if (invalidFilterRules.length > 0) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle aria-level={2} role="heading">
-          Filter not applied
-        </AlertTitle>
-        <AlertDescription>
-          <ul className="list-disc space-y-1 pl-4">
-            {invalidFilterRules.map((rule) => (
-              <li key={rule.id}>{rule.message}</li>
-            ))}
-          </ul>
-          <Button
-            className="mt-2"
-            onClick={onClearFilters}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Clear filters
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  return null;
-}
 
 function buildAvailableColumns(
   columnCatalog: readonly TableColumn[],
@@ -260,6 +66,7 @@ function buildAvailableColumns(
   if (columnCatalog.length === 0) {
     return resultColumns;
   }
+
   return columnCatalog.map((column) =>
     create(TableResultColumnSchema, {
       columnName: column.columnName,
@@ -289,6 +96,7 @@ function availableNextPageToken({
   if (Boolean(error) || isFetching) {
     return "";
   }
+
   return response?.nextPageToken ?? "";
 }
 
@@ -302,6 +110,7 @@ function resolveReadRowsVisibility({
   lastSuccessful: ReadRowsResponse | undefined;
 }) {
   const data = current ?? (Boolean(error) ? lastSuccessful : undefined);
+
   return {
     data,
     hasStaleRows: Boolean(Boolean(error) && data),
@@ -320,6 +129,7 @@ function shouldSuppressStatusAndPagination({
 }) {
   return isPreviousRequestFallback || (Boolean(error) && rowCount === 0);
 }
+
 function TableDataGrid({
   allowSqlExport = true,
   children,
@@ -331,21 +141,26 @@ function TableDataGrid({
   const relationQualifiedName = parseRelationQualifiedName(name);
   const [filterSearch, setFilterSearch] = useState<string>();
   const sharedLayout = useListLayout(`table-data:${name}`);
+
   const sortSearch = serializeSortSearch(
     (sharedLayout.sorting ?? []).map((sort) => ({
       columnKey: sort.id,
       direction: sort.desc ? "DESC" : "ASC",
     }))
   );
+
   function setSortSearch(next: string | undefined) {
     const sorting = parseSortSearch(next).map((sort) => ({
       id: sort.columnKey,
       desc: sort.direction === "DESC",
     }));
+
     sharedLayout.setSorting(sorting.length > 0 ? sorting : undefined);
   }
+
   const [pageSize, setPageSize] = useState(initialPageSize);
   const selectedColumns = useSelectedTableColumns(name);
+
   const {
     columnCatalog,
     controller,
@@ -366,6 +181,7 @@ function TableDataGrid({
     selectedColumns,
     sortSearch,
   });
+
   const {
     data,
     dataUpdatedAt,
@@ -375,7 +191,9 @@ function TableDataGrid({
     isPlaceholderData,
     lastSuccessfulData,
   } = rowsQuery;
+
   const queryError = queryStateError ?? error;
+
   const {
     data: visibleData,
     hasStaleRows,
@@ -385,11 +203,13 @@ function TableDataGrid({
     error: queryError,
     lastSuccessful: lastSuccessfulData,
   });
+
   const refreshState = useDataGridRefreshState({
     dataUpdatedAt,
     isFetching,
     refetch,
   });
+
   const fetchFullCell = useReadCellValueFetcher(name);
   const gridLoading = isLoading || isQueryStateValidationLoading;
   const isRefetchingRows = isPlaceholderData && !gridLoading;
@@ -400,6 +220,7 @@ function TableDataGrid({
     rowCount: undefined,
     rowIdentity: undefined,
   };
+
   const {
     columns: resultColumns,
     rows: resultRows,
@@ -408,6 +229,7 @@ function TableDataGrid({
   } = resultSet;
 
   const availableColumns = buildAvailableColumns(columnCatalog, resultColumns);
+
   const columnLayout = useTableColumnLayout({
     availableColumns,
     columns: resultColumns,
@@ -426,12 +248,15 @@ function TableDataGrid({
           pageSize: controller.pageSize,
           rowCount,
         });
+
   const nextPageToken = availableNextPageToken({
     error: queryError,
     isFetching,
     response: visibleData,
   });
+
   const hasNext = nextPageToken !== "";
+
   const statusItems = visibleData?.resultSet
     ? buildGridStatusItems({
         hasNext,
@@ -449,10 +274,13 @@ function TableDataGrid({
       serializeTableFilterSearch({ logic: nextLogic, rules: next })
     );
   };
+
   const clearFilters = () => {
     setFilterSearch(undefined);
   };
+
   const handleRefresh = () => refreshState.refreshNow();
+
   const handleSortChange = (next: SortColumn[]) => {
     controller.setSortColumns(next);
   };

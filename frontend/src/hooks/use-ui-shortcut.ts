@@ -4,6 +4,7 @@ function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
   if (typeof document === "undefined") {
     return true;
   }
+
   const modal = [
     ...document.querySelectorAll<HTMLElement>(
       "[data-querylane-modal][data-open]"
@@ -11,13 +12,17 @@ function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
   ].findLast(
     (candidate) => !candidate.closest('[inert], [aria-hidden="true"]')
   );
+
   if (!modal) {
     return true;
   }
+
   if (!layer) {
     return false;
   }
+
   let element: Element | null | undefined;
+
   if (typeof layer === "function") {
     element = layer();
   } else if ("current" in layer) {
@@ -25,6 +30,7 @@ function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
   } else {
     element = layer;
   }
+
   return element ? modal.contains(element) : false;
 }
 

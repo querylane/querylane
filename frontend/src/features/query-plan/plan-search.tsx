@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/button";
-import { Input } from "@/components/querylane-ui/input";
-import {
-  type PlanNode,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { Input } from "@/components/querylane-ui/forms/input";
 import { PlanFindings } from "@/features/query-plan/plan-findings";
+import { type PlanNode, planNodeTitle } from "./explain-plan-model";
 
 function PlanSearch({
   nodes,
@@ -16,11 +13,13 @@ function PlanSearch({
 }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase();
+
   const matches = term
     ? nodes.filter((node) =>
         planNodeTitle(node).toLocaleLowerCase().includes(term)
       )
     : [];
+
   return (
     <div className="border-b px-4 py-2">
       <div className="flex items-center gap-2">

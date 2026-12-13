@@ -2,19 +2,19 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { en } from "zod/locales";
 import { z } from "zod/mini";
-import { AppErrorView } from "@/components/app-error-view";
-import { AppShellFrame } from "@/components/app-shell-frame";
-import { BrandedLoadingState } from "@/components/branded-loading-state";
-import { ConfigManagedEmptyState } from "@/components/config-managed-empty-state";
-import { InternalStorageRecoveryAction } from "@/components/internal-storage-recovery";
-import { AccessDenied } from "@/components/permission-gate";
+import { AccessDenied } from "@/components/access/permission-gate";
+import { ConfigManagedEmptyState } from "@/components/instance-connection/config-managed/empty-state";
+import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
+import { AppErrorView } from "@/components/shell/errors/error-view";
+import { InternalStorageRecoveryAction } from "@/components/shell/errors/internal-storage-recovery";
+import { AppShellFrame } from "@/components/shell/frame";
 import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
-import { useDb } from "@/lib/db-context-state";
-import { handleNavigationResult } from "@/lib/navigation-errors";
-import { normalizeAppUiError } from "@/lib/ui-error";
+import { useDb } from "@/lib/database/context-state";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 z.config(en());
 
@@ -37,6 +37,7 @@ function resolveHomeInstanceId({
     const requestedInstance = instances.find(
       (instance) => instance.id === requestedInstanceId
     );
+
     if (requestedInstance) {
       return requestedInstance.id;
     }
@@ -57,6 +58,7 @@ function useRegistrationAccess(
   const { can, isLoaded } = usePermissions();
   const canCreate = can(Permission.INSTANCES_CREATE);
   const canRegister = noInstances && ready && !managed;
+
   return {
     redirect: canRegister && canCreate,
     denied: canRegister && isLoaded && !canCreate,
@@ -68,25 +70,31 @@ function HomeRedirectPage() {
   const search = Route.useSearch();
   const { instances, queryStates, retryInstanceCatalog } = useDb();
   const instancesState = queryStates.instances;
+
   const showDegradedRecovery = useSetupStore(
     (state) => state.showDegradedBanner
   );
+
   const {
     configFilePath,
     isConfigManaged,
     isLoaded: isModeLoaded,
   } = useConsoleConfigStatus();
+
   const targetInstanceId = resolveHomeInstanceId({
     instances,
     requestedInstanceId: search.instanceId,
   });
+
   const targetInstance = instances.find(
     (instance) => instance.id === targetInstanceId
   );
+
   const noInstances =
     instancesState.hasResolved &&
     !Boolean(instancesState.error) &&
     instances.length === 0;
+
   const { redirect: shouldRedirectToNewInstance, denied } =
     useRegistrationAccess(noInstances, isConfigManaged, isModeLoaded);
 
@@ -96,13 +104,12 @@ function HomeRedirectPage() {
         return;
       }
 
-      handleNavigationResult(
-        navigate({
-          replace: true,
-          to: "/new-instance",
-        }),
-        { area: "home.new-instance-redirect" }
-      );
+      navigate({
+        replace: true,
+        to: "/new-instance",
+      }).catch((error: unknown) => {
+        handleNavigationError(error, { area: "home.new-instance-redirect" });
+      });
 
       return;
     }
@@ -111,14 +118,14 @@ function HomeRedirectPage() {
       targetInstance?.credentialsUnreadable === true
         ? "/instances/$instanceId/configuration"
         : "/instances/$instanceId";
-    handleNavigationResult(
-      navigate({
-        params: { instanceId: targetInstanceId },
-        replace: true,
-        to: destination,
-      }),
-      { area: "home.instance-redirect" }
-    );
+
+    navigate({
+      params: { instanceId: targetInstanceId },
+      replace: true,
+      to: destination,
+    }).catch((error: unknown) => {
+      handleNavigationError(error, { area: "home.instance-redirect" });
+    });
   }, [
     navigate,
     shouldRedirectToNewInstance,
@@ -153,6 +160,7 @@ function HomeRedirectPage() {
       />
     );
   }
+
   if (shouldRedirectToNewInstance) {
     return (
       <BrandedLoadingState

@@ -50,6 +50,7 @@ test.each([
       FieldBehavior.IMMUTABLE,
       FieldBehavior.IDENTIFIER,
     ]);
+
     const protectedFields = individual.map(({ name, wire }, index) => ({
       name,
       number: index + 1,
@@ -57,6 +58,7 @@ test.each([
       type: FieldDescriptorProto_Type.STRING,
       options: fromBinary(FieldOptionsSchema, new Uint8Array(wire)),
     }));
+
     const registry = createFileRegistry(
       create(FileDescriptorProtoSchema, {
         name: "edit-test.proto",
@@ -79,10 +81,13 @@ test.each([
       }),
       () => undefined
     );
+
     const schema = registry.getMessage("test.Edit");
+
     if (!schema) {
       throw new Error("Missing edit fixture descriptor");
     }
+
     expect(
       createUpdateMask({
         schema,
@@ -111,6 +116,7 @@ test("masks nested instance edits and clears without including output-only ident
     config: { host: "db.internal", password: "secret" },
     connectionError: "offline",
   };
+
   const currentValues = {
     name: "instances/other",
     displayName: "",
@@ -118,6 +124,7 @@ test("masks nested instance edits and clears without including output-only ident
     config: { host: "other.internal", password: "" },
     connectionError: "",
   };
+
   expect(
     createUpdateMask({
       schema: InstanceSchema,

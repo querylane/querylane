@@ -46,6 +46,7 @@ describe("formatTableCell", () => {
     } satisfies FormattedCell;
 
     expect(formatTableCell(undefined, column())).toEqual(expected);
+
     expect(
       formatTableCell(
         cell({ case: "nullValue", value: NullValue.NULL_VALUE }),
@@ -72,12 +73,14 @@ describe("formatTableCell", () => {
     expect(
       formatTableCell(cell({ case: "int64Value", value: 42n }), column())
     ).toMatchObject({ display: "42", kind: "number" });
+
     expect(
       formatTableCell(
         cell({ case: "doubleValue", value: 12.345_678_9 }),
         column()
       )
     ).toMatchObject({ display: "12.345679", kind: "number" });
+
     expect(
       formatTableCell(
         cell({ case: "numericValue", value: "1234567890.123456789" }),
@@ -96,6 +99,7 @@ describe("formatTableCell", () => {
         column(DataType.BINARY)
       )
     ).toMatchObject({ display: "‹120.6 KB›", isTruncated: true });
+
     expect(
       formatTableCell(
         cell({ case: "bytesValue", value: new Uint8Array() }),
@@ -187,12 +191,14 @@ test("formats empty timestamps, JSON values, and byte values without full size",
   expect(
     formatTableCell(cell({ case: "timestampValue", value: "" }), column())
   ).toMatchObject({ display: "", kind: "timestamp" });
+
   expect(
     formatTableCell(
       cell({ case: "jsonValue", value: '{"ok":true}' }, { truncated: true }),
       column(DataType.JSON)
     )
   ).toMatchObject({ display: '{"ok":true}', isTruncated: true, kind: "json" });
+
   expect(
     formatTableCell(
       cell({

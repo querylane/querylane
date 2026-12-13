@@ -1,26 +1,26 @@
 import { ArrowLeft, LoaderCircle, Plus, Unplug } from "lucide-react";
 import { useId } from "react";
-import { InstanceLabelRow } from "@/components/instance-label-row";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/querylane-ui/accordion";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+} from "@/components/querylane-ui/layout/accordion";
+import { InstanceLabelRow } from "@/components/resource-controls/instance-label-row";
+import { Button } from "@/components/ui/buttons/button";
+import { Input } from "@/components/ui/forms/input";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { unassignedLabelMessages } from "@/features/instance-label-errors";
+} from "@/components/ui/overlays/tooltip";
+import { unassignedLabelMessages } from "@/features/new-instance/label-errors";
 import {
   type CreateInstanceFormState,
   type CreateInstanceLabel,
   createInstanceLabel,
   type InlineNotice,
-} from "@/features/new-instance-workflow";
+} from "@/features/new-instance/workflow";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -42,6 +42,7 @@ function LabelsEditor({
 }) {
   const errorId = useId();
   const generalMessages = unassignedLabelMessages(error, rowErrors);
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -97,6 +98,7 @@ function LabelsEditor({
     </div>
   );
 }
+
 const EMPTY_LABEL_ERRORS: Record<string, string[]> = {};
 
 export function CreateInstancePageHeader({ onBack }: { onBack: () => void }) {
@@ -135,12 +137,14 @@ export function CreateInstanceAdvancedSection({
   updateField: (field: CreateInstanceFieldName, value: string) => void;
 }) {
   const instanceIdInputId = useId();
+
   return (
     <Accordion
       multiple={true}
       onValueChange={(value) => {
         const values = Array.isArray(value) ? value : [value].filter(Boolean);
         const nextShowAdvanced = values.includes("advanced-options");
+
         if (nextShowAdvanced !== showAdvanced) {
           onToggleAdvanced();
         }
@@ -201,6 +205,7 @@ export function CreateInstanceAdvancedSection({
     </Accordion>
   );
 }
+
 export function CreateInstanceInlineNotice({
   notice,
 }: {
@@ -209,6 +214,7 @@ export function CreateInstanceInlineNotice({
   if (!notice) {
     return null;
   }
+
   return (
     <div
       aria-live={notice.variant === "success" ? "polite" : "assertive"}
@@ -224,6 +230,7 @@ export function CreateInstanceInlineNotice({
     </div>
   );
 }
+
 export function CreateInstanceActions({
   canCreate,
   handleCreate,
@@ -239,6 +246,7 @@ export function CreateInstanceActions({
 }) {
   const createInstanceTestHintId = useId();
   const showCreateDisabledReason = !(canCreate || isPending || isTesting);
+
   const createButton = (
     <Button
       aria-describedby={canCreate ? undefined : createInstanceTestHintId}
@@ -255,6 +263,7 @@ export function CreateInstanceActions({
       Create instance
     </Button>
   );
+
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
       <Button

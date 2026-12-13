@@ -1,13 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Badge } from "@/components/querylane-ui/badge";
-import { SortableHeader } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { Badge } from "@/components/querylane-ui/content/badge";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
+import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
+import { presentConstraintKindOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
+import { CONSTRAINT_TYPE_LABELS } from "@/features/data-explorer/explorer-table-detail/labels";
 import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
-import {
-  CONSTRAINT_TYPE_LABELS,
-  presentConstraintKindOptions,
-} from "@/features/data-explorer/explorer-table-detail/options";
 import {
   FacetFilterBar,
   MetadataTabResult,
@@ -15,11 +13,11 @@ import {
   TabError,
   TabSkeleton,
 } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import type { useListTableConstraintsQuery } from "@/hooks/api/table";
+import type { useListTableConstraintsQuery } from "@/hooks/api/table/structure";
 import {
   parseResourceLeafId,
   parseTableQualifiedName,
-} from "@/lib/console-resources";
+} from "@/lib/resources/parse";
 import type { TableConstraint } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { ConstraintType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
@@ -44,8 +42,10 @@ function parseReferencedTableTarget(referencedTable: string) {
   if (!referencedTable) {
     return null;
   }
+
   try {
     const { schema, table } = parseTableQualifiedName(referencedTable);
+
     return { label: `${schema}.${table}`, schema, table };
   } catch {
     return null;
@@ -62,6 +62,7 @@ function ReferencedTableTarget({
   referencedTable: string;
 }) {
   const target = parseReferencedTableTarget(referencedTable);
+
   if (!target) {
     return referencedTable ? (
       <ConstraintBadge tone="ghost">
@@ -69,6 +70,7 @@ function ReferencedTableTarget({
       </ConstraintBadge>
     ) : null;
   }
+
   return (
     <Link
       className="inline-flex h-[18px] items-center rounded-sm font-mono text-xs text-info-700 focus-visible:ring-2 focus-visible:ring-ring dark:text-info-300"
@@ -94,6 +96,7 @@ function ConstraintBadge({
   tone?: "ghost" | "outline" | "secondary" | "warning" | undefined;
 }) {
   const badgeTone = tone === "ghost" ? "ghost" : "default";
+
   return (
     <Badge
       className="h-[18px]"
@@ -114,6 +117,7 @@ function ConstraintDefinitionCell({
   const definition =
     constraint.definition ||
     `${CONSTRAINT_TYPE_LABELS[constraint.type]} (${formatConstraintColumns(constraint.columnNames)})`;
+
   return (
     <span className="block max-w-[36rem] truncate" title={definition}>
       {definition}
@@ -232,6 +236,7 @@ function ConstraintsTab({
 }) {
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([query]);
+
   if (query.error) {
     return (
       <TabError
@@ -247,17 +252,21 @@ function ConstraintsTab({
       />
     );
   }
+
   if (!query.data || query.isLoading) {
     return <TabSkeleton />;
   }
+
   const { constraints } = query.data;
   const kindFilterSet = new Set(kindFilters);
+
   const kindFilteredConstraints =
     kindFilterSet.size === 0
       ? constraints
       : constraints.filter((constraint) =>
           kindFilterSet.has(String(constraint.type))
         );
+
   return (
     <MetadataTabResult
       category="constraints"

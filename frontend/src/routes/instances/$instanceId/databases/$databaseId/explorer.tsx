@@ -9,9 +9,11 @@ export const Route = createFileRoute(
   component: DatabaseExplorerRoute,
   loader: async ({ context, deps, params }) => {
     preloadSelectedTableDetail(deps);
+
     const { explorerRouteDataQueries, prefetchRouteData } = await import(
-      "@/lib/route-data-prefetch"
+      "@/lib/routes/data-prefetch"
     );
+
     prefetchRouteData(
       context,
       explorerRouteDataQueries({

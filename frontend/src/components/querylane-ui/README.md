@@ -6,7 +6,7 @@ UI SDK beta.13 enhances that foundation with its seven public React hooks, sourc
 
 UI SDK owns `data-slot`; Querylane styling and test hooks use `data-querylane-slot`. Native state selectors follow their owner: Base UI tabs expose `data-active`, for example, while SDK components may expose `data-selected`. Preserve native ARIA roles rather than forcing the two libraries to produce identical markup.
 
-The sidebar picker uses Base UI Combobox with an in-popup search field and a native item collection. Its focus-out extension invokes Base UI's public `actionsRef.close()` and suppresses focus return only when focus already moved outside. The navigation drawer uses Base UI Drawer. Specialized CodeMirror, data-grid, chart, and graph engines remain unchanged.
+The sidebar picker uses Base UI Combobox with an in-popup search field and a native item collection. Its focus-out extension invokes Base UI's public `actionsRef.close()` and suppresses focus return only when focus already moved outside. The navigation drawer uses Base UI Drawer. Sidebar menu tooltips forward Base UI’s trigger props to the native button inside the agent adapter so the tooltip retains its hover and focus handlers. Specialized CodeMirror, data-grid, chart, and graph engines remain unchanged.
 
 Version-matched SDK documentation ships in `node_modules/@ui-sdk/react/docs/llms.txt`; Base UI documentation is at https://base-ui.com/react. Upgrades must rerun keyboard, focus, accessibility, native WebMCP, and visual checks.
 

@@ -32,7 +32,7 @@
     "*.mjs",
     "*.cjs",
     "e2e",
-    "scripts",
+    "quality",
     "public/**/*.js"
   ],
   "references": [

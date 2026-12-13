@@ -1,19 +1,17 @@
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
-import { ColumnsPopover } from "@/components/data-grid/table-data-grid/columns-popover";
-import { FilterPopover } from "@/components/data-grid/table-data-grid/filter-popover";
-import { FilterChips } from "@/components/data-grid/table-data-grid/filter-popover-chips";
-import { SelectionActions } from "@/components/data-grid/table-data-grid/selection-actions";
-import { SortPopover } from "@/components/data-grid/table-data-grid/sort-popover";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { RefreshControl } from "@/components/ui/refresh-control";
-import type {
-  TableFilterLogic,
-  TableFilterRule,
-} from "@/features/data-explorer/table-data/filter-state";
-import type { ExportFormat } from "@/features/data-explorer/table-data/selection-formatters";
+import { SortPopover } from "@/components/data-grid/table-data-grid/columns/sort-popover";
+import { ColumnsPopover } from "@/components/data-grid/table-data-grid/columns/visibility";
+import { FilterChips } from "@/components/data-grid/table-data-grid/filter/chips";
+import { FilterPopover } from "@/components/data-grid/table-data-grid/filter/popover";
+import { SelectionActions } from "@/components/data-grid/table-data-grid/selection/actions";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { Badge } from "@/components/querylane-ui/content/badge";
+import { RefreshControl } from "@/components/ui/buttons/refresh-control";
+import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
@@ -64,7 +62,9 @@ function DataGridExpandToggle({
   if (!onToggleExpanded) {
     return null;
   }
+
   const label = isExpanded ? "Collapse" : "Expand";
+
   return (
     <Button
       aria-label={`${label} data grid`}
@@ -88,6 +88,7 @@ function ActiveSortSummary({ summary }: { summary: string | null }) {
   if (!isNonEmptyString(summary)) {
     return null;
   }
+
   return (
     <Badge
       aria-label="Active sort summary"
@@ -120,6 +121,7 @@ function SelectionSummary({
   if (selectedCount === 0) {
     return null;
   }
+
   return (
     <>
       <span className="font-medium text-foreground">
@@ -177,12 +179,14 @@ function DataGridToolbar({
   const [popoverBoundary, setPopoverBoundary] = useState<HTMLDivElement | null>(
     null
   );
+
   const sortSummary =
     sortColumns.length > 0
       ? sortColumns
           .map((sort) => `${sort.columnKey} ${sort.direction}`)
           .join(", ")
       : null;
+
   return (
     <div
       className={cn(

@@ -13,18 +13,19 @@ import {
   Table2,
 } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { CopyIconButton } from "@/components/ui/copy-icon-button";
-import { SortableHeader } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { Badge } from "@/components/querylane-ui/content/badge";
+import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/ui/overlays/tooltip";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
+import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
+import { filterIndexesByMethod } from "@/features/data-explorer/explorer-table-detail/inventory-filters";
+import { presentIndexMethodOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
 import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
-import { presentIndexMethodOptions } from "@/features/data-explorer/explorer-table-detail/options";
 import {
   FacetFilterBar,
   MetadataTabResult,
@@ -32,17 +33,17 @@ import {
   TabError,
   TabSkeleton,
 } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import { filterIndexesByMethod } from "@/features/data-explorer/explorer-table-detail-filters";
 import {
   describePostgresIndexMethod,
   normalizeIndexMethod,
-} from "@/features/data-explorer/postgres-index-method-display";
-import type { useListTableIndexesQuery } from "@/hooks/api/table";
-import { formatBytes } from "@/lib/console-resources";
+} from "@/features/data-explorer/postgres/index-method-display";
+import type { useListTableIndexesQuery } from "@/hooks/api/table/structure";
+import { formatBytes } from "@/lib/resources/format";
 import type {
   TableIndex,
   Table as TableProto,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { createIndexSql, getIndexKeyParts } from "./index-definition";
 
 const INDEX_METHOD_ICONS: Record<string, LucideIcon> = {
   bloom: Sparkles,
@@ -57,144 +58,106 @@ const INDEX_METHOD_ICONS: Record<string, LucideIcon> = {
   spgist: Network,
 };
 
-const SIMPLE_SQL_IDENTIFIER_PATTERN = /^[a-z_][a-z0-9_]*$/u;
 const COMPACT_ONE_DECIMAL_THRESHOLD = 100;
+
 const ONE_DECIMAL_SCALE = 10;
+
 const CACHE_PERCENT_TENTHS_SCALE = 1000n;
+
 const CACHE_HIT_DESCRIPTION =
   "PostgreSQL shared-buffer hit ratio; operating-system cache reads count as reads.";
 
-function formatIndexSqlIdentifier(identifier: string) {
-  if (SIMPLE_SQL_IDENTIFIER_PATTERN.test(identifier)) {
-    return identifier;
-  }
-  return `"${identifier.replaceAll('"', '""')}"`;
-}
-function formatIndexQualifiedTableName(schemaName: string, tableName: string) {
-  return `${formatIndexSqlIdentifier(schemaName)}.${formatIndexSqlIdentifier(tableName)}`;
-}
-function formatIndexSqlColumns(index: TableIndex) {
-  const keyParts = getIndexKeyParts(index);
-  if (keyParts.length === 0) {
-    return "/* expression */";
-  }
-  return keyParts.map((value) => formatIndexKeyPartForSql(value)).join(", ");
-}
-function createIndexSql({
-  index,
-  schemaName,
-  tableName,
-}: {
-  index: TableIndex;
-  schemaName: string;
-  tableName: string;
-}) {
-  if (index.definition) {
-    return index.definition;
-  }
-  const unique = index.isUnique ? "UNIQUE " : "";
-  const indexName = formatIndexSqlIdentifier(
-    index.indexName || "unnamed_index"
-  );
-  const method = index.method || "btree";
-  const columns = formatIndexSqlColumns(index);
-  const included =
-    index.includedColumns.length > 0
-      ? ` INCLUDE (${index.includedColumns.map(formatIndexSqlIdentifier).join(", ")})`
-      : "";
-  const predicate = index.predicate ? ` WHERE ${index.predicate}` : "";
-  return `CREATE ${unique}INDEX ${indexName} ON ${formatIndexQualifiedTableName(
-    schemaName,
-    tableName
-  )} USING ${method} (${columns})${included}${predicate}`;
-}
-function formatIndexKeyPartForSql(keyPart: string) {
-  if (SIMPLE_SQL_IDENTIFIER_PATTERN.test(keyPart)) {
-    return keyPart;
-  }
-  if (
-    keyPart.startsWith('"') ||
-    keyPart.includes("(") ||
-    keyPart.includes(" ")
-  ) {
-    return keyPart;
-  }
-  return formatIndexSqlIdentifier(keyPart);
-}
-function getIndexKeyParts(index: TableIndex) {
-  if (index.keyParts.length > 0) {
-    return index.keyParts;
-  }
-  return index.keyColumns;
-}
 function sumIndexSizeBytes(indexes: TableIndex[]) {
   return indexes.reduce<bigint>((total, index) => {
     if (index.sizeBytes < 0n) {
       return total;
     }
+
     return total + index.sizeBytes;
   }, 0n);
 }
+
 function sumIndexScans(indexes: TableIndex[]) {
   return indexes.reduce<bigint>((total, index) => {
     if (!(index.hasUsageStats && index.scanCount > 0n)) {
       return total;
     }
+
     return total + index.scanCount;
   }, 0n);
 }
+
 function hasIndexUsageStats(indexes: TableIndex[]) {
   return indexes.some((index) => index.hasUsageStats);
 }
+
 function isIndexUnused(index: TableIndex) {
   return index.hasUsageStats && index.scanCount === 0n;
 }
+
 function indexInvalidCount(indexes: TableIndex[]) {
   return indexes.filter((index) => !index.isValid).length;
 }
+
 function formatCompactInteger(value: bigint) {
   if (value === 0n) {
     return "0";
   }
+
   const numeric = Number(value);
+
   if (!Number.isFinite(numeric)) {
     return value.toLocaleString();
   }
+
   const units = [
     { suffix: "B", value: 1_000_000_000 },
     { suffix: "M", value: 1_000_000 },
     { suffix: "k", value: 1000 },
   ] as const;
+
   const unit = units.find((candidate) => numeric >= candidate.value);
+
   if (!unit) {
     return numeric.toLocaleString();
   }
+
   const compact = numeric / unit.value;
+
   const rounded =
     compact >= COMPACT_ONE_DECIMAL_THRESHOLD
       ? Math.round(compact)
       : Math.round(compact * ONE_DECIMAL_SCALE) / ONE_DECIMAL_SCALE;
+
   return `${rounded.toLocaleString()}${unit.suffix}`;
 }
+
 function formatMaybeStat(value: bigint, hasUsageStats: boolean) {
   if (!hasUsageStats) {
     return "—";
   }
+
   return formatCompactInteger(value);
 }
+
 function formatCacheHit(index: TableIndex) {
   if (!index.hasUsageStats) {
     return "—";
   }
+
   const totalBlocks = index.blocksHit + index.blocksRead;
+
   if (totalBlocks <= 0n) {
     return "—";
   }
+
   const tenths =
     (index.blocksHit * CACHE_PERCENT_TENTHS_SCALE + totalBlocks / 2n) /
     totalBlocks;
+
   return `${(Number(tenths) / ONE_DECIMAL_SCALE).toLocaleString()}%`;
 }
+
 function IndexSummaryStrip({
   heapSizeBytes,
   indexes,
@@ -206,18 +169,23 @@ function IndexSummaryStrip({
     `${indexes.length.toLocaleString()} ${indexes.length === 1 ? "index" : "indexes"}`,
     `${formatBytes(sumIndexSizeBytes(indexes))} total vs heap ${formatBytes(heapSizeBytes)}`,
   ];
+
   if (hasIndexUsageStats(indexes)) {
     segments.push(
       `${formatCompactInteger(sumIndexScans(indexes))} scans since stats reset`
     );
+
     const unusedCount = indexes.filter((value) => isIndexUnused(value)).length;
+
     if (unusedCount > 0) {
       segments.push(`${unusedCount.toLocaleString()} unused`);
     }
   } else {
     segments.push("usage stats unavailable");
   }
+
   const invalidCount = indexInvalidCount(indexes);
+
   return (
     <p
       className="font-mono text-xs text-muted-foreground"
@@ -232,6 +200,7 @@ function IndexSummaryStrip({
     </p>
   );
 }
+
 function IndexNameCell({ index }: { index: TableIndex }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -264,17 +233,23 @@ function IndexNameCell({ index }: { index: TableIndex }) {
     </div>
   );
 }
+
 function formatIndexColumnsLabel(index: TableIndex) {
   const keyParts = getIndexKeyParts(index);
+
   return keyParts.length > 0 ? `(${keyParts.join(", ")})` : "—";
 }
+
 function IndexColumnsCell({ index }: { index: TableIndex }) {
   const columnsLabel = formatIndexColumnsLabel(index);
+
   const includeLabel =
     index.includedColumns.length > 0
       ? ` INCLUDE (${index.includedColumns.join(", ")})`
       : "";
+
   const whereLabel = index.predicate ? ` WHERE ${index.predicate}` : "";
+
   return (
     <span
       className="block max-w-[28rem] truncate"
@@ -290,6 +265,7 @@ function IndexColumnsCell({ index }: { index: TableIndex }) {
     </span>
   );
 }
+
 function CacheHitHeader() {
   return (
     <Tooltip>
@@ -311,6 +287,7 @@ function CacheHitHeader() {
     </Tooltip>
   );
 }
+
 function buildIndexInventoryColumns({
   schemaName,
   tableName,
@@ -395,9 +372,11 @@ function buildIndexInventoryColumns({
     },
   ] satisfies DataTableColumnDef<TableIndex>[];
 }
+
 function IndexMethodBadge({ method }: { method: string }) {
   const methodMeta = describePostgresIndexMethod(method);
   const Icon = INDEX_METHOD_ICONS[normalizeIndexMethod(method)] ?? Table2;
+
   return (
     <Badge
       presentation="index"
@@ -409,6 +388,7 @@ function IndexMethodBadge({ method }: { method: string }) {
     </Badge>
   );
 }
+
 function IndexesTab({
   heapSizeBytes,
   query,
@@ -424,6 +404,7 @@ function IndexesTab({
 }) {
   const [methodFilters, setMethodFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([query]);
+
   if (query.error) {
     return (
       <TabError
@@ -439,11 +420,14 @@ function IndexesTab({
       />
     );
   }
+
   if (!query.data || query.isLoading) {
     return <TabSkeleton />;
   }
+
   const { indexes } = query.data;
   const filteredIndexes = filterIndexesByMethod(indexes, methodFilters);
+
   return (
     <div className="flex flex-col gap-3">
       {indexes.length > 0 ? (

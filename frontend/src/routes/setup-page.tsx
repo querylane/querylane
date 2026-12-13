@@ -1,24 +1,24 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AppInlineError } from "@/components/app-error-view";
-import { BrandedLoadingState } from "@/components/branded-loading-state";
+import { AccessDenied } from "@/components/access/permission-gate";
 import { OnboardingWizard } from "@/components/onboarding-wizard/wizard";
-import { AccessDenied } from "@/components/permission-gate";
+import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
+import { AppInlineError } from "@/components/shell/errors/error-view";
 import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
-import { observeTask } from "@/lib/background-task";
-import { useDb } from "@/lib/db-context-state";
+import { useDb } from "@/lib/database/context-state";
 import { logger } from "@/lib/diagnostics";
-import { errorMessageOf } from "@/lib/error-message";
-import { handleNavigationResult } from "@/lib/navigation-errors";
+import { errorMessageOf } from "@/lib/errors/message";
+import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { useBlockingErrorStore } from "@/stores/blocking-error-store";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 export function SetupRoutePage() {
   const navigate = useNavigate({ from: "/setup" });
   const search = useSearch({ from: "/setup" });
   const wizardPhase = useOnboardingWizardStore((state) => state.phase);
+
   const wizardMethod = useOnboardingWizardStore(
     (state) => state.selectedMethod
   );
@@ -29,28 +29,33 @@ export function SetupRoutePage() {
         wizardPhase === "method_selection"
           ? undefined
           : (wizardMethod ?? undefined);
+
       if (wizardMethod === null || search.method === urlMethod) {
         return;
       }
-      handleNavigationResult(
-        navigate({
-          replace: true,
-          search: (previous) => ({ ...previous, method: urlMethod }),
-        }),
-        { area: "setup.method-sync" }
-      );
+
+      navigate({
+        replace: true,
+        search: (previous) => ({ ...previous, method: urlMethod }),
+      }).catch((error: unknown) => {
+        handleNavigationError(error, { area: "setup.method-sync" });
+      });
     },
     [navigate, search.method, wizardMethod, wizardPhase]
   );
+
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
+
   const clearBlockingError = useBlockingErrorStore(
     (state) => state.clearBlockingError
   );
+
   const setupDisabled = useSetupStore(
     (state) =>
       state.status === "onboarding" &&
       state.onboardingState?.availableMethods.length === 0
   );
+
   const status = useSetupStore((state) => state.status);
   const verifyAfterSetup = useSetupStore((state) => state.verifyAfterSetup);
   const { instances, queryStates } = useDb();
@@ -67,22 +72,28 @@ export function SetupRoutePage() {
       ) {
         return;
       }
+
       clearBlockingError();
+
       if (
         !Boolean(instancesState.error) &&
         instances.length === 0 &&
         !isConfigManaged &&
         canCreate
       ) {
-        handleNavigationResult(
-          navigate({ replace: true, to: "/new-instance" }),
-          { area: "setup.new-instance" }
+        navigate({ replace: true, to: "/new-instance" }).catch(
+          (error: unknown) => {
+            handleNavigationError(error, { area: "setup.new-instance" });
+          }
         );
+
         return;
       }
-      handleNavigationResult(
-        navigate({ href: search.returnTo ?? "/", replace: true }),
-        { area: "setup.return" }
+
+      navigate({ href: search.returnTo ?? "/", replace: true }).catch(
+        (error: unknown) => {
+          handleNavigationError(error, { area: "setup.return" });
+        }
       );
     },
     [
@@ -121,6 +132,7 @@ export function SetupRoutePage() {
       />
     );
   }
+
   return (
     <main className="min-h-dvh bg-background">
       <div className="flex w-full flex-col">
@@ -130,7 +142,7 @@ export function SetupRoutePage() {
         <OnboardingWizard
           initialMethod={search.method}
           onFinish={() => {
-            observeTask(verifyAfterSetup(), (error: unknown) => {
+            verifyAfterSetup().catch((error: unknown) => {
               logger.warn("Setup verification failed", {
                 area: "setup.verify-after-finish",
                 errorMessage: errorMessageOf(error),

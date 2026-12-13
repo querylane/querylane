@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BackendDatabasePage } from "@/components/console-pages/database-page";
+import { BackendDatabasePage } from "@/components/console-pages/database/database-page";
 
 function DatabasePage() {
   const { databaseId, instanceId } = Route.useParams();
+
   return (
     <BackendDatabasePage
       databaseId={databaseId}
@@ -18,8 +19,9 @@ export const Route = createFileRoute(
   component: DatabasePage,
   loader: async ({ context, params }) => {
     const { databaseRouteDataQueries, prefetchRouteData } = await import(
-      "@/lib/route-data-prefetch"
+      "@/lib/routes/data-prefetch"
     );
+
     prefetchRouteData(
       context,
       databaseRouteDataQueries({

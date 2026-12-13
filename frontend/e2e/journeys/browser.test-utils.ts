@@ -22,16 +22,19 @@ const test = base.extend<Fixtures>({
           "best-practice",
         ])
         .analyze();
+
       await testInfo.attach("accessibility-scan", {
         body: JSON.stringify(results, null, 2),
         contentType: "application/json",
       });
+
       expect(results.violations).toEqual([]);
     });
   },
   rpcFixture: [
     async ({ page }, provideFixture) => {
       const dispose = await installRpcFixture(page);
+
       try {
         await provideFixture(undefined);
       } finally {

@@ -27,7 +27,7 @@
     "src/import-meta-env.d.ts",
     "package.json",
     "e2e",
-    "scripts"
+    "quality"
   ],
   "exclude": ["src/components/ui"]
 }

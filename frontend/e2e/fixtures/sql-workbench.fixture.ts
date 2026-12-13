@@ -12,6 +12,7 @@ import { DataType } from "../../src/protogen/querylane/console/v1alpha1/table_pb
 
 const CONNECT_ENVELOPE_HEADER_BYTES = 5;
 const QUERY_LATENCY_MS = 27.8;
+
 const SHIPMENT_ROWS = [
   ["ML-2026-048292", "Pacific Crest Shipping", "2026-07-06"],
   ["ML-2026-048296", "Pacific Crest Shipping", "2026-07-08"],
@@ -81,6 +82,7 @@ async function readWorkbenchExecution(request: Request) {
     await request.arrayBuffer(),
     CONNECT_ENVELOPE_HEADER_BYTES
   );
+
   return fromJsonString(
     ExecuteQueryRequestSchema,
     new TextDecoder().decode(frame)

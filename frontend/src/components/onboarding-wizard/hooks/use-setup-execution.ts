@@ -7,14 +7,13 @@ import type {
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
 import type { SetupAppDatabaseMutationVariables } from "@/hooks/api/onboarding";
-import { observeTask } from "@/lib/background-task";
-import { isAlreadyConfigured, toConnectError } from "@/lib/connect-errors";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
+import { isAlreadyConfigured, toConnectError } from "@/lib/rpc/connect-errors";
 import {
   buildEmbeddedSetupRequest,
   buildSetupAppDatabaseRequest,
-} from "@/lib/setup-requests";
-import { normalizeAppUiError } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+} from "@/lib/setup/requests";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import type {
@@ -61,6 +60,7 @@ function resolveSetupFailureAction({
   failedEvent,
 }: ResolveSetupFailureOptions) {
   const connectError = toConnectError(error);
+
   const failureContext = {
     area: "onboarding-setup",
     stepDisplayName: (failedEvent?.displayName ?? "") || undefined,
@@ -69,6 +69,7 @@ function resolveSetupFailureAction({
         ? undefined
         : failedEvent?.stepId,
   } as const;
+
   const fallbackError =
     error instanceof Error ? error : new Error(SETUP_FAILURE_FALLBACK_MESSAGE);
 
@@ -148,6 +149,7 @@ function useSetupExecution({
   submittedPostgresConfig,
 }: SetupExecutionOptions) {
   const setupAbortRef = useRef<AbortController | null>(null);
+
   const setupRequestOptionsRef = useRef({
     phase,
     runSetupMutation,
@@ -155,6 +157,7 @@ function useSetupExecution({
     submittedEmbeddedConfig,
     submittedPostgresConfig,
   });
+
   const setupRunning = shouldAutoRunSetup(phase, selectedMethod);
 
   const abortSetup = () => {
@@ -175,11 +178,13 @@ function useSetupExecution({
 
     if (resolution.action === "success") {
       onSuccess();
+
       return;
     }
 
     if (resolution.action === "configure") {
       setConfigureValidationError(resolution.configureError);
+
       return;
     }
 
@@ -199,6 +204,7 @@ function useSetupExecution({
   useEffect(
     function executeSetupRun() {
       const currentOptions = setupRequestOptionsRef.current;
+
       if (
         setupRunToken === 0 ||
         !shouldAutoRunSetup(currentOptions.phase, currentOptions.selectedMethod)
@@ -207,24 +213,26 @@ function useSetupExecution({
       }
 
       const controller = new AbortController();
+
       setupAbortRef.current = controller;
 
-      const method = currentOptions.selectedMethod;
-      async function submitSetup() {
-        await executeSetupRequest({
-          controller,
-          runSetupMutation: currentOptions.runSetupMutation,
-          selectedMethod: method,
-          submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
-          submittedPostgresConfig: currentOptions.submittedPostgresConfig,
+      executeSetupRequest({
+        controller,
+        runSetupMutation: currentOptions.runSetupMutation,
+        selectedMethod: currentOptions.selectedMethod,
+        submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
+        submittedPostgresConfig: currentOptions.submittedPostgresConfig,
+      })
+        .then(() => {
+          handleSetupSuccess();
+
+          return undefined;
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            handleSetupFailure(error);
+          }
         });
-        handleSetupSuccess();
-      }
-      observeTask(submitSetup(), (error: unknown) => {
-        if (!controller.signal.aborted) {
-          handleSetupFailure(error);
-        }
-      });
 
       return (() => {
         controller.abort();

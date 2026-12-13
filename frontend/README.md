@@ -4,8 +4,8 @@ React + TypeScript app bundled with Rsbuild.
 
 ## Runtime policy
 
-- Frontend scripts use the Bun runtime by default.
-- Run frontend workflows through `bun run <script>` so local `node_modules/.bin` tools are used consistently.
+- Install the repository’s pinned Node and Bun versions and [Go Task](https://taskfile.dev/docs/installation) (CI: 3.54.0). From `frontend/` run `bun install --frozen-lockfile`.
+- Standard commands use Bun. [Taskfile.yaml](Taskfile.yaml) owns multi-step workflows and invokes project-local tools. From the repository root use `task frontend:quality:gate` or `task frontend:test:browser`.
 - Rstest runs unit and DOM integration tests with Happy DOM. Transport, setup-store, and server-rendering integration tests run directly in Node. Browser behavior tests use real Chromium. Playwright owns E2E and visual regression (`e2e/visual`). See [browser and visual regression](docs/testing/browser-visual-regression.md) and [Landmines test policy](docs/testing/landmines.md).
 - `react-doctor` runs lint/dead-code checks.
 
@@ -30,60 +30,50 @@ Use the opt-in command for each install that should use the store. To switch
 layouts, remove only that worktree's `frontend/node_modules` before reinstalling.
 If you clear Bun's shared cache, reinstall to restore the links.
 
-## Scripts
+## Commands
 
-- `bun run dev` - start dev server
-- `bun run dev:scan` - start local dev with React Scan and the default global Compiler
-- `bun run build` - build production assets
-- `bun run preview` - preview the production build
-- `bun run quality:gate` - run the standard full local gate with React Doctor, typecheck, build, unit tests, and integration tests
-- `bun run quality:changed` - run changed-file Ultracite, React Doctor, typecheck, and changed Rstest suites against `QUALITY_BASE_REF` (defaults to `origin/main`)
-- `bun run type:check` - run the TypeScript project build check used by local hooks and CI
-- `bun run doctor` - run React Doctor against the whole frontend
-- `bun run doctor:full` - run React Doctor against the whole frontend
-- `bun run doctor:audit` - run full React Doctor with inline suppressions ignored
-- `bun run test:unit` - run unit tests with Rstest and Happy DOM
-- `bun run test:integration` - run integration tests with Rstest in Happy DOM and Node
-- `bun run test:unit:watch` - run unit tests in Rstest watch mode
-- `bun run test:integration:watch` - run integration tests in Rstest watch mode
-- `bun run test:browser` - run Rstest browser behavior tests in Chromium (light and dark)
-- `bun run test:e2e` - run Playwright end-to-end tests
-- `bun run test:visual` - run Playwright visual regression tests in light and dark
-- `bun run test:visual:update` - regenerate Linux visual baselines in the Playwright container
-- `bun run test:accessibility` - run dedicated Playwright accessibility checks with axe-core
-- `bun run perf:lighthouse` - build and generate local Lighthouse HTML/JSON reports
-- `bun run lint` - run canonical Biome checks
-- `bun run lint:changed` - run canonical Biome checks only on changed frontend files
-- `bun run lint:fix` - apply canonical Biome fixes
+From `frontend/`:
+
+| Command | Purpose |
+| --- | --- |
+| `bun run dev` / `task dev:scan` | Start local development, optionally with React Scan. |
+| `bun run format` / `bun run lint` | Apply safe fixes or check the full policy, Biome and typed Oxlint. |
+| `bun run typecheck` | Check all compiler projects with tsrs and the TypeScript nightly. |
+| `bun run build` / `bun run preview` | Build with bundle budgets, then serve that build locally. |
+| `task quality:gate` | Lint, full React Doctor, both compilers, UI SDK contracts, build, unit and integration tests. |
+| `task quality:changed` | Full lint and types; changed Doctor and Rstest suites against `QUALITY_BASE_REF` (default `origin/main`). |
+| `task test:unit` / `task test:integration` | Run one Rstest suite. Append `:watch` to watch. |
+| `task test:browser` | Run Rstest in Chromium, light and dark. |
+| `task test:e2e` / `task test:accessibility` | Run browser journeys or accessibility checks. |
+| `task test:visual:container` | Compare both themes with the checked-in Linux baselines. |
+| `task perf:lighthouse` | Build and measure the table route locally. |
+
+Use `task --list-all` for the full list. Pass runner flags after `--`, for example `task test:e2e -- --grep @perf`.
+
+## Finding code
+
+- `src/routes/` wires navigation. Feature folders own behavior, with direct imports rather than re-export barrels. Explorer loads the schema map, view panels and table grid only when needed.
+- `src/components/ui/` owns Base UI controls. The matching families in `src/components/querylane-ui/` add SDK behavior. Keep permission decisions in the feature or its API hooks, not the visual adapter.
+- [quality/](quality/README.md) owns lint, CI, bundle contracts and test discovery. Source tests live beside their subjects; [e2e/](e2e/README.md) owns cross-route journeys.
 
 ## Agent-friendly test output
 
 - Rstest automatically selects its compact Markdown reporter for coding agents.
 - Rstest browser mode does not support screenshot assertions, so visual regression moves to Playwright `toHaveScreenshot` (see `e2e/README.md`).
-- Playwright local runs use a compact reporter; CI uses the built-in list reporter plus failure artifacts.
+- The Playwright reporter checks Explorer measurements and prints a compact summary. CI adds GitHub annotations, JSON, and failure artifacts.
 
 ### Agent boundaries
 
 This README is agent-facing documentation under `frontend/**/*{.md,_agent.{js,ts,json},agent.{config,schema}.{js,ts,json}}`.
 
-- Allowed: inspect files, run `bun run lint`, `bun run type:check`, `bun run test:*`, compare screenshots, and propose patches.
+- Allowed: inspect files, run `bun run lint`, `bun run typecheck`, `task test:*`, compare screenshots, and propose patches.
 - Forbidden without human approval: read secrets, call production services, deploy, mutate schemas, or push/commit changes outside an explicit user request.
 - Required checkpoint: get or rely on explicit human instruction before pushing code, refreshing baselines, or changing CI behavior.
 - Escalate when a test requires credentials, network access beyond package/GitHub tooling, or a snapshot change whose UX intent is unclear.
 
 ## Lint and format consistency
 
-- This repository uses Biome as the single source of truth for formatting and linting.
-- Workspace settings force Biome in Cursor/VS Code and disable Prettier for this project.
-- The editor is pinned to the local `node_modules` Biome binary to avoid version drift.
-- Commit hook (`lefthook`) and CI both run Biome, so all contributors get the same output path.
-- Commit messages should follow the repository Conventional Commits policy from the root `AGENTS.md`.
-
-## Troubleshooting
-
-- Run most frontend workflows through `bun run <script>` from the `frontend` directory.
-- Use `bun run <script>` for `quality:gate`, `test:integration*`, and `test:browser*`.
-- Another package manager can bypass Bun runtime enforcement.
+Biome owns formatting. Keep the editor on the repository binary and leave Prettier disabled. Typed Oxlint, the [reviewed quality policy](quality/README.md), and full React Doctor complement Biome. Use the Conventional Commits format in [AGENTS.md](AGENTS.md).
 
 ## Stack
 
@@ -100,9 +90,7 @@ This README is agent-facing documentation under `frontend/**/*{.md,_agent.{js,ts
 
 ### Bundle contracts
 
-Run `bun run build:profile` to check the production module/chunk graph. Successful builds
-generate `dist/rsdoctor-report.html` and `dist/rsdoctor-data.json`. Frontend CI runs this after
-the normal build and byte budgets; contract violations fail the build.
+Run `task build:profile` to check the production module graph. CI enables the same checks with `RSDOCTOR=1`. Reports stay in `node_modules/.cache/rsdoctor`, outside deployment output.
 
 - Heavy feature dependencies stay outside all initial chunks, including shared vendors.
 - Landing, new-instance, instance-overview, and database-explorer component splits must
@@ -110,11 +98,11 @@ the normal build and byte budgets; contract violations fail the build.
 - Shiki's Oniguruma engine and WASM entrypoints are forbidden in every emitted chunk.
   Its JavaScript engine, `oniguruma-to-es`, and `oniguruma-parser` remain allowed when deferred.
 
-Rules live in `scripts/rsdoctor-bundle-contracts.ts`, using Rsdoctor's
+Rules live in `quality/bundles/rsdoctor-bundle-contracts.ts`, using Rsdoctor's
 [custom rule API](https://rsdoctor.rs/guide/rules/rule-custom). They follow concatenated
 modules and ignore tree-shaken modules; `cross-chunks-package` stays off because of
 known route/CSS false positives. An `onCheckEnd` hook fails only these contracts because
-the installed Rsdoctor 1.6.4 forwards even error-level findings as compiler warnings.
+Rsdoctor can surface rule findings as compiler warnings.
 Update the explicit route sentinels when intentionally
 renaming those routes. Ordinary local `bun run build` keeps its existing byte-budget gate;
-use `build:profile` for graph enforcement.
+use `task build:profile` for graph enforcement.

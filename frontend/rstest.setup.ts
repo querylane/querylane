@@ -9,5 +9,6 @@ if (typeof globalThis.reportError !== "function") {
 
 afterEach(function resetSharedDomTestEnvironment() {
   cleanup();
+
   document.body.replaceChildren();
 });

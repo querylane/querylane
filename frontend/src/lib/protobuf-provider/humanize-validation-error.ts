@@ -7,12 +7,16 @@ import {
 const REGEX_ERROR_PATTERN = /regex pattern\s*`(?<capture1>[^`]+)`/u;
 const MIN_LEN_PATTERN = /^(?:value length )?must be at least (?<capture1>\d+)/u;
 const MAX_LEN_PATTERN = /^value length must be at most (?<capture1>\d+)/u;
+
 const MIN_ITEMS_PATTERN =
   /^(?:value )?must contain at least (?<capture1>\d+)(?: item(?:\(s\)|s)?)?/u;
+
 const MAX_ITEMS_PATTERN =
   /^(?:value )?must contain at most (?<capture1>\d+)(?: item(?:\(s\)|s)?)?/u;
+
 const GTE_PATTERN =
   /^value must be greater than or equal to (?<capture1>[\d.]+)/u;
+
 const LTE_PATTERN = /^value must be less than or equal to (?<capture1>[\d.]+)/u;
 const GT_PATTERN = /^value must be greater than (?<capture1>[\d.]+)/u;
 const LT_PATTERN = /^value must be less than (?<capture1>[\d.]+)/u;
@@ -62,12 +66,15 @@ function isGenericValidationMessage(message: string) {
   if (GENERIC_MESSAGES.has(message)) {
     return true;
   }
+
   if (MIN_LEN_PATTERN.test(message) || MAX_LEN_PATTERN.test(message)) {
     return true;
   }
+
   if (REGEX_ERROR_PATTERN.test(message)) {
     return true;
   }
+
   if (
     MIN_ITEMS_PATTERN.test(message) ||
     MAX_ITEMS_PATTERN.test(message) ||
@@ -78,6 +85,7 @@ function isGenericValidationMessage(message: string) {
   ) {
     return true;
   }
+
   return false;
 }
 
@@ -86,8 +94,10 @@ function humanizeLengthConstraint(
   formatter?: ProtoformMessageFormatter
 ) {
   const minLenMatch = MIN_LEN_PATTERN.exec(message);
+
   if (isNonEmptyString(minLenMatch?.[1])) {
     const limit = Number(minLenMatch[1]);
+
     return limit === 1
       ? formatProtoformMessage({
           formatter,
@@ -102,9 +112,12 @@ function humanizeLengthConstraint(
           fallback: `Must be at least ${limit} characters.`,
         });
   }
+
   const maxLenMatch = MAX_LEN_PATTERN.exec(message);
+
   if (isNonEmptyString(maxLenMatch?.[1])) {
     const limit = Number(maxLenMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.max_length",
@@ -112,6 +125,7 @@ function humanizeLengthConstraint(
       fallback: `Must be at most ${limit} characters.`,
     });
   }
+
   return undefined;
 }
 
@@ -120,8 +134,10 @@ function humanizeItemConstraint(
   formatter?: ProtoformMessageFormatter
 ) {
   const minItemsMatch = MIN_ITEMS_PATTERN.exec(message);
+
   if (isNonEmptyString(minItemsMatch?.[1])) {
     const limit = Number(minItemsMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.min_items",
@@ -130,9 +146,12 @@ function humanizeItemConstraint(
         limit === 1 ? "Add at least one item." : `Add at least ${limit} items.`,
     });
   }
+
   const maxItemsMatch = MAX_ITEMS_PATTERN.exec(message);
+
   if (isNonEmptyString(maxItemsMatch?.[1])) {
     const limit = Number(maxItemsMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.max_items",
@@ -143,6 +162,7 @@ function humanizeItemConstraint(
           : `At most ${limit} items are allowed.`,
     });
   }
+
   return undefined;
 }
 
@@ -151,6 +171,7 @@ function humanizeNumericBound(
   formatter?: ProtoformMessageFormatter
 ) {
   const gteMatch = GTE_PATTERN.exec(message);
+
   if (isNonEmptyString(gteMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -159,7 +180,9 @@ function humanizeNumericBound(
       fallback: `Must be ${gteMatch[1]} or greater.`,
     });
   }
+
   const lteMatch = LTE_PATTERN.exec(message);
+
   if (isNonEmptyString(lteMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -168,7 +191,9 @@ function humanizeNumericBound(
       fallback: `Must be ${lteMatch[1]} or less.`,
     });
   }
+
   const gtMatch = GT_PATTERN.exec(message);
+
   if (isNonEmptyString(gtMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -177,7 +202,9 @@ function humanizeNumericBound(
       fallback: `Must be greater than ${gtMatch[1]}.`,
     });
   }
+
   const ltMatch = LT_PATTERN.exec(message);
+
   if (isNonEmptyString(ltMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -186,6 +213,7 @@ function humanizeNumericBound(
       fallback: `Must be less than ${ltMatch[1]}.`,
     });
   }
+
   return undefined;
 }
 
@@ -194,13 +222,17 @@ function humanizeRegexError(
   formatter?: ProtoformMessageFormatter
 ) {
   const regexMatch = REGEX_ERROR_PATTERN.exec(message);
+
   if (!isNonEmptyString(regexMatch?.[1])) {
     return undefined;
   }
+
   const known = KNOWN_PATTERNS[regexMatch[1]];
+
   const fallback = known
     ? `${known.description}. Example: ${known.example}`
     : message;
+
   return formatProtoformMessage({
     formatter,
     code: "validation.pattern",
@@ -221,6 +253,7 @@ function humanizeValidationError(
       fallback: "Enter a value.",
     });
   }
+
   if (message === "exactly one field is required in oneof") {
     return formatProtoformMessage({
       formatter,
@@ -246,6 +279,7 @@ function humanizeServerFieldError(
   formatter?: ProtoformMessageFormatter
 ) {
   const message = description.trim();
+
   return message
     ? humanizeValidationError(message, formatter)
     : formatProtoformMessage({

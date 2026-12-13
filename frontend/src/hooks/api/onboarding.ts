@@ -6,13 +6,13 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { isAlreadyConfigured, toConnectError } from "@/lib/connect-errors";
+import { isAlreadyConfigured, toConnectError } from "@/lib/rpc/connect-errors";
 import {
   consumeSetupStreamWithProgress,
   consumeWatchStreamWithProgress,
   createSetupStreamFailureError,
   type StepProgressCallback,
-} from "@/lib/setup-requests";
+} from "@/lib/setup/requests";
 import { handleAsyncAction } from "@/lib/ui-action";
 import {
   OnboardingService,
@@ -22,6 +22,7 @@ import {
 const WATCH_RETRY_BACKOFF_INITIAL_MS = 500;
 const WATCH_RETRY_BACKOFF_SECOND_MS = 1000;
 const WATCH_RETRY_BACKOFF_THIRD_MS = 2000;
+
 const WATCH_RETRY_BACKOFF_MS = [
   WATCH_RETRY_BACKOFF_INITIAL_MS,
   WATCH_RETRY_BACKOFF_SECOND_MS,
@@ -98,6 +99,7 @@ async function runWatchAttempt(
     onProgress,
     setManualRetryRequired,
   } = options;
+
   if (isCancelled()) {
     return;
   }
@@ -113,13 +115,16 @@ async function runWatchAttempt(
       ),
       (event) => onProgress?.(event)
     );
+
     if (setupFailedMessage) {
       onError?.(
         createSetupStreamFailureError(setupFailedMessage),
         "failed_step"
       );
+
       return;
     }
+
     onComplete?.();
   } catch (error) {
     if (isCancelled()) {
@@ -128,17 +133,22 @@ async function runWatchAttempt(
 
     if (isAlreadyConfigured(toConnectError(error))) {
       onComplete?.();
+
       return;
     }
 
     const waitMs = WATCH_RETRY_BACKOFF_MS[attempt];
+
     if (waitMs !== undefined) {
       await sleep(waitMs);
+
       await runWatchAttempt(options, attempt + 1);
+
       return;
     }
 
     setManualRetryRequired(true);
+
     onError?.(toError(error), "stream_error");
   }
 }
@@ -155,13 +165,17 @@ function settleRetryState({
   setRetryPending(false);
 
   const resolve = retryResolveRef.current;
+
   retryResolveRef.current = null;
+
   retryPromiseRef.current = null;
+
   resolve?.();
 }
 
 function useOnboardingStreamingClient() {
   const transport = useTransport();
+
   return createClient(OnboardingService, transport);
 }
 
@@ -199,14 +213,17 @@ function useWatchConfigChanges({
   onProgress,
 }: UseWatchConfigChangesOptions) {
   const onboardingStreamingClient = useOnboardingStreamingClient();
+
   const [run, setRun] = useState({
     enabled,
     tick: 0,
     isRunning: enabled,
     manualRetryRequired: false,
   });
+
   const [retryPending, setRetryPending] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+
   if (run.enabled !== enabled || run.tick !== retryTick) {
     setRun({
       enabled,
@@ -215,17 +232,22 @@ function useWatchConfigChanges({
       manualRetryRequired: false,
     });
   }
+
   const { isRunning, manualRetryRequired } = run;
+
   const setManualRetryRequired = useEffectEvent((required: boolean) => {
     setRun((current) => ({ ...current, manualRetryRequired: required }));
   });
+
   const retryTickRef = useRef(retryTick);
   const retryPromiseRef = useRef<Promise<void> | null>(null);
   const retryResolveRef = useRef<(() => void) | null>(null);
   const handleComplete = useEffectEvent(() => onComplete?.());
+
   const handleError = useEffectEvent((error: Error, reason: WatchErrorReason) =>
     onError?.(error, reason)
   );
+
   const handleProgress = useEffectEvent(
     (event: Parameters<StepProgressCallback>[0]) => onProgress?.(event)
   );
@@ -239,8 +261,10 @@ function useWatchConfigChanges({
 
     const retryPromise = new Promise<void>((resolve) => {
       retryResolveRef.current = resolve;
+
       setRetryTick((prev) => prev + 1);
     });
+
     retryPromiseRef.current = retryPromise;
 
     return retryPromise;
@@ -257,14 +281,15 @@ function useWatchConfigChanges({
         retryResolveRef,
         setRetryPending,
       });
+
       return undefined;
     }
 
     const controller = new AbortController();
     const runId = retryTick;
 
-    function watchStream() {
-      return runWatchStreamWithRetries({
+    handleAsyncAction(() =>
+      runWatchStreamWithRetries({
         controller,
         isCancelled: () => controller.signal.aborted,
         onboardingStreamingClient,
@@ -274,6 +299,7 @@ function useWatchConfigChanges({
             retryResolveRef,
             setRetryPending,
           });
+
           handleComplete();
         },
         onError: (error, reason) => {
@@ -282,6 +308,7 @@ function useWatchConfigChanges({
             retryResolveRef,
             setRetryPending,
           });
+
           handleError(error, reason);
         },
         onProgress: (event) => {
@@ -290,34 +317,30 @@ function useWatchConfigChanges({
             retryResolveRef,
             setRetryPending,
           });
+
           handleProgress(event);
         },
         setManualRetryRequired,
-      });
-    }
-    function reportWatchFailure(error: unknown) {
-      if (!controller.signal.aborted) {
-        setManualRetryRequired(true);
-        settleRetryState({
-          retryPromiseRef,
-          retryResolveRef,
-          setRetryPending,
-        });
-        handleError(toError(error), "stream_error");
-      }
-    }
-    async function runWatch() {
-      try {
-        await watchStream();
-      } catch (error) {
-        reportWatchFailure(error);
-      } finally {
-        if (!controller.signal.aborted && runId === retryTickRef.current) {
-          setRun((current) => ({ ...current, isRunning: false }));
-        }
-      }
-    }
-    handleAsyncAction(runWatch)();
+      })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setManualRetryRequired(true);
+
+            settleRetryState({
+              retryPromiseRef,
+              retryResolveRef,
+              setRetryPending,
+            });
+
+            handleError(toError(error), "stream_error");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted && runId === retryTickRef.current) {
+            setRun((current) => ({ ...current, isRunning: false }));
+          }
+        })
+    )();
 
     return (() => {
       controller.abort();
@@ -333,4 +356,5 @@ function useWatchConfigChanges({
 }
 
 export type { SetupAppDatabaseMutationVariables, WatchErrorReason };
+
 export { useSetupAppDatabaseMutation, useWatchConfigChanges };

@@ -2,7 +2,7 @@
   "versions": {
     "@biomejs/biome": "2.6.11",
     "ultracite": "8.3.2",
-    "@interfere/landmines": "0.1.1",
+    "@interfere/landmines": "0.4.0",
     "oxlint": "1.96.0",
     "@shadcn/lint": "0.2.5",
     "react-doctor": "0.9.23",
@@ -15409,7 +15409,7 @@
   "overrideExceptions": {
     "biome": [
       {
-        "scope": ["scripts/**/*"],
+        "scope": ["quality/**/*"],
         "rules": [
           "correctness/noNodejsModules",
           "suspicious/noConsole",
@@ -15417,7 +15417,7 @@
         ]
       },
       {
-        "scope": ["e2e/**/*", "lighthouserc.*", "rstest.shared.ts"],
+        "scope": ["e2e/**/*", "rstest.shared.ts"],
         "rules": ["correctness/noNodejsModules"]
       },
       {
@@ -15483,54 +15483,174 @@
   ],
   "landmines": [
     {
-      "rule": "landmines-structure/colocated-tests",
+      "rule": "landmines/colocated-tests",
       "decision": "error",
       "reason": "Keep tests beside the code they exercise and move their fixtures with them."
     },
     {
-      "rule": "landmines-structure/package-exports",
+      "rule": "landmines/declared-test-inputs",
       "decision": "error",
-      "reason": "Expose intentional package entrypoints rather than wildcard access to implementation files."
+      "reason": "Keep package tests within the input tree their runner tracks; verify repository wiring at the CI boundary."
     },
     {
-      "rule": "landmines-structure/test-file-names",
+      "rule": "landmines/max-exports-per-module",
       "decision": "error",
-      "reason": "Use the supported test, fixture, and test-helper filenames for predictable discovery."
+      "reason": "Keep each owned API small enough to import directly and review independently."
     },
     {
-      "rule": "landmines-style/no-comments",
+      "rule": "landmines/max-file-lines",
+      "decision": "error",
+      "reason": "Split production modules by responsibility before they exceed 500 lines."
+    },
+    {
+      "rule": "landmines/max-files-per-directory",
+      "decision": "error",
+      "reason": "Keep directories navigable by grouping related components, models and adapters."
+    },
+    {
+      "rule": "landmines/no-clipboard-read-text",
+      "decision": "error",
+      "reason": "Reserve clipboard reads for isolated end-to-end contexts, not the shared browser-mode clipboard."
+    },
+    {
+      "rule": "landmines/no-cold-import-in-test",
+      "decision": "error",
+      "reason": "Load modules outside assertion deadlines so a cold cache cannot make a correct test fail."
+    },
+    {
+      "rule": "landmines/no-cold-start-in-test",
+      "decision": "error",
+      "reason": "Start tooling and shared runtimes once in setup rather than on the assertion clock."
+    },
+    {
+      "rule": "landmines/no-comments",
       "decision": "error",
       "reason": "Express intent with names and code; reserve comments for functional directives, public API docs, and recurring hazards."
     },
     {
-      "rule": "landmines-testing/no-fixed-sleep",
+      "rule": "landmines/no-conditional-expect",
+      "decision": "error",
+      "reason": "Exercise the same assertions on every run, including empty and error cases."
+    },
+    {
+      "rule": "landmines/no-elapsed-time-bound",
+      "decision": "error",
+      "reason": "Assert visible completion in tests; assess elapsed performance in the benchmark reporter."
+    },
+    {
+      "rule": "landmines/no-explicit-return-types",
+      "decision": "error",
+      "reason": "Infer function implementation returns; keep boundary contracts on function types and typed values."
+    },
+    {
+      "rule": "landmines/no-fixed-sleep",
       "decision": "error",
       "reason": "Wait for observable completion rather than elapsed time."
     },
     {
-      "rule": "landmines-testing/no-flake-masking",
+      "rule": "landmines/no-flake-masking",
       "decision": "error",
       "reason": "Fail on unstable behavior rather than hiding it with retries, skips, or increased timeouts."
     },
     {
-      "rule": "landmines-testing/no-test-doubles",
+      "rule": "landmines/no-github-scripts",
       "decision": "error",
-      "reason": "Exercise the real implementation; replace external I/O at its boundary rather than mocking local subjects."
+      "reason": "Keep executable release logic with its packaging owner, not hidden under .github."
     },
     {
-      "rule": "landmines-testing/no-unsignaled-poll",
+      "rule": "landmines/no-imported-mutation",
+      "decision": "error",
+      "reason": "Pass inputs explicitly so tests cannot leak state through imported objects."
+    },
+    {
+      "rule": "landmines/no-inline-hex-encoding",
+      "decision": "error",
+      "reason": "Use native bulk conversion instead of per-byte string work."
+    },
+    {
+      "rule": "landmines/no-parameter-branch",
+      "decision": "error",
+      "reason": "Declare expected outcomes in each case rather than branching inside parameterized tests."
+    },
+    {
+      "rule": "landmines/no-prefix-cluster",
+      "decision": "error",
+      "reason": "Group related modules in their owning domain instead of extending flat filename families."
+    },
+    {
+      "rule": "landmines/no-project-max-workers",
+      "decision": "error",
+      "reason": "Reject worker limits ignored by a named runner project."
+    },
+    {
+      "rule": "landmines/no-scripts-directory",
+      "decision": "error",
+      "reason": "Put maintained policy, budget, and testing code beside its owning tools."
+    },
+    {
+      "rule": "landmines/no-self-container-query",
+      "decision": "error",
+      "reason": "Apply container variants to descendants, not the element establishing the container."
+    },
+    {
+      "rule": "landmines/no-shared-signal",
+      "decision": "error",
+      "reason": "Each operation owns its own abort deadline; no test inherits an expired signal."
+    },
+    {
+      "rule": "landmines/no-silent-catch",
+      "decision": "error",
+      "reason": "Report rejected background work instead of discarding the failure."
+    },
+    {
+      "rule": "landmines/no-stale-render-assertion",
+      "decision": "error",
+      "reason": "Wait for the rendered hook state being checked, not a separate event that may precede it."
+    },
+    {
+      "rule": "landmines/no-styling-class-assertion",
+      "decision": "error",
+      "reason": "Verify accessible outcomes and use visual baselines for presentation."
+    },
+    {
+      "rule": "landmines/no-test-doubles",
+      "decision": "error",
+      "reason": "Exercise real SDKs and production logic with loopback HTTP fixtures instead of substituting modules."
+    },
+    {
+      "rule": "landmines/no-unsignaled-poll",
       "decision": "error",
       "reason": "Poll only for an observable completion signal."
     },
     {
-      "rule": "landmines-testing/strict-msw",
+      "rule": "landmines/package-exports",
       "decision": "error",
-      "reason": "Require MSW starts to reject unhandled requests instead of reaching the network."
+      "reason": "Expose intentional package entrypoints rather than wildcard access to implementation files."
     },
     {
-      "rule": "landmines-types/no-explicit-return-types",
+      "rule": "landmines/package-scripts",
       "decision": "error",
-      "reason": "Infer function implementation returns; keep boundary contracts on function types and typed values."
+      "reason": "Use standard package entry points and the repository Task runner for workflows."
+    },
+    {
+      "rule": "landmines/padding-between-statements",
+      "decision": "error",
+      "reason": "Separate statements consistently while keeping related declarations and assertions together."
+    },
+    {
+      "rule": "landmines/strict-msw",
+      "decision": "error",
+      "reason": "Reject permissive network handlers if introduced. Querylane uses strict loopback HTTP, not MSW."
+    },
+    {
+      "rule": "landmines/test-dir-only-cross-functional",
+      "decision": "error",
+      "reason": "Reserve shared test directories for integration or cross-cutting behavior."
+    },
+    {
+      "rule": "landmines/test-file-names",
+      "decision": "error",
+      "reason": "Use the supported test, fixture, and test-helper filenames for predictable discovery."
     }
   ]
 }

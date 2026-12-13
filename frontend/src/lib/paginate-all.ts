@@ -16,6 +16,7 @@ export async function paginateAll<Response extends PaginatedResponse, Item>(
   selectItems: (response: Response) => readonly Item[]
 ) {
   const result = await paginateAllWithLastResponse(loadPage, selectItems);
+
   return result.items;
 }
 
@@ -31,21 +32,26 @@ export async function paginateAllWithLastResponse<
 
   async function collectPage(pageToken?: string) {
     const response = await loadPage(pageToken);
+
     items.push(...selectItems(response));
 
     const { nextPageToken } = response;
+
     if (nextPageToken === undefined || nextPageToken === "") {
       return response;
     }
+
     if (seenPageTokens.has(nextPageToken)) {
       throw new Error("pagination returned a repeated next page token");
     }
 
     seenPageTokens.add(nextPageToken);
+
     return await collectPage(nextPageToken);
   }
 
   const lastResponse = await collectPage();
+
   return { items, lastResponse } satisfies {
     items: Item[];
     lastResponse: Response | undefined;
@@ -63,15 +69,19 @@ export async function paginateUpTo<Response extends PaginatedResponse, Item>(
 
   const items: Item[] = [];
   const seenPageTokens = new Set<string>();
+
   async function collectPage(pageToken?: string) {
     const response = await loadPage(pageToken);
+
     const pageItems = selectItems(response);
     const remaining = maxRows - items.length;
+
     items.push(...pageItems.slice(0, remaining));
 
     const { nextPageToken } = response;
     const hasMorePages = nextPageToken !== undefined && nextPageToken !== "";
     const pageOverflowed = pageItems.length > remaining;
+
     if (items.length === maxRows) {
       return {
         items,
@@ -83,6 +93,7 @@ export async function paginateUpTo<Response extends PaginatedResponse, Item>(
         truncated: boolean;
       };
     }
+
     if (!hasMorePages) {
       return { items, lastResponse: response, truncated: false } satisfies {
         items: Item[];
@@ -90,11 +101,13 @@ export async function paginateUpTo<Response extends PaginatedResponse, Item>(
         truncated: boolean;
       };
     }
+
     if (seenPageTokens.has(nextPageToken)) {
       throw new Error("pagination returned a repeated next page token");
     }
 
     seenPageTokens.add(nextPageToken);
+
     return await collectPage(nextPageToken);
   }
 

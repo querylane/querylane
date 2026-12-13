@@ -1,15 +1,15 @@
 import type { Column } from "react-data-grid";
-import { ColumnHeader } from "@/components/data-grid/table-data-grid/column-header";
-import { DataCell } from "@/components/data-grid/table-data-grid/data-cell";
-import { ForeignKeyDataCell } from "@/components/data-grid/table-data-grid/foreign-key-data-cell";
+import { getGridCell } from "@/components/data-grid/table-data-grid/cell/access";
+import { DataCell } from "@/components/data-grid/table-data-grid/cell/data-cell";
+import { ForeignKeyDataCell } from "@/components/data-grid/table-data-grid/cell/reference";
 import {
   buildForeignKeyReferencePreview,
   type ForeignKeyReferencePreview,
   foreignKeyReferencesForColumn,
   type RenderOpenReferencedTableLink,
   type TableForeignKeyReference,
-} from "@/components/data-grid/table-data-grid/foreign-key-reference-state";
-import { getGridCell } from "@/components/data-grid/table-data-grid/grid-cell-access";
+} from "@/components/data-grid/table-data-grid/cell/reference-state";
+import { ColumnHeader } from "@/components/data-grid/table-data-grid/columns/header";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
 import {
   RowCount_Status,
@@ -57,10 +57,12 @@ function buildColumn({
 }: BuildColumnArgs) {
   const columnKey = column.columnName;
   const isPrimaryKey = pkColumnSet.has(columnKey);
+
   const columnForeignKeyReferences = foreignKeyReferencesForColumn(
     foreignKeyReferences,
     columnKey
   );
+
   const previewByRow = new WeakMap<
     GridRow,
     ForeignKeyReferencePreview | null
@@ -68,11 +70,13 @@ function buildColumn({
 
   function getForeignKeyPreview(row: GridRow) {
     const cachedPreview = previewByRow.get(row);
+
     if (cachedPreview !== undefined) {
       return cachedPreview;
     }
 
     let preview: ForeignKeyReferencePreview | null = null;
+
     for (const reference of columnForeignKeyReferences) {
       preview =
         buildForeignKeyReferencePreview({
@@ -81,11 +85,14 @@ function buildColumn({
           row,
           sourceColumn: columnKey,
         }) ?? null;
+
       if (preview) {
         break;
       }
     }
+
     previewByRow.set(row, preview);
+
     return preview;
   }
 
@@ -99,10 +106,13 @@ function buildColumn({
     name: columnKey,
     renderCell: ({ row }) => {
       const cell = getGridCell(row, column);
+
       if (cell === undefined) {
         return null;
       }
+
       const foreignKeyPreview = getForeignKeyPreview(row);
+
       if (foreignKeyPreview) {
         return (
           <ForeignKeyDataCell
@@ -113,6 +123,7 @@ function buildColumn({
           />
         );
       }
+
       return <DataCell cell={cell} column={column} />;
     },
     renderHeaderCell: () => (
@@ -145,9 +156,11 @@ interface PageLabelArgs {
 
 function buildPageLabel({ pageIndex, pageSize, rowCount }: PageLabelArgs) {
   const currentPage = pageIndex + 1;
+
   if (!rowCount) {
     return `Page ${currentPage}`;
   }
+
   if (
     rowCount.status === RowCount_Status.AVAILABLE ||
     rowCount.status === RowCount_Status.ESTIMATED
@@ -155,11 +168,14 @@ function buildPageLabel({ pageIndex, pageSize, rowCount }: PageLabelArgs) {
     if (rowCount.value <= 0n) {
       return `Page ${currentPage}`;
     }
+
     const safePageSize = BigInt(Math.max(1, pageSize));
     const totalPages = (rowCount.value + safePageSize - 1n) / safePageSize;
     const prefix = rowCount.status === RowCount_Status.ESTIMATED ? "≈" : "";
+
     return `Page ${currentPage} of ${prefix}${totalPages.toLocaleString()}`;
   }
+
   return `Page ${currentPage}`;
 }
 

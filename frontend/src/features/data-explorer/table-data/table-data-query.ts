@@ -1,19 +1,21 @@
 import { useEffect } from "react";
 import type { SortColumn } from "react-data-grid";
+import type { FilterColumnMeta } from "@/features/data-explorer/table-data/filters/column-operators";
 import {
-  buildRowFilter,
-  type FilterColumnMeta,
   filterStateForColumnNames,
-  getInvalidFilterRules,
+  type TableFilterRule,
+} from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
+import { buildRowFilter } from "@/features/data-explorer/table-data/filters/predicate";
+import {
   parseTableFilterSearchResult,
   serializeTableFilterSearch,
-  type TableFilterLogic,
-  type TableFilterRule,
-} from "@/features/data-explorer/table-data/filter-state";
+} from "@/features/data-explorer/table-data/filters/search";
+import { getInvalidFilterRules } from "@/features/data-explorer/table-data/filters/validation";
 import { useTableDataController } from "@/features/data-explorer/table-data/use-table-data-controller";
-import { useListTableColumnsQuery } from "@/hooks/api/table";
-import { useReadRowsQuery } from "@/hooks/api/table-data";
-import { QUERY_STALE_TIME } from "@/lib/query-policy";
+import { useListTableColumnsQuery } from "@/hooks/api/table/structure";
+import { useReadRowsQuery } from "@/hooks/api/table-data/rows";
+import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface TableDataSearchState {
@@ -43,6 +45,7 @@ function decodeSortColumnKey(value: string) {
     SORT_COLUMN_KEY_QUERY_META_PATTERN,
     encodeQueryMetaCharacter
   );
+
   return new URLSearchParams(`column=${querySafeValue}`).get("column") ?? "";
 }
 
@@ -60,20 +63,24 @@ function parseSortSearch(value: string | undefined) {
 
   for (const part of value.split(",")) {
     const raw = part.trim();
+
     if (!raw) {
       continue;
     }
 
     const separator = raw.lastIndexOf(":");
+
     if (hasInvalidSortSeparator(separator, raw.length)) {
       continue;
     }
 
     const columnKey = decodeSortColumnKey(raw.slice(0, separator).trim());
+
     const direction = raw
       .slice(separator + 1)
       .trim()
       .toUpperCase();
+
     if (
       !columnKey ||
       seen.has(columnKey) ||
@@ -83,6 +90,7 @@ function parseSortSearch(value: string | undefined) {
     }
 
     seen.add(columnKey);
+
     parsed.push({ columnKey, direction });
   }
 
@@ -98,6 +106,7 @@ function serializeSortSearch(sortColumns: readonly SortColumn[]) {
     (sort) =>
       `${encodeURIComponent(sort.columnKey)}:${sort.direction.toLowerCase()}`
   );
+
   return parts.length > 0 ? parts.join(",") : undefined;
 }
 
@@ -106,6 +115,7 @@ function filterSortColumnsForNames(
   columnNames: readonly string[]
 ) {
   const allowed = new Set(columnNames);
+
   return sortColumns.filter((sort) => allowed.has(sort.columnKey));
 }
 
@@ -116,10 +126,13 @@ function filterSelectedColumnsForNames(
   if (selectedColumns.length === 0) {
     return [] satisfies string[];
   }
+
   const allowed = new Set(columnNames);
+
   const selectedKnownColumns = selectedColumns.filter((column) =>
     allowed.has(column)
   );
+
   return selectedKnownColumns.length > 0
     ? selectedKnownColumns
     : [...columnNames];
@@ -139,14 +152,18 @@ function resolveTableDataQueryState({
   const parsedSortColumns = parseSortSearch(sortSearch);
   const parsedFilterSearch = parseTableFilterSearchResult(filterSearch);
   const parsedFilterState = parsedFilterSearch.state;
+
   const shouldLoadColumnCatalog =
     selectedColumns.length > 0 ||
     parsedSortColumns.length > 0 ||
     (parsedFilterSearch.ok && parsedFilterState.rules.length > 0);
+
   const columnNames = columnCatalog?.map((column) => column.columnName);
+
   const sortColumns = columnNames
     ? filterSortColumnsForNames(parsedSortColumns, columnNames)
     : [];
+
   const invalidFilterRules = [
     ...(parsedFilterSearch.ok
       ? []
@@ -214,6 +231,7 @@ function useTableDataQuery({
     selectedColumns,
     sortSearch,
   });
+
   const columnCatalog = useListTableColumnsQuery(
     { parent: name },
     {
@@ -223,6 +241,7 @@ function useTableDataQuery({
       staleTime: QUERY_STALE_TIME.static,
     }
   );
+
   const queryState = resolveTableDataQueryState({
     columnCatalog: columnCatalog.data?.columns.map((column) => ({
       columnName: column.columnName,
@@ -233,11 +252,13 @@ function useTableDataQuery({
     selectedColumns,
     sortSearch,
   });
+
   const filter = buildRowFilter(
     queryState.filterRules,
     queryState.filterColumns,
     queryState.filterLogic
   );
+
   const controller = useTableDataController({
     filter,
     name,
@@ -249,6 +270,7 @@ function useTableDataQuery({
     selectedColumns: queryState.selectedColumns,
     sortColumns: queryState.sortColumns,
   });
+
   const rowsQuery = useReadRowsQuery(controller.request, {
     enabled:
       !(
@@ -268,6 +290,7 @@ function useTableDataQuery({
       ) {
         return;
       }
+
       onSortSearchChange(queryState.normalizedSortSearch);
     },
     [
@@ -287,6 +310,7 @@ function useTableDataQuery({
       ) {
         return;
       }
+
       onFilterSearchChange(queryState.normalizedFilterSearch);
     },
     [
@@ -323,6 +347,7 @@ function useTableDataQuery({
 }
 
 export type { TableDataSearchState };
+
 export {
   parseSortSearch,
   resolveTableDataQueryState,

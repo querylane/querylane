@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
+import { Card } from "@/components/querylane-ui/content/card/card";
 import {
-  Card,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/card";
-import { Spinner } from "@/components/ui/spinner";
+} from "@/components/querylane-ui/content/card/heading";
+import { Spinner } from "@/components/ui/feedback/spinner";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 

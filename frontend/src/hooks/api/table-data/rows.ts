@@ -1,0 +1,126 @@
+import { isMessage } from "@bufbuild/protobuf";
+import {
+  type UseQueryOptions as ConnectUseQueryOptions,
+  useQuery as useConnectQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { createQueryOptions } from "@connectrpc/connect-query-core";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
+import { prefetchRouteQuery } from "@/lib/routes/prefetch";
+import {
+  type ReadRowsRequest,
+  type ReadRowsResponse,
+  ReadRowsResponseSchema,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import { readRows } from "@/protogen/querylane/console/v1alpha1/table_data-TableDataService_connectquery";
+
+interface UseReadRowsQueryOptions {
+  enabled?: boolean;
+  keepPreviousData?: boolean;
+}
+
+const queryKeyContainsTableName: (
+  value: unknown,
+  tableName: string
+) => boolean = (value, tableName) => {
+  if (value === tableName) {
+    return true;
+  }
+
+  if (Array.isArray(value)) {
+    return value.some((item) => queryKeyContainsTableName(item, tableName));
+  }
+
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).some((item) =>
+      queryKeyContainsTableName(item, tableName)
+    );
+  }
+
+  return false;
+};
+
+function findLastSuccessfulReadRows(
+  queryClient: QueryClient,
+  currentQueryKey: readonly unknown[]
+) {
+  let latest: { data: ReadRowsResponse; updatedAt: number } | undefined;
+
+  const requestIdentity = JSON.stringify(
+    currentQueryKey,
+    (key, value: unknown) => (key === "pageToken" ? undefined : value)
+  );
+
+  for (const query of queryClient.getQueryCache().findAll()) {
+    if (
+      query.state.status !== "success" ||
+      JSON.stringify(query.queryKey, (key, value: unknown) =>
+        key === "pageToken" ? undefined : value
+      ) !== requestIdentity ||
+      !isMessage(query.state.data, ReadRowsResponseSchema)
+    ) {
+      continue;
+    }
+
+    if (!latest || query.state.dataUpdatedAt > latest.updatedAt) {
+      latest = {
+        data: query.state.data,
+        updatedAt: query.state.dataUpdatedAt,
+      };
+    }
+  }
+
+  return latest?.data;
+}
+
+export function useReadRowsQuery(
+  request: ReadRowsRequest,
+  options?: UseReadRowsQueryOptions
+) {
+  const queryClient = useQueryClient();
+  const transport = useTransport();
+  const baseEnabled = options?.enabled ?? true;
+
+  const connectOptions: ConnectUseQueryOptions<(typeof readRows)["output"]> = {
+    ...RESOURCE_QUERY_OPTIONS.tableRows,
+    enabled: baseEnabled && request.name !== "",
+  };
+
+  if (options?.keepPreviousData === true) {
+    connectOptions.placeholderData = (previous, previousQuery) =>
+      queryKeyContainsTableName(previousQuery?.queryKey, request.name)
+        ? previous
+        : undefined;
+  }
+
+  const query = useConnectQuery(readRows, request, connectOptions);
+
+  const currentQueryKey = createQueryOptions(readRows, request, {
+    transport,
+  }).queryKey;
+
+  return {
+    ...query,
+    lastSuccessfulData:
+      query.data && !query.isPlaceholderData
+        ? query.data
+        : findLastSuccessfulReadRows(queryClient, currentQueryKey),
+  };
+}
+
+export function useReadRowsQueryActions(request: ReadRowsRequest) {
+  const queryClient = useQueryClient();
+  const transport = useTransport();
+
+  const queryOptions = {
+    ...createQueryOptions(readRows, request, { transport }),
+    ...RESOURCE_QUERY_OPTIONS.tableRows,
+  };
+
+  return {
+    fetch: () => queryClient.query(queryOptions),
+    getState: () => queryClient.getQueryState(queryOptions.queryKey),
+    prefetch: () => prefetchRouteQuery(queryClient, queryOptions),
+  };
+}

@@ -1,4 +1,3 @@
-import { Permission } from "../../src/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
@@ -60,6 +59,8 @@ import {
   type ViewService,
 } from "../../src/protogen/querylane/console/v1alpha1/view_pb";
 
+import { adminGrants } from "./permissions.fixture";
+
 const CONSOLE_INSTANCE_ID = "production";
 const CONSOLE_DATABASE_ID = "customer-events";
 const INSTANCE = `instances/${CONSOLE_INSTANCE_ID}`;
@@ -68,8 +69,11 @@ const DATABASE = `${INSTANCE}/databases/${CONSOLE_DATABASE_ID}`;
 const CONSOLE_FIXED_NOW = new Date("2026-05-20T12:00:00Z");
 
 type ActivityInit = MessageInitShape<typeof ConnectionActivityHealthSchema>;
+
 type DatabaseInit = MessageInitShape<typeof DatabaseSchema>;
+
 type ExtensionInit = MessageInitShape<typeof ExtensionSchema>;
+
 type InstanceInit = MessageInitShape<typeof InstanceSchema>;
 
 const consoleInstance: InstanceInit = {
@@ -346,6 +350,7 @@ const consoleCatalog: CatalogFixture = {
     ],
   },
 };
+
 const LONG_INSTANCE_NAME = "Production Analytics Writer With Long Display Name";
 const LONG_DATABASE_NAME = "customer_events_with_long_identifier";
 
@@ -486,6 +491,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
   };
 
   const { passwordRejection } = fixture;
+
   if (passwordRejection !== undefined) {
     instance.updateInstance = () => {
       throw new ConnectError(
@@ -512,10 +518,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
   const console: Partial<ServiceImpl<typeof ConsoleService>> = {
     getConsoleConfig: () =>
       create(GetConsoleConfigResponseSchema, {
-        effectivePermissions: Object.values(Permission).filter(
-          (value): value is Permission =>
-            typeof value === "number" && value !== Permission.UNSPECIFIED
-        ),
+        effectivePermissions: adminGrants,
         databaseStatus: {
           schemaVersion: 1,
           state: AppDatabaseStatus_State.READY,
@@ -574,6 +577,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
 }
 
 export type { ConsoleResourceFixture };
+
 export {
   ADMIN_SHELL_FIXTURE,
   busyActivity,

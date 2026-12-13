@@ -1,24 +1,23 @@
-import { formatCount } from "@/features/sql-workbench/sql-workbench-format";
 import { isNonEmptyString, isUnknownArray } from "@/lib/value-guards";
 
 interface PlanNode {
   actualLoops?: number | undefined;
   actualRows?: number | undefined;
-  /** Inclusive actual time in ms (per loop, as PostgreSQL reports it). */
+
   actualTotalMs?: number | undefined;
   children: PlanNode[];
   details: {
     label: string;
     value: string;
   }[];
-  /** Approximate self time: inclusive work minus child work across loops. */
+
   exclusiveMs?: number | undefined;
   id: string;
-  /** Inclusive time across all loops; not a wall-clock position. */
+
   inclusiveMs?: number | undefined;
   indexName?: string | undefined;
   nodeType: string;
-  /** This subtree contains parallel or asynchronous execution. */
+
   parallel?: boolean | undefined;
   planRows?: number | undefined;
   relationName?: string | undefined;
@@ -67,6 +66,7 @@ function isRecord(value: unknown): value is JsonRecord {
 
 function numberField(record: JsonRecord, key: string) {
   const value = record[key];
+
   return typeof value === "number" && Number.isFinite(value)
     ? value
     : undefined;
@@ -74,6 +74,7 @@ function numberField(record: JsonRecord, key: string) {
 
 function stringField(record: JsonRecord, key: string) {
   const value = record[key];
+
   return isNonEmptyString(value) ? value : undefined;
 }
 
@@ -81,9 +82,11 @@ function formatDetailValue(value: unknown) {
   if (typeof value === "string") {
     return value;
   }
+
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
+
   return JSON.stringify(value);
 }
 
@@ -97,13 +100,16 @@ function buildDetails(record: JsonRecord) {
 
 function buildNode(record: JsonRecord, id: string) {
   const rawChildren = record["Plans"];
+
   const children: PlanNode[] = isUnknownArray(rawChildren)
     ? rawChildren.flatMap((child, index) =>
         isRecord(child) ? [buildNode(child, `${id}.${index}`)] : []
       )
     : [];
+
   const actualLoops = numberField(record, "Actual Loops");
   const actualTotalMs = numberField(record, "Actual Total Time");
+
   const parallel =
     record["Parallel Aware"] === true ||
     record["Async Capable"] === true ||
@@ -112,7 +118,9 @@ function buildNode(record: JsonRecord, id: string) {
     (numberField(record, "Workers Planned") ?? 0) > 0 ||
     (isUnknownArray(record["Workers"]) && record["Workers"].length > 0) ||
     children.some((child) => child.parallel === true);
+
   let exclusiveMs: number | undefined;
+
   if (
     actualTotalMs !== undefined &&
     children.every(
@@ -121,13 +129,16 @@ function buildNode(record: JsonRecord, id: string) {
   ) {
     const loops = actualLoops ?? 1;
     const inclusive = actualTotalMs * loops;
+
     const childTime = children.reduce(
       (sum, child) =>
         sum + (child.actualTotalMs ?? 0) * (child.actualLoops ?? 1),
       0
     );
+
     exclusiveMs = Math.max(0, inclusive - childTime);
   }
+
   return {
     actualLoops,
     actualRows: numberField(record, "Actual Rows"),
@@ -149,38 +160,42 @@ function buildNode(record: JsonRecord, id: string) {
     relationName: stringField(record, "Relation Name"),
     scanIo: SCAN_IO_KEYS.flatMap((label) => {
       const value = numberField(record, label);
+
       return value !== undefined && value >= 0 ? [{ label, value }] : [];
     }),
     totalCost: numberField(record, "Total Cost"),
   } satisfies PlanNode;
 }
 
-/** Parses the JSON text PostgreSQL returns for `EXPLAIN (FORMAT JSON)`. */
 function parseExplainPlan(planJson: string) {
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(planJson);
   } catch {
     return null;
   }
-  return parsePlanValue(parsed);
-}
 
-function parsePlanValue(parsed: unknown): ExplainPlan | null {
   const first = isUnknownArray(parsed) ? parsed[0] : parsed;
+
   if (!isRecord(first)) {
     return null;
   }
+
   const planRecord = first["Plan"];
+
   if (!isRecord(planRecord)) {
     return null;
   }
+
   const root = buildNode(planRecord, "0");
+
   if (root.parallel) {
     for (const node of flattenPlan(root)) {
       node.exclusiveMs = undefined;
     }
   }
+
   return {
     executionTimeMs: numberField(first, "Execution Time"),
     generatedAdvice: stringField(first, "Generated Plan Advice")?.trim(),
@@ -193,28 +208,6 @@ function parsePlanValue(parsed: unknown): ExplainPlan | null {
 const flattenPlan: (node: PlanNode) => PlanNode[] = (node) =>
   [node, ...node.children.flatMap(flattenPlan)] satisfies PlanNode[];
 
-type PlanMetric = "self" | "time" | "rows" | "buffers" | "cost";
-
-function planMetricValue(node: PlanNode, metric: PlanMetric) {
-  switch (metric) {
-    case "self":
-      return node.exclusiveMs;
-    case "time":
-      return node.inclusiveMs;
-    case "rows":
-      return node.actualRows ?? node.planRows;
-    case "buffers":
-      return node.sharedHitBlocks === undefined &&
-        node.sharedReadBlocks === undefined
-        ? undefined
-        : (node.sharedHitBlocks ?? 0) + (node.sharedReadBlocks ?? 0);
-    case "cost":
-      return node.totalCost;
-    default:
-      return metric satisfies never;
-  }
-}
-
 function planNodeTitle(node: PlanNode) {
   return (
     node.nodeType +
@@ -223,111 +216,6 @@ function planNodeTitle(node: PlanNode) {
   );
 }
 
-const ROW_ESTIMATE_THRESHOLD = 10;
-const HEAVY_FILTER_MIN_ROWS = 1000;
-const HEAVY_FILTER_RATIO = 0.9;
-const PERCENT = 100;
+export type { ExplainPlan, PlanNode };
 
-function rowEstimateLabel(actual: number, estimated: number) {
-  if (actual === estimated) {
-    return undefined;
-  }
-  if (actual === 0) {
-    return estimated >= ROW_ESTIMATE_THRESHOLD ? "No rows returned" : undefined;
-  }
-  if (estimated === 0) {
-    return actual >= ROW_ESTIMATE_THRESHOLD
-      ? "Rows not anticipated"
-      : undefined;
-  }
-  const ratio = actual / estimated;
-  if (ratio >= ROW_ESTIMATE_THRESHOLD) {
-    return `${formatCount(Math.round(ratio))}× more rows`;
-  }
-  if (ratio <= 1 / ROW_ESTIMATE_THRESHOLD) {
-    return `${formatCount(Math.round(1 / ratio))}× fewer rows`;
-  }
-  return undefined;
-}
-
-interface PlanInsight {
-  detail: string;
-  label: string;
-}
-
-function rowEstimateInsights(node: PlanNode) {
-  const { actualRows: actual, planRows: estimated } = node;
-  if (
-    node.nodeType !== "BitmapAnd" &&
-    node.nodeType !== "BitmapOr" &&
-    actual !== undefined &&
-    estimated !== undefined
-  ) {
-    const label = rowEstimateLabel(actual, estimated);
-    if (isNonEmptyString(label)) {
-      return [
-        {
-          label,
-          detail: `${formatCount(actual)} actual / ${formatCount(estimated)} estimated per loop. Check statistics and predicates.`,
-        },
-      ] satisfies PlanInsight[];
-    }
-  }
-  return [] satisfies PlanInsight[];
-}
-
-function filterInsights(node: PlanNode) {
-  const removed = Number(
-    node.details.find((detail) => detail.label === "Rows Removed by Filter")
-      ?.value ?? 0
-  );
-  const inspected = removed + (node.actualRows ?? 0);
-  if (
-    node.actualRows !== undefined &&
-    removed >= HEAVY_FILTER_MIN_ROWS &&
-    removed / inspected >= HEAVY_FILTER_RATIO
-  ) {
-    return [
-      {
-        label: `${((PERCENT * removed) / inspected).toFixed(1)}% filtered`,
-        detail: `${formatCount(removed)} rows removed per loop. Inspect the filter and scan conditions.`,
-      },
-    ] satisfies PlanInsight[];
-  }
-  return [] satisfies PlanInsight[];
-}
-
-function planNodeInsights(node: PlanNode) {
-  if (node.actualLoops === 0) {
-    return [] satisfies PlanInsight[];
-  }
-  const insights: PlanInsight[] = [];
-  const diskSort = node.details.some(
-    (detail) => detail.label === "Sort Space Type" && detail.value === "Disk"
-  );
-  const batchedHash = node.details.some(
-    (detail) => detail.label === "Hash Batches" && Number(detail.value) > 1
-  );
-  if (diskSort || batchedHash) {
-    insights.push({
-      label: diskSort ? "Sort spilled to disk" : "Hash used multiple batches",
-      detail: diskSort
-        ? "The sort exceeded its available memory. Inspect sort space and temporary blocks below."
-        : "The hash table used multiple batches. Inspect memory usage and temporary blocks below.",
-    });
-  }
-  return [
-    ...rowEstimateInsights(node),
-    ...insights,
-    ...filterInsights(node),
-  ] satisfies PlanInsight[];
-}
-
-export type { ExplainPlan, PlanMetric, PlanNode };
-export {
-  flattenPlan,
-  parseExplainPlan,
-  planMetricValue,
-  planNodeInsights,
-  planNodeTitle,
-};
+export { flattenPlan, parseExplainPlan, planNodeTitle };

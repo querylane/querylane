@@ -103,6 +103,7 @@ function orderRow(index: number) {
     `customer.${index + 1}@example.com`,
     "2026-08-11T12:00:00Z",
   ];
+
   return {
     rowKey: `orders/${id}`,
     values: [
@@ -191,6 +192,7 @@ function dataGridFixtureServices({
         ],
       }),
   };
+
   const tableDataService: Partial<ServiceImpl<typeof TableDataService>> = {
     readRows: ({ name, pageToken }) => {
       if (name !== ORDERS_TABLE_NAME) {
@@ -201,9 +203,11 @@ function dataGridFixtureServices({
           },
         ]);
       }
+
       if (failNextPage && pageToken) {
         throw instanceUnavailable();
       }
+
       return readRowsResponse(
         ORDER_COLUMNS,
         Array.from({ length: orderRowCount }, (_, index) => orderRow(index)),
@@ -211,8 +215,10 @@ function dataGridFixtureServices({
       );
     },
   };
+
   return { table: tableService, tableData: tableDataService };
 }
 
 export type { DataGridFixture };
+
 export { dataGridFixtureServices };

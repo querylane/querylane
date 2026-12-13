@@ -4,12 +4,12 @@ import {
   definePrimitive,
   type PropSchema,
 } from "@ui-sdk/core";
-import type { InstanceLabelEntry } from "@/components/console-pages/instance-config-model";
+import type { InstanceLabelEntry } from "@/components/console-pages/instance/configuration/instance-config-model";
+import { getSslModeOption } from "@/lib/postgres/ssl/modes";
 import {
-  getSslModeOption,
   getSslNegotiationOption,
   isDirectSslNegotiationMode,
-} from "@/lib/ssl-modes";
+} from "@/lib/postgres/ssl/negotiation";
 import { isRecord, isUnknownArray } from "@/lib/value-guards";
 
 interface InstanceDraftValue {
@@ -20,6 +20,7 @@ interface InstanceDraftValue {
 }
 
 type InstanceDraftReason = "imperative" | "input-change" | "item-press";
+
 interface InstanceDraftOptions extends InstanceDraftValue {
   disabled?: boolean;
   onDisplayNameChange?: (
@@ -40,12 +41,14 @@ interface InstanceDraftOptions extends InstanceDraftValue {
   ) => void;
   pending?: boolean;
 }
+
 const DRAFT_KEYS = [
   "displayName",
   "labels",
   "sslMode",
   "sslNegotiation",
 ] as const;
+
 type DraftKey = (typeof DRAFT_KEYS)[number];
 
 function isDraftLabel(value: unknown): value is InstanceLabelEntry {
@@ -105,17 +108,21 @@ const instanceDraft = Object.assign(
     }),
     api: (context) => {
       const change = createChange(context);
+
       function text(value: unknown) {
         if (typeof value !== "string") {
           throw new TypeError("Draft text values must be strings.");
         }
+
         return value;
       }
+
       return {
         setDisplayName(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
+
           return change("displayName", text(value), { reason: "input-change" });
         },
         setLabels(value: unknown) {
@@ -130,9 +137,11 @@ const instanceDraft = Object.assign(
               "Labels need unique ids and text key/value fields."
             );
           }
+
           if (context.options().disabled === true) {
             return false;
           }
+
           return change(
             "labels",
             value.map(({ id, key, value: labelValue }) => ({
@@ -147,12 +156,14 @@ const instanceDraft = Object.assign(
           if (context.options().disabled === true) {
             return false;
           }
+
           return change("sslMode", text(value), { reason: "item-press" });
         },
         setSslNegotiation(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
+
           return change("sslNegotiation", text(value), {
             reason: "item-press",
           });
@@ -186,18 +197,23 @@ function agentDraftChangeError(
   next: unknown
 ) {
   const proposed = { ...current, [key]: next };
+
   if (!isInstanceDraftValue(proposed)) {
     return "The proposed draft field has an invalid shape.";
   }
+
   if (key === "displayName" && !proposed.displayName.trim()) {
     return "The instance display name cannot be empty.";
   }
+
   if (key === "labels" && proposed.labels.some((label) => !label.key.trim())) {
     return "Agent label edits need non-empty label keys.";
   }
+
   if (key === "sslMode" || key === "sslNegotiation") {
     return invalidDraftTls(proposed);
   }
+
   return null;
 }
 
@@ -210,14 +226,17 @@ function invalidDraftTls(proposed: InstanceDraftValue) {
   ) {
     return "Choose a supported TLS setting.";
   }
+
   if (
     proposed.sslNegotiation === "direct" &&
     !isDirectSslNegotiationMode(proposed.sslMode)
   ) {
     return "Direct SSL negotiation requires SSL mode require or stronger.";
   }
+
   return null;
 }
 
 export type { DraftKey, InstanceDraftOptions, InstanceDraftValue };
+
 export { agentDraftChangeError, DRAFT_KEYS, instanceDraft };

@@ -1,4 +1,4 @@
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface TableDetailPreloadSearch {
@@ -23,9 +23,11 @@ function preloadSelectedTableDetail(search: TableDetailPreloadSearch) {
   }
 
   tableDetailPreloadStarted = true;
+
   import("@/features/data-explorer/explorer-table-detail").catch(
     (error: unknown) => {
       tableDetailPreloadStarted = false;
+
       handleNavigationError(error, { area: "data-explorer.table-preload" });
     }
   );

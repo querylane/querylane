@@ -1,0 +1,204 @@
+version: "3"
+
+tasks:
+  lint:
+    desc: Check rule coverage, CI wiring, style, types and suppressions
+    cmds:
+      - bun quality/policy/check-rule-inventory.ts
+      - bun quality/ci/check-workflow.ts
+      - bun run biome check --error-on-warnings .
+      - bun run lint:oxlint
+      - bun quality/policy/check-suppressions.ts
+
+  format:
+    desc: Apply safe fixes and verify the result
+    cmds:
+      - bun run biome check --write --error-on-warnings .
+      - bun run lint:oxlint --fix
+      - task: lint
+
+  quality:gate:
+    desc: Verify the full release gate before pushing
+    cmds:
+      - task: lint
+      - task: doctor
+      - bun run typecheck
+      - bun quality/ci/check-ui-sdk-migration.ts
+      - bun run build
+      - bun run test
+
+  quality:changed:
+    desc: Check changes against QUALITY_BASE_REF (default origin/main)
+    cmds:
+      - task: lint
+      - task: doctor:changed
+      - bun run typecheck
+      - task: test:unit:changed
+      - task: test:integration:changed
+      - task: test:browser:changed
+
+  doctor:
+    cmds:
+      - bun run react-doctor . -y --scope full --blocking warning --no-respect-inline-disables --supply-chain --no-score {{.CLI_ARGS}}
+
+  doctor:changed:
+    cmds:
+      - bun run react-doctor . -y --scope changed --base ${QUALITY_BASE_REF:-origin/main} --blocking warning --no-respect-inline-disables --supply-chain --no-score {{.CLI_ARGS}}
+
+  doctor:dead-code:
+    cmds:
+      - bun run react-doctor . -y --scope full --no-lint --blocking warning --no-respect-inline-disables --no-score {{.CLI_ARGS}}
+
+  build:profile:
+    desc: Build and verify the profile and bundle budgets
+    cmds:
+      - rm -rf dist
+      - RSDOCTOR=1 bun run build
+
+  budget:check:
+    cmds:
+      - bun quality/bundles/check-bundle-budget.ts
+
+  dev:scan:
+    desc: Run with React Scan enabled
+    cmds:
+      - QUERYLANE_REACT_SCAN=1 bun run dev
+
+  registry:preview:
+    cmds:
+      - bun run shadcn add --dry-run {{.CLI_ARGS}}
+
+  test:unit:
+    desc: Run unit tests
+    cmds:
+      - bun run rstest --config rstest.unit.config.ts --bail=1 {{.CLI_ARGS}}
+
+  test:unit:changed:
+    cmds:
+      - bun run rstest --config rstest.unit.config.ts --changed ${QUALITY_BASE_REF:-origin/main} --passWithNoTests --bail=1 {{.CLI_ARGS}}
+
+  test:unit:watch:
+    cmds:
+      - bun run rstest watch --config rstest.unit.config.ts {{.CLI_ARGS}}
+
+  test:integration:
+    desc: Run integration tests
+    cmds:
+      - bun run rstest --config rstest.integration.config.ts --bail=1 {{.CLI_ARGS}}
+
+  test:integration:changed:
+    cmds:
+      - bun run rstest --config rstest.integration.config.ts --changed ${QUALITY_BASE_REF:-origin/main} --passWithNoTests --bail=1 {{.CLI_ARGS}}
+
+  test:integration:watch:
+    cmds:
+      - bun run rstest watch --config rstest.integration.config.ts {{.CLI_ARGS}}
+
+  test:integration:leaks:
+    cmds:
+      - bun run rstest --config rstest.integration.config.ts --detectAsyncLeaks --bail=1 {{.CLI_ARGS}}
+
+  test:browser:
+    desc: Run browser tests
+    cmds:
+      - NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.config.ts --bail=1 {{.CLI_ARGS}}
+      - NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.dark.config.ts --bail=1 {{.CLI_ARGS}}
+
+  test:browser:changed:
+    cmds:
+      - NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.config.ts --changed ${QUALITY_BASE_REF:-origin/main} --passWithNoTests --bail=1 {{.CLI_ARGS}}
+      - NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.dark.config.ts --changed ${QUALITY_BASE_REF:-origin/main} --passWithNoTests --bail=1 {{.CLI_ARGS}}
+
+  test:browser:setup:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright install --with-deps --no-remove chromium {{.CLI_ARGS}}
+
+  test:browser:ui:
+    cmds:
+      - NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest watch --config rstest.browser.config.ts --browser.headless=false {{.CLI_ARGS}}
+
+  test:e2e:
+    desc: Run functional Chromium journeys
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --grep-invert @a11y {{.CLI_ARGS}}
+
+  test:e2e:ci:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 QUERYLANE_REQUIRE_EXPLORER_BUDGET=1 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --workers=2 {{.CLI_ARGS}}
+
+  test:accessibility:
+    desc: Run accessibility journeys
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --grep @a11y {{.CLI_ARGS}}
+
+  test:docs:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/docs.config.ts {{.CLI_ARGS}}
+
+  test:e2e:list:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --list --reporter=list {{.CLI_ARGS}}
+
+  test:e2e:debug:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --debug {{.CLI_ARGS}}
+
+  test:e2e:debug:cli:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --debug=cli {{.CLI_ARGS}}
+
+  test:e2e:ui:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --ui {{.CLI_ARGS}}
+
+  test:e2e:repeat:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --grep-invert @a11y --repeat-each=2 {{.CLI_ARGS}}
+
+  test:e2e:profile:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --grep-invert @a11y --add-reporter=perfetto {{.CLI_ARGS}}
+
+  test:visual:
+    cmds:
+      - env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=visual-light --project=visual-dark {{.CLI_ARGS}}
+
+  test:visual:container:
+    desc: Check both visual themes in the pinned Linux image
+    cmds:
+      - bash quality/testing/playwright-container.sh env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=visual-light --project=visual-dark {{.CLI_ARGS}}
+
+  test:visual:update:
+    desc: Update changed screenshots in the canonical environment
+    cmds:
+      - bash quality/testing/playwright-container.sh env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=visual-light --project=visual-dark --update-snapshots=changed {{.CLI_ARGS}}
+
+  perf:check:
+    cmds:
+      - bun quality/performance/perf-budgets.ts {{.CLI_ARGS}}
+
+  lighthouse:ci:
+    dir: node_modules/.cache
+    cmds:
+      - ../.bin/lhci autorun --config ../../lighthouse.config.cjs {{.CLI_ARGS}}
+
+  lighthouse:public:
+    dir: node_modules/.cache
+    cmds:
+      - LIGHTHOUSE_RUNS=1 LIGHTHOUSE_UPLOAD_TARGET=temporary-public-storage ../.bin/lhci autorun --config ../../lighthouse.config.cjs {{.CLI_ARGS}}
+
+  lighthouse:summary:
+    cmds:
+      - bun quality/performance/lighthouse/summary.ts {{.CLI_ARGS}}
+
+  perf:lighthouse:
+    desc: Build and measure Lighthouse budgets locally
+    cmds:
+      - bun run build
+      - task: lighthouse:ci
+      - task: lighthouse:summary
+
+  perf:lighthouse:public:
+    cmds:
+      - bun run build
+      - task: lighthouse:public

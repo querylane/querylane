@@ -19,6 +19,7 @@ function useDelayedFlag(active: boolean, options: DelayedFlagOptions = {}) {
 
         const showTimer = globalThis.setTimeout(() => {
           shownAtRef.current = Date.now();
+
           setVisible(true);
         }, delayMs);
 
@@ -36,12 +37,15 @@ function useDelayedFlag(active: boolean, options: DelayedFlagOptions = {}) {
 
       if (remaining <= 0) {
         shownAtRef.current = undefined;
+
         setVisible(false);
+
         return undefined;
       }
 
       const hideTimer = globalThis.setTimeout(() => {
         shownAtRef.current = undefined;
+
         setVisible(false);
       }, remaining);
 
@@ -56,4 +60,5 @@ function useDelayedFlag(active: boolean, options: DelayedFlagOptions = {}) {
 }
 
 export type { DelayedFlagOptions };
+
 export { useDelayedFlag };

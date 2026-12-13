@@ -46,7 +46,9 @@ navigation, gaps, same-colored series, resize, and teardown in both themes.
 | `chart-context.ts` | Kit types (`ChartRow`, `ChartSeries`, `ChartThreshold`) |
 | `chart-container.tsx` | Parent-sized mounting frame, app-owned legend, refresh dimming |
 | `responsive-chart.tsx` | CSS-sized host; TanStack observes parent-owned width and height |
-| `metric-time-chart.tsx` | The time-series chart (lazy-loaded; owns axes/grid/cursor/overlays) |
+| `metric-time-chart.tsx` | The time-series chart (lazy-loaded; composes axes, grid, cursor, and overlays) |
+| `value-axis.ts` | Resolves value axis domains and ticks from the visible series and thresholds |
+| `threshold-marks.ts` | Decorative threshold rules and labels; does not own interaction |
 | `sparkline-chart.tsx` | Bare trend glyph for stat tiles (lazy-loaded) |
 | `metric-chart.tsx` | Lazy boundaries (`MetricChart`, `MetricSparkline`), the only eager imports |
 | `chart-range-picker.tsx` | Segmented trailing-window control (panel-level, never per-chart) |

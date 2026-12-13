@@ -6,8 +6,8 @@ import {
 } from "@connectrpc/connect-query";
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import { SCHEMA_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
-import { buildDatabaseName } from "@/lib/console-resources";
-import { RESOURCE_QUERY_OPTIONS } from "@/lib/query-policy";
+import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
+import { buildDatabaseName } from "@/lib/resources/names";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
   type ListSchemasResponse,
@@ -31,6 +31,7 @@ function fetchSchemasPage(
   pageToken = ""
 ) {
   const client = createClient(SchemaService, transport);
+
   return client.listSchemas({
     ...input,
     pageToken,

@@ -1,17 +1,15 @@
 "use client";
 
-import type { SchemaSummary } from "@/features/data-explorer/data-explorer-model";
-import type {
-  CategoryKey,
-  Selection,
-} from "@/features/data-explorer/data-explorer-types";
-import { ExplorerEmptyState } from "@/features/data-explorer/explorer-empty-state";
-import { ResourceDetail } from "@/features/data-explorer/explorer-resource-detail";
-import { SchemaDetail } from "@/features/data-explorer/explorer-schema-detail";
-import type { SchemaDetailTab } from "@/features/data-explorer/schema-detail-tab";
-import type { TableDetailTab } from "@/features/data-explorer/table-detail-tab";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
+import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { ExplorerEmptyState } from "@/features/data-explorer/objects/empty-state";
+import { ResourceDetail } from "@/features/data-explorer/objects/resource-detail";
+import { SchemaDetail } from "@/features/data-explorer/schema/detail";
+import type { SchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import type { catalogSyncNotice } from "@/features/data-explorer/use-data-explorer-state";
-import { parseResourceLeafId } from "@/lib/console-resources";
+import { parseResourceLeafId } from "@/lib/resources/parse";
 import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
@@ -67,6 +65,7 @@ export function ExplorerDetailPane({
   if (!activeSchema) {
     return <ExplorerEmptyState hasError={Boolean(selectedResourceError)} />;
   }
+
   if (selection.kind === "schema") {
     return (
       <SchemaDetail
@@ -96,6 +95,7 @@ export function ExplorerDetailPane({
       />
     );
   }
+
   const selectedTable =
     selection.category === "tables"
       ? rawTables.find(
@@ -104,6 +104,7 @@ export function ExplorerDetailPane({
             selection.name
         )
       : undefined;
+
   const selectedView =
     selection.category === "views"
       ? rawViews.find(
@@ -112,9 +113,11 @@ export function ExplorerDetailPane({
             selection.name
         )
       : undefined;
+
   if (Boolean(selectedResourceError) && !(selectedTable || selectedView)) {
     return <ExplorerEmptyState hasError={true} />;
   }
+
   return (
     <ResourceDetail
       category={selection.category}

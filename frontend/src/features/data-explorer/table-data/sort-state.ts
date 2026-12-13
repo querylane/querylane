@@ -19,12 +19,15 @@ function setColumnSortDirection({
   sortColumns: readonly SortColumn[];
 }) {
   const index = sortColumns.findIndex((sort) => sort.columnKey === columnKey);
+
   if (index === -1) {
     return [...sortColumns, { columnKey, direction }] satisfies SortColumn[];
   }
 
   const next = [...sortColumns];
+
   next[index] = { columnKey, direction };
+
   return next;
 }
 
@@ -38,9 +41,11 @@ function toggleColumnSortDirection({
   sortColumns: readonly SortColumn[];
 }) {
   const current = sortColumns.find((sort) => sort.columnKey === columnKey);
+
   if (current?.direction === direction) {
     return clearColumnSort(sortColumns, columnKey);
   }
+
   return setColumnSortDirection({ columnKey, direction, sortColumns });
 }
 

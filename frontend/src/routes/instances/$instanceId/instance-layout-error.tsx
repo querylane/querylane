@@ -1,6 +1,6 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { DatabaseLayout } from "@/components/database-layout";
-import { RouteErrorView } from "@/components/route-error-view";
+import { DatabaseLayout } from "@/components/shell/database-layout";
+import { RouteErrorView } from "@/components/shell/route/error-view";
 
 export function InstanceLayoutErrorComponent({
   error,

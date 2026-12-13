@@ -1,54 +1,51 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { Tabs, TabsContent } from "@/components/querylane-ui/tabs";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { AuthorizedTableGrid } from "@/features/data-explorer/authorized-table-grid";
-
-import { HeaderStat } from "@/features/data-explorer/explorer-shared-ui";
-import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/columns-tab";
+import { Tabs, TabsContent } from "@/components/querylane-ui/layout/tabs";
+import { buttonVariants } from "@/components/ui/buttons/variants";
+import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/column/columns-tab";
 import { ConstraintsTab } from "@/features/data-explorer/explorer-table-detail/constraints-tab";
-import { DefinitionTab } from "@/features/data-explorer/explorer-table-detail/definition-tab";
+import { DefinitionTab } from "@/features/data-explorer/explorer-table-detail/definition/tab";
+import { deriveForeignKeyReferences } from "@/features/data-explorer/explorer-table-detail/foreign-key-references";
 import { IndexesTab } from "@/features/data-explorer/explorer-table-detail/indexes-tab";
-import {
-  deriveForeignKeyReferences,
-  deriveTableKeyRows,
-} from "@/features/data-explorer/explorer-table-detail/keys-model";
+import { deriveTableKeyRows } from "@/features/data-explorer/explorer-table-detail/keys-model";
 import { KeysTab } from "@/features/data-explorer/explorer-table-detail/keys-tab";
-import {
-  TABLE_DETAIL_TABS,
-  TABLE_TYPE_LABELS,
-} from "@/features/data-explorer/explorer-table-detail/options";
-import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partitions-tab";
-import { PoliciesTab } from "@/features/data-explorer/explorer-table-detail/policies-tab";
+import { TABLE_TYPE_LABELS } from "@/features/data-explorer/explorer-table-detail/labels";
+import { TABLE_DETAIL_TABS } from "@/features/data-explorer/explorer-table-detail/options";
+import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-detail/partition/model";
+import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partition/partitions-tab";
+import { PoliciesTab } from "@/features/data-explorer/explorer-table-detail/policy/policies-tab";
 import { TabSkeleton } from "@/features/data-explorer/explorer-table-detail/shared-ui";
+import {
+  isTableDetailTab,
+  type TableDetailTab,
+} from "@/features/data-explorer/explorer-table-detail/tab";
 import { TriggersTab } from "@/features/data-explorer/explorer-table-detail/triggers-tab";
-import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-partitions";
 import { formatRows } from "@/features/data-explorer/format-rows";
 import {
   ObjectDetailHeader,
   ObjectDetailTabsBar,
   ObjectDetailTabTrigger,
-} from "@/features/data-explorer/object-detail-chrome";
+} from "@/features/data-explorer/objects/detail-chrome";
+import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
+import { AuthorizedTableGrid } from "@/features/data-explorer/table-data/authorized-table-grid";
 import {
-  isTableDetailTab,
-  type TableDetailTab,
-} from "@/features/data-explorer/table-detail-tab";
+  useListTablePoliciesQuery,
+  useListTableTriggersQuery,
+} from "@/hooks/api/table/behavior";
 import {
   useGetTablePartitionMetadataQuery,
   useListTableColumnsQuery,
   useListTableConstraintsQuery,
   useListTableIndexesQuery,
-  useListTablePoliciesQuery,
-  useListTableTriggersQuery,
-} from "@/hooks/api/table";
+} from "@/hooks/api/table/structure";
+import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import {
-  buildTableName,
   formatBytes,
   normalizeEstimatedRowCount,
-  tryParseTableQualifiedName,
-} from "@/lib/console-resources";
-import { QUERY_STALE_TIME } from "@/lib/query-policy";
+} from "@/lib/resources/format";
+import { buildTableName } from "@/lib/resources/names";
+import { tryParseTableQualifiedName } from "@/lib/resources/parse";
 import type { Table as TableProto } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
@@ -70,17 +67,22 @@ function TableDetailHeader({
   tableName: string;
 }) {
   const typeLabel = table ? TABLE_TYPE_LABELS[table.tableType] : "";
+
   const rowsLabel = table
     ? `≈${formatRows(normalizeEstimatedRowCount(table.rowCount))}`
     : "—";
+
   const sizeLabel = formatBytes(table?.sizeBytes);
   const headerDetails: string[] = [typeLabel || "table"];
+
   if (columnCount !== undefined) {
     headerDetails.push(`${columnCount.toLocaleString()} columns`);
   }
+
   if (lastFetchedLabel) {
     headerDetails.push(lastFetchedLabel);
   }
+
   return (
     <ObjectDetailHeader
       icon={Table2}
@@ -121,8 +123,10 @@ function TableDetail({
   const deferredTab = useDeferredValue(activeTab);
 
   const [previousUrlTab, setPreviousUrlTab] = useState(resolvedUrlTab);
+
   if (previousUrlTab !== resolvedUrlTab) {
     setPreviousUrlTab(resolvedUrlTab);
+
     setActiveTab(resolvedUrlTab);
   }
 
@@ -130,9 +134,12 @@ function TableDetail({
     if (next === null || !isTableDetailTab(next)) {
       return;
     }
+
     setActiveTab(next);
+
     onTabChange?.(next);
   }
+
   const tableResourceName = buildTableName({
     instanceId,
     databaseId,
@@ -141,31 +148,39 @@ function TableDetail({
   });
 
   const tableResourceInput = { parent: tableResourceName };
+
   const columnsQuery = useListTableColumnsQuery(
     tableResourceInput,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const constraintsQuery = useListTableConstraintsQuery(
     tableResourceInput,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const indexesQuery = useListTableIndexesQuery(
     tableResourceInput,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const policiesQuery = useListTablePoliciesQuery(
     tableResourceInput,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const triggersQuery = useListTableTriggersQuery(
     tableResourceInput,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const partitionMetadataQuery = useGetTablePartitionMetadataQuery(
     tableResourceName,
     TABLE_METADATA_QUERY_OPTIONS
   );
+
   const columnCount = columnsQuery.data?.columns.length;
+
   const keyRows =
     constraintsQuery.data && indexesQuery.data
       ? deriveTableKeyRows(
@@ -173,17 +188,21 @@ function TableDetail({
           indexesQuery.data.indexes
         )
       : undefined;
+
   const foreignKeyReferences = deriveForeignKeyReferences(
     constraintsQuery.data?.constraints
   );
+
   function renderOpenReferencedTableLink(
     targetTableName: string,
     onNavigate: () => void
   ) {
     const target = tryParseTableQualifiedName(targetTableName);
+
     if (!target) {
       return null;
     }
+
     return (
       <Link
         className={buttonVariants({ variant: "outline" })}
@@ -202,6 +221,7 @@ function TableDetail({
       </Link>
     );
   }
+
   const tabCounts: Record<TableDetailTab, number | undefined> = {
     columns: columnCount,
     constraints: constraintsQuery.data?.constraints.length,
@@ -215,6 +235,7 @@ function TableDetail({
     policies: policiesQuery.data?.policies.length,
     triggers: triggersQuery.data?.triggers.length,
   };
+
   return (
     <AuthorizedTableGrid
       foreignKeyReferences={foreignKeyReferences}

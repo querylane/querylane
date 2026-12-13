@@ -1,14 +1,11 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ShieldX } from "lucide-react";
-import { AppErrorView } from "@/components/app-error-view";
-import { AppShellFrame } from "@/components/app-shell-frame";
-import { Button } from "@/components/ui/button";
-import {
-  handleNavigationError,
-  handleNavigationResult,
-} from "@/lib/navigation-errors";
-import { normalizeAppUiError } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+import { AppErrorView } from "@/components/shell/errors/error-view";
+import { AppShellFrame } from "@/components/shell/frame";
+import { Button } from "@/components/ui/buttons/button";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
+import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useBlockingErrorStore } from "@/stores/blocking-error-store";
 
@@ -21,6 +18,7 @@ function buildAccessDeniedError(error: AppUiError) {
       title: "Authentication required",
     } satisfies AppUiError;
   }
+
   if (error.blockingReason === "permission_denied") {
     return {
       ...error,
@@ -29,6 +27,7 @@ function buildAccessDeniedError(error: AppUiError) {
       title: "Access denied",
     } satisfies AppUiError;
   }
+
   return {
     ...error,
     message:
@@ -36,13 +35,16 @@ function buildAccessDeniedError(error: AppUiError) {
     title: "Access denied",
   } satisfies AppUiError;
 }
+
 export function AccessDeniedRoutePage() {
   const navigate = useNavigate({ from: "/access-denied" });
   const search = useSearch({ from: "/access-denied" });
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
+
   const clearBlockingError = useBlockingErrorStore(
     (state) => state.clearBlockingError
   );
+
   const fallbackError = normalizeAppUiError(
     new Error("You cannot access this page."),
     {
@@ -50,7 +52,9 @@ export function AccessDeniedRoutePage() {
       source: "connect",
     }
   );
+
   const error = buildAccessDeniedError(blockingError ?? fallbackError);
+
   return (
     <AppShellFrame>
       <div className="mx-auto flex max-w-5xl items-center justify-center">
@@ -67,15 +71,15 @@ export function AccessDeniedRoutePage() {
               <Button
                 onClick={() => {
                   clearBlockingError();
-                  handleNavigationResult(
-                    navigate({
-                      replace: true,
-                      to: "/",
-                    }),
-                    {
+
+                  navigate({
+                    replace: true,
+                    to: "/",
+                  }).catch((navigationError: unknown) => {
+                    handleNavigationError(navigationError, {
                       area: "access-denied.home",
-                    }
-                  );
+                    });
+                  });
                 }}
                 size="sm"
                 variant="secondary"
@@ -85,18 +89,20 @@ export function AccessDeniedRoutePage() {
             }
             error={error}
             onRetry={async () => {
-              try {
-                await waitForNextFrame();
-                clearBlockingError();
-                await navigate({
-                  href: search.returnTo ?? "/",
-                  replace: true,
+              await waitForNextFrame()
+                .then(() => {
+                  clearBlockingError();
+
+                  return navigate({
+                    href: search.returnTo ?? "/",
+                    replace: true,
+                  });
+                })
+                .catch((navigationError: unknown) => {
+                  handleNavigationError(navigationError, {
+                    area: "access-denied.retry",
+                  });
                 });
-              } catch (navigationError) {
-                handleNavigationError(navigationError, {
-                  area: "access-denied.retry",
-                });
-              }
             }}
             retryLabel="Retry"
             variant="page"

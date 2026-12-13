@@ -1,14 +1,16 @@
 import { toast } from "@ui-sdk/react/toast";
 import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
-import { normalizeAppUiError } from "@/lib/ui-error";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
 
 function reportActionError(error: unknown) {
   const uiError = normalizeAppUiError(error, {
     area: "ui-action",
     surface: "toast",
   });
+
   toast.error(uiError.title, { description: uiError.summary });
+
   captureException(error);
 }
 
@@ -19,6 +21,7 @@ function handleAsyncAction<Args extends unknown[]>(
   return ((...args) => {
     try {
       const result = action(...args);
+
       if (result !== undefined) {
         observeTask(result, reportActionError);
       }

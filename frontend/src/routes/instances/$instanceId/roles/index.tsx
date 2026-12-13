@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { InstanceRolesPage } from "@/components/console-pages/instance-roles-page";
-import { instanceRolesSearchSchema } from "@/lib/instance-roles-search";
+import { InstanceRolesPage } from "@/components/console-pages/role/directory/instance-roles-page";
+import { instanceRolesSearchSchema } from "@/lib/instance/roles-search";
 
 function RolesIndexRoute() {
   const { instanceId } = Route.useParams();
   const { tab, type } = Route.useSearch();
+
   return (
     <InstanceRolesPage
       instanceId={instanceId}

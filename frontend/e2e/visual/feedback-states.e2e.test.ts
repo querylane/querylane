@@ -17,18 +17,23 @@ test("boot failure keeps reachability guidance inside the app shell", async ({
     message: "deadline exceeded",
     status: 504,
   });
+
   await mockApiManagedConsoleConfig(page);
+
   await mockEmptyInstanceCatalog(page);
+
   await page.goto("/");
 
   await expect(
     page.getByRole("heading", { name: "Cannot reach Querylane" })
   ).toBeVisible();
+
   await expect(
     page.getByText(
       "Check that the Querylane server is running and that your network or proxy can reach it, then retry."
     )
   ).toBeVisible();
+
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 
   await expect(page).toHaveScreenshot("boot-querylane-unreachable.png", {

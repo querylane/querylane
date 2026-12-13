@@ -18,9 +18,12 @@ const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
   enabled: true,
   setEnabled(enabled) {
     get().approval?.decide(false);
+
     set({ enabled });
+
     if (!enabled) {
       useAgentDraftStore.getState().clearDraft?.();
+
       useAgentDraftStore.setState({ activity: [], approvalGuard: null });
     }
   },
@@ -28,6 +31,7 @@ const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
 
 function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
   const state = useAgentAccessStore.getState();
+
   if (
     !state.enabled ||
     action.confirm !== undefined ||
@@ -36,20 +40,29 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
   ) {
     return Promise.resolve(false);
   }
+
   const { approvalGuard } = useAgentDraftStore.getState();
+
   if (approvalGuard && !approvalGuard(action)) {
     return Promise.resolve(false);
   }
+
   const location = globalThis.location.href;
+
   return new Promise<boolean>((resolve) => {
     let settled = false;
+
     function decide(approved: boolean) {
       if (settled) {
         return;
       }
+
       settled = true;
+
       signal.removeEventListener("abort", cancel);
+
       useAgentAccessStore.setState({ approval: null });
+
       resolve(
         approved &&
           useAgentAccessStore.getState().enabled &&
@@ -58,10 +71,13 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
           (!approvalGuard || approvalGuard(action))
       );
     }
+
     function cancel() {
       decide(false);
     }
+
     signal.addEventListener("abort", cancel, { once: true });
+
     useAgentAccessStore.setState({ approval: { action, decide } });
   });
 }

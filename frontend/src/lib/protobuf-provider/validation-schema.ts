@@ -26,12 +26,15 @@ function appendViolationSegment(
       } else {
         path.push(segment.localName);
       }
+
       break;
     case "oneof":
       path.push(segment.localName);
+
       break;
     case "list_sub":
       path.push(segment.index);
+
       break;
     case "map_sub":
       path.push(
@@ -39,9 +42,11 @@ function appendViolationSegment(
           ? segment.key
           : String(segment.key)
       );
+
       break;
     case "extension":
       path.push(`[${segment.typeName}]`);
+
       break;
     default:
       throw new TypeError(
@@ -61,6 +66,7 @@ function violationToIssue(
   }
 
   const message = humanizeValidationError(violation.message, formatter);
+
   return path.length > 0 ? { message, path } : { message };
 }
 
@@ -71,11 +77,13 @@ export function createDescriptorAwareStandardSchema<Desc extends DescMessage>(
   }
 ) {
   const { formatMessage, ...validatorOptions } = options ?? {};
+
   const registry = createRegistry(
     desc,
     ...usedTypes(desc),
     ...(validatorOptions.registry ? [validatorOptions.registry] : [])
   );
+
   const validator = createValidator({ ...validatorOptions, registry });
 
   return {
@@ -84,11 +92,13 @@ export function createDescriptorAwareStandardSchema<Desc extends DescMessage>(
         if (typeof value !== "object" || value === null) {
           return { issues: [{ message: "Expected an object" }] };
         }
+
         if (!isMessage(value, desc)) {
           return { issues: [{ message: "Expected a protobuf message" }] };
         }
 
         const result = validator.validate(desc, value);
+
         switch (result.kind) {
           case "valid":
             return { value: result.message };

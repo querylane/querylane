@@ -1,7 +1,11 @@
 "use client";
 
 import { TriangleExclamationPoint } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/feedback/alert";
 
 interface SqlNoticesProps {
   headingLevel?: 2 | 3 | 4;
@@ -19,6 +23,7 @@ function buildVisibleSqlNotices(notices: readonly string[]) {
 
   for (const notice of notices) {
     const text = notice.trim();
+
     if (text.length === 0) {
       continue;
     }
@@ -35,6 +40,7 @@ export function SqlNotices({
   title = "Database notices",
 }: SqlNoticesProps) {
   const visibleNotices = buildVisibleSqlNotices(notices);
+
   if (visibleNotices.length === 0) {
     return null;
   }

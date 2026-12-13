@@ -1,11 +1,11 @@
-import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
 import {
   type CategoryKey,
   isCategoryKey,
-  type Selection,
-} from "@/features/data-explorer/data-explorer-types";
-import { isSchemaDetailTab } from "@/features/data-explorer/schema-detail-tab";
-import { isTableDetailTab } from "@/features/data-explorer/table-detail-tab";
+} from "@/features/data-explorer/catalog/categories";
+import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
+import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
+import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { isSchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
   type CatalogSyncMetadata,
@@ -16,11 +16,13 @@ function parseCategory(value: string | undefined) {
   if (!isNonEmptyString(value)) {
     return undefined;
   }
+
   return isCategoryKey(value) ? value : undefined;
 }
 
 function selectionFromSearch(search: DataExplorerSearch) {
   const category = parseCategory(search.category);
+
   if (category && typeof search.name === "string" && search.name.length > 0) {
     return {
       category,
@@ -28,6 +30,7 @@ function selectionFromSearch(search: DataExplorerSearch) {
       name: search.name,
     } satisfies Selection;
   }
+
   return { kind: "schema" } satisfies Selection;
 }
 
@@ -56,9 +59,11 @@ function normalizeExplorerDetailTab({
   if (hasTableSelection && isTableDetailTab(tab)) {
     return tab === "data" ? undefined : tab;
   }
+
   if (!hasResourceSelection && isSchemaDetailTab(tab)) {
     return tab === "objects" ? undefined : tab;
   }
+
   return undefined;
 }
 
@@ -66,6 +71,7 @@ function normalizeExplorerSearch(search: DataExplorerSearch) {
   const category = parseCategory(search.category);
   const hasResourceSelection = Boolean(category && search.name);
   const hasTableSelection = Boolean(category === "tables" && search.name);
+
   const normalized: DataExplorerSearch = {
     category: undefined,
     name: undefined,
@@ -73,25 +79,32 @@ function normalizeExplorerSearch(search: DataExplorerSearch) {
     schema: undefined,
     tab: undefined,
   };
+
   if (isNonEmptyString(search.q?.trim())) {
     normalized.q = search.q;
   }
+
   if (isNonEmptyString(search.schema)) {
     normalized.schema = search.schema;
   }
+
   if (hasResourceSelection) {
     normalized.category = category;
     normalized.name = search.name;
   }
+
   normalized.tab = normalizeExplorerDetailTab({
     hasResourceSelection,
     hasTableSelection,
     tab: search.tab,
   });
+
   return normalized;
 }
+
 function isExplorerSearchNormalized(search: DataExplorerSearch) {
   const normalized = normalizeExplorerSearch(search);
+
   return (
     normalized.category === search.category &&
     normalized.name === search.name &&
@@ -100,6 +113,7 @@ function isExplorerSearchNormalized(search: DataExplorerSearch) {
     normalized.tab === search.tab
   );
 }
+
 interface CatalogSyncNotice {
   message: string;
   tone: "info" | "warning";

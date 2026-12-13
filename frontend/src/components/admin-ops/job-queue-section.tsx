@@ -7,26 +7,28 @@ import {
   RunnerNameCell,
   TargetCell,
 } from "@/components/admin-ops/job-queue-columns";
-import { AsyncSectionState } from "@/components/async-section-state";
-import { SectionCard } from "@/components/console-pages/console-layout";
-import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
+import { Button } from "@/components/ui/buttons/button";
+import { SelectItem } from "@/components/ui/forms/select/options";
+import { SelectContent } from "@/components/ui/forms/select/popup";
 import {
   Select,
-  SelectContent,
-  SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/forms/select/select";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useAdminRunnerExecutionsInfiniteQuery } from "@/hooks/api/admin";
+import {
+  deriveJobExecutionStatus,
+  formatRelativeTimestamp,
+} from "@/lib/admin/ops";
 import {
   ALL_RUNNERS_FILTER_VALUE,
   buildRunnerFilter,
-  deriveJobExecutionStatus,
-  formatRelativeTimestamp,
   KNOWN_RUNNER_NAMES,
-} from "@/lib/admin-ops";
+} from "@/lib/admin/runner-filter";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { AdminRunnerExecution } from "@/protogen/querylane/console/v1alpha1/admin_pb";
@@ -113,6 +115,7 @@ export function JobQueueSection() {
   const [selectedRunner, setSelectedRunner] = useState<string>(
     ALL_RUNNERS_FILTER_VALUE
   );
+
   const {
     data,
     error,

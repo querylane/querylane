@@ -2,16 +2,15 @@
 
 import { Navigate } from "@tanstack/react-router";
 import { Database } from "lucide-react";
-import { CreateInstanceConnectionFields } from "@/components/new-instance-connection-fields";
-import { AccessDenied, Can } from "@/components/permission-gate";
+import { AccessDenied, Can } from "@/components/access/permission-gate";
+import { CreateInstanceConnectionFields } from "@/components/instance-connection/new-instance-connection-fields";
+import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
+import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
 import {
-  Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/card";
-import { SetupFlowExplainer } from "@/components/setup-flow-explainer";
+} from "@/components/querylane-ui/content/card/heading";
 import { useIsConfigManagedInstances } from "@/hooks/api/console";
 import { useCreateInstancePageController } from "@/hooks/use-create-instance-page-controller";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
@@ -24,9 +23,11 @@ import {
 
 function CreateInstancePage() {
   const isConfigManaged = useIsConfigManagedInstances();
+
   if (isConfigManaged) {
     return <Navigate replace={true} to="/" />;
   }
+
   return (
     <Can
       fallback={
@@ -41,6 +42,7 @@ function CreateInstancePage() {
     </Can>
   );
 }
+
 function CreateInstancePageInner() {
   const {
     canCreate,
@@ -58,6 +60,7 @@ function CreateInstancePageInner() {
     toggleAdvanced,
     updateField,
   } = useCreateInstancePageController();
+
   return (
     <div className="flex min-h-dvh items-start justify-center p-6 lg:p-8">
       <div

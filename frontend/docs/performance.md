@@ -1,18 +1,17 @@
 # Frontend performance measurement
 
-Querylane stays client-side only. Measure performance in 4 layers instead of trusting 1 score.
+Track what a database operator waits for. Build size, navigation, browser audits and static React checks measure different things.
 
 ## Local commands
 
 ```bash
 cd frontend
-bun run build                    # hard gzip bundle budgets
-bun run dev:scan                 # local React Scan + default global Compiler
-bun run perf:lighthouse          # build, run Lighthouse CI, print summary
-bun run perf:lighthouse:public   # one run, upload public Google report links
-bun run test:e2e -- --grep @perf # mocked task-level Data Explorer budgets
-bun run build:profile            # Rsdoctor route chunk analysis
-bun run doctor:full              # React Doctor full health gate
+bun run build                      # gzip and module contracts
+task build:profile                 # include Rsdoctor graph checks
+task test:e2e:ci -- --grep @perf   # require the Explorer measurement
+task perf:lighthouse               # build, run 3 times, print local results
+task doctor                        # full React health gate
+task dev:scan                      # opt-in local React Scan
 ```
 
 React Scan is local-only and opt-in. `dev:scan` serves the exact pinned package
@@ -27,8 +26,8 @@ for the 5-run baseline, compatibility findings, and raw measurements.
 
 Rsdoctor reports are written to `frontend/node_modules/.cache/rsdoctor`, outside the deployment output.
 
-Lighthouse HTML and JSON reports are written to `frontend/dist/lighthouse`.
-Public report links use Lighthouse CI temporary public storage. Those links are
+Lighthouse writes HTML and JSON to `frontend/node_modules/.cache/lighthouse`. The summary reads the latest run’s manifest, not earlier measurements in the cache. Raw reports stay out of the formatter and the deployable `dist/`.
+Only `task perf:lighthouse:public` uploads to Lighthouse CI temporary public storage. Those links are
 shareable and intended for CI logs or pull request comments. They are not the
 long-term source of truth; keep bundle budgets and local assertions as the hard
 gate.
@@ -43,7 +42,7 @@ Run:
 
 ```bash
 cd frontend
-bun run test:accessibility
+task test:accessibility
 ```
 
 Current route-level coverage:
@@ -57,46 +56,32 @@ Current route-level coverage:
 | User focus is not accidentally trapped in a region | The Data Explorer test verifies focus leaves the object browser. |
 | The user's focus is directed to new content added to the page | Route and tab content changes are checked by visible headings, selected tab state, and focused controls. |
 | HTML5 landmark elements are used to improve navigation | The Data Explorer route has a single `main`, plus named complementary and detail regions. |
-| Offscreen content is hidden from assistive technology | Axe checks run against the exact mocked route; manual review remains required for new responsive drawers/popovers. |
+| Offscreen content is hidden from assistive technology | Axe checks run against the same route with loopback data; manual review remains required for new responsive drawers/popovers. |
 | Custom controls have associated labels | Role/name assertions cover custom select, tab, and toolbar controls. |
 | Custom controls have ARIA roles | Role assertions cover tabs, tablists, comboboxes, buttons, and complementary navigation. |
 
-## Current local policy
+## Explorer click
 
-- Hard gates: deterministic bundle budgets from `scripts/check-bundle-budget.ts`.
-- Hard gates: Lighthouse desktop category scores must stay 100/100 from local `bun run perf:lighthouse`.
-- User journey gates: Playwright `@perf` specs for mocked Data Explorer readiness and payload budgets.
-- React health gates: React Doctor changed-file checks in `frontend-ci`.
+[The browser journey](../e2e/journeys/data-explorer-perf.e2e.test.ts) waits for the database overview and its catalog to be visible. It drains pending assets, starts the clock, clicks **Data explorer** and waits for both the route and the schema heading. It stops the timer before compressing the new script and style bodies. This measures what the test observes, not a field percentile or raw transfer bytes.
 
-The Lighthouse command uses 3 desktop runs and median assertions against a mocked Data Explorer route. The mock API is served only by `scripts/lighthouse-mock-server.ts`; production transport has no public performance-demo flag or fixture branch. Lighthouse uses actual local Chrome timings, not simulated throttling, then writes HTML and JSON reports with performance, accessibility, best practices, SEO, first contentful paint, largest contentful paint, speed index, total blocking time, time to interactive, and cumulative layout shift.
+[The reporter](../quality/performance/explorer-budget.ts) checks every sample after the run. CI requires the benchmark: missing, ambiguous or invalid data fails the job. The performance test keeps a trace even if only the budget fails. To investigate a regression, compare the two builds with the same harness, Chromium version, loopback fixture and fresh browser contexts. Check initial bytes too: moving a download earlier is not a saving.
 
-## Current thresholds
+The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. Direct table routes still load the grid. A view plan check still requires a click.
 
-| Metric | Initial policy |
-| --- | --- |
-| Initial gzip | Hard fail at 450 KiB |
-| Initial JavaScript gzip | Hard fail at 400 KiB |
-| Core gzip | Hard fail at 950 KiB |
-| Largest async JavaScript gzip | Hard fail at 130 KiB |
-| Deferred visualization gzip | Hard fail at 90 KiB |
-| Lighthouse performance | Hard fail below 100 |
-| Lighthouse accessibility | Hard fail below 100 |
-| Lighthouse best practices | Hard fail below 100 |
-| Lighthouse SEO | Hard fail below 100 |
-| First contentful paint | Hard fail above 0.5 s |
-| Largest contentful paint | Hard fail above 1.2 s |
-| Speed index | Hard fail above 0.7 s |
-| Total blocking time | Hard fail above 50 ms |
-| Time to interactive | Hard fail above 1.0 s |
-| Cumulative layout shift | Hard fail above 0.01 |
-| Data Explorer direct ready | Hard fail at 1200 ms in Playwright perf spec |
-| Data Explorer overview click | Hard fail at 1000 ms in Playwright perf spec |
-| Data Explorer cold payload | Hard fail at 160 KiB gzip in Playwright perf spec |
+## Enforced limits
 
-## Next high-confidence upgrades
+[Bundle budgets](../quality/bundles/check-bundle-budget.ts) apply to every production build. CI additionally checks the Rsdoctor module graph and runs full React Doctor. The [performance limits](../quality/performance/perf-budgets.ts) for the Explorer click apply in Playwright; the standalone CLI’s build-time and direct-ready thresholds are diagnostic, not additional CI measurements.
 
-1. Move bundle comparison into pull requests once the main artifact source is stable.
-2. Add Playwright collection for Long Animation Frames and long tasks around Data Explorer interactions.
-3. Add local Web Vitals lab collection once the report shape is useful and stable.
-4. Add CI only after the local report shape is useful and stable.
-5. Add a mocked query editor perf journey once the route has stable fixtures and a clear ready marker.
+| Metric | Maximum |
+| --- | ---: |
+| Initial assets / initial JavaScript, gzip | 450 / 400 KiB |
+| Core assets / largest async script, gzip | 1,105 / 130 KiB |
+| Deferred graph / charts, gzip | 91 / 145 KiB |
+| Deferred SQL editor / highlighter, gzip | 206 / 90 KiB |
+| Deferred agent tools, gzip | 20 KiB |
+| Database overview → Explorer, observed readiness | 1,000 ms |
+| Database overview → Explorer, new JavaScript and CSS, gzip | 64 KiB |
+
+## Local Lighthouse
+
+[The desktop config](../lighthouse.config.cjs) uses three local Chromium runs and median assertions. [The loopback server](../quality/performance/lighthouse/server.ts) serves a representative table route. There is no demo branch in production transport. All four scored categories must be 100/100. Maximums: FCP 0.5 s, LCP 1.2 s, Speed Index 0.7 s, total blocking time 50 ms, interactive 1.0 s and CLS 0.01. Local results use actual timings, not simulated throttling.

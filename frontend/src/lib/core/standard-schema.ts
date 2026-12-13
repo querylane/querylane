@@ -10,10 +10,13 @@ export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
   ) {
     return false;
   }
+
   if (!("~standard" in value)) {
     return false;
   }
+
   const marker = value["~standard"];
+
   return (
     isRecord(marker) &&
     marker["version"] === 1 &&

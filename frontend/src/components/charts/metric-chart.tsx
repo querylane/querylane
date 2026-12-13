@@ -1,5 +1,5 @@
 import { type ComponentProps, lazy, Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/feedback/skeleton";
 
 const MetricTimeChart = lazy(() =>
   import("@/components/charts/metric-time-chart").then((module) => ({

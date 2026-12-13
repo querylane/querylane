@@ -7,6 +7,9 @@ import type {
   TestResult,
 } from "playwright/types/testReporter";
 
+import { verifyExplorerBudgets } from "../quality/performance/explorer-budget";
+import { e2eEnv } from "./env";
+
 const SLOW_TEST_LIMIT = 15;
 const MS_PER_SECOND = 1000;
 const FAILURE_OUTPUT_LIMIT = 4000;
@@ -24,11 +27,13 @@ function formatDuration(ms: number) {
   if (ms >= MS_PER_SECOND) {
     return `${(ms / MS_PER_SECOND).toFixed(1)}s`;
   }
+
   return `${Math.round(ms)}ms`;
 }
 
 function formatTitle(test: TestCase) {
   const fileName = basename(test.location.file);
+
   return test
     .titlePath()
     .filter((part) => Boolean(part && part !== fileName))
@@ -58,10 +63,12 @@ function truncate(value: string) {
   if (value.length <= FAILURE_OUTPUT_LIMIT) {
     return value;
   }
+
   return `${value.slice(0, FAILURE_OUTPUT_LIMIT)}\n… truncated …`;
 }
 
 class LlmReporter implements Reporter {
+  private readonly explorerSamples: TestResult["attachments"][] = [];
   private readonly completed: CompletedTest[] = [];
   private readonly failed: {
     output: string;
@@ -69,12 +76,17 @@ class LlmReporter implements Reporter {
   }[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
+    if (test.tags.includes("@explorer-budget")) {
+      this.explorerSamples.push(result.attachments);
+    }
+
     const completed = {
       duration: result.duration,
       file: test.location.file.replace(`${process.cwd()}/`, ""),
       status: result.status,
       title: formatTitle(test),
     } satisfies CompletedTest;
+
     this.completed.push(completed);
 
     writeLine(
@@ -83,25 +95,39 @@ class LlmReporter implements Reporter {
 
     if (result.status === "failed" || result.status === "timedOut") {
       const output = result.error?.stack ?? result.error?.message ?? "No error";
+
       this.failed.push({ output: truncate(output), title: completed.title });
     }
   }
 
   onEnd(result: FullResult) {
+    const withinBudget = verifyExplorerBudgets(
+      this.explorerSamples,
+      e2eEnv.QUERYLANE_REQUIRE_EXPLORER_BUDGET
+    );
+
+    const status =
+      !withinBudget && result.status === "passed" ? "failed" : result.status;
+
     const passed = this.completed.filter((test) => test.status === "passed");
     const skipped = this.completed.filter((test) => test.status === "skipped");
+
     const failed = this.completed.filter(
       (test) => test.status !== "passed" && test.status !== "skipped"
     );
+
     const slowest = [...this.completed]
       .toSorted((left, right) => right.duration - left.duration)
       .slice(0, SLOW_TEST_LIMIT);
 
     writeLine();
+
     writeLine(
-      `Playwright e2e summary: status=${result.status} total=${this.completed.length} passed=${passed.length} failed=${failed.length} skipped=${skipped.length} duration=${formatDuration(result.duration)}`
+      `Playwright e2e summary: status=${status} total=${this.completed.length} passed=${passed.length} failed=${failed.length} skipped=${skipped.length} duration=${formatDuration(result.duration)}`
     );
+
     writeLine(`Slowest ${Math.min(SLOW_TEST_LIMIT, slowest.length)} tests:`);
+
     for (const [index, test] of slowest.entries()) {
       writeLine(
         `${index + 1}. ${formatDuration(test.duration)} ${test.file} › ${test.title}`
@@ -110,12 +136,17 @@ class LlmReporter implements Reporter {
 
     if (this.failed.length > 0) {
       writeLine();
+
       writeLine("Failures:");
+
       for (const failure of this.failed) {
         writeLine(`- ${failure.title}`);
+
         writeLine(failure.output);
       }
     }
+
+    return Promise.resolve({ status } as const);
   }
 }
 

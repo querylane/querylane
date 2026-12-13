@@ -6,23 +6,23 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 import { getMethodLabel } from "@/components/onboarding-wizard/mappers";
+import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
 import type { ConfigMethod } from "@/components/onboarding-wizard/types";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { Badge } from "@/components/querylane-ui/content/badge";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/alert";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { SetupFlowExplainer } from "@/components/setup-flow-explainer";
-import { Radio, RadioGroup } from "@/components/ui/radio";
+} from "@/components/querylane-ui/feedback/alert";
+import { Radio, RadioGroup } from "@/components/ui/forms/radio";
 import { formatSetupMethod } from "@/lib/protobuf-enums";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { SetupMethod } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 const METHOD_CONTENT: Record<
   ConfigMethod,
@@ -53,9 +53,11 @@ const METHOD_CONTENT: Record<
 function getConfigMethods(availableMethods: readonly SetupMethod[]) {
   return availableMethods.reduce<ConfigMethod[]>((methods, setupMethod) => {
     const method = formatSetupMethod(setupMethod);
+
     if (method) {
       methods.push(method);
     }
+
     return methods;
   }, []);
 }
@@ -69,6 +71,7 @@ function MethodOption({
 }) {
   const content = METHOD_CONTENT[method];
   const Icon = content.icon;
+
   return (
     <Radio
       aria-label={getMethodLabel(method)}
@@ -112,15 +115,20 @@ function MethodOption({
 
 export function MethodSelectionPhase() {
   const onboardingState = useSetupStore((state) => state.onboardingState);
+
   const selectedMethod = useOnboardingWizardStore(
     (state) => state.selectedMethod
   );
+
   const selectMethod = useOnboardingWizardStore((state) => state.selectMethod);
+
   const goToConfigure = useOnboardingWizardStore(
     (state) => state.goToConfigure
   );
+
   const availableMethods = onboardingState?.availableMethods ?? [];
   const methods = getConfigMethods(availableMethods);
+
   const manualSetupReason = onboardingState
     ? `Querylane cannot write its configuration to ${onboardingState.configFilePath}, so UI-configured and embedded setup are unavailable. Fix the directory permissions or configure the file manually.`
     : "";

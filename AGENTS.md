@@ -15,6 +15,7 @@ Postgres admin UI for managing multiple PostgreSQL servers. Go + React monorepo.
 task backend:test             task backend:lint
 task backend:test:unit        task backend:fmt
 task backend:test:integration task proto:generate
+task frontend:quality:gate    task frontend:test:browser
 ```
 
 ## Rules

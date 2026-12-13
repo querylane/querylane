@@ -15,6 +15,7 @@ interface DraftRevisionsOptions {
   ) => void;
   value?: string;
 }
+
 interface DraftRevisionsState {
   focused: string | null;
   value: string;
@@ -40,6 +41,7 @@ const draftRevisions = Object.assign(
       options.value === undefined ? {} : { value: options.value },
     api: (context) => {
       const change = createChange(context);
+
       const roving = createRovingFocus(context, {
         slot: "revision",
         key: "focused",
@@ -49,6 +51,7 @@ const draftRevisions = Object.assign(
         orientation: () => "both",
         loop: () => true,
       });
+
       return {
         roving,
         setValue(value: unknown) {
@@ -58,6 +61,7 @@ const draftRevisions = Object.assign(
           ) {
             throw new Error("Choose an available draft revision.");
           }
+
           return change("value", value, { reason: "imperative" });
         },
         choose(value: string, event?: Event) {
@@ -68,6 +72,7 @@ const draftRevisions = Object.assign(
         },
         keydown(event: KeyboardEvent, el: HTMLElement) {
           const moved = roving.keydown(event, el);
+
           if (moved) {
             change("value", moved.key, { reason: "list-navigation", event });
           }

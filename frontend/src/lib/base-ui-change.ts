@@ -14,6 +14,7 @@ function dispatchBaseUiChange<Value, Reason extends string>(
     })
   ) {
     details.cancel();
+
     details.event.preventDefault();
   }
 }

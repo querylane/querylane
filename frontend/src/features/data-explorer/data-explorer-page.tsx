@@ -1,12 +1,12 @@
 "use client";
 
-import { ResourcePageState } from "@/components/console-pages/console-layout";
-import { useSidebar } from "@/components/querylane-ui/sidebar-context";
+import { ResourcePageState } from "@/components/console-pages/layout/console-layout";
+import { useSidebar } from "@/components/querylane-ui/sidebar/context";
 import { ExplorerDetailPane } from "@/features/data-explorer/data-explorer-layout";
 import { useDataExplorerPageController } from "@/features/data-explorer/data-explorer-page-controller";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
-import { ExplorerSidebar } from "@/features/data-explorer/explorer-sidebar";
-import { ExplorerSidebarPortal } from "@/lib/explorer-sidebar-slot";
+import { ExplorerSidebar } from "@/features/data-explorer/sidebar/explorer-sidebar";
+import { ExplorerSidebarPortal } from "@/lib/explorer/sidebar-slot";
 
 function DataExplorerPage({
   databaseId,
@@ -22,12 +22,15 @@ function DataExplorerPage({
     instanceId,
     search,
   });
+
   const { isMobile, setOpenMobile } = useSidebar();
+
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
     }
   };
+
   const sidebarProps = {
     activeSchema: explorer.activeSchema,
     categoryPagination: {
@@ -46,10 +49,12 @@ function DataExplorerPage({
       name: string
     ) => {
       explorer.onSelectResource(category, name);
+
       closeMobileSidebar();
     },
     onSelectSchema: (schema: Parameters<typeof explorer.onSelectSchema>[0]) => {
       explorer.onSelectSchema(schema);
+
       closeMobileSidebar();
     },
     query: explorer.query,
@@ -66,10 +71,12 @@ function DataExplorerPage({
     tablesSyncNotice: explorer.tablesSyncNotice,
     viewsError: explorer.viewsError,
   };
+
   const showShellWhileSchemasLoad =
     explorer.schemaPageStateProps.loading &&
     !explorer.schemaPageStateProps.hasData &&
     !Boolean(explorer.schemaPageStateProps.error);
+
   const schemaPageStateProps = showShellWhileSchemasLoad
     ? {
         ...explorer.schemaPageStateProps,
@@ -77,10 +84,12 @@ function DataExplorerPage({
         loading: false,
       }
     : explorer.schemaPageStateProps;
+
   const handleSelectResource = explorer.onSelectResource;
   const handleSchemaTabChange = explorer.onSchemaTabChange;
   const handleSelectTableInSchema = explorer.onSelectTableInSchema;
   const handleTableTabChange = explorer.onTableTabChange;
+
   const detailPane = (
     <ExplorerDetailPane
       activeSchema={explorer.activeSchema}

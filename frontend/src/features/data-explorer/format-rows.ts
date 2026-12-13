@@ -8,13 +8,18 @@ export function formatRows(value: number) {
   if (value < ROWS_THRESHOLD_THOUSAND) {
     return String(value);
   }
+
   if (value < ROWS_THRESHOLD_MILLION) {
     const v = value / ROWS_THRESHOLD_THOUSAND;
+
     return `${v.toFixed(v < ROWS_THRESHOLD_TEN ? 1 : 0).replace(TRAILING_ZERO_DECIMAL, "")}k`;
   }
+
   if (value < ROWS_THRESHOLD_BILLION) {
     const v = value / ROWS_THRESHOLD_MILLION;
+
     return `${v.toFixed(v < ROWS_THRESHOLD_TEN ? 1 : 0).replace(TRAILING_ZERO_DECIMAL, "")}M`;
   }
+
   return `${(value / ROWS_THRESHOLD_BILLION).toFixed(1)}B`;
 }

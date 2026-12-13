@@ -3,6 +3,7 @@ import { isNonEmptyString } from "@/lib/value-guards";
 import type { BuildInfo } from "@/protogen/querylane/console/v1alpha1/console_pb";
 
 const UNKNOWN_METADATA_VALUE = "unknown";
+
 const defaultBuiltAtFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -10,6 +11,7 @@ const defaultBuiltAtFormatter = new Intl.DateTimeFormat(undefined, {
 
 function normalizeMetadataValue(value: string | undefined) {
   const trimmed = value?.trim();
+
   if (!isNonEmptyString(trimmed)) {
     return UNKNOWN_METADATA_VALUE;
   }
@@ -42,12 +44,14 @@ export function resolveQuerylaneAboutMetadata(
 ) {
   const versionFromBuildInfo = normalizeMetadataValue(buildInfo?.version);
   const fallback = normalizeMetadataValue(fallbackVersion);
+
   const resolvedVersion =
     versionFromBuildInfo === UNKNOWN_METADATA_VALUE
       ? fallback
       : versionFromBuildInfo;
 
   let builtAt = UNKNOWN_METADATA_VALUE;
+
   if (buildInfo?.builtAt) {
     try {
       builtAt = formatBuiltAt(timestampDate(buildInfo.builtAt));

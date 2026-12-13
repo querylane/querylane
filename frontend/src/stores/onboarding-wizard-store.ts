@@ -4,7 +4,7 @@ import type {
   ConfigMethod,
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
-import type { AppUiError } from "@/lib/ui-error-types";
+import type { AppUiError } from "@/lib/errors/types";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import {
   type EmbeddedSetupConfig,
@@ -85,12 +85,15 @@ function upsertProgressEvent(
   const existingIndex = events.findIndex(
     (event) => event.stepId === incoming.stepId
   );
+
   if (existingIndex === -1) {
     return [...events, incoming];
   }
 
   const updated = [...events];
+
   updated[existingIndex] = incoming;
+
   return updated;
 }
 

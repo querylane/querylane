@@ -1,7 +1,7 @@
 import { create as createProto } from "@bufbuild/protobuf";
 import { type Locator, page } from "@rstest/browser";
 import { expect, test } from "@rstest/core";
-import { SortPopover } from "@/components/data-grid/table-data-grid/sort-popover";
+import { SortPopover } from "@/components/data-grid/table-data-grid/columns/sort-popover";
 import { MAX_SORT_COLUMNS } from "@/features/data-explorer/table-data/use-table-data-controller";
 import { TableResultColumnSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
@@ -19,6 +19,7 @@ async function hoverTooltipTrigger(control: Locator) {
   const tooltipTrigger = page.locator(
     '[data-querylane-slot="tooltip-trigger"]'
   );
+
   await tooltipTrigger
     .filter({ has: control })
     .or(tooltipTrigger.and(control))
@@ -28,9 +29,11 @@ async function hoverTooltipTrigger(control: Locator) {
 
 test("explains why another sort column cannot be added", async () => {
   const longColumnName = "column_with_a_name_that_needs_an_overflow_tooltip";
+
   const columns = Array.from({ length: MAX_SORT_COLUMNS }, (_, index) =>
     column(index === 0 ? longColumnName : `column_${index + 1}`)
   );
+
   await render(
     <SortPopover
       columns={columns}
@@ -43,11 +46,14 @@ test("explains why another sort column cannot be added", async () => {
   );
 
   await page.getByRole("button", { name: `Sort ${MAX_SORT_COLUMNS}` }).click();
+
   const firstColumn = page.getByRole("combobox", {
     name: "Sort column 1",
     exact: true,
   });
+
   await firstColumn.hover();
+
   await expect.element(page.getByRole("tooltip")).toBeVisible();
 
   await Promise.all(
@@ -63,6 +69,7 @@ test("explains why another sort column cannot be added", async () => {
             .first()
         )
         .toHaveText(sortedColumn.columnName);
+
       await expect
         .element(
           page
@@ -76,10 +83,13 @@ test("explains why another sort column cannot be added", async () => {
         .toHaveText("ASC");
     })
   );
+
   const addSortColumn = page.getByRole("combobox", {
     name: "Add sort column",
   });
+
   await expect.element(addSortColumn).toBeDisabled();
+
   await hoverTooltipTrigger(addSortColumn);
 
   await expect

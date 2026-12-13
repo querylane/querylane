@@ -6,16 +6,17 @@ Owned UI code, tooling, public JavaScript, tests, and E2E fixtures share fatal l
 
 ```sh
 cd frontend
+# Install Go Task (CI: 3.54.0), Node 26.13.0 and Bun 1.4.4 first.
 bun install --frozen-lockfile
-bun run lint:fix
-bun run quality:gate
-bun run test:browser
-bun run test:e2e
+bun run format
+task quality:gate
+task test:browser
+task test:e2e
 ```
 
-`quality:gate` runs full lint, full React Doctor, both compilers, the production build and bundle budgets, unit tests, and integration tests. CI also checks draft PRs. `quality:changed` keeps incremental Doctor/tests for local feedback; lint always checks the full frontend.
+`quality:gate` runs full lint, full React Doctor, both compilers, Base UI and SDK contracts, the production build and bundle budgets, unit tests, and integration tests. CI also checks draft PRs. `quality:changed` keeps incremental Doctor/tests for local feedback; lint always checks the full frontend.
 
-Generate visual baselines only in the matching Linux Playwright image, review changes, then require the normal PR visual run to pass. Ordinary PR runs never update snapshots. E2E pixel assertions also use the canonical Linux image: `bash scripts/playwright-container.sh bun run test:e2e:ci`. Native macOS/Windows font rendering is not a substitute. Local Playwright refuses to reuse an existing server; set a free `PLAYWRIGHT_PORT` for parallel workspaces instead of testing an unidentified preview.
+Generate visual baselines only in the matching Linux Playwright image, review changes, then require the normal PR visual run to pass. Ordinary PR runs never update snapshots. E2E pixel assertions also use the [canonical Linux image](../e2e/README.md#running-the-suites). Native macOS/Windows font rendering is not a substitute. Local Playwright refuses to reuse an existing server; set a free `PLAYWRIGHT_PORT` for parallel workspaces instead of testing an unidentified preview.
 
 ```text
 Owned files -> Biome + typed Oxlint + shadcn + Landmines + suppression guard
@@ -33,11 +34,11 @@ Versions are pinned in [package.json](../package.json), its lockfile, and [the i
 | Biome / Ultracite | Formatting, syntax, accessibility, test discipline, imports, complexity, and browser boundaries. |
 | Oxlint / tsrs-lint | All native categories, actual TypeScript unsafe-flow checks, React Compiler rules, and fatal warnings. |
 | shadcn lint | Token colors, known utilities, component styling, static classes, and inline-style contracts. |
-| Landmines | Test structure and determinism, explicit package interfaces, useful comments only, and inferred implementation return types. |
+| Landmines | All 34 rules: test behavior and structure, package and module boundaries, and source conventions. |
 | React Doctor | Full-project selected security, bugs, accessibility, performance and graph checks. Test/story/design findings block. Retired/capability-gated IDs and fail-open Socket coverage are not counted as complete enforcement. |
 | tsrs / TypeScript | Native checking plus the independently pinned 7.1 nightly, including scripts and public JS. |
 | Rstest | Unit and DOM integration suites use Happy DOM with per-file VM isolation. Transport, setup-store, and server-rendering integration suites use Node. Browser behavior suites run in Chromium. |
-| React Scan | Existing opt-in development mode: `bun run dev:scan`. Production builds reject Scan; bundle checks reject emitted Scan/bippy instrumentation. |
+| React Scan | Existing opt-in development mode: `task dev:scan`. Production builds reject Scan; bundle checks reject emitted Scan/bippy instrumentation. |
 | Blume | Builds the docs; deployment contains emitted SSR and its checked production dependency closure, not the framework's CLI/deploy tools. |
 
 Build-only Tailwind and the router plugin are devDependencies. Both TanStack devtools and the type-only Standard Schema re-export remain dependencies because the unchanged source-dependency rule requires their application-source imports there. This classification does not include devtools in production or add runtime code for erased types.
@@ -48,11 +49,11 @@ Biome's formatting settings are materialized from Ultracite. Its configuration e
 
 The inventory records each installed Biome, native Oxlint, Doctor, shadcn, Landmines, and project-plugin rule. The inventory guard inside `bun run lint` rejects unreviewed catalog changes, duplicates, changed pins, severity drift, and narrowed file-role scopes. Every delegated decision names an enforced owner: another error rule, a compiler option, a Biome assist, or its formatter. Recorded global disabled levels cannot silently change or fall back to inherited defaults. The gate also compares every installed Playwright preset rule with the explicit project errors. Disabled Biome linting and Doctor rule/tag/per-file suppression lists fail the gate. Review new rules individually on upgrade. Keep an error unless another tool owns the same contract, the framework does not apply, or a concrete false positive changes valid behavior.
 
-[Configuration boundaries](../scripts/quality-boundaries.ts) run before tool catalogs. They reject hidden overrides, broadened waiver roles, authored-source exclusions, disabled engines, and unreviewed preset inheritance. The inventory's `overrideExceptions` records only the existing Node, test, route, and primitive-author roles; it adds no new waivers. Biome keeps the explicit Playwright preset, while Oxlint presets remain materialized without inherited overrides.
+[Configuration boundaries](policy/boundaries.ts) run before tool catalogs. They reject hidden overrides, broadened waiver roles, authored-source exclusions, disabled engines, and unreviewed preset inheritance. The inventory's `overrideExceptions` records only the existing Node, test, route, and primitive-author roles; it adds no new waivers. Biome keeps the explicit Playwright preset, while Oxlint presets remain materialized without inherited overrides.
 
 The gate inspects all six compiler projects through the real `tsc --showConfig`. Both local and inherited include/exclude settings must retain source coverage. Effective strict options, unchecked indexing, exact optional properties, and checked public JavaScript cannot be weakened in a child configuration. This protects the configuration used by both compiler runs, not just the shared base file.
 
-[Reviewed rule options and entrypoints](rule-options.json) are compared by the executable inventory gate. To review a change, run `bun scripts/quality-options.ts` from `frontend`, compare its JSON with the snapshot, and update both policy and regressions deliberately. This includes script bodies, not just labels. Installed versions and real plugin identity are checked. Biome warnings, including file-size skips, are fatal. YAML/SCSS/GraphQL suppressions are also rejected.
+[Reviewed rule options and entrypoints](rule-options.json) are compared by the executable inventory gate. To review a change, run `bun quality/policy/options.ts` from `frontend`, compare its JSON with the snapshot, and update both policy and regressions deliberately. The snapshot includes both Bun scripts and Task commands, not just labels. The [workflow guard](ci/check-workflow.ts) checks mandatory job commands against the same Taskfile, including both visual themes and all shards. It also compares CI and release runtime pins with `.node-version` and `package.json`. Installed versions and real plugin identity are checked. Biome warnings, including file-size skips, are fatal. YAML/SCSS/GraphQL suppressions are also rejected.
 
 Authored declaration roots have a separate `skipLibCheck:false` role for environment and stylesheet declarations. The live guard rejects new authored declaration files absent from that role, preventing the same coverage hole from returning. Global dependency declarations still need `skipLibCheck:true` because the pinned third-party graph has reproducible errors. Typed lint uses the root project; six independent compiler roles retain their own environment contracts. Doctor does not adopt this TypeScript Oxlint config or detect the Rsbuild compiler; the standalone typed invocation is mandatory. The retired Doctor memoization rule is replaced by the scope-aware project plugin.
 
@@ -80,15 +81,13 @@ The frontend requires Node 26.13 or later. Development, frontend CI, release CI,
 
 ### Landmines
 
-Ultracite 8.3.2's Oxlint Landmines preset is materialized alongside the core, React, and shadcn rules. All ten rules from `@interfere/landmines` 0.1.1 are global errors, with no rule waivers or new file exclusions. The inventory checks the installed catalog, all four plugin bindings, the pinned version, and rule severity.
+Load the full `@interfere/landmines` 0.4.0 plugin next to Ultracite 8.3.2. Its 34 rules are global errors, not the older ten-rule preset. The inventory verifies the installed catalog, plugin binding, pin and severity. No Landmines allowlists or added file exclusions.
 
-- Structure: colocate module tests, use `.test.*` for tests and `.fixture.*` / `.test-utils.*` for support, and avoid wildcard exports of private implementation files. Playwright uses `.e2e.test.ts` rather than a `.spec.ts` exception.
-- Testing: exercise real code; wait for an observable signal instead of sleeping or polling blindly. Do not hide flakes with retries, skips, or per-test timeout increases. Loopback HTTP fixtures fail on unhandled requests. The strict-MSW rule remains enabled, but Querylane does not depend on MSW.
-- Source: express intent in code. Keep functional directives, public API TSDoc, and warnings about recurring hazards. Infer implementation return types; use typed values and function signatures where callers need an explicit contract.
+- Structure: colocate tests and group modules by responsibility. Import from the owning file. Keep script entry points in [Taskfile.yaml](../Taskfile.yaml) and executable checks next to their policy.
+- Tests: use real application code and event-driven waits. Loopback HTTP fixtures reject unhandled requests. The strict-MSW rule remains enabled, but Querylane does not depend on MSW.
+- Source: infer implementation returns, use contextual types for contracts and keep rationale in docs. Run `bun run format` to apply the required statement spacing.
 
-The Querylane plugin fills gaps specific to these runners: uncollected test files, Rstest mock controls, suite retries and timeouts, and production imports of test support. The runner patterns are shared with the plugin. The options snapshot covers the CI test commands as well as the lint entrypoint, so a successful no-op cannot stand in for a suite. See the [test ownership guide](../docs/testing/landmines.md).
-
-Tests cover the real policy at its boundaries rather than reenacting every vendor rule. The actual Oxlint invocation checks one representative diagnostic from each Landmines plugin and proves typed lint still runs. The inventory gate checks every installed rule on each lint run.
+Querylane-specific checks close runner gaps for uncollected tests, Rstest mock controls, suite retries and timeouts, and production imports of test support. The [test ownership guide](../docs/testing/landmines.md) maps suffixes to runners. Negative controls invoke the actual formatter and typed linter; the inventory checks every rule on each lint run.
 
 Some deliberate decisions:
 
@@ -118,13 +117,13 @@ Biome's `noComponentHookFactories` is a global error. Hook tests use a module-le
 
 The lint gate checks the pure-role errors and scopes. A real formatter and typed-lint regression verifies that Biome, Landmines, and typed Oxlint agree on a pure transformation with a contextual function type.
 
-`bun run test:integration:leaks` stays diagnostic-only, as [Rstest recommends](https://rstest.rs/config/test/detect-async-leaks). A local diagnostic run reports active `MESSAGEPORT` resources after some tests; their origin is not established. Do not suppress those reports or describe that diagnostic run as passing. Normal integration assertions and cleanup checks remain required.
+`task test:integration:leaks` stays diagnostic-only, as [Rstest recommends](https://rstest.rs/config/test/detect-async-leaks). A local diagnostic run reports active `MESSAGEPORT` resources after some tests; their origin is not established. Do not suppress those reports or describe that diagnostic run as passing. Normal integration assertions and cleanup checks remain required.
 
 ## Coverage boundaries
 
 - No app, protobuf-form implementation, test, script, or E2E directory has a blanket quality exclusion.
 - Generated protobuf/route files are generator-owned. Do not edit them manually.
-- shadcn/ui (`base-vega`) and Tailwind supply the design-system starting point. `components.json` configures the pinned development CLI and Protoform registry; use `bun run registry:preview <item>` before importing. Review and merge upstream changes instead of overwriting existing components. The app keeps its Tailwind tokens and UI SDK-compatible variants in `src/index.css`.
+- shadcn/ui (`base-vega`) and Tailwind supply the design-system starting point. `components.json` configures the pinned development CLI and Protoform registry; use `task registry:preview -- <item>` before importing. Review and merge upstream changes instead of overwriting existing components. The app keeps its Tailwind tokens and UI SDK-compatible variants in `src/index.css`.
 - `src/components/ui` and `src/components/querylane-ui` are locally maintained. Base UI owns standard control interaction, and UI SDK adds agent adapters and specialized behaviors. Both directories receive full lint, Doctor, and compiler checks. CI checks the Base UI foundation and SDK pins without requiring byte-for-byte registry sync.
 - Owned primitives define appearance. Their consumers cannot restyle them. Primitives still get raw-color, utility, inline-style, type, and correctness checks.
 - Node tooling can use Node APIs and CLI output. Browser source cannot. Test fixtures can contain representative numeric values and test credentials. These are file-role contracts, not one-off file waivers.
@@ -139,9 +138,9 @@ The current frontend refresh aligns direct runtime dependencies and their couple
 
 `bun audit --production --json` returns an empty report for the frontend graph. Google RPC details and field-behavior annotations now use the existing local generated schemas; the unaudited remote Google APIs package and its Buf npm registry configuration are removed. Package advisory coverage is not a complete source-security review.
 
-The full frontend development audit is also clean. Supported Sentry/ESLint graph updates remove affected glob/minimatch versions. Version-qualified overrides move get-uri's FTP consumer to basic-ftp 6.2.6 and ts-morph's matcher to minimatch 11.0.8 after real-consumer compatibility and adverse-input tests. Three pinned shadcn/Ultracite consumers use the bounded, Fastify-backed [configuration-merge adapter](../scripts/config-merge) for returned-prototype hardening. The [CNA rejected CVE-2026-93753](https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/93xxx/CVE-2026-93753.json), but npm and GitHub still report its advisory; do not describe it as an undisputed vulnerability. `scripts/dependency-consumers.unit.test.ts` exercises the real CLI/registry, matching, prototype protection and loopback FTP paths. No audit suppressions are added.
+The full frontend development audit is also clean. Supported Sentry/ESLint graph updates remove affected glob/minimatch versions. Version-qualified overrides move get-uri's FTP consumer to basic-ftp 6.2.6 and ts-morph's matcher to minimatch 11.0.8 after real-consumer compatibility and adverse-input tests. Three pinned shadcn/Ultracite consumers use the bounded, Fastify-backed [configuration-merge adapter](../quality/config-merge) for returned-prototype hardening. The [CNA rejected CVE-2026-93753](https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/93xxx/CVE-2026-93753.json), but npm and GitHub still report its advisory; do not describe it as an undisputed vulnerability. `quality/policy/dependency-consumers.unit.test.ts` exercises the real CLI/registry, matching, prototype protection and loopback FTP paths. No audit suppressions are added.
 
-The frontend uses no package patch files. Upgrade supported parents first and remove an exception when their published dependencies satisfy the tested contract; do not substitute install-time source rewriting. The merge adapter supports the pinned consumers' merge, `all` and array-replacement calls, cloning and enumerable symbols, rejects prototype keys, and fails closed for unsupported options. The CommonJS entrypoint delegates to JavaScript with checked JSDoc; the real consumers exercise both `require` and `import`. Copy `frontend/scripts/config-merge` before Docker dependency installation; after editing the adapter, refresh installed copies with `bun install --frozen-lockfile --force` and replay the consumer tests. Basic-ftp 6 rejects separate passive-transfer hosts; normal same-host FTP/PAC remains supported.
+The frontend uses no package patch files. Upgrade supported parents first and remove an exception when their published dependencies satisfy the tested contract; do not substitute install-time source rewriting. The merge adapter supports the pinned consumers' merge, `all` and array-replacement calls, cloning and enumerable symbols, rejects prototype keys, and fails closed for unsupported options. The CommonJS entrypoint delegates to JavaScript with checked JSDoc; the real consumers exercise both `require` and `import`. Copy `frontend/quality/config-merge` before Docker dependency installation; after editing the adapter, refresh installed copies with `bun install --frozen-lockfile --force` and replay the consumer tests. Basic-ftp 6 rejects separate passive-transfer hosts; normal same-host FTP/PAC remains supported.
 
 Rstest declares Happy DOM and jsdom as optional peers. The DOM suites use prebundled Happy DOM; jsdom is not installed. Deprecated transitive packages retained by current parents are not replaced through incompatible API aliases. Reproduce audits with `bun audit --json` and inspect ownership with `bun why <package>`.
 
@@ -153,7 +152,7 @@ The Bun patch for MIT-licensed Blume 2.2.7 synchronizes native form values when 
 
 Keep untrusted archives, proxy configuration and project input outside these build tools' trust boundary. Scoped security migrations require real-consumer compatibility and adverse-input evidence; a clean advisory report alone does not establish source security. No advisory is suppressed in the audit command.
 
-The approved dependency refresh raises the core gzip cap from 1027 to 1043 KiB, the lazy SQL editor cap from 203 to 205 KiB, and the deferred explorer-click payload cap from 160 to 164 KiB. Paired Bun 1.4.4 builds measured core at 1025.9 → 1040.7 KiB and the SQL editor at 199.3 → 203.5 KiB. The subsequent refresh measured 1043.3 KiB core gzip on macOS and Linux CI with Bun 1.4.4; that change raised the cap to 1045 KiB. The 1050 KiB cap accounted for shared sorting and layout state. The 206 KiB lazy SQL editor cap accounts for lossless result sorting (204.8 → 205.1 KiB measured). None of these limits change with Landmines. Initial-load, largest-async, and latency limits remain unchanged. See the exact limits in [check-bundle-budget.ts](../scripts/check-bundle-budget.ts).
+The approved dependency refresh raises the core gzip cap from 1027 to 1043 KiB, the lazy SQL editor cap from 203 to 205 KiB, and the deferred explorer-click payload cap from 160 to 164 KiB. Paired Bun 1.4.4 builds measured core at 1025.9 → 1040.7 KiB and the SQL editor at 199.3 → 203.5 KiB. The subsequent refresh measured 1043.3 KiB core gzip on macOS and Linux CI with Bun 1.4.4; that change raised the cap to 1045 KiB. The 1050 KiB cap accounted for shared sorting and layout state. The 206 KiB lazy SQL editor cap accounts for lossless result sorting (204.8 → 205.1 KiB measured). The Landmines migration keeps the build and latency limits. Deferring schema maps, view panels and the materialized-view grid lets the [Explorer click budget](../docs/performance.md) fall from 164 to 64 KiB. See the exact limits in [check-bundle-budget.ts](bundles/check-bundle-budget.ts).
 
 ### Approved Base UI + UI SDK allowance
 
@@ -169,13 +168,13 @@ Compiler regressions exercise both real binaries: valid CSS variables pass and i
 
 Use the `checkAccessibility` Playwright fixture for startup, onboarding, explorer, workbench, and mobile-navigation journeys. It owns the full-page scan, fatal assertions for every impact, and full JSON attachments. It does not expose builder methods for filtering rules, excluding nodes, or limiting scans to a component. The scans include WCAG 2.0/2.1/2.2 A/AA and axe's stable best-practice rules. Reports retain passes, inapplicable checks, and incomplete items for review. A passing automated scan is not a claim of complete accessibility or manual assistive-technology coverage. See [Playwright's accessibility guidance](https://playwright.dev/docs/accessibility-testing) and [axe's rule/result semantics](https://www.deque.com/axe/core-documentation/api-documentation/).
 
-E2E's unmocked-request guard recognizes Connect POSTs by their protocol header, including same-origin proxies and protobuf requests. It does not rely only on a separate backend origin. Missing RPC fixtures fail the test instead of silently reaching the preview server. See [Connect's request-header contract](https://connectrpc.com/docs/protocol/#unary-request).
+E2E intercepts Connect traffic by protocol, URL and API origin, including same-origin proxies. The loopback fixture accepts only a registered service and method, POST, and the expected unary or streaming JSON media type. Missing RPC fixtures fail the test instead of silently reaching the preview server. See [Connect's request-header contract](https://connectrpc.com/docs/protocol/#unary-request).
 
 ## Required CI check
 
-`Frontend Quality Gate` always reports on PRs to main, including drafts. Change detection uses the full NUL-delimited Git diff, not GitHub's path-filter file limit. UI, root-file, or shared quality-policy changes require every frontend job (including every visual shard) to succeed. Every UI run uses the full unit, integration, browser, and E2E suites. E2E uses the pinned Playwright image for canonical fonts; timing-sensitive cases take Playwright's exclusive lock so latency budgets do not measure worker contention; changed-only aliases are local feedback tools. Non-UI changes skip those jobs but must still pass change detection and the aggregate gate. Missing, cancelled, failed, or malformed results cannot pass.
+`Frontend Quality Gate` always reports on pull requests, including drafts and stacked changes. Change detection uses the full NUL-delimited Git diff, not GitHub's path-filter file limit. UI, root-file, or shared quality-policy changes require every frontend job (including every visual shard) to succeed. Every UI run uses the full unit, integration, browser, and E2E suites. E2E uses the pinned Playwright image for canonical fonts; timing-sensitive cases take Playwright's exclusive lock so latency budgets do not measure worker contention; changed-only aliases are local feedback tools. Non-UI changes skip those jobs but must still pass change detection and the aggregate gate. Missing, cancelled, failed, or malformed results cannot pass.
 
-The gate is safe to require repository-wide **after this workflow reaches main**. Requiring the new name while it exists only in this draft would strand unrelated PRs running the old workflow. Keep the existing zero-approval policy; do not invent human reviewers. Enforce resolved conversations, no administrator bypass, no force pushes, and no branch deletion with repository rules. A draft is not approval or merge authorization.
+Keep the existing zero-approval policy; do not invent human reviewers. Enforce resolved conversations, no administrator bypass, no force pushes, and no branch deletion with repository rules. A draft is not approval or merge authorization.
 
 GitHub's documented dependency-graph ecosystems do not include Bun lockfiles. The authenticated graph-comparison endpoint returned 403 during delivery, despite enabled vulnerability alerts. No dependency-review job is installed that could report success without inspecting the Bun graph. Bun audit remains the package-advisory check; full dependency-review coverage is not claimed. See [GitHub's supported ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems).
 
@@ -197,7 +196,7 @@ Tailwind shorthand enforcement from main remains enabled; the actual unsafe-fix 
 
 [Biome 2.6.7](https://biomejs.dev/internals/changelog/version/2-6-7/) has 791 reviewed rules. Review covers the entire catalog, not only the 24 additions. Applicable rules are fatal; unused frameworks, unsupported browser APIs, contract-changing style bans, and reproduced false positives remain explicit inventory decisions. Duplicate type-sensitive rules delegate to the already-fatal typed Oxlint checks, rather than asking two inference engines to disagree about imported/RPC types. Shadcn owns Tailwind utility validation.
 
-There are only two lint commands: `bun run lint` checks inventory, Biome, typed Oxlint/shadcn, and suppressions; `bun run lint:fix` applies safe fixes and runs that same full check. Separate engine/import/changed lint aliases and duplicate formatting aliases are removed. `quality:gate` remains the delivery command, including Doctor, types, build, and tests.
+Use these checks for authored code: `bun run lint` checks inventory, Biome, typed Oxlint/shadcn, and suppressions; `bun run format` applies safe fixes and runs that same full check. Separate engine/import/changed lint aliases and duplicate formatting aliases are removed. `quality:gate` remains the delivery command, including Doctor, types, build, and tests.
 
 The frontend is now the Biome project root. The former repository-level wrapper and nested `root: false` config prevented project/type rules from activating normally. Ordinary Biome now checks default imports and the rest of the applicable catalog in one pass—no `--only` import workaround. Root configuration and JavaScript import-validation scope are guarded against drift. Existing authored-file coverage, compiler flags, and bundle limits are unchanged.
 

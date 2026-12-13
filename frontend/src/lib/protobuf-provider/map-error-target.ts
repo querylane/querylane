@@ -14,15 +14,18 @@ function formErrorTarget(
   path: readonly (string | number)[]
 ) {
   const [head, ...key] = path;
+
   const isMapEntry =
     key.length > 0 &&
     schema.fields.some(
       (field) => field.localName === head && field.fieldKind === "map"
     );
+
   return isMapEntry
     ? { criterion: mapEntryCriteriaPrefix(key), path: String(head) }
     : { criterion: "", path: path.join(".") };
 }
 
 export type { FormErrorMessage };
+
 export { formErrorTarget, mapEntryCriteriaPrefix };

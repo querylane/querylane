@@ -68,9 +68,11 @@ function useTableDataController({
     pageSize,
     selectedColumns,
   });
+
   const [pageTokenState, setPageTokenState] = useState<PageTokenState>(() =>
     resetPageTokenState(queryShapeKey)
   );
+
   const activePageTokenState =
     pageTokenState.queryShapeKey === queryShapeKey
       ? pageTokenState
@@ -92,7 +94,9 @@ function useTableDataController({
 
   function setSortColumns(next: SortColumn[]) {
     const clamped = next.slice(-MAX_SORT_COLUMNS);
+
     onSortColumnsChange(clamped);
+
     setPageTokenState(
       resetPageTokenState(
         buildQueryShapeKey({
@@ -108,6 +112,7 @@ function useTableDataController({
 
   function setPageSize(next: number) {
     onPageSizeChange(next);
+
     setPageTokenState(
       resetPageTokenState(
         buildQueryShapeKey({
@@ -125,16 +130,21 @@ function useTableDataController({
     if (!token) {
       return;
     }
+
     const fromIndex = activePageTokenState.currentPageIndex;
+
     setPageTokenState(function pushTokenForShape(prev) {
       const base =
         prev.queryShapeKey === queryShapeKey
           ? prev
           : resetPageTokenState(queryShapeKey);
+
       const tokens = pushPageToken(base.tokens, fromIndex, token);
+
       if (tokens === base.tokens) {
         return base;
       }
+
       return {
         currentPageIndex: fromIndex + 1,
         queryShapeKey,
@@ -149,6 +159,7 @@ function useTableDataController({
         prev.queryShapeKey === queryShapeKey
           ? prev
           : resetPageTokenState(queryShapeKey);
+
       return {
         ...base,
         currentPageIndex: Math.max(0, base.currentPageIndex - 1),
@@ -184,11 +195,14 @@ function buildQueryShapeKey({
   const sortKey = sortColumns
     .map((sort) => `${sort.columnKey}:${sort.direction}`)
     .join(",");
+
   const filterKey = filter ? toJsonString(RowFilterSchema, filter) : "";
+
   const projectionKey =
     selectedColumns.length > 0
       ? `\u0000${JSON.stringify(selectedColumns)}`
       : "";
+
   return `${name}\u0000${sortKey}\u0000${filterKey}\u0000${pageSize}${projectionKey}`;
 }
 
@@ -204,8 +218,11 @@ function pushPageToken(prev: string[], fromIndex: number, token: string) {
   if (prev[fromIndex + 1] === token) {
     return prev;
   }
+
   const next = prev.slice(0, fromIndex + 1);
+
   next.push(token);
+
   return next;
 }
 

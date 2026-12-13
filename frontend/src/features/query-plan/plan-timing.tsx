@@ -1,9 +1,6 @@
-import { Button } from "@/components/querylane-ui/button";
-import {
-  type PlanNode,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
-import { formatPlanMs } from "@/features/sql-workbench/sql-workbench-format";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { formatPlanMs } from "@/features/sql-workbench/display-format";
+import { type PlanNode, planNodeTitle } from "./explain-plan-model";
 
 const PERCENT = 100;
 
@@ -25,10 +22,13 @@ function PlanTiming({
       </p>
     );
   }
+
   const ranked = nodes.toSorted(
     (a, b) => (b.exclusiveMs ?? -1) - (a.exclusiveMs ?? -1)
   );
+
   const maximum = Math.max(0, ...nodes.map((node) => node.exclusiveMs ?? 0));
+
   return (
     <section
       aria-label="Plan timing"

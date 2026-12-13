@@ -2,12 +2,12 @@ import {
   type UseQueryOptions as ConnectUseQueryOptions,
   useQuery as useConnectQuery,
 } from "@connectrpc/connect-query";
-import { buildDatabaseName, buildInstanceName } from "@/lib/console-resources";
 import {
   buildDatabaseMetricsInput,
   buildInstanceMetricsInput,
   buildPreviousInstanceMetricsInput,
-} from "@/lib/metrics";
+} from "@/lib/metrics/requests";
+import { buildDatabaseName, buildInstanceName } from "@/lib/resources/names";
 import { queryMetrics } from "@/protogen/querylane/console/v1alpha1/metrics-MetricsService_connectquery";
 
 const ANCHOR_QUANTUM_MS = 60_000;

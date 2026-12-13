@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import process, { env } from "node:process";
-import { defineConfig } from "@rsbuild/core";
+import { defineConfig, type RsbuildPlugin } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import { pluginTailwindcss } from "@rsbuild/plugin-tailwindcss";
 import { RsdoctorRspackPlugin } from "@rsdoctor/core";
@@ -9,16 +9,18 @@ import { createEnv } from "@t3-oss/env-core";
 import { tanstackRouter } from "@tanstack/router-plugin/rspack";
 import { pluginDevtoolsJson } from "rsbuild-plugin-devtools-json";
 import { z } from "zod";
+import { runBundleBudgetCheck } from "./quality/bundles/check-bundle-budget";
+import { resolveReactPerformanceMode } from "./quality/bundles/react-performance-mode.ts";
+import { bundleContractRules } from "./quality/bundles/rsdoctor-bundle-contracts.ts";
 import {
   createBuildCacheDigest,
   createPreconnectOrigins,
   managedSplitChunksConfig,
   productionOptimizationOverrides,
 } from "./rsbuild.performance.ts";
-import { resolveReactPerformanceMode } from "./scripts/react-performance-mode.ts";
-import { bundleContractRules } from "./scripts/rsdoctor-bundle-contracts.ts";
 
 const RSPACK_BUILD_CACHE_DIRECTORY = "node_modules/.cache/rsbuild";
+
 const RSPACK_BUILD_DEPENDENCIES = [
   path.resolve(import.meta.dirname, ".browserslistrc"),
   path.resolve(import.meta.dirname, "bun.lock"),
@@ -28,6 +30,7 @@ const RSPACK_BUILD_DEPENDENCIES = [
   path.resolve(import.meta.dirname, "tsconfig.json"),
   path.resolve(import.meta.dirname, "tsconfig.ui.json"),
 ];
+
 type RsdoctorPluginOptions = NonNullable<
   ConstructorParameters<
     typeof RsdoctorRspackPlugin<typeof bundleContractRules>
@@ -49,8 +52,10 @@ const buildEnv = createEnv({
 });
 
 const enableRsdoctor = Boolean(buildEnv.RSDOCTOR);
+
 const isProduction =
   buildEnv.NODE_ENV === "production" || process.argv.includes("build");
+
 const reactPerformanceMode = resolveReactPerformanceMode({
   env,
   isProduction,
@@ -63,6 +68,7 @@ const buildCacheDigest = [
   }),
   reactPerformanceMode.buildCacheKey,
 ];
+
 const preconnectOrigins = createPreconnectOrigins({
   apiBaseUrl: buildEnv.PUBLIC_API_BASE_URL,
   isProduction: buildEnv.NODE_ENV === "production",
@@ -85,7 +91,7 @@ const rsdoctorPluginOptions = {
       "esm-resolved-to-cjs": ["Warn", { ignore: [] }],
       "tree-shaking-side-effects-only": [
         "Warn",
-        { ignore: ["src/components/ui/textarea.tsx"], include: [] },
+        { ignore: ["src/components/ui/forms/textarea.tsx"], include: [] },
       ],
     },
   },
@@ -169,6 +175,16 @@ export default defineConfig({
     }),
     pluginTailwindcss(),
     pluginDevtoolsJson(),
+    {
+      name: "querylane:bundle-budget",
+      setup(api) {
+        api.onAfterBuild(({ stats }) => {
+          if (stats?.hasErrors() !== true) {
+            runBundleBudgetCheck();
+          }
+        });
+      },
+    } satisfies RsbuildPlugin,
   ],
   resolve: {
     alias: {
@@ -185,6 +201,7 @@ export default defineConfig({
   tools: {
     rspack(config) {
       config.plugins ??= [];
+
       config.plugins.push(
         tanstackRouter({
           autoCodeSplitting: true,
@@ -205,6 +222,7 @@ export default defineConfig({
       }
 
       config.experiments ??= {};
+
       config.experiments.asyncWebAssembly = true;
       config.experiments.futureDefaults = true;
       config.experiments.nativeWatcher = true;

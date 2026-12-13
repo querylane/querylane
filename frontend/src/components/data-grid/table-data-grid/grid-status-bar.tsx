@@ -1,10 +1,10 @@
 import { TriangleExclamationPoint } from "lucide-react";
-import { Badge } from "@/components/querylane-ui/badge";
+import { Badge } from "@/components/querylane-ui/content/badge";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/ui/overlays/tooltip";
 import type { GridStatusItem } from "@/features/data-explorer/table-data/grid-status";
 import { cn } from "@/lib/utils";
 

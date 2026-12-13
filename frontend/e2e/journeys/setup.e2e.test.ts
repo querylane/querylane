@@ -8,6 +8,7 @@ test("recovers a boot failure and opens the manual setup instructions", {
   tag: ["@feat:onboarding", "@flow:error"],
 }, async ({ checkAccessibility, page }) => {
   await mockOnboardingRequiredScenario(page);
+
   await mockRpcError({
     page,
     method: "OnboardingService/GetOnboardingState",
@@ -16,6 +17,7 @@ test("recovers a boot failure and opens the manual setup instructions", {
   });
 
   await page.goto("/setup");
+
   await expect(
     page.getByRole("heading", { name: "Cannot reach Querylane" })
   ).toBeVisible();
@@ -25,20 +27,26 @@ test("recovers a boot failure and opens the manual setup instructions", {
   await expect(
     page.getByRole("heading", { name: "How would you like to get started?" })
   ).toBeVisible();
+
   await checkAccessibility();
 
   await page.getByRole("radio", { name: CONFIGURE_YAML_MANUALLY_RE }).click();
+
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(
     page.getByRole("heading", { name: "YAML Configuration" })
   ).toBeVisible();
+
   await expect(
     page.getByText("/tmp/querylane/config.yaml", { exact: true })
   ).toBeVisible();
+
   await expect(page.getByTestId("manual-yaml-config-preview")).toContainText(
     "database:"
   );
+
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
 });

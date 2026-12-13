@@ -1,7 +1,7 @@
 import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { transport } from "@/lib/transport";
+import { transport } from "@/lib/rpc/transport";
 
 function createQueryWrapper() {
   const queryClient = new QueryClient({

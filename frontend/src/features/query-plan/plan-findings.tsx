@@ -1,15 +1,12 @@
-import { Button } from "@/components/querylane-ui/button";
+import { Button } from "@/components/querylane-ui/buttons/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/querylane-ui/dropdown-menu";
-import {
-  type PlanNode,
-  planNodeInsights,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
+} from "@/components/querylane-ui/overlays/dropdown-menu/dropdown-menu";
+import { DropdownMenuItem } from "@/components/querylane-ui/overlays/dropdown-menu/items";
+import { type PlanNode, planNodeTitle } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
 
 function PlanFindings({
   nodes,
@@ -23,6 +20,7 @@ function PlanFindings({
     .flatMap((node) =>
       planNodeInsights(node).map((insight) => ({ node, ...insight }))
     );
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

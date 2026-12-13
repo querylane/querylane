@@ -33,6 +33,7 @@ function isConsoleIssueGuardState(
 
 function getTestConsole() {
   const testConsole = Reflect.get(globalThis, "console");
+
   if (
     typeof testConsole === "object" &&
     testConsole !== null &&
@@ -47,11 +48,13 @@ function getTestConsole() {
 
 function getConsoleIssueGuardState() {
   const existingState: unknown = Reflect.get(globalThis, stateKey);
+
   if (isConsoleIssueGuardState(existingState)) {
     return existingState;
   }
 
   const testConsole = getTestConsole();
+
   const state: ConsoleIssueGuardState = {
     afterEachInstalled: false,
     installed: false,
@@ -59,7 +62,9 @@ function getConsoleIssueGuardState() {
     originalError: testConsole.error.bind(testConsole),
     originalWarn: testConsole.warn.bind(testConsole),
   };
+
   Reflect.set(globalThis, stateKey, state);
+
   return state;
 }
 
@@ -73,6 +78,7 @@ function formatConsoleArgument(argument: unknown) {
   }
 
   const serialized = JSON.stringify(argument);
+
   return serialized ?? String(argument);
 }
 
@@ -95,16 +101,20 @@ function consumeObservedConsoleError(
   match: string | ((value: unknown) => boolean)
 ) {
   const { issues } = getConsoleIssueGuardState();
+
   const index = issues.findIndex(
     ({ args, level }) =>
       level === "error" &&
       args.length === 1 &&
       (typeof match === "string" ? args[0] === match : match(args[0]))
   );
+
   if (index === -1) {
     return false;
   }
+
   issues.splice(index, 1);
+
   return true;
 }
 
@@ -116,14 +126,19 @@ function installUnexpectedConsoleIssueGuard(
 
   if (!state.installed) {
     const testConsole = getTestConsole();
+
     testConsole.warn = (...args: unknown[]) => {
       state.issues.push({ args, level: "warn" });
+
       state.originalWarn("[console.warn]", ...args);
     };
+
     testConsole.error = (...args: unknown[]) => {
       state.issues.push({ args, level: "error" });
+
       state.originalError("[console.error]", ...args);
     };
+
     state.installed = true;
   }
 
@@ -132,13 +147,17 @@ function installUnexpectedConsoleIssueGuard(
   }
 
   state.afterEachInstalled = true;
+
   function assertNoUnexpectedConsoleIssues() {
     const issues = state.issues.splice(0);
+
     if (issues.length > 0) {
       throw new Error(formatUnexpectedConsoleIssues(issues));
     }
   }
+
   registerAfterEach(assertNoUnexpectedConsoleIssues);
+
   registerAfterAll(assertNoUnexpectedConsoleIssues);
 }
 
@@ -147,6 +166,7 @@ function reportTestRuntimeError(error: unknown) {
 }
 
 export type { RegisterAfterEach, UnexpectedConsoleIssue };
+
 export {
   consumeObservedConsoleError,
   formatUnexpectedConsoleIssues,

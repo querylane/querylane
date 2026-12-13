@@ -1,11 +1,11 @@
+import { AccessDenied, Can } from "@/components/access/permission-gate";
 import { BuildInfoSection } from "@/components/admin-ops/build-info-section";
 import { CatalogSyncSection } from "@/components/admin-ops/catalog-sync-section";
 import { JobQueueSection } from "@/components/admin-ops/job-queue-section";
 import { ReplicasSection } from "@/components/admin-ops/replicas-section";
 import { StorageSection } from "@/components/admin-ops/storage-section";
-import { PageHeader } from "@/components/console-pages/console-layout";
-import { DatabaseLayout } from "@/components/database-layout";
-import { AccessDenied, Can } from "@/components/permission-gate";
+import { PageHeader } from "@/components/console-pages/layout/console-layout";
+import { DatabaseLayout } from "@/components/shell/database-layout";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 /**

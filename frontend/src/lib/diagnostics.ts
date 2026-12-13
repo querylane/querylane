@@ -1,4 +1,5 @@
 type LogValue = string | number | boolean | bigint | null | undefined;
+
 type LogPayload = Record<string, unknown> | undefined;
 
 interface DiagnosticLogger {
@@ -32,4 +33,5 @@ function captureException(error: unknown, _context?: Record<string, unknown>) {
 }
 
 export type { DiagnosticLogger };
+
 export { captureException, logger };

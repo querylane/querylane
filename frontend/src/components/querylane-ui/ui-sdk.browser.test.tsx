@@ -4,25 +4,27 @@ import { expect, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
 import { toast } from "@ui-sdk/react/toast";
 import { useState } from "react";
-import { TextPreview } from "@/components/data-grid/table-data-grid/data-cell-text-preview";
-import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/data-grid-popover-content";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/value/popover-content";
+import { TextPreview } from "@/components/data-grid/table-data-grid/value/text-preview";
+import { Button } from "@/components/ui/buttons/button";
+import { Toaster } from "@/components/ui/feedback/toast";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from "@/components/ui/resizable";
-import { Toaster } from "@/components/ui/toast";
+} from "@/components/ui/layout/resizable";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/overlays/dropdown-menu/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/overlays/dropdown-menu/items";
+import {
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/overlays/dropdown-menu/submenu";
+import { Popover, PopoverTrigger } from "@/components/ui/overlays/popover";
 import { BrowserSurface } from "@/test/browser-surface.test-utils";
 import { render } from "@/test/render-ui.test-utils";
 
@@ -44,12 +46,19 @@ test("submenu opens with arrows and restores focus to its trigger", async () => 
       </DropdownMenu>
     </BrowserSurface>
   );
+
   await page.getByRole("button", { name: "Actions" }).press("Enter");
+
   const more = page.getByRole("menuitem", { name: "More actions" });
+
   await more.press("ArrowRight");
+
   const inspect = page.getByRole("menuitem", { name: "Inspect" });
+
   await expect.element(inspect).toBeFocused();
+
   await inspect.press("ArrowLeft");
+
   await expect.element(more).toBeFocused();
 });
 
@@ -69,17 +78,24 @@ test("vertical resizable panels lay out vertically and respond to the keyboard",
       </div>
     </BrowserSurface>
   );
+
   const editor = getByRole(document.body, "region", { name: "Editor" });
   const results = getByRole(document.body, "region", { name: "Results" });
+
   expect(results.getBoundingClientRect().top).toBeGreaterThan(
     editor.getBoundingClientRect().top
   );
+
   const handle = page.getByRole("separator", { name: "Resize editor" });
+
   const element = getByRole(document.body, "separator", {
     name: "Resize editor",
   });
+
   const initial = Number(element.getAttribute("aria-valuenow"));
+
   await handle.press("ArrowDown");
+
   await expect
     .poll(() => Number(element.getAttribute("aria-valuenow")))
     .toBeGreaterThan(initial);
@@ -87,11 +103,13 @@ test("vertical resizable panels lay out vertically and respond to the keyboard",
 
 test("notifications invoke their action and dismiss", async () => {
   let reported = false;
+
   await render(
     <BrowserSurface>
       <Toaster />
     </BrowserSurface>
   );
+
   await act(() => {
     toast.error("Connection failed", {
       description: "Try another server",
@@ -103,14 +121,19 @@ test("notifications invoke their action and dismiss", async () => {
       },
     });
   });
+
   await expect
     .element(page.getByText("Connection failed", { exact: true }))
     .toBeVisible();
+
   await page.getByRole("button", { name: "Report issue" }).click();
+
   expect(reported).toBe(true);
+
   await act(() => {
     toast.dismiss();
   });
+
   await expect
     .element(page.getByText("Connection failed", { exact: true }))
     .toBeDetached();
@@ -118,6 +141,7 @@ test("notifications invoke their action and dismiss", async () => {
 
 function BoundedPopup() {
   const [boundary, setBoundary] = useState<HTMLDivElement | null>(null);
+
   return (
     <BrowserSurface>
       <div
@@ -146,16 +170,21 @@ function BoundedPopup() {
 
 test("grid popups respect toolbar width and stay actionable below it", async () => {
   await render(<BoundedPopup />);
+
   await page.getByRole("button", { name: "Open bounded popup" }).click();
+
   const popup = getByRole(document.body, "dialog", { name: "Bounded popup" });
   const boundary = document.querySelector('[data-testid="popup-boundary"]');
+
   if (!boundary) {
     throw new Error("Expected popup boundary");
   }
+
   await expect
     .poll(() => {
       const bounds = boundary.getBoundingClientRect();
       const rect = popup.getBoundingClientRect();
+
       return (
         rect.left >= bounds.left + 4 &&
         rect.top >= bounds.bottom &&
@@ -164,6 +193,7 @@ test("grid popups respect toolbar width and stay actionable below it", async () 
       );
     })
     .toBe(true);
+
   await page.getByRole("button", { name: "Popup action" }).click();
 });
 
@@ -178,13 +208,18 @@ test("closing a lazily opened value dialog restores its cell trigger", async () 
       />
     </BrowserSurface>
   );
+
   const trigger = page.getByRole("button", {
     name: "View full text for notes",
   });
+
   await trigger.click();
+
   await expect
     .element(page.getByRole("dialog", { name: "notes text" }))
     .toBeVisible();
+
   await page.getByRole("dialog", { name: "notes text" }).press("Escape");
+
   await expect.element(trigger).toBeFocused();
 });

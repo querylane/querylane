@@ -16,10 +16,16 @@ import { serveService } from "./connect-rpc.test-utils";
 
 export async function mockRolesScreen(page: Page, fixture: RoleFixture) {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, [sampleInstance]);
+
   await mockInstanceDetails(page, sampleInstance);
+
   const services = roleFixtureServices(fixture);
+
   await serveService(page, DatabaseService, services.database);
+
   await serveService(page, RoleService, services.role);
 }

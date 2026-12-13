@@ -31,6 +31,7 @@ function keyboardShortcutBindingKey(binding: KeyboardShortcutBinding) {
         stroke.primary ? "mod" : null,
         stroke.shift ? "shift" : null,
       ].filter(Boolean);
+
       return [...modifiers, stroke.key.toLowerCase()].join("+");
     })
     .join(" ");
@@ -49,6 +50,7 @@ function findKeyboardShortcutConflicts(
       const bindingKey = keyboardShortcutBindingKey(binding);
       const identity = `${candidate.scope}:${bindingKey}`;
       const existing = bindings.get(identity);
+
       if (existing) {
         existing.ids.push(candidate.id);
       } else {
@@ -326,17 +328,10 @@ if (import.meta.env.DEV && KEYBOARD_SHORTCUT_CONFLICTS.length > 0) {
   const conflictSummary = KEYBOARD_SHORTCUT_CONFLICTS.map(
     ({ binding, ids, scope }) => `${scope}:${binding} (${ids.join(", ")})`
   ).join("; ");
+
   throw new Error(`Keyboard shortcut conflicts: ${conflictSummary}`);
 }
 
-type KeyboardShortcutId = (typeof KEYBOARD_SHORTCUTS)[number]["id"];
+export type { KeyboardShortcutGroup, KeyboardShortcutScope };
 
-export type {
-  KeyboardShortcutBinding,
-  KeyboardShortcutDefinition,
-  KeyboardShortcutGroup,
-  KeyboardShortcutId,
-  KeyboardShortcutScope,
-  KeyboardShortcutStroke,
-};
 export { KEYBOARD_SHORTCUTS, keyboardShortcutBindingKey };

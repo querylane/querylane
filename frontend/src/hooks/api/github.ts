@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { QUERY_STALE_TIME } from "@/lib/query-policy";
+import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import { isRecord } from "@/lib/value-guards";
 
 const ONE_SECOND_IN_MILLISECONDS = 1000;
 const ONE_MINUTE_IN_SECONDS = 60;
 const SIXTY_MINUTES = 60;
 const STAR_COUNT_THOUSAND = 1000;
+
 const GITHUB_STARS_GC_TIME_MS =
   SIXTY_MINUTES * ONE_MINUTE_IN_SECONDS * ONE_SECOND_IN_MILLISECONDS;
 
@@ -23,18 +24,22 @@ export async function fetchGithubRepoStars(repo: string, signal?: AbortSignal) {
       `https://api.github.com/repos/${repo}`,
       signal === undefined ? undefined : { signal }
     );
+
     if (!response.ok) {
       return null;
     }
 
     const payload: unknown = await response.json();
+
     if (!isRecord(payload)) {
       return null;
     }
+
     const stars =
       typeof payload["stargazers_count"] === "number"
         ? payload["stargazers_count"]
         : null;
+
     if (stars === null) {
       return null;
     }

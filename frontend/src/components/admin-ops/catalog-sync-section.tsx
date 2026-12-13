@@ -1,13 +1,13 @@
 import { AdminSectionError } from "@/components/admin-ops/admin-section-error";
-import { AsyncSectionState } from "@/components/async-section-state";
-import { SectionCard } from "@/components/console-pages/console-layout";
-import { OverflowTooltip } from "@/components/querylane-ui/overflow-tooltip";
-import { DataTable } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
-import { Spinner } from "@/components/ui/spinner";
-import { StatusIndicator } from "@/components/ui/status-indicator";
+import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
+import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
+import { Spinner } from "@/components/ui/feedback/spinner";
+import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useListCatalogSyncStatesQuery } from "@/hooks/api/admin";
-import { formatRelativeTimestamp } from "@/lib/admin-ops";
+import { formatRelativeTimestamp } from "@/lib/admin/ops";
 import type { CatalogSyncState } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 import { CatalogSyncStatus } from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
 

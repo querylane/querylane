@@ -2,7 +2,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { AnyRouter } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/button";
+import { Button } from "@/components/querylane-ui/buttons/button";
 
 const MOUNT_STORAGE_KEY = "querylane-devtools-mounted";
 
@@ -17,6 +17,7 @@ function readPersistedMount() {
 function persistMount() {
   try {
     globalThis.window.sessionStorage.setItem(MOUNT_STORAGE_KEY, "1");
+
     return true;
   } catch {
     return false;
@@ -43,6 +44,7 @@ export function TanStackDevtools({ router }: TanStackDevtoolsProps) {
         className="fixed right-4 bottom-4 z-50"
         onClick={() => {
           persistMount();
+
           setIsMounted(true);
         }}
         presentation="devtools"

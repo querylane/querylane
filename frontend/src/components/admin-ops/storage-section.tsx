@@ -1,14 +1,12 @@
 import { AdminSectionError } from "@/components/admin-ops/admin-section-error";
-import { AsyncSectionState } from "@/components/async-section-state";
-import {
-  SectionCard,
-  SummaryCard,
-} from "@/components/console-pages/console-layout";
-import { DataTable } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { SummaryCard } from "@/components/console-pages/layout/summary-stats";
+import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useGetMetricsStorageStatsQuery } from "@/hooks/api/admin";
-import { formatRelativeTimestamp } from "@/lib/admin-ops";
-import { formatBytes } from "@/lib/console-resources";
+import { formatRelativeTimestamp } from "@/lib/admin/ops";
+import { formatBytes } from "@/lib/resources/format";
 import type {
   GetMetricsStorageStatsResponse,
   SampleTableStats,
@@ -21,6 +19,7 @@ function formatEstimatedRows(estimatedRowCount: bigint) {
   if (estimatedRowCount < 0n) {
     return "not analyzed yet";
   }
+
   return `~${rowCountFormatter.format(Number(estimatedRowCount))}`;
 }
 
@@ -30,10 +29,13 @@ function formatRetention(
   if (!retention) {
     return "—";
   }
+
   const days = retention.seconds / SECONDS_PER_DAY;
+
   if (days > 0n) {
     return `${days} days`;
   }
+
   return `${retention.seconds} seconds`;
 }
 

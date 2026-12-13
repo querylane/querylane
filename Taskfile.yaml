@@ -13,6 +13,9 @@ vars:
     sh: git rev-parse --abbrev-ref HEAD | sed -e 's/[^[:alnum:]]/-/g' | tr -s '-' | tr A-Z a-z
 
 includes:
+  frontend:
+    taskfile: ./frontend/Taskfile.yaml
+    dir: ./frontend
   backend: taskfiles/backend.yaml
   docker: taskfiles/docker.yaml
   proto: taskfiles/proto.yaml

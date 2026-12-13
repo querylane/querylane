@@ -1,5 +1,5 @@
-import { Permission } from "../../src/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type { Page } from "playwright/test";
+import { adminGrants } from "../fixtures/permissions.fixture";
 import { connectStreamResponse } from "../visual/connect-rpc.test-utils";
 import { mockRpc, mockRpcStream } from "./rpc-network.test-utils";
 
@@ -39,10 +39,7 @@ async function mockEmptyInstanceCatalog(page: Page) {
 
 async function mockApiManagedConsoleConfig(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
-    effectivePermissions: Object.values(Permission).filter(
-      (value): value is Permission =>
-        typeof value === "number" && value !== Permission.UNSPECIFIED
-    ),
+    effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 0, state: "STATE_NOT_CONFIGURED" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
@@ -131,10 +128,7 @@ async function mockReadyOnboarding(page: Page) {
 
 async function mockApiManagedReadyConsole(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
-    effectivePermissions: Object.values(Permission).filter(
-      (value): value is Permission =>
-        typeof value === "number" && value !== Permission.UNSPECIFIED
-    ),
+    effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
@@ -142,10 +136,7 @@ async function mockApiManagedReadyConsole(page: Page) {
 
 async function mockConfigManagedReadyConsole(page: Page) {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
-    effectivePermissions: Object.values(Permission).filter(
-      (value): value is Permission =>
-        typeof value === "number" && value !== Permission.UNSPECIFIED
-    ),
+    effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_CONFIG",
   });
@@ -172,6 +163,7 @@ async function mockInstanceDetails(
       versionShort: "16.3",
     },
   });
+
   await mockRpc(page, "InstanceService/GetInstanceOverview", {
     instanceOverview: {
       cache: { hitRatio: 0.97 },
@@ -199,10 +191,15 @@ async function mockDatabaseDetails(
 
 async function mockOverviewSupportData(page: Page) {
   await mockRpc(page, "MetricsService/QueryMetrics", {});
+
   await mockRpc(page, "InstanceService/CheckInstanceHealth", {});
+
   await mockRpc(page, "ExtensionService/ListExtensions", { extensions: [] });
+
   await mockRpc(page, "SchemaService/ListSchemas", { schemas: [] });
+
   await mockRpc(page, "DatabaseService/GetDatabaseQueryInsights", {});
+
   await mockRpcStream(page, "SQLService/ExecuteQuery", {
     respond: () => connectStreamResponse([]),
   });
@@ -210,28 +207,39 @@ async function mockOverviewSupportData(page: Page) {
 
 async function mockRoles(page: Page, roles: MockRole[] = sampleRoles) {
   const body = { nextPageToken: "", roles };
+
   await mockRpc(page, "RoleService/ListRoles", body);
 }
 
 async function mockReadyEmptyApp(page: Page) {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, []);
 }
 
 async function mockReadyAppWithInstance(page: Page) {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, [sampleInstance]);
+
   await mockInstanceDetails(page, sampleInstance);
+
   await mockDatabases(page, [sampleDatabase]);
 }
 
 async function mockReadyAppWithDeletableInstance(page: Page) {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, [sampleInstance, sampleReportingInstance]);
+
   await mockInstanceDetails(page, sampleInstance);
+
   await mockDatabases(page, [sampleDatabase]);
 }
 

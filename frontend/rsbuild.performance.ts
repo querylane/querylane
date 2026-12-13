@@ -1,5 +1,5 @@
 import type { Rspack, SplitChunksConfig } from "@rsbuild/core";
-import { AGENT_TOOLS_MODULE_PATTERN } from "./scripts/agent-bundle-contract";
+import { AGENT_TOOLS_MODULE_PATTERN } from "./quality/bundles/agent-bundle-contract";
 import { isNonEmptyString } from "./src/lib/value-guards";
 
 const KIB = 1024;
@@ -131,18 +131,21 @@ interface PreconnectOriginInput {
 
 function httpOrigin(rawValue: string | undefined) {
   const trimmedValue = rawValue?.trim();
+
   if (!isNonEmptyString(trimmedValue)) {
     return null;
   }
 
   try {
     const url = new URL(trimmedValue);
+
     if (url.protocol === "http:" || url.protocol === "https:") {
       return url.origin;
     }
   } catch {
     return null;
   }
+
   return null;
 }
 

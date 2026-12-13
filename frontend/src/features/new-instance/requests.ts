@@ -1,0 +1,138 @@
+import { create as createProto } from "@bufbuild/protobuf";
+import {
+  buildTestInstanceConnectionRequest,
+  getPostgresConfigFingerprint,
+} from "@/lib/instance/connection";
+import type { SslModeOptionValue } from "@/lib/postgres/ssl/modes";
+import type { SslNegotiationOptionValue } from "@/lib/postgres/ssl/negotiation";
+import { isNonEmptyString } from "@/lib/value-guards";
+import {
+  CreateInstanceSpecSchema,
+  PostgresConfig_SslMode,
+  PostgresConfig_SslNegotiation,
+  PostgresConfigSchema,
+} from "@/protogen/querylane/console/v1alpha1/instance_pb";
+import type {
+  CreateInstanceFormState,
+  CreateInstanceWorkflowState,
+} from "./workflow";
+
+const MIN_POSTGRES_PORT = 1;
+
+const MAX_POSTGRES_PORT = 65_535;
+
+const POSTGRES_PORT_PATTERN = /^\d+$/u;
+
+function toSslMode(value: SslModeOptionValue) {
+  switch (value) {
+    case "disable":
+      return PostgresConfig_SslMode.DISABLED;
+    case "allow":
+      return PostgresConfig_SslMode.ALLOW;
+    case "require":
+      return PostgresConfig_SslMode.REQUIRE;
+    case "verify-ca":
+      return PostgresConfig_SslMode.VERIFY_CA;
+    case "verify-full":
+      return PostgresConfig_SslMode.VERIFY_FULL;
+    case "prefer":
+      return PostgresConfig_SslMode.PREFER;
+    default:
+      return PostgresConfig_SslMode.PREFER;
+  }
+}
+
+function toSslNegotiation(value: SslNegotiationOptionValue) {
+  switch (value) {
+    case "direct":
+      return PostgresConfig_SslNegotiation.DIRECT;
+    case "postgres":
+      return PostgresConfig_SslNegotiation.POSTGRES;
+    default:
+      return PostgresConfig_SslNegotiation.POSTGRES;
+  }
+}
+
+function parseStrictPostgresPort(rawPort: string) {
+  const normalizedPort = rawPort.trim();
+  const port = Number.parseInt(normalizedPort, 10);
+
+  if (
+    !(POSTGRES_PORT_PATTERN.test(normalizedPort) && Number.isInteger(port)) ||
+    port < MIN_POSTGRES_PORT ||
+    port > MAX_POSTGRES_PORT
+  ) {
+    throw new Error(
+      `Port must be between ${MIN_POSTGRES_PORT} and ${MAX_POSTGRES_PORT}.`
+    );
+  }
+
+  return port;
+}
+
+function buildPostgresConfig(formState: CreateInstanceFormState) {
+  return createProto(PostgresConfigSchema, {
+    database: formState.database.trim(),
+    host: formState.host.trim(),
+    password: formState.password,
+    port: parseStrictPostgresPort(formState.port),
+    sslMode: toSslMode(formState.sslMode),
+    sslNegotiation: toSslNegotiation(formState.sslNegotiation),
+    username: formState.username.trim(),
+  });
+}
+
+function buildCreateInstanceRequest(
+  formState: CreateInstanceFormState,
+  validateOnly = false
+) {
+  const labels: Record<string, string> = {};
+
+  for (const label of formState.labels) {
+    if (label.key.trim()) {
+      labels[label.key.trim()] = label.value;
+    }
+  }
+
+  const instanceId = formState.instanceId.trim();
+
+  return {
+    ...(instanceId ? { instanceId } : {}),
+    spec: createProto(CreateInstanceSpecSchema, {
+      config: buildPostgresConfig(formState),
+      displayName: formState.displayName.trim(),
+      labels,
+    }),
+    validateOnly,
+  };
+}
+
+function buildTestConnectionRequest(formState: CreateInstanceFormState) {
+  return buildTestInstanceConnectionRequest(buildPostgresConfig(formState));
+}
+
+function getConnectionFingerprint(formState: CreateInstanceFormState) {
+  return getPostgresConfigFingerprint(buildPostgresConfig(formState));
+}
+
+function canCreateInstance(state: CreateInstanceWorkflowState) {
+  if (!isNonEmptyString(state.lastSuccessfulConnectionFingerprint)) {
+    return false;
+  }
+
+  try {
+    return (
+      state.lastSuccessfulConnectionFingerprint ===
+      getConnectionFingerprint(state.formState)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export {
+  buildCreateInstanceRequest,
+  buildTestConnectionRequest,
+  canCreateInstance,
+  getConnectionFingerprint,
+};

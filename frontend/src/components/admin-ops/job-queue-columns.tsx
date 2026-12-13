@@ -1,11 +1,11 @@
-import { OverflowTooltip } from "@/components/querylane-ui/overflow-tooltip";
-import { Spinner } from "@/components/ui/spinner";
-import { StatusIndicator } from "@/components/ui/status-indicator";
+import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
+import { Spinner } from "@/components/ui/feedback/spinner";
+import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
 import {
   formatRelativeTimestamp,
   type JobExecutionStatus,
   shortReplicaId,
-} from "@/lib/admin-ops";
+} from "@/lib/admin/ops";
 import type { AdminRunnerExecution } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 
 const EMPTY_CELL = "—";
@@ -19,20 +19,25 @@ export function JobStatusCell({ status }: { status: JobExecutionStatus }) {
       </span>
     );
   }
+
   if (status === "error") {
     return <StatusIndicator label="Error" status="error" />;
   }
+
   if (status === "ok") {
     return <StatusIndicator label="OK" status="connected" />;
   }
+
   return <StatusIndicator label="Pending" status="disconnected" />;
 }
 
 export function LeaseCell({ execution }: { execution: AdminRunnerExecution }) {
   const owner = execution.leaseOwner;
+
   if (!(execution.leaseHeld && owner)) {
     return <span className="text-muted-foreground">{EMPTY_CELL}</span>;
   }
+
   return (
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-sm">
@@ -50,6 +55,7 @@ export function LastErrorCell({ lastError }: { lastError: string }) {
   if (!lastError) {
     return <span className="text-muted-foreground">{EMPTY_CELL}</span>;
   }
+
   return (
     <OverflowTooltip className="block max-w-72" presentation="error">
       {lastError}

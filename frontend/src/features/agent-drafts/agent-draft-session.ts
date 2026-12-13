@@ -16,6 +16,7 @@ import {
 } from "./instance-draft";
 
 const MAX_REVISIONS = 100;
+
 interface DraftSessionSnapshot {
   busy: boolean;
   entries: readonly HistoryEntry[];
@@ -24,6 +25,7 @@ interface DraftSessionSnapshot {
   preview: boolean;
   selected: string;
 }
+
 const EMPTY_DRAFT_SESSION: DraftSessionSnapshot = {
   entries: [],
   position: 0,
@@ -36,6 +38,7 @@ const EMPTY_DRAFT_SESSION: DraftSessionSnapshot = {
 function sameValue(left: unknown, right: unknown) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
+
 function keyForAction(action: AgentAction) {
   return DRAFT_KEYS.find(
     (key) =>
@@ -49,10 +52,12 @@ function createAgentDraftSession(
   publish: (snapshot: DraftSessionSnapshot) => void
 ) {
   const location = globalThis.location.href;
+
   const history = createHistory(agent, {
     within: anchor,
     keys: [...DRAFT_KEYS],
   });
+
   let alive = true;
   let epoch = 0;
   let busy = false;
@@ -65,16 +70,21 @@ function createAgentDraftSession(
     if (!alive) {
       return;
     }
+
     if (history.entries().length > MAX_REVISIONS) {
       clear(
         "History reached 100 revisions and was cleared. The current draft is unchanged."
       );
+
       return;
     }
+
     if (lastPosition !== history.position()) {
       selected = String(history.position());
     }
+
     lastPosition = history.position();
+
     publish({
       entries: history.entries(),
       position: history.position(),
@@ -84,10 +94,12 @@ function createAgentDraftSession(
       notice,
     });
   }
+
   function currentRef() {
     return history.entries().find((entry) => elementOf(entry.ref) === anchor)
       ?.ref;
   }
+
   function inScope() {
     return (
       alive &&
@@ -97,19 +109,27 @@ function createAgentDraftSession(
       currentRef() !== undefined
     );
   }
+
   function clear(
     message = "Draft history cleared. Current values are unchanged."
   ) {
     if (!alive) {
       return;
     }
+
     epoch += 1;
+
     useAgentAccessStore.getState().approval?.decide(false);
+
     preview = null;
+
     selected = "0";
+
     notice = message;
+
     history.clear();
   }
+
   async function run(
     work: () => Promise<string>,
     valueGuard?: (action: AgentAction) => boolean
@@ -117,14 +137,21 @@ function createAgentDraftSession(
     if (busy || !inScope()) {
       return;
     }
+
     busy = true;
+
     const started = epoch;
+
     const guard = (action: AgentAction) =>
       inScope() && epoch === started && (!valueGuard || valueGuard(action));
+
     useAgentDraftStore.setState({ approvalGuard: guard });
+
     emit();
+
     try {
       const message = await work();
+
       setNotice(message, started);
     } catch {
       setNotice(
@@ -133,22 +160,29 @@ function createAgentDraftSession(
       );
     } finally {
       releaseGuard(guard);
+
       busy = false;
+
       emit();
     }
   }
+
   function changesFor(position: number) {
     const ref = currentRef();
+
     if (ref === undefined) {
       return [] satisfies StagedChange[];
     }
+
     return DRAFT_KEYS.flatMap((key) => {
       const first = history
         .entries()
         .find((entry) => entry.ref === ref && entry.key === key);
+
       if (!first) {
         return [];
       }
+
       const target = history
         .entries()
         .slice(0, position)
@@ -156,32 +190,42 @@ function createAgentDraftSession(
           (entry) =>
             entry.ref === ref && entry.key === key && entry.reverted !== true
         );
+
       const value = target ? target.value : first.previous;
+
       return sameValue(read()[key], value) ? [] : [{ ref, key, value }];
     });
   }
+
   function currentlyApplied(change: { key: string; value: unknown }) {
     const key = DRAFT_KEYS.find((candidate) => candidate === change.key);
+
     return key !== undefined && sameValue(read()[key], change.value);
   }
+
   function previewNotice(actual: number, expected: number) {
     if (actual === expected && actual > 0) {
       return "Preview applied to the draft only. Keep it or revert it; saving remains manual.";
     }
+
     return "Preview was incomplete or refused. Review any applied fields before keeping or reverting them.";
   }
+
   function setNotice(message: string, started = epoch) {
     if (alive && epoch === started) {
       notice = message;
     }
   }
+
   function releaseGuard(guard: (action: AgentAction) => boolean) {
     if (useAgentDraftStore.getState().approvalGuard === guard) {
       useAgentDraftStore.setState({ approvalGuard: null });
     }
   }
+
   function matches(action: AgentAction, expected: Map<DraftKey, unknown>) {
     const key = keyForAction(action);
+
     return (
       action.ref === currentRef() &&
       key !== undefined &&
@@ -189,6 +233,7 @@ function createAgentDraftSession(
       sameValue(read()[key], expected.get(key))
     );
   }
+
   async function applyPreview(
     changes: StagedChange[],
     target: number,
@@ -197,23 +242,34 @@ function createAgentDraftSession(
     if (changes.length === 0) {
       return "Selected revision already matches the current draft. Nothing was changed.";
     }
+
     const staged = await stageChanges(agent, changes);
+
     if (!inScope() || epoch !== started) {
       return "The draft scope changed; preview was stopped.";
     }
+
     const actual = staged.applied.filter((change) => currentlyApplied(change));
+
     preview = actual.length > 0 ? staged : null;
+
     if (preview) {
       selected = String(target);
     }
+
     return previewNotice(actual.length, changes.length);
   }
+
   const stop = history.subscribe(emit);
+
   useAgentDraftStore.setState({ clearDraft: clear });
+
   emit();
+
   return {
     select(value: string) {
       const position = Number(value);
+
       if (
         busy ||
         preview ||
@@ -223,12 +279,15 @@ function createAgentDraftSession(
       ) {
         return;
       }
+
       selected = value;
+
       emit();
     },
     undoAgent: () =>
       run(async () => {
         const failed = await history.undoSource("agent");
+
         return failed.length > 0
           ? "Some fields could not be restored. Later human edits and protected values were kept."
           : "Agent draft edits undone; later human edits are preserved. Nothing was saved.";
@@ -236,6 +295,7 @@ function createAgentDraftSession(
     seek: () =>
       run(async () => {
         const failed = await history.seek(Number(selected));
+
         return failed.length > 0
           ? "Some fields could not be restored. Review the current draft."
           : "Draft revision restored. Nothing was saved.";
@@ -245,6 +305,7 @@ function createAgentDraftSession(
       const changes = changesFor(target);
       const before = new Map(DRAFT_KEYS.map((key) => [key, read()[key]]));
       const started = epoch;
+
       return run(
         () => applyPreview(changes, target, started),
         (action) => matches(action, before)
@@ -254,31 +315,43 @@ function createAgentDraftSession(
       if (busy || !preview || !inScope()) {
         return;
       }
+
       preview = null;
+
       selected = String(history.position());
+
       notice = "Current draft kept. Saving remains manual.";
+
       emit();
     },
     revert() {
       const staged = preview;
+
       if (!staged) {
         return Promise.resolve();
       }
+
       const expected = new Map<DraftKey, unknown>();
+
       for (const change of staged.applied) {
         const key = DRAFT_KEYS.find((candidate) => candidate === change.key);
+
         if (key) {
           expected.set(key, change.value);
         }
       }
+
       return run(
         async () => {
           const failed = await staged.revert();
+
           preview = null;
+
           const incomplete = staged.applied.some(
             (change) =>
               !currentlyApplied({ key: change.key, value: change.before })
           );
+
           return failed.length > 0 || incomplete
             ? "Some preview fields could not be reverted. Later edits, protected values, and refused changes were kept. Review the current draft."
             : "Preview reverted. Nothing was saved.";
@@ -291,19 +364,28 @@ function createAgentDraftSession(
       if (!alive) {
         return;
       }
+
       alive = false;
+
       epoch += 1;
+
       preview = null;
+
       stop();
+
       history.destroy();
+
       history.clear();
+
       if (useAgentDraftStore.getState().clearDraft === clear) {
         useAgentDraftStore.setState({ clearDraft: null });
       }
+
       useAgentAccessStore.getState().approval?.decide(false);
     },
   };
 }
 
 export type { DraftSessionSnapshot };
+
 export { createAgentDraftSession, EMPTY_DRAFT_SESSION };

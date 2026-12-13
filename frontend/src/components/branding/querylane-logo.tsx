@@ -23,6 +23,7 @@ type QuerylaneLogoAnimatedProps = Omit<ComponentProps<"svg">, "children"> & {
 
 const DEFAULT_SIZE = 32;
 const DEFAULT_LOADING_ALT = "Loading Querylane";
+
 const QUERYLANE_ICON_ROWS: readonly QuerylaneIconRowGeometry[] = [
   {
     height: 2.2,
@@ -65,12 +66,15 @@ const QUERYLANE_ICON_ROWS: readonly QuerylaneIconRowGeometry[] = [
     y: 22,
   },
 ];
+
 const QUERYLANE_ICON_ACTIVE_ROW_INDEX = 2;
 const QUERYLANE_ICON_CHEVRON_PATH = "M4.5 13.3L8 15.2L4.5 17.1Z";
 const QUERYLANE_ICON_VIEWBOX = "0 0 32 32";
 const ROW_SWEEP_DURATION_SECONDS = 2.5;
+
 const ROW_SWEEP_STEP_SECONDS =
   ROW_SWEEP_DURATION_SECONDS / QUERYLANE_ICON_ROWS.length;
+
 const ROW_PULSE_DURATION_SECONDS = 1.4;
 const MIDDLE_ROW_IDLE_OPACITY = 0.5;
 
@@ -144,6 +148,7 @@ function QuerylaneLogo({
 }: QuerylaneLogoProps) {
   const accessibleName = ariaLabel ?? label;
   const titleContent = title ?? accessibleName;
+
   const isDecorative = !(
     (accessibleName ?? "") ||
     isNonEmptyString(ariaLabelledBy)
@@ -203,9 +208,11 @@ function QuerylaneLogoAnimated({
           index === QUERYLANE_ICON_ACTIVE_ROW_INDEX
             ? MIDDLE_ROW_IDLE_OPACITY
             : row.opacity;
+
         const rowPulseStyle = {
           "--row-pulse-delay": `${(index * ROW_PULSE_DURATION_SECONDS) / QUERYLANE_ICON_ROWS.length}s`,
         } satisfies CSSProperties & Record<`--${string}`, string>;
+
         const rowSweepStyle = {
           "--row-sweep-delay": `${(index * ROW_SWEEP_STEP_SECONDS).toFixed(2)}s`,
         } satisfies CSSProperties & Record<`--${string}`, string>;

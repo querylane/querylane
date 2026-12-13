@@ -3,8 +3,8 @@ import {
   type UseQueryOptions as ConnectUseQueryOptions,
   useQuery as useConnectQuery,
 } from "@connectrpc/connect-query";
-import { RESOURCE_QUERY_OPTIONS } from "@/lib/query-policy";
-import { longRunningTransport } from "@/lib/transport";
+import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
+import { longRunningTransport } from "@/lib/rpc/transport";
 import { explainQuery } from "@/protogen/querylane/console/v1alpha1/sql-SQLService_connectquery";
 
 function useExplainQuery(
@@ -12,6 +12,7 @@ function useExplainQuery(
   options?: ConnectUseQueryOptions<(typeof explainQuery)["output"]>
 ) {
   const parent = typeof input?.parent === "string" ? input.parent.trim() : "";
+
   const statement =
     typeof input?.statement === "string" ? input.statement.trim() : "";
 

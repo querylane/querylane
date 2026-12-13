@@ -1,9 +1,6 @@
 import { describe, expect, test } from "@rstest/core";
-import {
-  flattenPlan,
-  parseExplainPlan,
-  planNodeInsights,
-} from "@/features/query-plan/explain-plan-model";
+import { flattenPlan, parseExplainPlan } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
 
 const ANALYZE_PLAN = JSON.stringify([
   {
@@ -45,12 +42,15 @@ const ANALYZE_PLAN = JSON.stringify([
 describe("parseExplainPlan", () => {
   test("builds a tree with exclusive times across repeated loops", () => {
     const plan = parseExplainPlan(ANALYZE_PLAN);
+
     expect(plan).not.toBeNull();
     expect(plan?.executionTimeMs).toBe(12.5);
     expect(plan?.planningTimeMs).toBe(0.4);
 
     const root = plan?.root;
+
     expect(root?.nodeType).toBe("Hash Join");
+
     expect(root?.children.map((child) => child.nodeType)).toEqual([
       "Seq Scan",
       "Index Scan",
@@ -64,6 +64,7 @@ describe("parseExplainPlan", () => {
   test("keeps extra fields as details and omits the ones shown inline", () => {
     const plan = parseExplainPlan(ANALYZE_PLAN);
     const seqScan = plan?.root.children[0];
+
     expect(seqScan?.details).toEqual([
       { label: "Filter", value: "(active = true)" },
     ]);
@@ -75,11 +76,13 @@ describe("parseExplainPlan", () => {
         { Plan: { "Node Type": "Result", "Plan Rows": 1, "Total Cost": 0.01 } },
       ])
     );
+
     expect(plan?.root).toMatchObject({
       exclusiveMs: undefined,
       nodeType: "Result",
       totalCost: 0.01,
     });
+
     expect(plan?.executionTimeMs).toBeUndefined();
   });
 
@@ -105,6 +108,7 @@ describe("parseExplainPlan", () => {
         },
       ])
     );
+
     expect(plan?.root.exclusiveMs).toBeUndefined();
     expect(plan?.root.children[0]?.exclusiveMs).toBeUndefined();
 
@@ -126,6 +130,7 @@ describe("parseExplainPlan", () => {
         },
       ])
     );
+
     expect(plan?.root.exclusiveMs).toBeUndefined();
     expect(plan?.root.actualTotalMs).toBe(10);
   });
@@ -140,9 +145,11 @@ describe("parseExplainPlan", () => {
 describe("flattenPlan", () => {
   test("lists nodes depth-first", () => {
     const plan = parseExplainPlan(ANALYZE_PLAN);
+
     if (!plan) {
       throw new Error("expected a plan");
     }
+
     expect(flattenPlan(plan.root).map((node) => node.id)).toEqual([
       "0",
       "0.0",
@@ -189,6 +196,7 @@ test("reports heavy per-loop filtering without diagnosing bitmap artifacts or un
       },
     })
   );
+
   expect(
     plan?.root.children.map((node) =>
       planNodeInsights(node).map((insight) => insight.label)

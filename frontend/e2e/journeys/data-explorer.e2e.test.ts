@@ -35,7 +35,9 @@ async function gotoExplorer(
   search = ""
 ) {
   await mockDataExplorerApp(page);
+
   await page.goto(`/instances/production/databases/appdb/explorer${search}`);
+
   await expect(page).toHaveURL(EXPLORER_URL_RE);
 }
 
@@ -53,40 +55,64 @@ test("data explorer: Lighthouse route covers manual accessibility contracts", {
   ).toBeVisible();
 
   await checkAccessibility();
+
   await expect(page.getByRole("main")).toBeVisible();
+
   const objects = page.getByRole("complementary", { name: "Database objects" });
   const dataTab = page.getByRole("tab", { name: "Data", exact: true });
+
   await expect(objects).toBeVisible();
+
   await expect(page.getByRole("tablist").first()).toBeVisible();
+
   await expect(dataTab).toHaveAttribute("aria-selected", "true");
+
   const refreshRowsButton = page.getByRole("button", { name: "Refresh rows" });
+
   await expect(refreshRowsButton).toBeVisible();
+
   await refreshRowsButton.focus();
+
   await expect(refreshRowsButton).toBeFocused();
 
   const filterInput = objects.getByPlaceholder("Filter…");
+
   await expect(filterInput).toBeVisible();
+
   await filterInput.focus();
+
   await expect(filterInput).toBeFocused();
 
   async function tabTo(target: Locator) {
     await page.keyboard.press("Tab");
+
     await expect(target).toBeFocused();
   }
 
   await tabTo(objects.getByRole("button", { name: "public", exact: true }));
+
   await tabTo(objects.getByRole("button", { name: "Tables", exact: true }));
+
   await tabTo(objects.getByRole("button", { name: "orders" }));
+
   await tabTo(objects.getByRole("button", { name: "customers" }));
+
   await tabTo(objects.getByRole("button", { name: "billing", exact: true }));
+
   await tabTo(
     page.getByRole("button", { name: "Instance: Production Postgres" })
   );
+
   await tabTo(page.getByRole("button", { name: "Database: appdb" }));
+
   await tabTo(page.getByRole("link", { name: "Querylane on GitHub" }));
+
   await tabTo(page.getByRole("button", { name: "Switch to dark mode" }));
+
   await tabTo(dataTab);
+
   await tabTo(page.getByRole("tabpanel", { name: "Data", exact: true }));
+
   await tabTo(page.getByRole("button", { name: FILTER_BUTTON_NAME }));
 });
 
@@ -94,42 +120,60 @@ test("data explorer: projecting visible columns keeps the sort but resets the ro
   tag: ["@feat:data-explorer", "@flow:query"],
 }, async ({ page }) => {
   await mockExplorerShell(page);
+
   await mockTableCatalog(page);
+
   await mockPaginatedReadRows(page);
 
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
   );
+
   await expect(page.getByText("ada@example.com")).toBeVisible();
 
   await page.getByRole("button", { name: "Sort" }).click();
+
   await page.getByText("Add sort column").click();
+
   const sorted = waitForRpc(page, "TableDataService/ReadRows");
+
   await page.getByRole("option", { name: "email" }).click();
+
   await expect(
     page.getByRole("button", { name: SORT_WITH_ONE_COLUMN_RE })
   ).toBeVisible();
+
   expect(await sorted).toMatchObject({
     orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
   });
 
   const next = waitForRpc(page, "TableDataService/ReadRows");
+
   await page.getByRole("button", { name: "Next page" }).click();
+
   await expect(page.getByText("grace@example.com")).toBeVisible();
+
   expect(await next).toMatchObject({ pageToken: "page-2" });
 
   await page.getByRole("button", { name: "Columns", exact: true }).click();
+
   await page.getByRole("checkbox", { name: "payload", exact: true }).click();
+
   const projection = waitForRpc(page, "TableDataService/ReadRows");
+
   await page
     .getByRole("switch", { name: "Fetch visible columns only" })
     .click();
+
   const request = await projection;
+
   expect(request).toMatchObject({
     orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
     selectedColumns: ["email", "id"],
   });
+
   expect(request.pageToken ?? "").toBe("");
+
   await expect(page.getByText("ada@example.com")).toBeVisible();
 });
 
@@ -144,9 +188,13 @@ test("data explorer: switching schema clears stale table search state", {
     .click();
 
   await expect(page).toHaveURL(BILLING_SCHEMA_URL_RE);
+
   await expect(page).not.toHaveURL(TABLE_CATEGORY_URL_RE);
+
   await expect(page).not.toHaveURL(ORDERS_NAME_URL_RE);
+
   await expect(page.getByRole("heading", { name: "billing" })).toBeVisible();
+
   await expect(page.getByRole("cell", { name: "invoices" })).toBeVisible();
 });
 
@@ -158,18 +206,28 @@ for (const { label, operator } of [
     page,
   }) => {
     await gotoExplorer(page, "?schema=public&category=tables&name=orders");
+
     const filterButton = page.getByRole("button", { name: FILTER_BUTTON_NAME });
+
     await filterButton.click();
+
     await page.getByRole("combobox", { name: "Filter column" }).click();
+
     await page.getByRole("option", { name: EMAIL_FILTER_OPTION_NAME }).click();
+
     await page.getByRole("combobox", { name: "Filter operator" }).click();
+
     await page.getByRole("option", { name: label, exact: true }).click();
 
     const editor = page.getByRole("textbox", { name: "Filter values" });
+
     await editor.focus();
+
     await editor.evaluate((element) => {
       const data = new DataTransfer();
+
       data.setData("text/plain", "ada@example.com, grace@example.com");
+
       element.dispatchEvent(
         new ClipboardEvent("paste", {
           bubbles: true,
@@ -178,12 +236,18 @@ for (const { label, operator } of [
         })
       );
     });
+
     const kept = editor.getByText("ada@example.com", { exact: true });
     const removed = editor.getByText("grace@example.com", { exact: true });
+
     await expect(kept).toBeVisible();
+
     await expect(removed).toBeVisible();
+
     await editor.press("End");
+
     await editor.press("Backspace");
+
     await expect(removed).toHaveCount(0);
 
     const filtered = waitForRpc(
@@ -191,7 +255,9 @@ for (const { label, operator } of [
       "TableDataService/ReadRows",
       ({ filter }) => filter !== undefined
     );
+
     await editor.press("Enter");
+
     expect(await filtered).toMatchObject({
       filter: {
         group: {
@@ -207,7 +273,9 @@ for (const { label, operator } of [
         },
       },
     });
+
     await filterButton.click();
+
     await expect(kept).toBeVisible();
   });
 }
@@ -216,8 +284,11 @@ test("data explorer distinguishes unenforced check constraints from unvalidated 
   page,
 }) => {
   await mockExplorerShell(page);
+
   await mockTableCatalog(page);
+
   await mockDefaultReadRows(page);
+
   await mockRpc(page, "TableService/ListTableConstraints", {
     constraints: [
       {
@@ -238,22 +309,29 @@ test("data explorer distinguishes unenforced check constraints from unvalidated 
       },
     ],
   });
+
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders&tab=constraints"
   );
+
   const unenforced = page.getByRole("row").filter({
     has: page.getByText("orders_status_check", { exact: true }),
   });
+
   await expect(
     unenforced.getByText("Not enforced", { exact: true })
   ).toBeVisible();
+
   await expect(
     unenforced.getByText("Not valid", { exact: true })
   ).toBeVisible();
+
   const legacy = page.getByRole("row").filter({
     has: page.getByText("orders_legacy_status_check", { exact: true }),
   });
+
   await expect(legacy.getByText("Not valid", { exact: true })).toBeVisible();
+
   await expect(legacy.getByText("Not enforced", { exact: true })).toHaveCount(
     0
   );
@@ -263,8 +341,11 @@ test("data explorer: SQL copy and row details resolve a truncated cell", {
   tag: ["@feat:data-explorer", "@flow:query"],
 }, async ({ page }) => {
   await mockExplorerShell(page);
+
   await mockTableCatalog(page);
+
   await mockDefaultReadRows(page);
+
   await mockRpc(page, "TableDataService/ReadCellValue", {
     value: { value: { jsonValue: '{"preview":false,"full":true}' } },
   });
@@ -272,28 +353,38 @@ test("data explorer: SQL copy and row details resolve a truncated cell", {
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
   );
+
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
     origin: new URL(page.url()).origin,
   });
+
   await page
     .getByText("ada@example.com", { exact: true })
     .click({ button: "right" });
+
   const fullValue = waitForRpc(page, "TableDataService/ReadCellValue");
+
   await page.getByRole("menuitem", { name: "Copy row as INSERT" }).click();
+
   expect(await fullValue).toMatchObject({ fullValueToken: "payload-token-1" });
+
   await expect(
     page
       .getByRole("region", { name: "Notifications" })
       .getByText("Copied", { exact: true })
   ).toBeVisible();
+
   const sql = await page.evaluate(() => navigator.clipboard.readText());
+
   expect(sql).toContain('INSERT INTO "public"."orders"');
   expect(sql).toContain("ada@example.com");
   expect(sql).toContain('{"preview":false,"full":true}');
   expect(sql).not.toContain('{"preview":true}');
 
   await page.getByRole("button", { name: "Expand row" }).first().click();
+
   await expect(page.getByRole("dialog")).toContainText("public.orders");
+
   await page
     .getByRole("button", { name: "Load full value for payload" })
     .click();
@@ -305,11 +396,17 @@ test("data explorer: stale catalog notices persist across schema navigation", {
   tag: ["@feat:data-explorer", "@flow:navigate"],
 }, async ({ page }) => {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, [sampleInstance]);
+
   await mockInstanceDetails(page, sampleInstance);
+
   await mockDatabases(page, [sampleDatabase]);
+
   await mockDatabaseDetails(page, sampleDatabase);
+
   await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: [
@@ -328,6 +425,7 @@ test("data explorer: stale catalog notices persist across schema navigation", {
     ],
     syncMetadata: { isStale: true, syncStatus: "CATALOG_SYNC_STATUS_SYNCING" },
   });
+
   await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: [
@@ -346,6 +444,7 @@ test("data explorer: stale catalog notices persist across schema navigation", {
     ],
     syncMetadata: { isStale: true, syncStatus: "CATALOG_SYNC_STATUS_SYNCING" },
   });
+
   await mockRpc(page, "SchemaService/GetSchema", {
     schema: {
       displayName: "public",
@@ -354,10 +453,12 @@ test("data explorer: stale catalog notices persist across schema navigation", {
       owner: "app_owner",
     },
   });
+
   await mockRpc(page, "ViewService/ListViews", {
     nextPageToken: "",
     views: [],
   });
+
   await mockRpc(page, "TableService/ListTables", {
     nextPageToken: "",
     syncMetadata: {
@@ -370,15 +471,18 @@ test("data explorer: stale catalog notices persist across schema navigation", {
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public"
   );
+
   await expect(
     page.getByText("Refreshing catalog. Showing cached results.").first()
   ).toBeVisible();
+
   await page
     .getByRole("complementary", { name: "Database objects" })
     .getByRole("button", { exact: true, name: "billing" })
     .click();
 
   await expect(page).toHaveURL(BILLING_SCHEMA_URL_RE);
+
   await expect(
     page.getByText("Refreshing catalog. Showing cached results.").first()
   ).toBeVisible();

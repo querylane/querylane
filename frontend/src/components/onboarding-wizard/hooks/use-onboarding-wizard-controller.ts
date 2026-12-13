@@ -6,7 +6,7 @@ import type { ConfigMethod } from "@/components/onboarding-wizard/types";
 import { useSetupAppDatabaseMutation } from "@/hooks/api/onboarding";
 import { formatSetupMethod } from "@/lib/protobuf-enums";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 interface UseOnboardingWizardControllerOptions {
   initialMethod?: ConfigMethod | undefined;
@@ -82,13 +82,16 @@ export function useOnboardingWizardController({
     submittedEmbeddedConfig,
     submittedPostgresConfig,
   } = useWizardSessionState();
+
   const refreshOnboardingState = useSetupStore(
     (state) => state.refreshOnboardingState
   );
+
   const onboardingState = useSetupStore((state) => state.onboardingState);
 
   useEffect(() => {
     resetSession();
+
     return () => {
       resetSession();
     };
@@ -99,17 +102,23 @@ export function useOnboardingWizardController({
       if (!(initialMethod && onboardingState)) {
         return;
       }
+
       const store = useOnboardingWizardStore.getState();
+
       if (store.phase !== "method_selection" || store.selectedMethod !== null) {
         return;
       }
+
       const isAvailable = onboardingState.availableMethods.some(
         (setupMethod) => formatSetupMethod(setupMethod) === initialMethod
       );
+
       if (!isAvailable) {
         return;
       }
+
       store.selectMethod(initialMethod);
+
       store.goToConfigure();
     },
     [initialMethod, onboardingState]
@@ -145,16 +154,19 @@ export function useOnboardingWizardController({
 
   const goBackToConfigure = () => {
     abortSetup();
+
     goToConfigureStateAction();
   };
 
   const goBackToMethodSelection = () => {
     abortSetup();
+
     goBackToMethodSelectionStateAction();
   };
 
   const finishWizard = () => {
     resetSession();
+
     onFinish?.();
   };
 

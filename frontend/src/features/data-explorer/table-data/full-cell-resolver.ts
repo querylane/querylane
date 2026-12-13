@@ -15,10 +15,13 @@ async function resolveFullCell(
   if (!(cell && cellNeedsFullValue(cell))) {
     return cell;
   }
+
   const full = await fetchFullCell(cell.fullValueToken);
+
   if (!full || full.truncated) {
     throw new Error("Value exceeds the maximum fetchable size");
   }
+
   return full;
 }
 
@@ -32,6 +35,7 @@ async function resolveRowCells(
         [columnName, await resolveFullCell(cell, fetchFullCell)] as const
     )
   );
+
   return new Map(entries);
 }
 

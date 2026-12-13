@@ -8,7 +8,7 @@ import {
 import {
   playwrightDirectories,
   playwrightTests,
-} from "../scripts/test-patterns";
+} from "../quality/testing/test-patterns";
 import { e2eEnv } from "./env";
 import { CI_REPORTERS } from "./reporters";
 
@@ -23,17 +23,23 @@ const SCREENSHOT_MISMATCH_THRESHOLD = 0.02;
 
 const CANONICAL_SCREENSHOT_PLATFORM = "linux";
 const LOCAL_VISUAL_MISMATCH_THRESHOLD = 0.05;
+
 const isCanonicalScreenshotPlatform =
   platform === CANONICAL_SCREENSHOT_PLATFORM;
+
 const UPDATE_SNAPSHOTS_ARGUMENT_PATTERN =
   /^(?<capture1>-u|--update-snapshots)(?<capture2>=|$)/u;
+
 const LOCAL_WORKERS = 2;
 
 const CI_WORKERS = 4;
 const PORT = e2eEnv.PORT ?? e2eEnv.PLAYWRIGHT_PORT ?? DEFAULT_PORT;
+
 const BASE_URL =
   e2eEnv.BASE_URL ?? e2eEnv.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
+
 const PLAYWRIGHT_BASE_URL_KEY = "baseURL";
+
 const useExternalServer = Boolean(
   e2eEnv.BASE_URL ?? e2eEnv.PLAYWRIGHT_BASE_URL
 );
@@ -48,7 +54,19 @@ if (
 ) {
   throw new Error(
     `Screenshot baselines are Linux-only. Current platform: ${platform}. ` +
-      "Run `bun run test:visual:update` to update them in the Playwright container."
+      "Run `task test:visual:update` to update them in the Playwright container."
+  );
+}
+
+if (
+  e2eEnv.QUERYLANE_REQUIRE_EXPLORER_BUDGET &&
+  argv.some(
+    (argument) =>
+      argument === "--reporter" || argument.startsWith("--reporter=")
+  )
+) {
+  throw new Error(
+    "The Explorer budget requires the project reporter. Use --add-reporter to keep the budget check."
   );
 }
 
@@ -102,7 +120,7 @@ export default defineConfig({
     })),
   ] satisfies PlaywrightTestConfig["projects"],
 
-  reporter: e2eEnv.CI ? CI_REPORTERS : [["./llm-reporter.ts"]],
+  reporter: [["./llm-reporter.ts"], ...(e2eEnv.CI ? CI_REPORTERS : [])],
   failOnFlakyTests: true,
   retries: 0,
   snapshotPathTemplate:

@@ -1,12 +1,12 @@
 import { AdminSectionError } from "@/components/admin-ops/admin-section-error";
-import { AsyncSectionState } from "@/components/async-section-state";
-import { SectionCard } from "@/components/console-pages/console-layout";
-import { DataTable } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
-import { StatusIndicator } from "@/components/ui/status-indicator";
+import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
+import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useListReplicasQuery } from "@/hooks/api/admin";
-import { formatRelativeTimestamp } from "@/lib/admin-ops";
-import { formatTimestampLabel } from "@/lib/console-resources";
+import { formatRelativeTimestamp } from "@/lib/admin/ops";
+import { formatTimestampLabel } from "@/lib/resources/format";
 import type { Replica } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 
 const REPLICA_COLUMNS: DataTableColumnDef<Replica>[] = [

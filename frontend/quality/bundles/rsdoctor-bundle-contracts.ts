@@ -1,0 +1,180 @@
+import { defineRule } from "@rsdoctor/core";
+import { Err, type Linter, type SDK } from "@rsdoctor/shared/types";
+
+const HEAVY_PACKAGE =
+  /\/node_modules\/(?<capture1>@tanstack\/charts|@xyflow\/[^/]+|d3-[^/]+|react-data-grid|chrono-node|shiki|@shikijs\/[^/]+|oniguruma-to-es|oniguruma-parser)\//u;
+
+const SHIKI_ONIGURUMA =
+  /\/node_modules\/(?:@shikijs\/engine-oniguruma\/|shiki\/dist\/(?:engine\/oniguruma\.mjs|wasm\.mjs|onig\.wasm)(?:$|[?#]))/u;
+
+const REQUIRED_ROUTE_SPLITS = [
+  "index.tsx",
+  "new-instance.tsx",
+  "instances/$instanceId/index.tsx",
+  "instances/$instanceId/databases/$databaseId/explorer.tsx",
+];
+
+function* emittedModules(chunkGraph: SDK.ChunkGraphInstance) {
+  for (const chunk of chunkGraph.getChunks()) {
+    const pending = [...chunk.getModules()];
+    const visited = new Set<SDK.ModuleInstance>();
+
+    while (pending.length > 0) {
+      const module = pending.pop();
+
+      if (!module || visited.has(module)) {
+        continue;
+      }
+
+      visited.add(module);
+
+      yield { chunk, module };
+
+      pending.push(...module.getNormalModules());
+    }
+  }
+}
+
+function enforceBundleContracts({
+  validateResult,
+}: Pick<Linter.RuleCheckerContextForCheckEnd, "validateResult">) {
+  const titles = new Set(
+    bundleContractRules.map((rule) => rule.meta.title.toUpperCase())
+  );
+
+  const failures = validateResult.errors.filter(
+    (error) =>
+      error.severity === Err.ErrorLevel.Error && titles.has(error.title)
+  );
+
+  if (failures.length > 0) {
+    throw new Error(
+      failures
+        .map((error) => `[${error.title.toLowerCase()}] ${error.message}`)
+        .join("\n")
+    );
+  }
+}
+
+function routeComponentPath(modulePath: string) {
+  const [path = "", query] = modulePath.replaceAll("\\", "/").split("?");
+
+  const targets = new URLSearchParams(query).get("tsr-split")?.split("---");
+
+  return targets?.includes("component") === true ? path : "";
+}
+
+function* initialChunks(chunks: Iterable<SDK.ChunkInstance>) {
+  for (const chunk of chunks) {
+    if (chunk.initial) {
+      yield chunk;
+    }
+  }
+}
+
+export const heavyPackagesStayDeferred = defineRule(() => ({
+  meta: {
+    category: "bundle",
+    severity: "Error",
+    title: "querylane-heavy-packages-stay-deferred",
+  },
+  onCheckEnd: enforceBundleContracts,
+  check(context) {
+    const { chunkGraph } = context;
+    const reportedPackages = new Set<string>();
+
+    for (const { chunk, module } of emittedModules(chunkGraph)) {
+      const packageName = HEAVY_PACKAGE.exec(
+        module.path.replaceAll("\\", "/")
+      )?.[1];
+
+      if (
+        !(
+          chunk.initial &&
+          typeof packageName === "string" &&
+          packageName.length > 0
+        )
+      ) {
+        continue;
+      }
+
+      const key = `${chunk.id}:${packageName}`;
+
+      if (!reportedPackages.has(key)) {
+        reportedPackages.add(key);
+
+        context.report({
+          message: `Heavy module ${module.path} is in initial chunk ${chunk.id} (${chunk.name}). Keep its feature behind a dynamic import.`,
+        });
+      }
+    }
+  },
+}));
+
+export const noShikiOniguruma = defineRule(() => ({
+  meta: {
+    category: "bundle",
+    severity: "Error",
+    title: "querylane-no-shiki-oniguruma",
+  },
+  onCheckEnd: enforceBundleContracts,
+  check(context) {
+    const { chunkGraph } = context;
+    const reported = new Set<string>();
+
+    for (const { chunk, module } of emittedModules(chunkGraph)) {
+      const path = module.path.replaceAll("\\", "/");
+
+      if (SHIKI_ONIGURUMA.test(path) && !reported.has(path)) {
+        reported.add(path);
+
+        context.report({
+          message: `Forbidden Shiki Oniguruma/WASM module ${module.path} in chunk ${chunk.id} (${chunk.name}). Use shiki/core with shiki/engine/javascript.`,
+        });
+      }
+    }
+  },
+}));
+
+export const routesStaySplit = defineRule(() => ({
+  meta: {
+    category: "bundle",
+    severity: "Error",
+    title: "querylane-routes-stay-split",
+  },
+  onCheckEnd: enforceBundleContracts,
+  check(context) {
+    const { chunkGraph, root } = context;
+
+    const expected = new Map(
+      REQUIRED_ROUTE_SPLITS.map((route) => [
+        `${root.replaceAll("\\", "/")}/src/routes/${route}`,
+        new Set<SDK.ChunkInstance>(),
+      ])
+    );
+
+    for (const { chunk, module } of emittedModules(chunkGraph)) {
+      expected.get(routeComponentPath(module.path))?.add(chunk);
+    }
+
+    for (const [path, chunks] of expected) {
+      if (chunks.size === 0) {
+        context.report({
+          message: `Missing emitted route component split ${path}. Check TanStack Router autoCodeSplitting and component exports.`,
+        });
+      }
+
+      for (const chunk of initialChunks(chunks)) {
+        context.report({
+          message: `Route component split ${path} is in initial chunk ${chunk.id} (${chunk.name}). Keep route components behind their lazy boundary.`,
+        });
+      }
+    }
+  },
+}));
+
+export const bundleContractRules = [
+  heavyPackagesStayDeferred,
+  routesStaySplit,
+  noShikiOniguruma,
+];

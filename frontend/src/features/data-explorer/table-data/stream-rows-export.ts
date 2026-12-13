@@ -3,11 +3,13 @@ import { createClient, type Transport } from "@connectrpc/connect";
 import {
   type ChunkedExportPayload,
   createChunkedExportBuilder,
+} from "@/features/data-explorer/table-data/export/chunked";
+import type { SelectedRow } from "@/features/data-explorer/table-data/export/columns";
+import {
   type ExportFileDetails,
   type ExportFormat,
   getExportFileDetails,
-  type SelectedRow,
-} from "@/features/data-explorer/table-data/selection-formatters";
+} from "@/features/data-explorer/table-data/export/file-details";
 import { assertNever } from "@/lib/assert-never";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
@@ -98,6 +100,7 @@ async function buildStreamRowsExportPayload(args: StreamRowsExportPayloadArgs) {
     return await buildStreamRowsExportPayloadUnsafe(args);
   } catch (error) {
     await abortFileSink(args.fileSink);
+
     throw error;
   }
 }
@@ -154,31 +157,43 @@ async function processStreamRowsResponse({
   switch (response.event.case) {
     case "metadata":
       state.columns = response.event.value.columns;
+
       state.builder = createChunkedExportBuilder(
         exportFormat,
         state.columns,
         resourceName
       );
+
       await writeDrainedFileChunks(fileSink, state.builder);
+
       break;
     case "batch": {
       const { builder, columns } = state;
+
       if (!(columns && builder)) {
         throw new Error("StreamRows batch arrived before metadata");
       }
+
       const selectedRows = response.event.value.rows.map((row) =>
         rowToSelectedRow(row, columns)
       );
+
       builder.addRows(selectedRows);
+
       await writeDrainedFileChunks(fileSink, builder);
+
       state.streamedRowCount += BigInt(selectedRows.length);
+
       onProgress?.({ rowCount: state.streamedRowCount, truncated: false });
+
       break;
     }
     case "stats":
       state.rowCount = response.event.value.rowCount;
       state.truncated = response.event.value.truncated;
+
       onProgress?.({ rowCount: state.rowCount, truncated: state.truncated });
+
       break;
     case undefined:
       break;
@@ -222,6 +237,7 @@ async function buildStreamRowsExportPayloadUnsafe({
   }
 
   const result = state.builder.finish();
+
   if (!result.ok) {
     throw new Error(
       `Cannot export streamed rows because ${result.truncatedRowCount.toLocaleString()} rows contain truncated values`
@@ -230,7 +246,9 @@ async function buildStreamRowsExportPayloadUnsafe({
 
   if (fileSink) {
     await writeFileChunks(fileSink, result.payload.contents);
+
     await fileSink.close();
+
     return {
       payload: { ...result.payload, contents: [] },
       rowCount: state.rowCount,
@@ -253,11 +271,13 @@ async function createBrowserFileSink(details: ExportFileDetails) {
   }
 
   const { showSaveFilePicker: pickFile } = globalThis.window;
+
   if (!pickFile) {
     return undefined;
   }
 
   const [acceptMimeType] = details.mimeType.split(";");
+
   const handle = await pickFile({
     suggestedName: details.filename,
     types: [
@@ -271,14 +291,18 @@ async function createBrowserFileSink(details: ExportFileDetails) {
       },
     ],
   });
+
   const writable = await handle.createWritable();
 
   async function writeChunks(chunks: readonly BlobPart[], index = 0) {
     const chunk = chunks[index];
+
     if (chunk === undefined) {
       return;
     }
+
     await writable.write(chunk);
+
     await writeChunks(chunks, index + 1);
   }
 
@@ -303,10 +327,13 @@ async function exportStreamRows({
   transport: Transport;
 }) {
   const streamRequest = buildStreamRowsExportRequest(request);
+
   const fileSink = await createBrowserFileSink(
     getExportFileDetails(exportFormat, streamRequest.name)
   );
+
   const callOptions = signal ? { signal, timeoutMs: 0 } : { timeoutMs: 0 };
+
   const stream = createClient(TableDataService, transport).streamRows(
     streamRequest,
     callOptions
@@ -322,4 +349,5 @@ async function exportStreamRows({
 }
 
 export type { StreamRowsExportPayloadResult, StreamRowsExportProgress };
+
 export { exportStreamRows };

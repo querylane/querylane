@@ -1,23 +1,25 @@
 import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/querylane-ui/button";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import {
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/querylane-ui/overlays/dropdown-menu/choices";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/components/querylane-ui/dropdown-menu";
+} from "@/components/querylane-ui/overlays/dropdown-menu/dropdown-menu";
+import {
+  formatCount,
+  formatPlanMs,
+} from "@/features/sql-workbench/display-format";
+import { cn } from "@/lib/utils";
+import { isNonEmptyString } from "@/lib/value-guards";
 import {
   type ExplainPlan,
   type PlanNode,
   planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
-import {
-  formatCount,
-  formatPlanMs,
-} from "@/features/sql-workbench/sql-workbench-format";
-import { cn } from "@/lib/utils";
-import { isNonEmptyString } from "@/lib/value-guards";
+} from "./explain-plan-model";
 
 const PERCENT = 100;
 
@@ -35,8 +37,10 @@ function PlanOverview({
   const ranked = nodes
     .filter((node) => (node.exclusiveMs ?? 0) > 0)
     .toSorted((a, b) => (b.exclusiveMs ?? 0) - (a.exclusiveMs ?? 0));
+
   const total = ranked.reduce((sum, node) => sum + (node.exclusiveMs ?? 0), 0);
   const [hotspot] = ranked;
+
   return (
     <div className="border-b bg-card px-4 py-3 @3xl:px-5">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
@@ -126,6 +130,7 @@ function PlanOverview({
                   const node = ranked.find(
                     (candidate) => candidate.id === value
                   );
+
                   if (node) {
                     onSelect(node);
                   }
@@ -164,6 +169,7 @@ function PlannerAdvice({ plan }: { plan: ExplainPlan }) {
   ) {
     return null;
   }
+
   return (
     <details className="mt-3 border-t pt-3 text-xs">
       <summary className="cursor-pointer font-medium">Planner advice</summary>
@@ -191,8 +197,10 @@ function PlannerAdvice({ plan }: { plan: ExplainPlan }) {
 
 function SummaryNumbers({ plan, count }: { plan: ExplainPlan; count: number }) {
   const rows = plan.root.actualRows ?? plan.root.planRows;
+
   const cost =
     plan.root.totalCost === undefined ? "—" : formatCount(plan.root.totalCost);
+
   return (
     <div className="flex items-center gap-6">
       <div>

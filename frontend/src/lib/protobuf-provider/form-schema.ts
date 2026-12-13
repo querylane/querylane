@@ -2,10 +2,8 @@ import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
 import type { FormValues } from "@/lib/core/field-model";
 import type { StandardSchemaV1 } from "@/lib/core/standard-schema";
 
-import {
-  type ProtoFormOptions,
-  validateFormValuesAgainstProtoSchema,
-} from "./hook-runtime.js";
+import type { ProtoFormOptions } from "./conversion/options.js";
+import { validateFormValuesAgainstProtoSchema } from "./validation/validate.js";
 import { createDescriptorAwareStandardSchema } from "./validation-schema.js";
 
 function isFormValueObject(value: unknown): value is FormValues {
@@ -28,6 +26,7 @@ export function createProtoFormSchema<
             ],
           };
         }
+
         return validateFormValuesAgainstProtoSchema({
           desc,
           values: value,
@@ -39,5 +38,6 @@ export function createProtoFormSchema<
       version: 1,
     },
   };
+
   return schema;
 }

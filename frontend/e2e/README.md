@@ -2,8 +2,8 @@
 
 Playwright runs the built frontend in Chromium. Backend integration tests own PostgreSQL behavior and API correctness; Playwright owns workflows where browser state, navigation, or the Connect wire contract matters.
 
-- `journeys/*.e2e.test.ts` covers critical workflows across routes and reloads, including instance setup and mutations, catalog browsing, and SQL execution.
-- `visual/*.e2e.test.ts` keeps representative real routes, dialogs, and recovery states in both themes.
+- `journeys/**/*.e2e.test.ts` covers critical workflows across routes and reloads, including instance setup and mutations, catalog browsing, and SQL execution.
+- `visual/**/*.e2e.test.ts` keeps representative real routes, dialogs, and recovery states in both themes.
 - `docs/*.e2e.test.ts` covers built documentation search, runnable examples, and EPUB export.
 
 Playwright forwards Querylane RPCs to an ephemeral loopback HTTP server with scenario fixtures. The browser uses the real Connect client. An unhandled RPC fails the test instead of reaching an external backend. Register a Playwright request or response wait before the action that emits it; prefer visible UI outcomes when the request shape is not the contract. Keep retries disabled.
@@ -14,23 +14,29 @@ The shared console fixture does not allow instance writes by default. Register o
 
 Add one journey per distinct browser risk. Use narrower tests for pure models and individual component interactions, and don't replay the same contract across routes merely because they share an implementation.
 
-The Data Explorer performance journey waits for the overview catalog to render, then times the click through both the route change and the visible schema heading. It retains the DOM trace, screencast, and failure screenshot but avoids synchronous ARIA and screen captures at every action. Compression happens after the timer stops. The report attaches the measured milliseconds and gzip bytes. The other journeys keep full tracing.
+The [Explorer benchmark](../docs/performance.md) starts on a ready database overview. It times the click through the route change and visible schema heading, then compresses script and style responses. The report keeps a DOM trace and screencast without capturing an accessibility tree on every action. Other journeys retain full failure tracing.
 
 ## Running the suites
 
+From `frontend/`:
+
 ```sh
-bun run test:browser:setup
-bun run test:e2e:list
-bun run test:e2e
-bun run test:accessibility
-bun run test:visual
-bun run test:visual:container
+task test:browser:setup
+task test:e2e:list
+task test:e2e                       # all regular journeys
+task test:e2e -- --grep @perf       # only the Explorer benchmark
+task test:accessibility
+task test:visual:container          # both themes, CI image
 ```
 
-`test:e2e:ci` includes accessibility-tagged tests. `test:docs` expects the repository's documentation build or a `DOCS_BASE_URL` pointing to one.
+`task test:e2e:ci` includes accessibility and requires a valid performance sample. A missing, malformed, duplicated or over-budget measurement fails the run. Use `--add-reporter`, not `--reporter`, to keep this check. Use `task test:e2e -- <file>` for a focused journey. `task test:docs` expects a repository-root `bun run docs:build` or a `DOCS_BASE_URL` pointing to one.
 
-Linux screenshot baselines are generated only in the pinned Playwright image via `bun run test:visual:update`. Other platforms can compare with a looser threshold, but their results are not authoritative. Use `PLAYWRIGHT_PORT` for simultaneous workspaces instead of reusing a preview.
+The pinned Linux Playwright image is authoritative. Update approved screenshots only with `task test:visual:update`. Outside Linux, `task test:visual` uses a looser comparison and refuses baseline updates. For parallel workspaces, set a free `PLAYWRIGHT_PORT` instead of reusing a preview.
 
-The Linux container puts the Bun cache on the same private volume as `node_modules` so packages can be hard-linked rather than copied across filesystems. Docker discards that volume on exit.
+The container mounts the Bun cache on the same private volume as `node_modules` so packages can be hard-linked. It isolates `dist` and discards both volumes on exit. Use `bash quality/testing/playwright-container.sh --dry-run bun run playwright --version` to inspect its arguments.
 
-To inspect the exact Docker invocation without launching it, run `bash scripts/playwright-container.sh --dry-run bun run test:visual`. Playwright options such as `--grep "table | workbench"` pass through as arguments, not shell code.
+To reproduce the complete journey job with Linux fonts and screenshots:
+
+```sh
+bash quality/testing/playwright-container.sh env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 QUERYLANE_REQUIRE_EXPLORER_BUDGET=1 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --workers=2
+```

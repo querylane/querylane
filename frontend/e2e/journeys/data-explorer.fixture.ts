@@ -201,6 +201,7 @@ function mockSelectedTable(page: Page) {
     const table = [...publicTables, ...billingTables].find(
       (row) => row.name === name
     );
+
     return table
       ? Response.json({ table })
       : Response.json({ code: "not_found" }, { status: HTTP_NOT_FOUND });
@@ -222,29 +223,35 @@ function mockSelectedView(page: Page) {
 
 async function mockExplorerShell(page: Page) {
   await mockReadyOnboarding(page);
+
   await mockApiManagedReadyConsole(page);
+
   await mockInstanceCatalog(page, [sampleInstance]);
+
   await mockInstanceDetails(page, sampleInstance);
+
   await mockDatabases(page, [sampleDatabase]);
+
   await mockDatabaseDetails(page, sampleDatabase);
+
   await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: schemaRows,
   });
-  await mockRpc(page, "SchemaService/ListSchemas", {
-    nextPageToken: "",
-    schemas: schemaRows,
-  });
+
   await mockRpc(page, "ViewService/ListViews", {
     nextPageToken: "",
     views: [],
   });
+
   await mockSelectedSchema(page);
+
   await mockSelectedView(page);
 }
 
 async function mockTableCatalog(page: Page) {
   await mockSelectedTable(page);
+
   await mockRpcWith(page, "TableService/ListTables", ({ parent }) => ({
     nextPageToken: "",
     tables:
@@ -252,21 +259,27 @@ async function mockTableCatalog(page: Page) {
         ? billingTables
         : publicTables,
   }));
+
   await mockRpc(page, "TableService/ListTableColumns", {
     columns: orderColumns,
   });
+
   await mockRpc(page, "TableService/GetTablePartitionMetadata", {
     partitionMetadata: { childPartitions: [] },
   });
+
   await mockRpc(page, "TableService/ListTableIndexes", {
     indexes: orderIndexes,
   });
+
   await mockRpc(page, "TableService/ListTableConstraints", {
     constraints: orderConstraints,
   });
+
   await mockRpc(page, "TableService/ListTablePolicies", {
     policies: orderPolicies,
   });
+
   await mockRpc(page, "TableService/ListTableTriggers", {
     triggers: orderTriggers,
   });
@@ -304,7 +317,9 @@ function mockPaginatedReadRows(page: Page) {
 
 async function mockDataExplorerApp(page: Page) {
   await mockExplorerShell(page);
+
   await mockTableCatalog(page);
+
   await mockDefaultReadRows(page);
 }
 

@@ -2,10 +2,10 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { createClient, type Transport } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { createConnectListAllQueryKey } from "@/lib/connect-query-key";
-import { buildDatabaseName } from "@/lib/console-resources";
 import { paginateAll } from "@/lib/paginate-all";
-import { RESOURCE_QUERY_OPTIONS } from "@/lib/query-policy";
+import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
+import { buildDatabaseName } from "@/lib/resources/names";
+import { createConnectListAllQueryKey } from "@/lib/rpc/query-key";
 import {
   ExtensionService,
   ListExtensionsResponseSchema,
@@ -26,6 +26,7 @@ async function fetchAllExtensions(
   input: ListExtensionsInput
 ) {
   const client = createClient(ExtensionService, transport);
+
   const extensions = await paginateAll(
     (pageToken) =>
       client.listExtensions({ ...input, pageToken: pageToken ?? "" }),

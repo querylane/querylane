@@ -1,5 +1,5 @@
-import { AppInlineError } from "@/components/app-error-view";
-import { normalizeAppUiError } from "@/lib/ui-error";
+import { AppInlineError } from "@/components/shell/errors/error-view";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
 
 /**
  * Inline error banner for one admin-ops section. Sections keep polling

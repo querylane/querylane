@@ -98,12 +98,15 @@ function objectLabel(
   if (grant.objectType === "database") {
     return grant.objectName || "database";
   }
+
   if (grant.objectType === "schema") {
     return grant.schemaName;
   }
+
   if (grant.schemaName && grant.objectName) {
     return `${grant.schemaName}.${grant.objectName}`;
   }
+
   return grant.objectName || grant.schemaName || grant.objectType;
 }
 
@@ -112,6 +115,7 @@ function objectNodeId(
   grant: Pick<AccessGrant, "objectName" | "objectType" | "schemaName">
 ) {
   const target = objectLabel(grant);
+
   return `${prefix}:${grant.objectType}:${target}`;
 }
 
@@ -126,6 +130,7 @@ function objectNavigation(
       to: "explorer" as const,
     };
   }
+
   if (grant.objectType === "view" || grant.objectType === "materialized_view") {
     return {
       category: "views" as const,
@@ -134,6 +139,7 @@ function objectNavigation(
       to: "explorer" as const,
     };
   }
+
   return grant.schemaName
     ? { schema: grant.schemaName, to: "explorer" as const }
     : undefined;
@@ -143,6 +149,7 @@ function defaultPrivilegeScopeLine(privilege: AccessDefaultPrivilege) {
   if (privilege.objectType === "large_objects") {
     return "Database scope";
   }
+
   return privilege.schemaName
     ? `Schema ${privilege.schemaName}`
     : "All schemas";
@@ -150,15 +157,19 @@ function defaultPrivilegeScopeLine(privilege: AccessDefaultPrivilege) {
 
 function roleBadges(role: AccessRoleNode) {
   const badges: string[] = [];
+
   if (role.attributes.canLogin) {
     badges.push("LOGIN");
   }
+
   if (role.attributes.isSuperuser) {
     badges.push("SUPERUSER");
   }
+
   if (role.attributes.bypassesRls) {
     badges.push("BYPASS RLS");
   }
+
   return badges;
 }
 
@@ -172,7 +183,9 @@ function upsertObjectNode({
   if (seen.has(id)) {
     return;
   }
+
   seen.add(id);
+
   nodes.push({
     data: {
       badges: [badge, grant.objectType.toUpperCase().replaceAll("_", " ")],
@@ -198,6 +211,7 @@ function appendParentRoleNodes({
 }) {
   for (const parent of input.parentRoles) {
     const id = `parent:${parent.roleId}`;
+
     nodes.push({
       data: {
         badges: ["PARENT"],
@@ -208,6 +222,7 @@ function appendParentRoleNodes({
       id,
       kind: "role",
     });
+
     edges.push({
       id: `${selectedRoleId}->${id}`,
       label: "member of",
@@ -230,6 +245,7 @@ function appendMemberRoleNodes({
 }) {
   for (const member of input.members) {
     const id = `member:${member.roleId}`;
+
     nodes.push({
       data: {
         badges: ["MEMBER"],
@@ -240,6 +256,7 @@ function appendMemberRoleNodes({
       id,
       kind: "role",
     });
+
     edges.push({
       id: `${id}->${selectedRoleId}`,
       label: "member of",
@@ -252,6 +269,7 @@ function appendMemberRoleNodes({
 function appendDirectGrantNodes(context: AccessMapBuildContext) {
   for (const grant of context.input.directGrants) {
     const id = objectNodeId("object", grant);
+
     upsertObjectNode({
       badge: "GRANT",
       grant,
@@ -259,6 +277,7 @@ function appendDirectGrantNodes(context: AccessMapBuildContext) {
       nodes: context.nodes,
       seen: context.seenObjects,
     });
+
     context.edges.push({
       id: `${context.selectedRoleId}->${id}:${grant.privilege}`,
       label: grant.privilege,
@@ -271,6 +290,7 @@ function appendDirectGrantNodes(context: AccessMapBuildContext) {
 function appendOwnedObjectNodes(context: AccessMapBuildContext) {
   for (const object of context.input.ownedObjects) {
     const id = objectNodeId("owned", object);
+
     upsertObjectNode({
       badge: "OWNER",
       grant: object,
@@ -278,6 +298,7 @@ function appendOwnedObjectNodes(context: AccessMapBuildContext) {
       nodes: context.nodes,
       seen: context.seenObjects,
     });
+
     context.edges.push({
       id: `${context.selectedRoleId}->${id}:owns`,
       label: "owns",
@@ -294,6 +315,7 @@ function appendUniqueLine(
 ) {
   if (lineSet && !lineSet.has(line)) {
     lineSet.add(line);
+
     lines.push(line);
   }
 }
@@ -311,9 +333,11 @@ function appendPublicGrantNodes({
 }) {
   const publicNodes = new Map<string, VisualizationNode>();
   const linesByNode = new Map<string, Set<string>>();
+
   for (const [index, grant] of input.publicGrants.entries()) {
     const id = objectNodeId("public", grant);
     let node = publicNodes.get(id);
+
     if (!node) {
       node = {
         data: {
@@ -328,14 +352,20 @@ function appendPublicGrantNodes({
         id,
         kind: "public",
       };
+
       publicNodes.set(id, node);
+
       linesByNode.set(id, new Set());
+
       nodes.push(node);
     }
+
     const privilegeLine = grant.withGrantOption
       ? `${grant.privilege} with grant option`
       : grant.privilege;
+
     appendUniqueLine(linesByNode.get(id), node.data.lines, privilegeLine);
+
     edges.push({
       id: `${id}->${selectedRoleId}:${grant.privilege}:${index}`,
       label: `PUBLIC ${grant.privilege}`,
@@ -358,9 +388,11 @@ function appendDefaultPrivilegeNodes({
 }) {
   const defaultNodes = new Map<string, VisualizationNode>();
   const linesByNode = new Map<string, Set<string>>();
+
   for (const privilege of input.defaultPrivileges) {
     const id = `defaults:${privilege.creatorRoleName}:${privilege.objectType}:${privilege.schemaName}:${privilege.privilege}`;
     let node = defaultNodes.get(id);
+
     if (!node) {
       node = {
         data: {
@@ -377,9 +409,13 @@ function appendDefaultPrivilegeNodes({
         id,
         kind: "default",
       };
+
       defaultNodes.set(id, node);
+
       linesByNode.set(id, new Set(node.data.lines));
+
       nodes.push(node);
+
       edges.push({
         id: `${id}->${selectedRoleId}`,
         label: "future objects",
@@ -391,6 +427,7 @@ function appendDefaultPrivilegeNodes({
     const grantOptionLine = privilege.withGrantOption
       ? "With grant option"
       : "Without grant option";
+
     appendUniqueLine(linesByNode.get(id), node.data.lines, grantOptionLine);
   }
 }
@@ -410,6 +447,7 @@ function buildAccessSummary(input: AccessMapModelInput) {
 
 function buildAccessMapModel(input: AccessMapModelInput) {
   const selectedRoleId = `role:${input.role.roleId}`;
+
   const nodes: VisualizationNode[] = [
     {
       data: {
@@ -422,15 +460,22 @@ function buildAccessMapModel(input: AccessMapModelInput) {
       kind: "role",
     },
   ];
+
   const edges: VisualizationEdge[] = [];
   const seenObjects = new Set<string>();
 
   appendParentRoleNodes({ input, selectedRoleId, nodes, edges });
+
   appendMemberRoleNodes({ input, selectedRoleId, nodes, edges });
+
   const context = { edges, input, nodes, seenObjects, selectedRoleId };
+
   appendDirectGrantNodes(context);
+
   appendOwnedObjectNodes(context);
+
   appendPublicGrantNodes({ input, selectedRoleId, nodes, edges });
+
   appendDefaultPrivilegeNodes({ input, selectedRoleId, nodes, edges });
 
   return {
@@ -440,14 +485,6 @@ function buildAccessMapModel(input: AccessMapModelInput) {
   } satisfies AccessMapModel;
 }
 
-export type {
-  AccessDefaultPrivilege,
-  AccessGrant,
-  AccessMapModel,
-  AccessMapModelInput,
-  AccessMapSummary,
-  AccessObjectType,
-  AccessRelatedRole,
-  AccessRoleNode,
-};
+export type { AccessObjectType };
+
 export { buildAccessMapModel };

@@ -1,14 +1,14 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Suspense, useLayoutEffect } from "react";
-import { BrandedLoadingState } from "@/components/branded-loading-state";
-import { Skeleton } from "@/components/querylane-ui/skeleton";
+import { Skeleton } from "@/components/querylane-ui/feedback/skeleton";
+import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
 import { DataExplorerPage } from "@/features/data-explorer/data-explorer-page";
 import {
   isExplorerSearchNormalized,
   normalizeExplorerSearch,
 } from "@/features/data-explorer/use-data-explorer-state";
-import { ExplorerSidebarPortal } from "@/lib/explorer-sidebar-slot";
-import { handleNavigationResult } from "@/lib/navigation-errors";
+import { ExplorerSidebarPortal } from "@/lib/explorer/sidebar-slot";
+import { handleNavigationError } from "@/lib/routes/navigation-errors";
 
 function DatabaseExplorerLoadingShell() {
   return (
@@ -49,27 +49,29 @@ export function DatabaseExplorerRoute() {
   const { databaseId, instanceId } = useParams({
     from: "/instances/$instanceId/databases/$databaseId/explorer",
   });
+
   const search = useSearch({
     from: "/instances/$instanceId/databases/$databaseId/explorer",
   });
+
   const navigate = useNavigate({
     from: "/instances/$instanceId/databases/$databaseId/explorer",
   });
+
   const normalizedSearch = normalizeExplorerSearch(search);
 
   useLayoutEffect(
     function normalizeExplorerUrlSearch() {
       if (!isExplorerSearchNormalized(search)) {
-        handleNavigationResult(
-          navigate({
-            params: { databaseId, instanceId },
-            replace: true,
-            search: () => normalizedSearch,
-          }),
-          {
+        navigate({
+          params: { databaseId, instanceId },
+          replace: true,
+          search: () => normalizedSearch,
+        }).catch((error: unknown) => {
+          handleNavigationError(error, {
             area: "data-explorer.normalize-search",
-          }
-        );
+          });
+        });
       }
     },
     [databaseId, instanceId, navigate, normalizedSearch, search]

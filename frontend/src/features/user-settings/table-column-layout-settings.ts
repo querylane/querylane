@@ -23,6 +23,7 @@ function parseStringArray(value: unknown) {
   if (!Array.isArray(value)) {
     return null;
   }
+
   return [
     ...new Set(value.filter((item): item is string => isNonEmptyString(item))),
   ] satisfies string[] | null;
@@ -32,11 +33,14 @@ function parsePersistedLayout(tableName: string, candidate: unknown) {
   if (!(tableName && isObjectRecord(candidate))) {
     return undefined;
   }
+
   const hiddenColumns = parseStringArray(candidate["hiddenColumns"]);
   const order = parseStringArray(candidate["order"]);
+
   if (!(hiddenColumns && order)) {
     return undefined;
   }
+
   return {
     ...(candidate["fetchVisibleColumns"] === true
       ? { fetchVisibleColumns: true as const }
@@ -50,14 +54,18 @@ function parsePersistedLayouts(value: unknown) {
   if (!(isObjectRecord(value) && isObjectRecord(value["layouts"]))) {
     return {} satisfies Record<string, TableColumnLayout>;
   }
+
   const layouts: Record<string, TableColumnLayout> = {};
   const entries = Object.entries(value["layouts"]);
+
   for (const [tableName, candidate] of entries) {
     const layout = parsePersistedLayout(tableName, candidate);
+
     if (layout) {
       layouts[tableName] = layout;
     }
   }
+
   return layouts;
 }
 
@@ -75,15 +83,19 @@ function resolveTableColumnLayout(
   const knownColumns = new Set(columns);
   const savedOrder = uniqueKnownColumns(savedLayout?.order ?? [], knownColumns);
   const savedOrderSet = new Set(savedOrder);
+
   const orderedColumns = [
     ...savedOrder,
     ...columns.filter((column) => !savedOrderSet.has(column)),
   ];
+
   const savedHiddenColumns = uniqueKnownColumns(
     savedLayout?.hiddenColumns ?? [],
     knownColumns
   );
+
   const [firstColumn] = orderedColumns;
+
   const hiddenColumns =
     isNonEmptyString(firstColumn) &&
     savedHiddenColumns.length === orderedColumns.length
@@ -103,7 +115,9 @@ function resolveSelectedColumns(layout: TableColumnLayout | undefined) {
   if (!layout?.fetchVisibleColumns) {
     return [] satisfies string[];
   }
+
   const hiddenColumnKeys = new Set(layout.hiddenColumns);
+
   return layout.order.filter((column) => !hiddenColumnKeys.has(column));
 }
 
@@ -127,27 +141,37 @@ function reorderVisibleTableColumns({
   targetColumnKey: string;
 }) {
   const hiddenColumnKeys = new Set(hiddenColumns);
+
   const visibleOrder = order.filter(
     (columnName) => !hiddenColumnKeys.has(columnName)
   );
+
   const sourceIndex = visibleOrder.indexOf(sourceColumnKey);
   const targetIndex = visibleOrder.indexOf(targetColumnKey);
+
   if (sourceIndex === -1 || targetIndex === -1 || sourceIndex === targetIndex) {
     return [...order] satisfies string[];
   }
+
   const [sourceColumn] = visibleOrder.splice(sourceIndex, 1);
+
   if (!isNonEmptyString(sourceColumn)) {
     return [...order] satisfies string[];
   }
+
   visibleOrder.splice(targetIndex, 0, sourceColumn);
 
   let visibleIndex = 0;
+
   return order.map((columnName) => {
     if (hiddenColumnKeys.has(columnName)) {
       return columnName;
     }
+
     const reorderedColumn = visibleOrder[visibleIndex] ?? columnName;
+
     visibleIndex += 1;
+
     return reorderedColumn;
   });
 }
@@ -160,13 +184,17 @@ const useTableColumnLayoutSettingsStore =
         reconcileLayout: (tableName, columns) =>
           set((state) => {
             const current = state.layouts[tableName];
+
             if (!current) {
               return state;
             }
+
             const next = resolveTableColumnLayout(columns, current);
+
             if (layoutsMatch(current, next)) {
               return state;
             }
+
             return {
               layouts: { ...state.layouts, [tableName]: next },
             };
@@ -174,7 +202,9 @@ const useTableColumnLayoutSettingsStore =
         resetLayout: (tableName) =>
           set((state) => {
             const layouts = { ...state.layouts };
+
             Reflect.deleteProperty(layouts, tableName);
+
             return { layouts };
           }),
         setLayout: (tableName, layout) =>
@@ -196,6 +226,7 @@ const useTableColumnLayoutSettingsStore =
   );
 
 export type { TableColumnLayout };
+
 export {
   reorderVisibleTableColumns,
   resolveSelectedColumns,

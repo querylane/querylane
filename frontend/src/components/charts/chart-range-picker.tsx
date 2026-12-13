@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons/button";
 
 /** A selectable trailing window; structurally satisfied by lib MetricRange. */
 interface ChartRangeOption {
@@ -33,6 +33,7 @@ export function ChartRangePicker({
     >
       {options.map((option) => {
         const isActive = option.hours === range.hours;
+
         return (
           <Button
             aria-pressed={isActive}

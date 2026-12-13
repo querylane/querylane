@@ -66,10 +66,13 @@ test.each([
         ]}
       />
     );
+
   const view = await render(
     <div className={fixture.compactClassName}>{content}</div>
   );
+
   const surface = page.getByRole("img", { name: fixture.label });
+
   await expect
     .element(surface)
     .toHaveAttribute("viewBox", fixture.compactViewBox);
@@ -77,24 +80,33 @@ test.each([
   await view.rerender(
     <div className={fixture.expandedClassName}>{content}</div>
   );
+
   await expect
     .element(surface)
     .toHaveAttribute("viewBox", fixture.expandedViewBox);
 
   await view.rerender(<div className={fixture.tallClassName}>{content}</div>);
+
   await expect.element(surface).toHaveAttribute("viewBox", fixture.tallViewBox);
 
   const chartElement = screen.getByRole("img", { name: fixture.label });
+
   await view.rerender(<div className="hidden">{content}</div>);
+
   await expect.poll(() => chartElement.checkVisibility()).toBe(false);
+
   await view.rerender(
     <div className={fixture.compactClassName}>{content}</div>
   );
+
   await expect
     .element(surface)
     .toHaveAttribute("viewBox", fixture.compactViewBox);
+
   await expect.element(surface).toBeVisible();
+
   await view.unmount();
+
   expect(chartElement.isConnected).toBe(false);
 });
 
@@ -124,20 +136,31 @@ test.each(["line", "stacked"] as const)(
         />
       </div>
     );
+
     const chart = page.getByRole("img", { name: "Metric time series" });
+
     await expect.element(chart).toBeVisible();
+
     await chart.focus();
+
     await chart.press("Home");
+
     const tooltip = page.getByRole("status");
+
     await expect.element(tooltip.getByText("12 req/s")).toBeVisible();
+
     await expect.element(tooltip.getByText("9 req/s")).toBeVisible();
 
     const activeLabel = variant === "stacked" ? "Previous" : "Current";
+
     await expect
       .element(tooltipRow(tooltip, activeLabel))
       .toHaveAttribute("data-active", "true");
+
     await chart.press("ArrowRight");
+
     await expect.element(tooltip.getByText("18 req/s")).toBeVisible();
+
     await expect.element(tooltip.getByText("12 req/s")).toBeVisible();
   }
 );

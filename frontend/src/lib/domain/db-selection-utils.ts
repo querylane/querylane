@@ -1,4 +1,5 @@
 import { isNonEmptyString } from "@/lib/value-guards";
+
 /**
  * Pure utility functions for resource selection resolution in the db-context cascade.
  * These have no side effects and are independently testable.
@@ -16,9 +17,11 @@ export const resolveValidSelectionId: ({
   if (!isNonEmptyString(candidateId)) {
     return undefined;
   }
+
   if (!loaded) {
     return candidateId;
   }
+
   return items.some((item) => item.id === candidateId)
     ? candidateId
     : undefined;
@@ -31,6 +34,7 @@ export const pickSelectedResource: <Item extends { readonly id: string }>(
   if (!isNonEmptyString(selectedId)) {
     return null;
   }
+
   return items.find((item) => item.id === selectedId) ?? null;
 };
 

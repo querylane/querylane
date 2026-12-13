@@ -7,7 +7,7 @@ import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import {
   ADMIN_OPS_REFETCH_INTERVALS,
   RESOURCE_QUERY_OPTIONS,
-} from "@/lib/query-policy";
+} from "@/lib/query/policy";
 import {
   AdminService,
   type ListAdminRunnerExecutionsResponse,
@@ -27,6 +27,7 @@ function fetchRunnerExecutionsPage(
   pageToken = ""
 ) {
   const client = createClient(AdminService, transport);
+
   return client.listAdminRunnerExecutions({
     ...(filter ? { filter } : {}),
     pageSize: JOB_QUEUE_PAGE_SIZE,

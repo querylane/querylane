@@ -6,7 +6,7 @@ import {
 } from "@rstest/browser-react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/overlays/tooltip";
 
 async function render(ui: ReactNode, options?: RenderOptions) {
   let result: RenderResult | undefined;
@@ -14,10 +14,13 @@ async function render(ui: ReactNode, options?: RenderOptions) {
   await act(async () => {
     result = await renderReact(createElement(TooltipProvider, {}, ui), options);
   });
+
   if (result === undefined) {
     throw new Error("React render did not complete");
   }
+
   const mounted = result;
+
   return {
     ...mounted,
     rerender: async (next: ReactNode) => {

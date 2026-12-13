@@ -44,11 +44,14 @@ function isResponseCapped({
   if (hasNext && rowsReturned < pageSize) {
     return true;
   }
+
   if (!limits || limits.maxResponseBytes <= 0n) {
     return false;
   }
+
   return limits.effectiveResponseBytes >= limits.maxResponseBytes;
 }
 
 export type { GridStatusId, GridStatusItem };
+
 export { buildGridStatusItems, isResponseCapped };

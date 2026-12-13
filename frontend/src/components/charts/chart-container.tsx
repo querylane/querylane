@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import type { ChartSeries } from "@/components/charts/chart-context";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons/button";
 import { cn } from "@/lib/utils";
 
 const MIN_SERIES_FOR_LEGEND = 2;
@@ -95,13 +95,16 @@ function ChartContainer({
   showLegend = series.length >= MIN_SERIES_FOR_LEGEND,
 }: ChartContainerProps) {
   const descriptionId = useId();
+
   const emphasisEnabled =
     showLegend &&
     series.length >= MIN_SERIES_FOR_LEGEND &&
     onSeriesEmphasisChange !== undefined;
+
   const emphasizedSeries = series.find(
     (item) => item.key === emphasizedSeriesKey
   );
+
   return (
     <fieldset
       aria-label={emphasisEnabled ? "Metric chart" : undefined}

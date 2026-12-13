@@ -11,9 +11,11 @@ const DATABASE_LIST_READ_MASK = create(FieldMaskSchema, {
     "owner",
   ],
 });
+
 const SCHEMA_LIST_READ_MASK = create(FieldMaskSchema, {
   paths: ["display_name", "is_system_schema", "last_ddl_time", "name", "owner"],
 });
+
 const TABLE_LIST_READ_MASK = create(FieldMaskSchema, {
   paths: [
     "comment",

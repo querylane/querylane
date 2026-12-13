@@ -1,29 +1,31 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Outlet } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
-import { AgentAccessIntegration } from "@/components/agent-access";
-import { AppErrorRedirectController } from "@/components/app-error-redirect-controller";
-import { AppShellFrame } from "@/components/app-shell-frame";
-import { BootGate } from "@/components/boot-gate";
-import { UrlListColumnsProvider } from "@/components/list-columns-provider";
-import { NotFoundState } from "@/components/not-found-state";
-import { RouteAnnouncer } from "@/components/route-announcer";
-import { RouteErrorView } from "@/components/route-error-view";
-import { Toaster } from "@/components/ui/toast";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { AgentAccessIntegration } from "@/components/access/agent-access";
+import { UrlListColumnsProvider } from "@/components/resource-controls/list-columns-provider";
+import { NotFoundState } from "@/components/section-feedback/not-found-state";
+import { BootGate } from "@/components/shell/boot-gate";
+import { AppErrorRedirectController } from "@/components/shell/errors/redirect-controller";
+import { AppShellFrame } from "@/components/shell/frame";
+import { RouteAnnouncer } from "@/components/shell/route/announcer";
+import { RouteErrorView } from "@/components/shell/route/error-view";
+import { Toaster } from "@/components/ui/feedback/toast";
+import { TooltipProvider } from "@/components/ui/overlays/tooltip";
 import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
-import { DbProvider } from "@/lib/db-context";
-import { ThemeProvider } from "@/theme-provider";
+import { DbProvider } from "@/lib/database/context";
+import { ThemeProvider } from "@/theme/provider";
 
-const LazyDatabaseLayout = lazy(async () => {
-  const module = await import("@/components/database-layout");
-  return { default: module.DatabaseLayout };
-});
+const LazyDatabaseLayout = lazy(() =>
+  import("@/components/shell/database-layout").then((module) => ({
+    default: module.DatabaseLayout,
+  }))
+);
 
 export function RootComponent() {
   useEffect(function observeUiChanges() {
     return initializeUiObservation();
   }, []);
+
   return (
     <ThemeProvider defaultTheme="system">
       <TooltipProvider>

@@ -256,10 +256,10 @@
           "level": "error",
           "options": {
             "elements": {
-              "button": "Use <Button> from src/components/ui/button instead.",
-              "input": "Use <Input> from src/components/ui/input instead.",
+              "button": "Use <Button> from src/components/ui/buttons/button instead.",
+              "input": "Use <Input> from src/components/ui/forms/input instead.",
               "select": "Use <Select> or <NativeSelect> from src/components/ui instead.",
-              "textarea": "Use <Textarea> from src/components/ui/textarea instead."
+              "textarea": "Use <Textarea> from src/components/ui/forms/textarea instead."
             }
           }
         },
@@ -276,7 +276,7 @@
               "**/src/test/*.test-utils.{ts,tsx}",
               "**/e2e/**",
               "**/tests/**",
-              "**/scripts/**",
+              "**/quality/**",
               "**/*.config.{ts,js,mts,cts,mjs,cjs}",
               "**/playwright.config.*",
               "**/rstest.*.{ts,js,mts,cts,mjs,cjs}",
@@ -1120,14 +1120,7 @@
         "useRequiredScripts": {
           "level": "error",
           "options": {
-            "requiredScripts": [
-              "lint",
-              "lint:fix",
-              "quality:gate",
-              "type:check",
-              "build",
-              "test"
-            ]
+            "requiredScripts": ["lint", "format", "typecheck", "build", "test"]
           }
         },
         "useStaticResponseMethods": "error",
@@ -1202,7 +1195,7 @@
       }
     },
     {
-      "includes": ["scripts/**/*"],
+      "includes": ["quality/**/*"],
       "linter": {
         "rules": {
           "correctness": {
@@ -1218,7 +1211,7 @@
       }
     },
     {
-      "includes": ["e2e/**/*", "lighthouserc.*", "rstest.shared.ts"],
+      "includes": ["e2e/**/*", "rstest.shared.ts"],
       "linter": {
         "rules": {
           "correctness": {

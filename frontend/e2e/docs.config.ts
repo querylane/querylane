@@ -3,7 +3,7 @@ import { defineConfig, devices } from "playwright/test";
 import {
   playwrightDirectories,
   playwrightTests,
-} from "../scripts/test-patterns";
+} from "../quality/testing/test-patterns";
 import { e2eEnv } from "./env";
 
 const BASE_URL_KEY = "baseURL";

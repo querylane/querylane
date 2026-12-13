@@ -4,6 +4,7 @@ import { OnboardingWizardControllerContext } from "@/components/onboarding-wizar
 
 function useOnboardingWizardControllerContext() {
   const context = useContext(OnboardingWizardControllerContext);
+
   if (!context) {
     throw new Error(
       "useOnboardingWizardControllerContext must be used within OnboardingWizardControllerProvider"

@@ -8,8 +8,10 @@ const optionalPort = z.preprocess((value) => {
   if (value === undefined || value === "") {
     return undefined;
   }
+
   return Number(value);
 }, z.number().int().min(1).max(MAX_PORT).optional());
+
 const booleanFlag = z.preprocess(
   (value) => value === "true" || value === "1",
   z.boolean()
@@ -31,5 +33,6 @@ export const e2eEnv = createEnv({
     ),
     QUERYLANE_API_URL: z.url().optional(),
     QUERYLANE_E2E_SKIP_BUILD: booleanFlag,
+    QUERYLANE_REQUIRE_EXPLORER_BUDGET: booleanFlag,
   },
 });

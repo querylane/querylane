@@ -1,5 +1,5 @@
-import { MetadataCard } from "@/components/console-pages/console-layout";
-import { StatusIndicator } from "@/components/ui/status-indicator";
+import { MetadataCard } from "@/components/console-pages/layout/console-layout";
+import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
 import {
   CONSOLE_CONFIG_STATIC_QUERY_OPTIONS,
   useGetConsoleConfigQuery,
@@ -45,6 +45,7 @@ export function BuildInfoSection() {
     undefined,
     CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
   );
+
   const aboutMetadata = resolveQuerylaneAboutMetadata(
     data?.buildInfo,
     FRONTEND_PACKAGE_VERSION

@@ -1,7 +1,5 @@
-import type {
-  TableFilterLogic,
-  TableFilterRule,
-} from "@/features/data-explorer/table-data/filter-state";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import type { TableCell } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
 /** Empty-grid copy a caller can replace (query results explain their own). */

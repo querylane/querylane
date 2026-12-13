@@ -3,6 +3,7 @@ export function focusFirstCreateInstanceInvalidField() {
   for (const input of document.querySelectorAll<HTMLElement>("input")) {
     if (input.getAttribute("aria-invalid") === "true") {
       input.focus();
+
       return;
     }
   }

@@ -3,9 +3,11 @@ const TANSTACK_MODULE_NOT_FOUND_ERROR_PREFIXES = [
   "error loading dynamically imported module",
   "Importing a module script failed",
 ] as const;
+
 const RSPACK_CHUNK_LOAD_ERROR_PATTERNS = [
   /loading (?:css )?chunk \S+ failed/iu,
 ];
+
 const TANSTACK_ROUTER_RELOAD_KEY_PREFIX = "tanstack_router_reload:";
 
 function readErrorMessage(error: unknown) {
@@ -14,6 +16,7 @@ function readErrorMessage(error: unknown) {
 
 function isTanStackModuleNotFoundError(error: unknown) {
   const message = readErrorMessage(error);
+
   return TANSTACK_MODULE_NOT_FOUND_ERROR_PREFIXES.some((prefix) =>
     message.startsWith(prefix)
   );
@@ -21,6 +24,7 @@ function isTanStackModuleNotFoundError(error: unknown) {
 
 function isRspackChunkLoadError(error: unknown) {
   const message = readErrorMessage(error);
+
   return RSPACK_CHUNK_LOAD_ERROR_PATTERNS.some((pattern) =>
     pattern.test(message)
   );
@@ -46,8 +50,10 @@ function reserveChunkLoadReloadAttempt(error: unknown) {
   if (!canReloadChunk(error)) {
     return false;
   }
+
   try {
     globalThis.sessionStorage.setItem(reloadKey(error), "1");
+
     return true;
   } catch {
     return false;

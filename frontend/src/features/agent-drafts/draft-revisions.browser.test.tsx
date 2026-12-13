@@ -4,7 +4,7 @@ import { checkDirection, checkPattern } from "@ui-sdk/core/testing";
 import {
   DraftRevision,
   DraftRevisions,
-} from "@/components/querylane-ui/draft-revisions";
+} from "@/components/querylane-ui/content/draft-revisions";
 import { render } from "@/test/render-ui.test-utils";
 import { draftRevisions } from "./draft-revisions";
 
@@ -16,6 +16,7 @@ test("the composed revision picker passes its WAI-ARIA radio pattern", async () 
       <DraftRevision value="2">Human edit</DraftRevision>
     </DraftRevisions>
   );
+
   await expect(
     checkPattern(
       getByRole(document.body, "radiogroup", { name: "Draft revision" }),

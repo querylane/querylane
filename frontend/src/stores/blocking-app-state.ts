@@ -1,5 +1,5 @@
-import { getBlockingRoutePath } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+import { getBlockingRoutePath } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
 
 interface BlockingAppStateDecision {
   blockingError: AppUiError | null;
@@ -46,6 +46,7 @@ function decideBlockingAppRedirect({
   setupStatus,
 }: BlockingAppRouteFacts) {
   const blockingRoutePath = getBlockingRoutePath(blockingReason ?? null);
+
   const targetPath =
     blockingRoutePath ?? (setupStatus === "onboarding" ? "/setup" : null);
 
@@ -63,4 +64,5 @@ function decideBlockingAppRedirect({
 }
 
 export type { BlockingAppNavigateOptions, BlockingAppStateDecision };
+
 export { decideBlockingAppRedirect, decideBlockingAppState };

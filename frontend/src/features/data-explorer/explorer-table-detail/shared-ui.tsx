@@ -1,27 +1,30 @@
 import type { RowData } from "@tanstack/react-table";
 import { RefreshCw, X } from "lucide-react";
-import { AppInlineError } from "@/components/app-error-view";
-import { EmptyStatePanel } from "@/components/empty-state-panel";
-import { Button } from "@/components/querylane-ui/button";
-import { DataTable } from "@/components/ui/data-table";
-import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { EmptyStatePanel } from "@/components/section-feedback/empty-state-panel";
+import { AppInlineError } from "@/components/shell/errors/error-view";
+import { Skeleton } from "@/components/ui/feedback/skeleton";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import { DataTableFacetedFilter } from "@/components/ui/tables/data-table/facet-filter";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
+import {
+  PILL_TONE_CLASSES,
+  type PillTone,
+} from "@/features/data-explorer/explorer-table-detail/labels";
 import type { MetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
 import {
   type FacetFilterDefinition,
-  PILL_TONE_CLASSES,
-  type PillTone,
   TABLE_DETAIL_TAB_DEFINITIONS,
 } from "@/features/data-explorer/explorer-table-detail/options";
-import type { QueryErrorResult } from "@/features/data-explorer/table-detail-query-state";
-import type { TableDetailTab } from "@/features/data-explorer/table-detail-tab";
+import type { QueryErrorResult } from "@/features/data-explorer/explorer-table-detail/query-state";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { normalizeAppUiError } from "@/lib/ui-error";
 import { cn } from "@/lib/utils";
 
 const SKELETON_ROW_COUNT = 6;
+
 const SKELETON_ROW_IDS = Array.from(
   { length: SKELETON_ROW_COUNT },
   (_, index) => `skeleton-row-${index}`
@@ -29,12 +32,15 @@ const SKELETON_ROW_IDS = Array.from(
 
 function FacetFilterBar({ filters }: { filters: FacetFilterDefinition[] }) {
   const visibleFilters = filters.filter((filter) => filter.options.length > 0);
+
   const hasActiveFilter = visibleFilters.some(
     (filter) => filter.selectedValues.length > 0
   );
+
   if (visibleFilters.length === 0) {
     return null;
   }
+
   return (
     <div
       className="flex min-w-0 flex-wrap items-center gap-2"
@@ -69,6 +75,7 @@ function FacetFilterBar({ filters }: { filters: FacetFilterDefinition[] }) {
     </div>
   );
 }
+
 function Pill({
   children,
   mono,
@@ -97,6 +104,7 @@ function Pill({
     </span>
   );
 }
+
 function TabSkeleton() {
   return (
     <div className="flex flex-col gap-1 rounded-md border p-2">
@@ -106,6 +114,7 @@ function TabSkeleton() {
     </div>
   );
 }
+
 function TabError({
   errors,
   onRetry,
@@ -138,7 +147,9 @@ function TabError({
     </div>
   );
 }
+
 type EmptyResourceCategory = Exclude<TableDetailTab, "data">;
+
 const EMPTY_RESOURCE_COPY: Record<
   EmptyResourceCategory,
   { description: string; title: string }
@@ -191,6 +202,7 @@ function TableResourceEmptyState({
   const isSpinning = useMinimumSpin(toolbar.isRefreshing);
   const copy = EMPTY_RESOURCE_COPY[category];
   const Icon = TABLE_DETAIL_TAB_DEFINITIONS[category].icon;
+
   return (
     <div data-empty-category={category}>
       <EmptyStatePanel
@@ -252,6 +264,7 @@ function MetadataTabResult<Row extends RowData>({
   if (data.length === 0 && !hasUnfilteredData) {
     return <TableResourceEmptyState category={category} toolbar={toolbar} />;
   }
+
   return (
     <div className="flex flex-col gap-3">
       <DataTable

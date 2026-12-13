@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/querylane-ui/button";
-import { type ListSort, listSortDirection } from "@/lib/list-layout";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { type ListSort, listSortDirection } from "@/lib/lists/layout";
 
 function ListSortHeader({
   id,
@@ -20,12 +20,15 @@ function ListSortHeader({
   const direction = listSortDirection(id, sorting);
   const state = direction ? `sorted ${direction}` : "not sorted";
   let Icon = ChevronsUpDown;
+
   if (direction === "ascending") {
     Icon = ArrowUp;
   }
+
   if (direction === "descending") {
     Icon = ArrowDown;
   }
+
   return (
     <Button
       aria-label={`${label}, ${state}`}

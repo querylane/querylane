@@ -4,16 +4,16 @@ import {
   Settings2,
   TriangleExclamationPoint,
 } from "lucide-react";
-import { AppInlineError } from "@/components/app-error-view";
-import { DEFAULT_CONFIG_FILE_PATH } from "@/components/config-managed-guidance";
+import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/button";
-import { RetryActionButton } from "@/components/retry-action-button";
-import type { AppUiError } from "@/lib/ui-error-types";
+import { Button } from "@/components/querylane-ui/buttons/button";
+import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
+import { AppInlineError } from "@/components/shell/errors/error-view";
+import type { AppUiError } from "@/lib/errors/types";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 const CONFIG_ERROR_PATTERNS = [
   /password authentication/iu,
@@ -33,6 +33,7 @@ const CONFIG_ERROR_PATTERNS = [
   /certificate/iu,
   /timeout/iu,
 ];
+
 const STORAGE_FULL_PATTERNS = [
   /no space left on device/iu,
   /\benospc\b/iu,
@@ -54,9 +55,11 @@ function classifySetupError(errorText: string) {
   if (isStorageFullError(errorText)) {
     return "storage_full";
   }
+
   if (isLikelyConfigurationError(errorText)) {
     return "configuration";
   }
+
   return "transient";
 }
 
@@ -89,10 +92,12 @@ function buildSetupFailureDescription({
   if (!isNonEmptyString(failedStepName)) {
     return "Setup stopped before Querylane could finish configuring the metadata database. Review the error details below and retry when you're ready.";
   }
+
   const position =
     failedStepIndex >= 0
       ? ` (step ${failedStepIndex + 1} of ${totalCount})`
       : "";
+
   return `Setup failed during "${failedStepName}"${position}. Review the error details below.`;
 }
 
@@ -154,6 +159,7 @@ function ErrorSummaryFooter({
           className="h-9"
           onClick={() => {
             clearStreamFailure();
+
             goBackToMethodSelection();
           }}
           presentation="onboarding-secondary"
@@ -167,6 +173,7 @@ function ErrorSummaryFooter({
             className="h-9"
             onClick={() => {
               clearStreamFailure();
+
               goToConfigure();
             }}
             presentation="onboarding-secondary"
@@ -196,34 +203,45 @@ export function ErrorSummaryPhase() {
   const goToConfigure = useOnboardingWizardStore(
     (state) => state.goToConfigure
   );
+
   const goBackToMethodSelection = useOnboardingWizardStore(
     (state) => state.goBackToMethodSelection
   );
+
   const retry = useOnboardingWizardStore(
     (state) => state.retryFromErrorSummary
   );
+
   const clearStreamFailure = useOnboardingWizardStore(
     (state) => state.clearStreamFailure
   );
+
   const streamError = useOnboardingWizardStore((state) => state.streamError);
   const failedEvent = useOnboardingWizardStore((state) => state.failedEvent);
+
   const progressEvents = useOnboardingWizardStore(
     (state) => state.progressEvents
   );
+
   const configFilePath = useSetupStore(
     (state) =>
       (state.onboardingState?.configFilePath ?? "") || DEFAULT_CONFIG_FILE_PATH
   );
+
   const failedStepName = failedEvent?.displayName;
   const failedStepError = failedEvent?.error;
+
   const failedStepIndex = failedEvent
     ? progressEvents.findIndex((e) => e.stepId === failedEvent.stepId)
     : -1;
+
   const totalCount = progressEvents.length;
+
   const errorText =
     [failedStepError, streamError?.title].find((value) =>
       isNonEmptyString(value)
     ) ?? "An unknown error occurred";
+
   const errorKind = classifySetupError(errorText);
   const presentedStreamError = presentStreamError(streamError, errorKind);
 

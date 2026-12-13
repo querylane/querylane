@@ -1,13 +1,13 @@
 import { pluginTailwindcss } from "@rsbuild/plugin-tailwindcss";
 import type { RstestConfig } from "@rstest/core";
+import { browserTests } from "./quality/testing/test-patterns";
+import { RSTEST_BROWSER_POOL } from "./quality/testing/worker-pools";
 import {
   createQuerylaneRstestBuildConfig,
-  RSTEST_BROWSER_POOL,
   RSTEST_PROJECT_NAMES,
   RSTEST_SLOW_TEST_THRESHOLDS,
   RSTEST_TIMEOUTS,
 } from "./rstest.shared";
-import { browserTests } from "./scripts/test-patterns";
 
 type BrowserTheme = "dark" | "light";
 

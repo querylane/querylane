@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   DraftRevision,
   DraftRevisions,
-} from "@/components/querylane-ui/draft-revisions";
-import { Button } from "@/components/ui/button";
+} from "@/components/querylane-ui/content/draft-revisions";
+import { Button } from "@/components/ui/buttons/button";
 import {
   createAgentDraftSession,
   EMPTY_DRAFT_SESSION,
@@ -13,6 +13,7 @@ import { useAgentDraftStore } from "./agent-draft-state";
 import { DRAFT_KEYS, type instanceDraft } from "./instance-draft";
 
 const RECENT_ACTIVITY_COUNT = 10;
+
 const FIELD_NAMES = {
   displayName: "Display name",
   labels: "Labels",
@@ -22,9 +23,11 @@ const FIELD_NAMES = {
 
 function useRevealedOnAgentEdit(entries: readonly { source: string }[]) {
   const [revealed, setRevealed] = useState(false);
+
   if (!revealed && entries.some((entry) => entry.source === "agent")) {
     setRevealed(true);
   }
+
   return revealed;
 }
 
@@ -36,10 +39,13 @@ function AgentDraftPanel({
   const { instance } = draft;
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const [snapshot, setSnapshot] = useState(EMPTY_DRAFT_SESSION);
+
   const sessionRef = useRef<ReturnType<typeof createAgentDraftSession> | null>(
     null
   );
+
   const activity = useAgentDraftStore((state) => state.activity);
+
   const marker = usePart(
     draft,
     "root",
@@ -52,28 +58,36 @@ function AgentDraftPanel({
     },
     "div"
   );
+
   useEffect(
     function recordInstanceDraft() {
       if (!anchor) {
         return undefined;
       }
+
       const recording = createAgentDraftSession(
         anchor,
         () => instance.get(),
         setSnapshot
       );
+
       sessionRef.current = recording;
+
       return () => {
         sessionRef.current = null;
+
         recording.destroy();
       };
     },
     [anchor, instance]
   );
+
   const canRestore =
     !(snapshot.busy || draft.state.disabled || snapshot.preview) &&
     snapshot.entries.length > 0;
+
   const revealed = useRevealedOnAgentEdit(snapshot.entries);
+
   return (
     <section
       aria-label={revealed ? "Agent draft review" : undefined}

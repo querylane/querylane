@@ -5,19 +5,19 @@ Two runners, one job each:
 - **Rstest browser mode** (`src/**/*.browser.test.tsx`) checks component and route
   behavior in real Chromium: interactions, layout measurements, and accessibility
   state. It has no screenshot assertions.
-- **Playwright** (`e2e/visual/*.e2e.test.ts`) owns pixel comparisons with
+- **Playwright** (`e2e/visual/**/*.e2e.test.ts`) owns pixel comparisons with
   `toHaveScreenshot`, in the `visual-light` and `visual-dark` projects. Full user
-  journeys stay in `e2e/journeys/*.e2e.test.ts`.
+  journeys stay in `e2e/journeys/**/*.e2e.test.ts`.
 
 ## Commands
 
 ```sh
-bun run test:browser             # rstest browser tests, light then dark
-bun run test:browser:changed     # only files affected since QUALITY_BASE_REF
-bun run test:browser:ui          # rstest watch mode in a visible browser
-bun run test:visual              # Playwright visual comparisons (local, looser threshold)
-bun run test:visual:container    # the same run inside the CI Playwright image
-bun run test:visual:update       # rewrite baselines inside the CI Playwright image
+task test:browser             # rstest browser tests, light then dark
+task test:browser:changed     # only files affected since QUALITY_BASE_REF
+task test:browser:ui          # rstest watch mode in a visible browser
+task test:visual              # Playwright visual comparisons (local, looser threshold)
+task test:visual:container    # the same run inside the CI Playwright image
+task test:visual:update       # rewrite baselines inside the CI Playwright image
 ```
 
 ## Where a visual state lives
@@ -26,18 +26,18 @@ Open the real app route and serve the necessary RPCs from the loopback fixture s
 
 ## Stability rules
 
-- Baselines are Linux-only. CI and `test:visual:update` both run in
+- Baselines are Linux-only. CI and `task test:visual:update` both run in
   `mcr.microsoft.com/playwright:v<version>-noble`; the config rejects
   `--update-snapshots` elsewhere and sets `updateSnapshots: "none"` so a missing
   baseline fails instead of being written.
 - macOS runs use a 5% pixel threshold and can still differ on font wrapping; treat
-  `test:visual:container` as authoritative.
+  `task test:visual:container` as authoritative.
 - Reduced motion, disabled animations, a hidden caret, and a fixed 1280x1000
   viewport keep captures deterministic. `browser-test.setup.css` zeroes transition
   and animation durations for rstest.
 - Assert visible UI before capturing, and capture the smallest stable region
   (page `main`, a dialog, or a section).
-- Serve RPCs from the loopback fixture server and Playwright’s clock for timestamps; no real backend.
+- Serve RPCs from the loopback fixture server and use Playwright’s clock for timestamps. Do not depend on a live backend.
 
 ## Agent capabilities and limitations
 

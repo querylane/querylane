@@ -1,0 +1,77 @@
+import { lazy, Suspense } from "react";
+import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
+import { formatTimestampLabel } from "@/lib/resources/format";
+import {
+  type View,
+  View_ViewType,
+} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { ViewHeader } from "./header";
+
+const MaterializedViewDetail = lazy(() =>
+  import("./materialized/detail").then((module) => ({
+    default: module.MaterializedViewDetail,
+  }))
+);
+
+const StandardViewContent = lazy(() =>
+  import("./standard").then((module) => ({
+    default: module.StandardViewContent,
+  }))
+);
+
+function ViewDetail({
+  databaseId,
+  instanceId,
+  schemaName,
+  view,
+  viewName,
+}: {
+  databaseId?: string | undefined;
+  instanceId?: string | undefined;
+  schemaName?: string | undefined;
+  view: View | undefined;
+  viewName: string;
+}) {
+  const header = { schemaName, view, viewName };
+
+  if (view?.viewType === View_ViewType.MATERIALIZED) {
+    return (
+      <Suspense fallback={<ViewHeader {...header} loading={true} />}>
+        <MaterializedViewDetail
+          databaseId={databaseId}
+          instanceId={instanceId}
+          schemaName={schemaName}
+          view={view}
+          viewName={viewName}
+        />
+      </Suspense>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ViewHeader
+        {...header}
+        stats={
+          <HeaderStat
+            label="Last DDL"
+            value={formatTimestampLabel(view?.lastDdlTime)}
+          />
+        }
+      />
+      {view ? (
+        <Suspense
+          fallback={
+            <span className="sr-only" role="status">
+              Loading view details…
+            </span>
+          }
+        >
+          <StandardViewContent view={view} viewName={viewName} />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+}
+
+export { ViewDetail };

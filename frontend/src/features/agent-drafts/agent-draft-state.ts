@@ -9,11 +9,13 @@ interface UiActivity {
   reason: string;
   source: string;
 }
+
 interface AgentDraftState {
   activity: UiActivity[];
   approvalGuard: ((action: AgentAction) => boolean) | null;
   clearDraft: (() => void) | null;
 }
+
 const useAgentDraftStore = create<AgentDraftState>()(() => ({
   activity: [],
   approvalGuard: null,
@@ -21,4 +23,5 @@ const useAgentDraftStore = create<AgentDraftState>()(() => ({
 }));
 
 export type { UiActivity };
+
 export { useAgentDraftStore };

@@ -1,15 +1,11 @@
 import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
-import landmines from "ultracite/oxlint/landmines";
 import react from "ultracite/oxlint/react";
 import shadcn from "ultracite/oxlint/shadcn";
 import "@shadcn/lint";
-import "@interfere/landmines/structure";
-import "@interfere/landmines/style";
-import "@interfere/landmines/testing";
-import "@interfere/landmines/types";
-import "./scripts/querylane-lint.config.ts";
+import "@interfere/landmines";
+import "./quality/lint/querylane-lint.config.ts";
 
 const MAX_BLOCK_DEPTH = 4;
 
@@ -36,14 +32,47 @@ export default defineConfig({
       (plugin) => typeof plugin !== "string" && plugin.name === "quality"
     ),
     { name: "shadcn", specifier: "@shadcn/lint" },
-    ...landmines.jsPlugins,
-    { name: "querylane", specifier: "./scripts/querylane-lint.config.ts" },
+    { name: "landmines", specifier: "@interfere/landmines" },
+    { name: "querylane", specifier: "./quality/lint/querylane-lint.config.ts" },
   ],
   rules: {
     ...core.rules,
     ...react.rules,
     ...shadcn.rules,
-    ...landmines.rules,
+    "landmines/colocated-tests": "error",
+    "landmines/declared-test-inputs": "error",
+    "landmines/max-exports-per-module": "error",
+    "landmines/max-file-lines": "error",
+    "landmines/max-files-per-directory": "error",
+    "landmines/no-clipboard-read-text": "error",
+    "landmines/no-cold-import-in-test": "error",
+    "landmines/no-cold-start-in-test": "error",
+    "landmines/no-comments": "error",
+    "landmines/no-conditional-expect": "error",
+    "landmines/no-elapsed-time-bound": "error",
+    "landmines/no-explicit-return-types": "error",
+    "landmines/no-fixed-sleep": "error",
+    "landmines/no-flake-masking": "error",
+    "landmines/no-github-scripts": "error",
+    "landmines/no-imported-mutation": "error",
+    "landmines/no-inline-hex-encoding": "error",
+    "landmines/no-parameter-branch": "error",
+    "landmines/no-prefix-cluster": "error",
+    "landmines/no-project-max-workers": "error",
+    "landmines/no-scripts-directory": "error",
+    "landmines/no-self-container-query": "error",
+    "landmines/no-shared-signal": "error",
+    "landmines/no-silent-catch": "error",
+    "landmines/no-stale-render-assertion": "error",
+    "landmines/no-styling-class-assertion": "error",
+    "landmines/no-test-doubles": "error",
+    "landmines/no-unsignaled-poll": "error",
+    "landmines/package-exports": "error",
+    "landmines/package-scripts": "error",
+    "landmines/padding-between-statements": "error",
+    "landmines/strict-msw": "error",
+    "landmines/test-dir-only-cross-functional": "error",
+    "landmines/test-file-names": "error",
     "quality/no-chained-type-assertions": "error",
     "quality/no-reduce-accumulator-copy": "error",
     "quality/no-unknown-type-aliases": "error",

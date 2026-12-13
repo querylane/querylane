@@ -1,14 +1,12 @@
-import { Button } from "@/components/querylane-ui/button";
-import {
-  type PlanNode,
-  planNodeInsights,
-} from "@/features/query-plan/explain-plan-model";
+import { Button } from "@/components/querylane-ui/buttons/button";
 import {
   formatCount,
   formatPlanMs,
-} from "@/features/sql-workbench/sql-workbench-format";
+} from "@/features/sql-workbench/display-format";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { PlanNode } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
 
 const DESCRIPTIONS: Record<string, string> = {
   Aggregate: "Combines input rows into aggregate results.",
@@ -35,6 +33,7 @@ const DESCRIPTIONS: Record<string, string> = {
 };
 
 const PERCENT = 100;
+
 const PREDICATE_LABELS = new Set([
   "Filter",
   "Index Cond",
@@ -55,17 +54,21 @@ function PlanNodeInspector({
   onViewJson: () => void;
 }) {
   const insights = planNodeInsights(node);
+
   const predicates = node.details.filter((detail) =>
     PREDICATE_LABELS.has(detail.label)
   );
+
   const otherDetails = node.details.filter(
     (detail) => !PREDICATE_LABELS.has(detail.label)
   );
+
   const metrics = [
     { label: "Time × loops", value: node.inclusiveMs, format: formatPlanMs },
     { label: "Loops", value: node.actualLoops, format: formatCount },
     { label: "Estimated cost", value: node.totalCost, format: formatCount },
   ];
+
   return (
     <aside
       aria-label="Plan node details"
@@ -198,6 +201,7 @@ function PlanNodeInspector({
 
 function RowComparison({ node }: { node: PlanNode }) {
   const rowMaximum = Math.max(node.actualRows ?? 0, node.planRows ?? 0);
+
   return (
     <>
       {" "}

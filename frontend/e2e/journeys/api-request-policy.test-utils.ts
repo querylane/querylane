@@ -12,6 +12,7 @@ function shouldGuardApiRequest({
   url,
 }: ApiRequest) {
   const contentType = headers["content-type"] ?? "";
+
   if (
     headers["connect-protocol-version"] !== undefined ||
     contentType.startsWith("application/connect+") ||
@@ -20,6 +21,7 @@ function shouldGuardApiRequest({
   ) {
     return true;
   }
+
   return (
     method === "POST" &&
     contentType.includes("json") &&

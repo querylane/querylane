@@ -2,7 +2,6 @@ import { areaY } from "@tanstack/charts/area";
 import { crosshair } from "@tanstack/charts/crosshair";
 import { lineY } from "@tanstack/charts/line";
 import { decorative } from "@tanstack/charts/mark/decorative";
-import { ruleY } from "@tanstack/charts/rule";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { defineChart } from "@tanstack/charts/scene";
@@ -19,12 +18,14 @@ import type {
   MetricTimeChartVariant,
 } from "@/components/charts/chart-context";
 import { ResponsiveChart } from "@/components/charts/responsive-chart";
-import { type ChartTickBase, niceAxisTicks } from "@/lib/chart-scale";
+import { buildThresholdMarks } from "@/components/charts/threshold-marks";
+import { resolveValueAxis } from "@/components/charts/value-axis";
+import type { ChartTickBase } from "@/lib/chart/scale";
 import {
   buildTimeTicks,
   formatTimeTick,
   formatTooltipTime,
-} from "@/lib/chart-time";
+} from "@/lib/chart/time";
 
 interface MetricTimeChartProps {
   data: ChartRow[];
@@ -50,19 +51,29 @@ interface MetricTimeChartProps {
 }
 
 const INSET_CHART_MARGIN = { bottom: 28, left: 8, right: 4, top: 18 };
+
 const AREA_FILL_TOP_OPACITY = 0.16;
+
 const AREA_FILL_OPACITY = 0.2;
+
 const DIMMED_SERIES_OPACITY = 0.2;
+
 const PERCENT = 100;
+
 const MIN_SERIES_FOR_EMPHASIS = 2;
 
 const STACKED_FILL_OPACITY = 0.3;
+
 const DASHED_STROKE = "4 4";
+
 const SOLID_STROKE_WIDTH = 2;
+
 const DASHED_STROKE_WIDTH = 1.5;
+
 const DASHED_STROKE_OPACITY = 0.55;
-const Y_DOMAIN_SEGMENTS = 4;
+
 const INITIAL_WIDTH = 320;
+
 const GRID_LINE: ChartGuideLineStyle = {
   stroke: "var(--color-border)",
   strokeOpacity: 1,
@@ -74,9 +85,12 @@ function useSeriesEmphasis(
   enabled: boolean
 ) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
   const active =
     enabled && showLegend !== false && series.length >= MIN_SERIES_FOR_EMPHASIS;
+
   const emphasizedKey = active ? selectedKey : null;
+
   return {
     emphasizedKey,
     handleChange: active ? setSelectedKey : undefined,
@@ -96,70 +110,16 @@ function emphasisColor(color: string, opacity: number) {
 function extentOf(data: ChartRow[]) {
   const first = data[0]?.time ?? 0;
   const last = data.at(-1)?.time ?? first;
+
   return [first, last] satisfies [number, number];
-}
-
-function rowMax(row: ChartRow, series: ChartSeries[], stacked: boolean) {
-  let max = 0;
-  let stackSum = 0;
-  for (const item of series) {
-    const value = row[item.key];
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      continue;
-    }
-    if (stacked && !(item.dashed === true)) {
-      stackSum += value;
-    } else {
-      max = Math.max(max, value);
-    }
-  }
-
-  return Math.max(max, stackSum);
-}
-
-function yAxisMax({
-  data,
-  series,
-  stacked,
-  thresholds,
-}: {
-  data: ChartRow[];
-  series: ChartSeries[];
-  stacked: boolean;
-  thresholds: ChartThreshold[] | undefined;
-}) {
-  let max = 0;
-  for (const row of data) {
-    max = Math.max(max, rowMax(row, series, stacked));
-  }
-  const domainThresholds = thresholds ?? [];
-  for (const threshold of domainThresholds) {
-    if (threshold.extendDomain === true) {
-      max = Math.max(max, threshold.value);
-    }
-  }
-  return max;
-}
-
-function evenTicks([min, max]: [number, number]) {
-  const step = (max - min) / Y_DOMAIN_SEGMENTS;
-  return Array.from(
-    { length: Y_DOMAIN_SEGMENTS + 1 },
-    (_, index) => min + index * step
-  );
 }
 
 function resolveVariant(variant: MetricTimeChartVariant, seriesCount: number) {
   if (variant !== "auto") {
     return variant;
   }
-  return seriesCount === 1 ? "area" : "line";
-}
 
-function thresholdColor(tone: ChartThreshold["tone"]) {
-  return tone === "critical"
-    ? "var(--color-destructive)"
-    : "var(--color-muted-foreground)";
+  return seriesCount === 1 ? "area" : "line";
 }
 
 function rowsForSeries(data: ChartRow[], seriesKey: string) {
@@ -178,82 +138,6 @@ function metricDatumKey({
   time: Date;
 }) {
   return `${seriesKey}-${time.getTime()}`;
-}
-
-function resolveValueAxis({
-  data,
-  drawMode,
-  series,
-  thresholds,
-  yDomain,
-  yTickBase,
-}: {
-  data: ChartRow[];
-  drawMode: "area" | "line" | "stacked";
-  series: ChartSeries[];
-  thresholds: ChartThreshold[] | undefined;
-  yDomain: [number, number] | undefined;
-  yTickBase: ChartTickBase;
-}) {
-  if (yDomain) {
-    return { domain: yDomain, ticks: evenTicks(yDomain) } satisfies {
-      domain: [number, number];
-      ticks: number[];
-    };
-  }
-
-  const ticks = niceAxisTicks(
-    yAxisMax({ data, series, stacked: drawMode === "stacked", thresholds }),
-    yTickBase
-  ) ?? [0, 1];
-  return { domain: [0, ticks.at(-1) ?? 1], ticks } satisfies {
-    domain: [number, number];
-    ticks: number[];
-  };
-}
-
-function buildThresholdMarks(
-  thresholds: ChartThreshold[] | undefined,
-  endTime: Date
-) {
-  const thresholdRules = (thresholds ?? []).map((threshold) =>
-    decorative(
-      ruleY([threshold.value], {
-        id: `threshold-${threshold.value}`,
-        stroke: thresholdColor(threshold.tone),
-        strokeDasharray: DASHED_STROKE,
-      })
-    )
-  );
-  const thresholdLabels = (thresholds ?? []).flatMap((threshold) =>
-    threshold.label === undefined
-      ? []
-      : [
-          decorative(
-            text(
-              [
-                {
-                  label: threshold.label,
-                  time: endTime,
-                  value: threshold.value,
-                },
-              ],
-              {
-                anchor: "end",
-                dx: -4,
-                dy: -6,
-                fill: "var(--color-muted-foreground)",
-                fontSize: 10,
-                id: `threshold-label-${threshold.value}`,
-                text: "label",
-                x: "time",
-                y: "value",
-              }
-            )
-          ),
-        ]
-  );
-  return [...thresholdRules, ...thresholdLabels];
 }
 
 function MetricTimeChartPlot({
@@ -281,6 +165,7 @@ function MetricTimeChartPlot({
   const solidSeries = series.filter((item) => !(item.dashed === true));
   const dashedSeries = series.filter((item) => item.dashed === true);
   const drawMode = resolveVariant(variant, solidSeries.length);
+
   const { domain: valueDomain, ticks: valueTicks } = resolveValueAxis({
     data,
     drawMode,
@@ -289,11 +174,15 @@ function MetricTimeChartPlot({
     yDomain,
     yTickBase,
   });
+
   const detailedValue = formatDetailedValue ?? formatValue;
+
   const seriesOrder = new Map(
     series.map((item, index) => [item.key, index] as const)
   );
+
   const seriesByKey = new Map(series.map((item) => [item.key, item] as const));
+
   const gradients =
     drawMode === "area"
       ? solidSeries.map((item) => ({
@@ -314,6 +203,7 @@ function MetricTimeChartPlot({
               fill: (row) => {
                 const color =
                   seriesByKey.get(row.seriesKey)?.color ?? "currentColor";
+
                 return emphasisColor(color, emphasis.opacity(row.seriesKey));
               },
               fillOpacity: STACKED_FILL_OPACITY,
@@ -329,6 +219,7 @@ function MetricTimeChartPlot({
         ]
       : solidSeries.flatMap((item) => {
           const rows = rowsForSeries(data, item.key);
+
           if (drawMode === "line") {
             return [
               lineY(rows, {
@@ -343,6 +234,7 @@ function MetricTimeChartPlot({
               }),
             ];
           }
+
           return [
             decorative(
               areaY(rows, {
@@ -367,6 +259,7 @@ function MetricTimeChartPlot({
             }),
           ];
         });
+
   const contextMarks = dashedSeries.map((item) =>
     lineY(rowsForSeries(data, item.key), {
       id: item.key,
@@ -380,7 +273,13 @@ function MetricTimeChartPlot({
       z: "seriesKey",
     })
   );
-  const thresholdMarks = buildThresholdMarks(thresholds, endTime);
+
+  const thresholdMarks = buildThresholdMarks(
+    thresholds,
+    endTime,
+    DASHED_STROKE
+  );
+
   const insetLabels =
     yAxisMode === "inset"
       ? valueTicks.map((value) =>
@@ -399,6 +298,7 @@ function MetricTimeChartPlot({
           )
         )
       : [];
+
   const definition = defineChart(
     {
       gradients,
@@ -426,6 +326,7 @@ function MetricTimeChartPlot({
                 if (index === 0) {
                   return "start";
                 }
+
                 return index === timeTicks.length - 1 ? "end" : "middle";
               },
               thin: false,
@@ -480,11 +381,14 @@ function MetricTimeChartPlot({
           const valueBySeries = new Map(
             points.map((point) => [point.datum.seriesKey, point.datum.value])
           );
+
           const time = points[0]?.xValue;
+
           return {
             ...(time instanceof Date ? { title: formatTooltipTime(time) } : {}),
             rows: series.map((item) => {
               const value = valueBySeries.get(item.key);
+
               return {
                 active: context.primaryPoint?.group === item.key,
                 color: item.color,
@@ -524,7 +428,7 @@ function MetricTimeChartPlot({
 }
 
 /** Reconcile by semantic identity, never by array reference or display order. */
-function MetricTimeChart(props: MetricTimeChartProps) {
+export function MetricTimeChart(props: MetricTimeChartProps) {
   const identity =
     props.seriesEmphasis === true
       ? JSON.stringify([
@@ -532,7 +436,6 @@ function MetricTimeChart(props: MetricTimeChartProps) {
           props.series.map((item) => item.key).toSorted(),
         ])
       : "default";
+
   return <MetricTimeChartPlot key={identity} {...props} />;
 }
-
-export { MetricTimeChart };

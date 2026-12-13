@@ -1,7 +1,7 @@
 import { type ComponentProps, useId } from "react";
-import { PasswordInput } from "@/components/password-input";
-import { Input } from "@/components/querylane-ui/input";
-import { Label } from "@/components/querylane-ui/label";
+import { PasswordInput } from "@/components/form-controls/password-input";
+import { Input } from "@/components/querylane-ui/forms/input";
+import { Label } from "@/components/querylane-ui/forms/label";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
