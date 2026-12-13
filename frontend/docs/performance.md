@@ -68,6 +68,12 @@ Current route-level coverage:
 
 The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. Direct table routes still load the grid. A view plan check still requires a click.
 
+## Database and role maps
+
+[Layout](../src/features/database-visualization/flow/layout.ts) records the earliest visible parent while indexing edges. Sorting a rank now looks up parent order instead of filtering the whole edge list per comparison. A [weak cache](../src/features/database-visualization/flow/react-flow-graph.ts) reuses layouts for the same nodes, edges, density and direction. Selection does not trigger a new layout. Dropping the source arrays lets the browser reclaim the layout.
+
+For a local comparison, build the same structure model on each revision. Use a single schema, 10 columns per table and no constraints. Time graph creation with fresh node and edge arrays for each sample, not the React render. Compare node order, positions and edge labels separately. Do not add machine-specific timing assertions to unit tests.
+
 ## Enforced limits
 
 [Bundle budgets](../quality/bundles/check-bundle-budget.ts) apply to every production build. CI additionally checks the Rsdoctor module graph and runs full React Doctor. The [performance limits](../quality/performance/perf-budgets.ts) for the Explorer click apply in Playwright; the standalone CLI’s build-time and direct-ready thresholds are diagnostic, not additional CI measurements.

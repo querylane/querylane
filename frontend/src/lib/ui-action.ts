@@ -33,4 +33,17 @@ function handleAsyncAction<Args extends unknown[]>(
   }) satisfies (...args: Args) => undefined;
 }
 
-export { handleAsyncAction };
+async function runPendingAction(
+  setPending: (pending: boolean) => void,
+  action: () => Promise<void>
+) {
+  setPending(true);
+
+  try {
+    await action();
+  } finally {
+    setPending(false);
+  }
+}
+
+export { handleAsyncAction, runPendingAction };

@@ -163,6 +163,9 @@ function useSelectionActions({
       resourceName,
     });
 
+  const buildSql = (cells: Map<string, TableCell | undefined>) =>
+    buildSelectionExport("sql", [{ cells }]);
+
   return {
     clearSelection,
     copyCellValue: (row: GridRow, columnKey: string) => {
@@ -174,9 +177,6 @@ function useSelectionActions({
       for (const column of resultColumns) {
         cells.set(column.columnName, getGridCell(row, column));
       }
-
-      const buildSql = (sqlCells: Map<string, TableCell | undefined>) =>
-        buildSelectionExport("sql", [{ cells: sqlCells }]);
 
       if ([...cells.values()].some((value) => cellNeedsFullValue(value))) {
         writeClipboardDeferred(async () => {

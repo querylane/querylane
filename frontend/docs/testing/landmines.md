@@ -4,9 +4,9 @@ People and coding agents run the same checks. In `frontend/`, use `bun run forma
 
 ## One policy, two pins
 
-[Ultracite 8.3.2](https://www.ultracite.ai/changelog/ultracite-8-3-0) supplies the core, React, shadcn and Biome presets. Its Landmines adapter expects the old 0.1.x subpaths. [Landmines 0.4.0](https://github.com/interfere-inc/landmines) instead exposes one plugin. [Oxlint](../../oxlint.config.ts) loads it directly and sets all **34** rules to error. The [inventory](../../quality/rule-inventory.json) verifies the installed catalog, version, binding and severity. No Landmines allowlists or MSW dependency.
+[Ultracite 8.3.2](https://www.ultracite.ai/changelog/ultracite-8-3-0) supplies the core, React, shadcn and Biome presets. Its Landmines adapter expects the old 0.1.x subpaths. [Landmines 0.4.0](https://github.com/interfere-inc/landmines) instead exposes one plugin. [Oxlint](../../oxlint.config.ts) loads it directly and sets all **34** rules to error. The [inventory](../../quality/rule-inventory.json) verifies the installed catalog, version, binding and severity. No Landmines allowlists or MSW dependency. [Preset coverage](../../quality/README.md#preset-coverage) explains the reviewed Ultracite differences for strict TypeScript and React Compiler.
 
-- **Testing:** exercise real implementations. No mocks, artificial waits, blind polling, skipped assertions, retries or timeout overrides. Wait for a request, a completion signal, or visible state. Put suite-wide tool startup in `beforeAll`, not the timed test body. The strict-MSW rule is active; it does not require MSW.
+- **Testing:** exercise real implementations. No mocks, artificial waits, blind polling, skipped assertions, retries or timeout overrides. Wait for a request, a completion signal, or visible state. Put suite-wide tool startup in `beforeAll`, not the timed test body. The strict-MSW rule is active; it does not require MSW. Querylane rejects MSW imports.
 - **Structure:** group related modules by domain, not repeated filename prefixes. Limit a source file to 500 lines and six exports, and a directory to 20 files. Import implementations directly. Keep package exports explicit. Use [Task](../../Taskfile.yaml) for workflows and [quality/](../../quality/) for tooling. Keep executable scripts out of `.github/`.
 - **Source:** let TypeScript infer implementation returns. Use typed values or `satisfies` for contracts. Use the formatter for statement spacing. Store design rationale in documentation.
 
@@ -38,3 +38,9 @@ The [Explorer benchmark](../performance.md) attaches observed latency and payloa
 The default RPC deadline is 30 seconds, matching the backend's row-read statement deadline. The long-running deadline is 90 seconds, leaving room for the backend's 60-second EXPLAIN ANALYZE ceiling. Both real transports share one four-slot semaphore per user-managed instance for scoped unary RPCs, so one unresponsive instance cannot monopolize browser connections. Console and onboarding calls bypass that semaphore. Keep error handling outside it so queued failures normalize and report the same way as dispatched failures.
 
 SQL editor validation shares the instance semaphore with Run and Explain. Its cache keys include validator scope and statement text; failed checks do not populate the cache.
+
+## Request lifetimes
+
+- **Workbench:** Run and Explain own independent requests per tab. Cancel shows feedback. Closing or replacing a request releases ownership before aborting, so a late reply cannot restore the old result.
+- **New instance:** Test and Create share a lock acquired before validation. A connection edit invalidates an in-flight verification, even if the original value is restored.
+- **Setup:** repeated retries share one pending watch. Leaving the wizard aborts the stream, clears the backoff timer and releases callers. Canceled requests leave the instance queue immediately.

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse } from "yaml";
 import { isRecord, isUnknownArray } from "../../src/lib/value-guards";
+import { isErrorLevel } from "./boundaries";
 
 function record(value: unknown) {
   return isRecord(value) ? value : {};
@@ -48,10 +49,64 @@ function overrides(config: Record<string, unknown>, biome: boolean) {
   });
 }
 
-async function configuration(root: string, name: string) {
-  const loaded: unknown = await import(join(root, name));
+async function configuration(specifier: string) {
+  const loaded: unknown = await import(specifier);
 
   return record(record(loaded)["default"]);
+}
+
+function biomeRules(config: Record<string, unknown>) {
+  const groups = record(record(config["linter"])["rules"]);
+
+  return Object.fromEntries(
+    Object.entries(groups).flatMap(([group, rules]) =>
+      Object.entries(record(rules)).map(
+        ([name, value]) => [`${group}/${name}`, value] as const
+      )
+    )
+  );
+}
+
+function presetCoverage(
+  configured: Record<string, unknown>,
+  presets: Record<string, unknown>[]
+) {
+  const required = new Set(
+    presets.flatMap((preset) =>
+      Object.keys(preset).filter((name) => isErrorLevel(preset[name]))
+    )
+  );
+
+  return {
+    errors: required.size,
+    conflicts: [...required]
+      .filter((name) => !isErrorLevel(configured[name]))
+      .toSorted(),
+  };
+}
+
+async function ultraciteCoverage(
+  biome: Record<string, unknown>,
+  oxlintRules: Record<string, unknown>
+) {
+  const [core, react, shadcn, biomeCore, biomeReact] = await Promise.all([
+    configuration("ultracite/oxlint/core"),
+    configuration("ultracite/oxlint/react"),
+    configuration("ultracite/oxlint/shadcn"),
+    configuration("ultracite/biome/core"),
+    configuration("ultracite/biome/react"),
+  ]);
+
+  return {
+    biome: presetCoverage(biomeRules(biome), [
+      biomeRules(biomeCore),
+      biomeRules(biomeReact),
+    ]),
+    oxlint: presetCoverage(
+      oxlintRules,
+      [core, react, shadcn].map((preset) => record(preset["rules"]))
+    ),
+  };
 }
 
 function jsonFile(root: string, name: string) {
@@ -62,15 +117,16 @@ function jsonFile(root: string, name: string) {
 
 async function currentOptions(root: string) {
   const [biome, oxlint, doctor] = await Promise.all([
-    configuration(root, "biome.jsonc"),
-    configuration(root, "oxlint.config.ts"),
-    configuration(root, "doctor.config.ts"),
+    configuration(join(root, "biome.jsonc")),
+    configuration(join(root, "oxlint.config.ts")),
+    configuration(join(root, "doctor.config.ts")),
   ]);
 
   const scripts = record(record(jsonFile(root, "package.json"))["scripts"]);
   const oxlintRules = record(oxlint["rules"]);
 
   const snapshot = {
+    ultracite: await ultraciteCoverage(biome, oxlintRules),
     biome: {
       root: biome["root"],
       rules: biomeOptions(biome),

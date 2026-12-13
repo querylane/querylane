@@ -1105,7 +1105,7 @@
         "noWith": "error",
         "useAdjacentOverloadSignatures": "error",
         "useArraySortCompare": "off",
-        "useAwait": "off",
+        "useAwait": "error",
         "useBiomeIgnoreFolder": "error",
         "useDefaultSwitchClauseLast": "error",
         "useDeprecatedDate": "error",

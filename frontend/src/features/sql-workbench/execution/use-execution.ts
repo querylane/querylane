@@ -18,6 +18,8 @@ import type {
   TableResultRow,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
+import { createTabRequests } from "./tab-requests";
+
 type ExecutionStatus = "cancelled" | "error" | "idle" | "running" | "success";
 
 interface SqlExecutionStats {
@@ -176,6 +178,114 @@ function initialExecution(
   } satisfies SqlExecution;
 }
 
+async function consumeStream({
+  defaultSchema,
+  rowLimit,
+  signal,
+  statement,
+  parent,
+  onPatch,
+}: {
+  defaultSchema: string | undefined;
+  rowLimit: number;
+  signal: AbortSignal;
+  statement: string;
+  parent: string;
+  onPatch: (update: ExecutionPatch) => void;
+}) {
+  const client = createClient(SQLService, longRunningTransport);
+
+  const stream = client.executeQuery(
+    {
+      batchSize: EXECUTE_BATCH_SIZE,
+      defaultSchema: defaultSchema ?? "",
+      parent,
+      rowLimit,
+      statement,
+    },
+    { signal }
+  );
+
+  let tally: RowTally = { received: 0 };
+
+  for await (const response of stream) {
+    signal.throwIfAborted();
+
+    tally = tallyRows(tally, response);
+
+    const patch = patchForResponse(response);
+
+    if (patch) {
+      onPatch(patch);
+    }
+  }
+
+  signal.throwIfAborted();
+
+  return { rowCount: tally.reported ?? tally.received } satisfies {
+    rowCount: number;
+  };
+}
+
+async function requestPlan({
+  base,
+  parent,
+  defaultSchema,
+  signal,
+}: {
+  base: SqlExplain;
+  parent: string;
+  defaultSchema: string | undefined;
+  signal: AbortSignal;
+}) {
+  const client = createClient(SQLService, longRunningTransport);
+
+  try {
+    const response = await client.explainQuery(
+      {
+        analyze: base.analyze,
+        buffers: base.analyze,
+        defaultSchema: defaultSchema ?? "",
+        format: ExplainQueryRequest_Format.JSON,
+        parent,
+        statement: base.statement,
+      },
+      { signal }
+    );
+
+    signal.throwIfAborted();
+
+    return {
+      ...base,
+      latencyMs: durationToMs(response.latency),
+      notices: response.notices,
+      rawPlan: response.plan,
+      status: "success",
+    } satisfies SqlExplain;
+  } catch (error) {
+    if (isCancellation(error) || signal.aborted) {
+      return { ...base, status: "cancelled" } satisfies SqlExplain;
+    }
+
+    return {
+      ...base,
+      error: describeSqlExecutionError(
+        normalizeAppUiError(error, {
+          ...SQL_WORKBENCH_ERROR_CONTEXT,
+          action: "explain",
+        })
+      ),
+      status: "error",
+    } satisfies SqlExplain;
+  }
+}
+
+function withoutTab<T>(current: Record<string, T>, tabId: string) {
+  const { [tabId]: _removed, ...rest } = current;
+
+  return rest;
+}
+
 function useSqlExecution({
   databaseId,
   instanceId,
@@ -186,7 +296,7 @@ function useSqlExecution({
   );
 
   const [explains, setExplains] = useState<Record<string, SqlExplain>>({});
-  const controllersRef = useRef(new Map<string, AbortController>());
+  const [requests] = useState(createTabRequests);
   const settledRef = useRef(onSettled);
   const parent = buildDatabaseName(instanceId, databaseId);
 
@@ -194,17 +304,12 @@ function useSqlExecution({
     settledRef.current = onSettled;
   });
 
-  useEffect(function abortInFlightOnUnmount() {
-    const active = controllersRef.current;
-
-    return () => {
-      for (const controller of active.values()) {
-        controller.abort();
-      }
-
-      active.clear();
-    };
-  }, []);
+  useEffect(
+    function abortInFlightOnUnmount() {
+      return requests.dispose;
+    },
+    [requests]
+  );
 
   function patchExecution(tabId: string, update: ExecutionPatch) {
     setExecutions((current) => {
@@ -215,59 +320,16 @@ function useSqlExecution({
   }
 
   function cancel(tabId: string) {
-    controllersRef.current.get(tabId)?.abort();
+    requests.cancel(tabId);
   }
 
   function cancelExplain(tabId: string) {
-    controllersRef.current.get(explainKey(tabId))?.abort();
-  }
-
-  async function consumeStream({
-    defaultSchema,
-    rowLimit,
-    signal,
-    statement,
-    tabId,
-  }: {
-    defaultSchema: string | undefined;
-    rowLimit: number;
-    signal: AbortSignal;
-    statement: string;
-    tabId: string;
-  }) {
-    const client = createClient(SQLService, longRunningTransport);
-
-    const stream = client.executeQuery(
-      {
-        batchSize: EXECUTE_BATCH_SIZE,
-        defaultSchema: defaultSchema ?? "",
-        parent,
-        rowLimit,
-        statement,
-      },
-      { signal }
-    );
-
-    let tally: RowTally = { received: 0 };
-
-    for await (const response of stream) {
-      tally = tallyRows(tally, response);
-
-      const patch = patchForResponse(response);
-
-      if (patch) {
-        patchExecution(tabId, patch);
-      }
-    }
-
-    return { rowCount: tally.reported ?? tally.received } satisfies {
-      rowCount: number;
-    };
+    requests.cancel(explainKey(tabId));
   }
 
   function settle(
     tabId: string,
-    context: { startedAt: number; statement: string },
+    context: { isCurrent: () => boolean; startedAt: number; statement: string },
     outcome:
       | { error: AppUiError; status: "error" }
       | { status: "cancelled" }
@@ -275,12 +337,14 @@ function useSqlExecution({
   ) {
     const finishedAt = Date.now();
 
-    patchExecution(tabId, (current) => ({
-      ...current,
-      error: outcome.status === "error" ? outcome.error : undefined,
-      finishedAt,
-      status: outcome.status,
-    }));
+    if (context.isCurrent()) {
+      patchExecution(tabId, (current) => ({
+        ...current,
+        error: outcome.status === "error" ? outcome.error : undefined,
+        finishedAt,
+        status: outcome.status,
+      }));
+    }
 
     settledRef.current?.({
       durationMs: finishedAt - context.startedAt,
@@ -298,143 +362,88 @@ function useSqlExecution({
     return outcome.status;
   }
 
-  async function run(
+  function run(
     tabId: string,
     statement: string,
     options: { defaultSchema?: string | undefined; rowLimit: number }
   ) {
-    cancel(tabId);
+    return requests.replace(tabId, async ({ signal, isCurrent }) => {
+      const startedAt = Date.now();
+      const context = { startedAt, statement, isCurrent };
 
-    const controller = new AbortController();
+      setExecutions((current) => ({
+        ...current,
+        [tabId]: initialExecution(statement, options.rowLimit, startedAt),
+      }));
 
-    controllersRef.current.set(tabId, controller);
+      try {
+        const { rowCount } = await consumeStream({
+          defaultSchema: options.defaultSchema,
+          rowLimit: options.rowLimit,
+          signal,
+          statement,
+          parent,
+          onPatch: (patch) => {
+            patchExecution(tabId, patch);
+          },
+        });
 
-    const startedAt = Date.now();
-    const context = { startedAt, statement };
+        return settle(tabId, context, { rowCount, status: "success" });
+      } catch (error) {
+        if (isCancellation(error) || signal.aborted) {
+          return settle(tabId, context, { status: "cancelled" });
+        }
 
-    setExecutions((current) => ({
-      ...current,
-      [tabId]: initialExecution(statement, options.rowLimit, startedAt),
-    }));
-
-    try {
-      const { rowCount } = await consumeStream({
-        defaultSchema: options.defaultSchema,
-        rowLimit: options.rowLimit,
-        signal: controller.signal,
-        statement,
-        tabId,
-      });
-
-      return settle(tabId, context, { rowCount, status: "success" });
-    } catch (error) {
-      if (isCancellation(error) || controller.signal.aborted) {
-        return settle(tabId, context, { status: "cancelled" });
+        return settle(tabId, context, {
+          error: describeSqlExecutionError(
+            normalizeAppUiError(error, SQL_WORKBENCH_ERROR_CONTEXT)
+          ),
+          status: "error",
+        });
       }
-
-      return settle(tabId, context, {
-        error: describeSqlExecutionError(
-          normalizeAppUiError(error, SQL_WORKBENCH_ERROR_CONTEXT)
-        ),
-        status: "error",
-      });
-    } finally {
-      if (controllersRef.current.get(tabId) === controller) {
-        controllersRef.current.delete(tabId);
-      }
-    }
+    });
   }
 
-  async function explain(
+  function explain(
     tabId: string,
     statement: string,
     options: { analyze: boolean; defaultSchema?: string | undefined }
   ) {
-    cancelExplain(tabId);
-
-    const controller = new AbortController();
-
-    controllersRef.current.set(explainKey(tabId), controller);
-
-    const startedAt = Date.now();
-
-    const base = {
-      analyze: options.analyze,
-      notices: [],
-      startedAt,
-      statement,
-    };
-
-    setExplains((current) => ({
-      ...current,
-      [tabId]: { ...base, status: "running" },
-    }));
-
-    const client = createClient(SQLService, longRunningTransport);
-
-    try {
-      const response = await client.explainQuery(
-        {
+    return requests.replace(
+      explainKey(tabId),
+      async ({ signal, isCurrent }) => {
+        const base: SqlExplain = {
           analyze: options.analyze,
-          buffers: options.analyze,
-          defaultSchema: options.defaultSchema ?? "",
-          format: ExplainQueryRequest_Format.JSON,
-          parent,
+          notices: [],
+          startedAt: Date.now(),
           statement,
-        },
-        { signal: controller.signal }
-      );
+          status: "running",
+        };
 
-      setExplains((current) => ({
-        ...current,
-        [tabId]: {
-          ...base,
-          latencyMs: durationToMs(response.latency),
-          notices: response.notices,
-          rawPlan: response.plan,
-          status: "success",
-        },
-      }));
-    } catch (error) {
-      const cancelled = isCancellation(error) || controller.signal.aborted;
+        setExplains((current) => ({ ...current, [tabId]: base }));
 
-      const failure: (typeof explains)[string] = cancelled
-        ? { ...base, status: "cancelled" }
-        : {
-            ...base,
-            error: describeSqlExecutionError(
-              normalizeAppUiError(error, {
-                ...SQL_WORKBENCH_ERROR_CONTEXT,
-                action: "explain",
-              })
-            ),
-            status: "error",
-          };
+        const plan = await requestPlan({
+          base,
+          parent,
+          defaultSchema: options.defaultSchema,
+          signal,
+        });
 
-      setExplains((current) => ({ ...current, [tabId]: failure }));
-    } finally {
-      if (controllersRef.current.get(explainKey(tabId)) === controller) {
-        controllersRef.current.delete(explainKey(tabId));
+        if (isCurrent()) {
+          setExplains((current) => ({ ...current, [tabId]: plan }));
+        }
       }
-    }
+    );
   }
 
   function clear(tabId: string) {
-    cancel(tabId);
+    requests.discard(tabId);
 
-    cancelExplain(tabId);
+    requests.discard(explainKey(tabId));
 
-    setExecutions((current) => {
-      const { [tabId]: _removed, ...rest } = current;
+    setExecutions((current) => withoutTab(current, tabId));
 
-      return rest;
-    });
-
-    setExplains((current) => {
-      const { [tabId]: _removed, ...rest } = current;
-
-      return rest;
-    });
+    setExplains((current) => withoutTab(current, tabId));
   }
 
   return { cancel, cancelExplain, clear, executions, explain, explains, run };

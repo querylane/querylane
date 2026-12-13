@@ -1,13 +1,13 @@
 export function waitForNextFrame() {
-  return new Promise<void>((resolve) => {
-    if (globalThis.window === undefined) {
-      resolve();
+  if (globalThis.window === undefined) {
+    return Promise.resolve();
+  }
 
-      return;
-    }
+  const frame: PromiseWithResolvers<void> = Promise.withResolvers();
 
-    globalThis.window.requestAnimationFrame(() => {
-      resolve();
-    });
+  globalThis.window.requestAnimationFrame(() => {
+    frame.resolve();
   });
+
+  return frame.promise;
 }

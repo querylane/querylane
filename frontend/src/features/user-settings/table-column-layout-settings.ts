@@ -181,7 +181,7 @@ const useTableColumnLayoutSettingsStore =
     persist(
       (set) => ({
         layouts: {},
-        reconcileLayout: (tableName, columns) =>
+        reconcileLayout: (tableName, columns) => {
           set((state) => {
             const current = state.layouts[tableName];
 
@@ -198,19 +198,22 @@ const useTableColumnLayoutSettingsStore =
             return {
               layouts: { ...state.layouts, [tableName]: next },
             };
-          }),
-        resetLayout: (tableName) =>
+          });
+        },
+        resetLayout: (tableName) => {
           set((state) => {
             const layouts = { ...state.layouts };
 
             Reflect.deleteProperty(layouts, tableName);
 
             return { layouts };
-          }),
-        setLayout: (tableName, layout) =>
+          });
+        },
+        setLayout: (tableName, layout) => {
           set((state) => ({
             layouts: { ...state.layouts, [tableName]: layout },
-          })),
+          }));
+        },
       }),
       {
         merge: (persisted, current) => ({

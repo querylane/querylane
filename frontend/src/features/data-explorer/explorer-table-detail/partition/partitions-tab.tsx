@@ -35,6 +35,7 @@ import {
   PAGE_SIZE_OPTIONS,
   type PageSize,
   pageIndexForPageSizeChange,
+  pageSizeFromValue,
 } from "@/lib/pagination";
 import type { TablePartitionMetadata } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { PARTITION_COLUMNS } from "./columns";
@@ -45,10 +46,6 @@ const DEFAULT_PARTITION_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 const PARTITION_PAGE_SIZE_OPTIONS = PAGE_SIZE_OPTIONS;
 
 type PartitionPageSize = PageSize;
-
-function isPartitionPageSize(value: number): value is PartitionPageSize {
-  return PARTITION_PAGE_SIZE_OPTIONS.some((pageSize) => pageSize === value);
-}
 
 function PartitionSummaryItem({
   label,
@@ -137,13 +134,12 @@ function PartitionPaginationFooter({
       <span className="text-xs">Rows per page</span>
       <Select
         onValueChange={(value) => {
-          if (typeof value !== "string") {
-            return;
-          }
+          const nextPageSize = pageSizeFromValue(
+            value,
+            PARTITION_PAGE_SIZE_OPTIONS
+          );
 
-          const nextPageSize = Number.parseInt(value, 10);
-
-          if (isPartitionPageSize(nextPageSize)) {
+          if (nextPageSize !== undefined) {
             onPageSizeChange(nextPageSize);
           }
         }}

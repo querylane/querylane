@@ -49,37 +49,39 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
 
   const location = globalThis.location.href;
 
-  return new Promise<boolean>((resolve) => {
-    let settled = false;
+  const approval = Promise.withResolvers<boolean>();
 
-    function decide(approved: boolean) {
-      if (settled) {
-        return;
-      }
+  let settled = false;
 
-      settled = true;
-
-      signal.removeEventListener("abort", cancel);
-
-      useAgentAccessStore.setState({ approval: null });
-
-      resolve(
-        approved &&
-          useAgentAccessStore.getState().enabled &&
-          globalThis.location.href === location &&
-          !signal.aborted &&
-          (!approvalGuard || approvalGuard(action))
-      );
+  function decide(approved: boolean) {
+    if (settled) {
+      return;
     }
 
-    function cancel() {
-      decide(false);
-    }
+    settled = true;
 
-    signal.addEventListener("abort", cancel, { once: true });
+    signal.removeEventListener("abort", cancel);
 
-    useAgentAccessStore.setState({ approval: { action, decide } });
-  });
+    useAgentAccessStore.setState({ approval: null });
+
+    approval.resolve(
+      approved &&
+        useAgentAccessStore.getState().enabled &&
+        globalThis.location.href === location &&
+        !signal.aborted &&
+        (!approvalGuard || approvalGuard(action))
+    );
+  }
+
+  function cancel() {
+    decide(false);
+  }
+
+  signal.addEventListener("abort", cancel, { once: true });
+
+  useAgentAccessStore.setState({ approval: { action, decide } });
+
+  return approval.promise;
 }
 
 export { requestAgentApproval, useAgentAccessStore };

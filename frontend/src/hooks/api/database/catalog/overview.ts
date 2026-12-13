@@ -56,18 +56,25 @@ function fetchViewsPage(
   });
 }
 
-function sumSizeBytes(objects: CatalogObject[]) {
-  return objects.reduce((sum, object) => sum + object.sizeBytes, ZERO_BYTES);
-}
+function summarizeObjects(objects: CatalogObject[]) {
+  let estimatedRows = 0;
+  let totalSizeBytes = ZERO_BYTES;
+  let tableCount = 0;
+  let viewCount = 0;
 
-function sumTableRows(objects: CatalogObject[]) {
-  return objects.reduce((sum, object) => {
-    if (object.kind !== "table") {
-      return sum;
+  for (const object of objects) {
+    totalSizeBytes += object.sizeBytes;
+
+    if (object.kind === "table") {
+      tableCount += 1;
+
+      estimatedRows += normalizeEstimatedRowCount(object.rowCount);
+    } else {
+      viewCount += 1;
     }
+  }
 
-    return sum + normalizeEstimatedRowCount(object.rowCount);
-  }, 0);
+  return { estimatedRows, totalSizeBytes, tableCount, viewCount };
 }
 
 async function fetchSchemaCatalog(
@@ -99,15 +106,12 @@ async function fetchSchemaCatalog(
 
   return {
     aggregate: {
-      estimatedRows: sumTableRows(objects),
+      ...summarizeObjects(objects),
       isSystemSchema: input.schema.isSystemSchema,
       lastDdlTime: input.schema.lastDdlTime,
       name: input.schema.name,
       owner: input.schema.owner,
       schemaId,
-      tableCount: objects.filter((object) => object.kind === "table").length,
-      totalSizeBytes: sumSizeBytes(objects),
-      viewCount: objects.filter((object) => object.kind === "view").length,
     },
     isPartial: Boolean(
       tablesResponse.nextPageToken ||
@@ -209,11 +213,8 @@ async function fetchDatabaseCatalog(
     schemas,
     syncMetadata: schemasResponse.syncMetadata,
     totals: {
-      estimatedRows: sumTableRows(objects),
+      ...summarizeObjects(objects),
       schemaCount: schemas.length,
-      tableCount: objects.filter((object) => object.kind === "table").length,
-      totalSizeBytes: sumSizeBytes(objects),
-      viewCount: objects.filter((object) => object.kind === "view").length,
     },
   } satisfies DatabaseCatalogResult;
 }

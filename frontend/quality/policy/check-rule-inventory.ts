@@ -385,6 +385,10 @@ async function checkRuleInventory() {
     },
   ]);
 
+  if (inventory.landmines.some((entry) => entry.decision !== "error")) {
+    throw new Error("All installed Landmines rules must be errors");
+  }
+
   assertPluginRules(inventory.landmines, [
     {
       alias: "landmines",

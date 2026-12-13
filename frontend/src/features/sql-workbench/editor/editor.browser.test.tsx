@@ -4,16 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { SqlEditor } from "@/features/sql-workbench/editor/editor";
 import { render } from "@/test/render-ui.test-utils";
 
+function unexpectedAction() {
+  throw new Error("Indenting must not format or run SQL");
+}
+
 test("tab and Shift+Tab still indent when no completion is open", async () => {
   const user = userEvent.setup();
   let sql = "";
 
   function onChange(value: string) {
     sql = value;
-  }
-
-  function unexpectedAction() {
-    throw new Error("Indenting must not format or run SQL");
   }
 
   await render(

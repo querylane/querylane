@@ -62,8 +62,10 @@ test("Go request stays synchronized with playground input", async ({
 test("request samples preserve edits made while the playground loads", async ({
   page,
 }) => {
-  const { promise: clientReady, resolve: releaseClient } =
-    Promise.withResolvers<void>();
+  const {
+    promise: clientReady,
+    resolve: releaseClient,
+  }: PromiseWithResolvers<void> = Promise.withResolvers();
 
   await page.route("**/playground-client.*.js", async (route) => {
     const response = await route.fetch();

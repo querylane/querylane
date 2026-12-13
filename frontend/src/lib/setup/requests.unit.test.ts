@@ -12,7 +12,7 @@ import {
 } from "./requests";
 
 test("a closed setup stream is not success before configuration is persisted", async () => {
-  const acknowledged = Promise.withResolvers<void>();
+  const acknowledged: PromiseWithResolvers<void> = Promise.withResolvers();
 
   async function* stream() {
     yield create(SetupAppDatabaseResponseSchema, {
@@ -33,7 +33,7 @@ test("a closed setup stream is not success before configuration is persisted", a
 });
 
 test("watch progress retains a failure after initialization appeared to succeed", async () => {
-  const initialized = Promise.withResolvers<void>();
+  const initialized: PromiseWithResolvers<void> = Promise.withResolvers();
   const progress: StepState[] = [];
 
   async function* stream() {

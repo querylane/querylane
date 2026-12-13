@@ -1,8 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import {
-  CATEGORY_ORDER,
-  type CategoryKey,
-} from "@/features/data-explorer/catalog/categories";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
 import {
   getItemsForCategory,
   pickDefaultSchema,
@@ -377,14 +374,10 @@ function itemsByCategory(
     return null;
   }
 
-  return CATEGORY_ORDER.reduce<Record<CategoryKey, ResourceItem[]>>(
-    (accumulator, category) => {
-      accumulator[category] = getItemsForCategory(category, tables, views);
-
-      return accumulator;
-    },
-    { tables: [], views: [] }
-  );
+  return {
+    tables: getItemsForCategory("tables", tables, views),
+    views: getItemsForCategory("views", tables, views),
+  } satisfies Record<CategoryKey, ResourceItem[]>;
 }
 
 function viewListItems(views: ViewSummary[]) {

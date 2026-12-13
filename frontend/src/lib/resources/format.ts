@@ -31,6 +31,10 @@ function byteUnitLabel(units: readonly string[], index: number) {
   return unit;
 }
 
+function padTime(value: number) {
+  return String(value).padStart(2, "0");
+}
+
 export function formatBytes(
   sizeBytes: bigint | number | string | null | undefined
 ) {
@@ -132,17 +136,15 @@ export function formatUptime(
 
     const seconds = totalSeconds % SecondsPerMinute;
 
-    const pad = (n: number) => String(n).padStart(2, "0");
-
     if (days > 0) {
-      return `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+      return `${days}d ${padTime(hours)}:${padTime(minutes)}:${padTime(seconds)}`;
     }
 
     if (hours > 0) {
-      return `${hours}h ${pad(minutes)}m`;
+      return `${hours}h ${padTime(minutes)}m`;
     }
 
-    return `${minutes}m ${pad(seconds)}s`;
+    return `${minutes}m ${padTime(seconds)}s`;
   } catch {
     return "—";
   }

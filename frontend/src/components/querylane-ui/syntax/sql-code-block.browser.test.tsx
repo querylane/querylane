@@ -10,16 +10,28 @@ afterEach(cleanup);
 const SQL =
   "ALTER TABLE public.orders ADD CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);";
 
-test("SQL scroll focus follows real overflow after container and source changes", async () => {
-  function snippet(wide: boolean, sql: string) {
-    return (
-      <div className={wide ? "w-[1200px]" : "w-64"}>
-        <Button>Before snippet</Button>
-        <SqlCodeBlock sql={sql} />
-      </div>
-    );
-  }
+function snippet(wide: boolean, sql: string) {
+  return (
+    <div className={wide ? "w-[1200px]" : "w-64"}>
+      <Button>Before snippet</Button>
+      <SqlCodeBlock sql={sql} />
+    </div>
+  );
+}
 
+async function expectCopyNext(element: HTMLPreElement) {
+  await expect.poll(() => element.tabIndex).toBe(-1);
+
+  await page.getByRole("button", { name: "Before snippet" }).click();
+
+  await page.keyboard.press("Tab");
+
+  await expect
+    .element(page.getByRole("button", { name: "Copy SQL" }))
+    .toBeFocused();
+}
+
+test("SQL scroll focus follows real overflow after container and source changes", async () => {
   const view = await render(snippet(false, SQL));
 
   const pre = document.querySelector("pre");
@@ -41,18 +53,6 @@ test("SQL scroll focus follows real overflow after container and source changes"
   await page.keyboard.press("ArrowRight");
 
   await expect.poll(() => pre.scrollLeft).toBeGreaterThan(0);
-
-  async function expectCopyNext(element: HTMLPreElement) {
-    await expect.poll(() => element.tabIndex).toBe(-1);
-
-    await page.getByRole("button", { name: "Before snippet" }).click();
-
-    await page.keyboard.press("Tab");
-
-    await expect
-      .element(page.getByRole("button", { name: "Copy SQL" }))
-      .toBeFocused();
-  }
 
   await view.rerender(snippet(true, SQL));
 

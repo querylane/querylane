@@ -113,6 +113,21 @@ function normalizeFormValues(schema: DescMessage, values: unknown) {
   throw new TypeError("Expected protobuf message or form values");
 }
 
+function withoutModifiedTracking(
+  suppressed: { current: boolean },
+  reset: () => void
+) {
+  const wasSuppressed = suppressed.current;
+
+  suppressed.current = true;
+
+  try {
+    reset();
+  } finally {
+    suppressed.current = wasSuppressed;
+  }
+}
+
 function useProtoForm<Desc extends DescMessage>(
   schema: Desc,
   options?: UseProtoFormOptions<Desc>
@@ -262,9 +277,7 @@ function useProtoForm(
   ) => {
     modifiedFieldsRef.current = {};
 
-    suppressModifiedTrackingRef.current = true;
-
-    try {
+    withoutModifiedTracking(suppressModifiedTrackingRef, () => {
       const next =
         typeof values === "function" ? values(form.getValues()) : values;
 
@@ -276,23 +289,17 @@ function useProtoForm(
         next === undefined ? undefined : normalizeFormValues(schema, next),
         keepStateOptions
       );
-    } finally {
-      suppressModifiedTrackingRef.current = false;
-    }
+    });
   };
 
   const resetField: typeof form.resetField = (name, resetFieldOptions) => {
     clearModifiedPath(modifiedFieldsRef.current, name);
 
-    suppressModifiedTrackingRef.current = true;
-
-    try {
+    withoutModifiedTracking(suppressModifiedTrackingRef, () => {
       form.resetField(name, resetFieldOptions);
 
       restoreDefaultSection(form, name, resetFieldOptions);
-    } finally {
-      suppressModifiedTrackingRef.current = false;
-    }
+    });
   };
 
   const createMessage = (

@@ -14,9 +14,9 @@ test("column order drops stale duplicates and appends new columns", () => {
 test("row sorting uses raw values, is stable, and keeps missing values last", () => {
   const rows = [
     { name: "unknown-first", value: undefined },
-    { name: "large", value: 9007199254740993n },
-    { name: "small", value: 9007199254740992n },
-    { name: "same", value: 9007199254740992n },
+    { name: "large", value: 9_007_199_254_740_993n },
+    { name: "small", value: 9_007_199_254_740_992n },
+    { name: "same", value: 9_007_199_254_740_992n },
     { name: "unknown", value: undefined },
   ];
 

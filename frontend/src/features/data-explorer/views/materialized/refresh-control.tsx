@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/overlays/alert-dialog/heading";
 import { usePermissions } from "@/hooks/api/console";
 import { useRefreshMaterializedViewMutation } from "@/hooks/api/view/refresh";
-import { handleAsyncAction } from "@/lib/ui-action";
+import { handleAsyncAction, runPendingAction } from "@/lib/ui-action";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { RefreshMaterializedViewMode } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import type { ConcurrentRefreshReadiness } from "./readiness";
@@ -86,12 +86,12 @@ function MaterializedRefreshControl({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
+  const refreshing = startedAt !== null;
 
   useEffect(
     function updateRefreshElapsedTime() {
-      if (!(refreshing && startedAt !== null)) {
+      if (startedAt === null) {
         return undefined;
       }
 
@@ -105,7 +105,7 @@ function MaterializedRefreshControl({
         globalThis.clearInterval(intervalId);
       }) satisfies (() => void) | undefined;
     },
-    [refreshing, startedAt]
+    [startedAt]
   );
 
   useEffect(function abortRefreshOnUnmount() {
@@ -113,33 +113,36 @@ function MaterializedRefreshControl({
   }, []);
 
   async function refresh(mode: RefreshMaterializedViewMode) {
-    const controller = new AbortController();
+    if (controllerRef.current) {
+      return;
+    }
 
-    controllerRef.current = controller;
+    const controller = new AbortController();
 
     setElapsedSeconds(0);
 
     setErrorMessage("");
 
-    setRefreshing(true);
+    await runPendingAction(
+      (pending) => {
+        controllerRef.current = pending ? controller : null;
 
-    setStartedAt(Date.now());
+        setStartedAt(pending ? Date.now() : null);
+      },
+      async () => {
+        try {
+          await mutation.mutateAsync({ mode, name, signal: controller.signal });
 
-    try {
-      await mutation.mutateAsync({ mode, name, signal: controller.signal });
+          toast.success("Materialized view refreshed");
 
-      toast.success("Materialized view refreshed");
-
-      setDialogOpen(false);
-    } catch (error) {
-      setErrorMessage(refreshErrorMessage(error, controller.signal.aborted));
-    } finally {
-      controllerRef.current = null;
-
-      setRefreshing(false);
-
-      setStartedAt(null);
-    }
+          setDialogOpen(false);
+        } catch (error) {
+          setErrorMessage(
+            refreshErrorMessage(error, controller.signal.aborted)
+          );
+        }
+      }
+    );
   }
 
   function handleStandardRefresh() {

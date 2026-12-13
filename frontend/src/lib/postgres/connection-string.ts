@@ -140,9 +140,7 @@ export function parsePostgresConnectionString(input: string) {
       return null;
     }
 
-    const port = url.port
-      ? Number.parseInt(url.port, 10)
-      : DEFAULT_POSTGRES_PORT;
+    const port = url.port ? Number(url.port) : DEFAULT_POSTGRES_PORT;
 
     if (isInvalidPostgresPort(port)) {
       return null;

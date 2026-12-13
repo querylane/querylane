@@ -4135,8 +4135,8 @@
     },
     {
       "rule": "suspicious/useAwait",
-      "decision": "inapplicable",
-      "reason": "Async functions can implement Promise contracts without changing identity or adding settlement hops.",
+      "decision": "error",
+      "reason": "Require a real await in async code; return existing promises directly from synchronous adapters.",
       "docs": "https://biomejs.dev/linter/rules/use-await/"
     },
     {
@@ -6097,17 +6097,15 @@
     },
     {
       "rule": "eslint/no-restricted-globals",
-      "decision": "scoped-error",
-      "reason": "The configured dependency and ambient-global bans are pure-domain contracts, not optionless global restrictions.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-globals.html",
-      "scope": ["src/lib/domain/**/*.ts", "src/lib/pagination.ts"]
+      "decision": "error",
+      "reason": "Reject implicit browser events and global test-selection shortcuts. Pure values retain additional ambient API restrictions.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-globals.html"
     },
     {
       "rule": "eslint/no-restricted-imports",
-      "decision": "scoped-error",
-      "reason": "The configured dependency and ambient-global bans are pure-domain contracts, not optionless global restrictions.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-imports.html",
-      "scope": ["src/lib/domain/**/*.ts", "src/lib/pagination.ts"]
+      "decision": "error",
+      "reason": "Use real clients and loopback HTTP instead of MSW. Pure value modules retain their stricter dependency boundary.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-imports.html"
     },
     {
       "rule": "eslint/no-restricted-properties",
@@ -6291,8 +6289,8 @@
     },
     {
       "rule": "eslint/no-use-before-define",
-      "decision": "inapplicable",
-      "reason": "Function declarations are safely hoisted. Runtime use-before-initialization is still rejected by Biome and TypeScript.",
+      "decision": "error",
+      "reason": "Check class and immediate variable access before initialization. Allow hoisted functions and deferred references such as TanStack route callbacks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-use-before-define.html"
     },
     {
@@ -6489,8 +6487,8 @@
     },
     {
       "rule": "eslint/require-await",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Reject gratuitous async wrappers alongside the typed promise checks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/require-await.html"
     },
     {
@@ -7907,8 +7905,8 @@
     },
     {
       "rule": "promise/avoid-new",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Use native promises for asynchronous operations and Promise.withResolvers for external completion signals. Keep timer and listener cleanup adjacent to setup.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/promise/avoid-new.html"
     },
     {
@@ -8375,8 +8373,8 @@
     },
     {
       "rule": "react/no-unstable-nested-components",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render memoization and static component identity; allocations and JSX props are valid composition, not automatic performance defects.",
+      "decision": "error",
+      "reason": "Keep component types stable across parent renders so child state is not reset.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/no-unstable-nested-components.html"
     },
     {
@@ -8493,8 +8491,8 @@
     },
     {
       "rule": "react/todo",
-      "decision": "inapplicable",
-      "reason": "Compiler implementation-gap diagnostics are not actionable source defects; concrete compiler correctness rules remain errors.",
+      "decision": "error",
+      "reason": "Keep compiler bailouts visible. Move unsupported control flow into ordinary helpers outside render.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/todo.html"
     },
     {
@@ -8776,13 +8774,9 @@
     },
     {
       "rule": "typescript/no-invalid-void-type",
-      "decision": "delegated",
-      "reason": "Oxlint 1.91 still rejects valid void generic call arguments; Biome checks invalid void aliases without that false positive.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-invalid-void-type.html",
-      "owner": {
-        "tool": "biome",
-        "rule": "suspicious/noConfusingVoidType"
-      }
+      "decision": "error",
+      "reason": "Keep void in supported return and generic type positions, not as an arbitrary value type.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-invalid-void-type.html"
     },
     {
       "rule": "typescript/no-meaningless-void-operator",
@@ -9023,8 +9017,8 @@
     },
     {
       "rule": "typescript/non-nullable-type-assertion-style",
-      "decision": "inapplicable",
-      "reason": "Non-null assertions are forbidden. Recommending ! over an unsafe assertion contradicts that policy.",
+      "decision": "error",
+      "reason": "Reject assertions that disguise null removal. Narrow the value; non-null assertions are also forbidden.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/non-nullable-type-assertion-style.html"
     },
     {
@@ -9198,8 +9192,8 @@
     },
     {
       "rule": "typescript/strict-void-return",
-      "decision": "inapplicable",
-      "reason": "Deliberately permits discarding synchronous callback results under TypeScript void contracts. Promise floating/misuse/rejection checks remain errors; requiring every synchronous result to be consumed would reject supported adapters.",
+      "decision": "error",
+      "reason": "Make discarded results explicit at event, store, and component callback boundaries.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/strict-void-return.html"
     },
     {
@@ -9264,8 +9258,8 @@
     },
     {
       "rule": "unicorn/consistent-function-scoping",
-      "decision": "inapplicable",
-      "reason": "Serialized Playwright evaluate callbacks must contain their helpers. React Compiler checks render-time identity.",
+      "decision": "error",
+      "reason": "Hoist capture-free helpers out of render and per-call paths. Keep closures next to the state they actually capture.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/consistent-function-scoping.html"
     },
     {
@@ -9378,8 +9372,8 @@
     },
     {
       "rule": "unicorn/no-array-reduce",
-      "decision": "inapplicable",
-      "reason": "These are supported language/API composition features. More restrictive alternatives change semantics or add ceremony without a safety invariant.",
+      "decision": "error",
+      "reason": "Use a single pass for grouped totals and explicit sequencing for ordered actions. Simple arithmetic reductions remain valid under the preset.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-array-reduce.html"
     },
     {
@@ -9674,13 +9668,9 @@
     },
     {
       "rule": "unicorn/numeric-separators-style",
-      "decision": "delegated",
-      "reason": "Biome owns numeric formatting; Oxc and Biome disagree on fractional separator grouping.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/numeric-separators-style.html",
-      "owner": {
-        "tool": "biome",
-        "rule": "formatter"
-      }
+      "decision": "error",
+      "reason": "Group large numeric literals so row counts and bigint precision boundaries are legible.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/numeric-separators-style.html"
     },
     {
       "rule": "unicorn/prefer-add-event-listener",
@@ -9886,8 +9876,8 @@
     },
     {
       "rule": "unicorn/prefer-number-coercion",
-      "decision": "inapplicable",
-      "reason": "CSS computed lengths include units; Number(\"1px\") and parseFloat(\"1px\") have different semantics.",
+      "decision": "error",
+      "reason": "Parse whole validated numbers; reject partial input instead of accepting a numeric prefix.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-number-coercion.html"
     },
     {

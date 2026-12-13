@@ -1,4 +1,34 @@
 {
+  "ultracite": {
+    "biome": {
+      "errors": 367,
+      "conflicts": [
+        "complexity/noExtraBooleanCast",
+        "complexity/noUselessSwitchCase",
+        "complexity/noUselessUndefined",
+        "complexity/useLiteralKeys",
+        "performance/noJsxPropsBind",
+        "suspicious/noLeakedRender",
+        "suspicious/noUnnecessaryConditions"
+      ]
+    },
+    "oxlint": {
+      "errors": 587,
+      "conflicts": [
+        "jsx-a11y/prefer-tag-over-role",
+        "no-extra-boolean-cast",
+        "promise/prefer-await-to-callbacks",
+        "react/hook-use-state",
+        "react/jsx-no-constructed-context-values",
+        "typescript/promise-function-async",
+        "unicorn/no-useless-switch-case",
+        "unicorn/no-useless-undefined",
+        "unicorn/prefer-dom-node-dataset",
+        "unicorn/prefer-export-from",
+        "unicorn/text-encoding-identifier-case"
+      ]
+    }
+  },
   "biome": {
     "root": true,
     "rules": {
@@ -184,9 +214,39 @@
           "allowSeparateTypeImports": true
         }
       ],
+      "no-restricted-globals": [
+        {
+          "globals": [
+            "event",
+            "fit",
+            "xit",
+            "ftest",
+            "xtest",
+            "fdescribe",
+            "xdescribe"
+          ],
+          "checkGlobalObject": true
+        }
+      ],
+      "no-restricted-imports": [
+        {
+          "patterns": [
+            {
+              "group": ["msw", "msw/**", "@mswjs/**"],
+              "message": "Use a real client with Querylane's loopback HTTP fixture."
+            }
+          ]
+        }
+      ],
       "no-unmodified-loop-condition": [
         {
           "checkConditionalExpressions": true
+        }
+      ],
+      "no-use-before-define": [
+        {
+          "functions": false,
+          "variables": false
         }
       ],
       "no-void": [
@@ -368,6 +428,10 @@
             {
               "patterns": [
                 {
+                  "group": ["msw", "msw/**", "@mswjs/**"],
+                  "message": "Use a real client with Querylane's loopback HTTP fixture."
+                },
+                {
                   "group": ["@/**", "!@/lib/domain/**", "!@/lib/value-guards"],
                   "allowTypeImports": true,
                   "message": "Pure value modules may only import domain values and shared value guards."
@@ -393,6 +457,13 @@
           "no-restricted-globals": [
             {
               "globals": [
+                "event",
+                "fit",
+                "xit",
+                "ftest",
+                "xtest",
+                "fdescribe",
+                "xdescribe",
                 "globalThis",
                 "global",
                 "window",

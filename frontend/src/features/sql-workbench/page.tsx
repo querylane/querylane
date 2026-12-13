@@ -137,7 +137,10 @@ function SqlWorkbench({
 
   const editorRef = useRef<SqlEditorHandle>(null);
   const { can, workbenchRowLimit } = usePermissions();
-  const [requestedLimit, setRowLimit] = useState<RowLimit>(DEFAULT_ROW_LIMIT);
+
+  const [requestedLimit, setRequestedLimit] =
+    useState<RowLimit>(DEFAULT_ROW_LIMIT);
+
   const limits = allowedRowLimits(workbenchRowLimit);
 
   const rowLimit = limits.includes(requestedLimit)
@@ -270,7 +273,9 @@ function SqlWorkbench({
       </ExplorerSidebarPortal>
       <SqlTabStrip
         activeTabId={activeTab.id}
-        onAdd={() => store.addTab(scope)}
+        onAdd={() => {
+          store.addTab(scope);
+        }}
         onClose={(tabId) => {
           execution.clear(tabId);
 
@@ -300,7 +305,7 @@ function SqlWorkbench({
           onOpenHistory={() => {
             setHistoryOpen(true);
           }}
-          onRowLimitChange={setRowLimit}
+          onRowLimitChange={setRequestedLimit}
           onRun={handleAsyncAction(runCurrent)}
           onRunAll={handleAsyncAction(runAll)}
           onSave={() => {

@@ -92,14 +92,12 @@ function ChartContainer({
   emphasizedSeriesKey = null,
   onSeriesEmphasisChange,
   series,
-  showLegend = series.length >= MIN_SERIES_FOR_LEGEND,
+  showLegend = true,
 }: ChartContainerProps) {
   const descriptionId = useId();
 
-  const emphasisEnabled =
-    showLegend &&
-    series.length >= MIN_SERIES_FOR_LEGEND &&
-    onSeriesEmphasisChange !== undefined;
+  const hasLegend = showLegend && series.length >= MIN_SERIES_FOR_LEGEND;
+  const emphasisEnabled = hasLegend && onSeriesEmphasisChange !== undefined;
 
   const emphasizedSeries = series.find(
     (item) => item.key === emphasizedSeriesKey
@@ -125,7 +123,7 @@ function ChartContainer({
       }
     >
       <div className="min-h-0 flex-1">{children}</div>
-      {showLegend && series.length >= MIN_SERIES_FOR_LEGEND ? (
+      {hasLegend ? (
         <ChartLegend
           descriptionId={descriptionId}
           emphasizedSeriesKey={emphasizedSeriesKey}

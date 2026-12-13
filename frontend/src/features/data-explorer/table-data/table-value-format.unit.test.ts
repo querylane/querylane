@@ -75,11 +75,8 @@ describe("formatTableCell", () => {
     ).toMatchObject({ display: "42", kind: "number" });
 
     expect(
-      formatTableCell(
-        cell({ case: "doubleValue", value: 12.345_678_9 }),
-        column()
-      )
-    ).toMatchObject({ display: "12.345679", kind: "number" });
+      formatTableCell(cell({ case: "doubleValue", value: 2 / 3 }), column())
+    ).toMatchObject({ display: "0.666667", kind: "number" });
 
     expect(
       formatTableCell(

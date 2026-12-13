@@ -46,14 +46,14 @@ test("creates an SSL-configured instance only after retesting edited credentials
     },
   };
 
-  let created = false;
+  let creations = 0;
 
   await mockOverviewSupportData(page);
 
   await mockReadyEmptyApp(page);
 
   await mockRpcWith(page, "InstanceService/ListInstances", () => ({
-    instances: created ? [instance] : [],
+    instances: creations > 0 ? [instance] : [],
     nextPageToken: "",
   }));
 
@@ -63,7 +63,18 @@ test("creates an SSL-configured instance only after retesting edited credentials
 
   await mockDatabaseDetails(page);
 
-  await mockRpc(page, STANDALONE_CONNECTION_TEST, {});
+  const releaseRetest: PromiseWithResolvers<void> = Promise.withResolvers();
+  let attempts = 0;
+
+  await mockRpcResponse(page, STANDALONE_CONNECTION_TEST, async () => {
+    attempts += 1;
+
+    if (attempts === 2) {
+      await releaseRetest.promise;
+    }
+
+    return Response.json({});
+  });
 
   await mockRpc(page, "SchemaService/ListSchemas", {
     schemas: [
@@ -80,7 +91,7 @@ test("creates an SSL-configured instance only after retesting edited credentials
   await mockRpc(page, "ViewService/ListViews", { views: [] });
 
   await mockRpcResponse(page, CREATE, () => {
-    created = true;
+    creations += 1;
 
     return Response.json({ instance });
   });
@@ -113,16 +124,49 @@ test("creates an SSL-configured instance only after retesting edited credentials
     await page.getByLabel("Host").fill("db.internal");
 
     await expect(create).toBeDisabled();
+  });
+
+  await test.step("discard a late successful test if credentials were edited in flight", async () => {
+    const retest = page.getByRole("button", { name: "Test connection" });
+    const inFlight = waitForRpc(page, STANDALONE_CONNECTION_TEST);
+
+    try {
+      await retest.click();
+
+      await inFlight;
+
+      await page.getByLabel("Host").fill("db.changed");
+
+      await page.getByLabel("Host").fill("db.internal");
+    } finally {
+      releaseRetest.resolve();
+    }
+
+    await expect(retest).toBeEnabled();
+
+    await expect(page.getByText("Connection successful.")).toHaveCount(0);
+
+    await expect(create).toBeDisabled();
 
     expect(await testConnection(page)).toMatchObject({
       config: { host: "db.internal", sslMode: "SSL_MODE_VERIFY_FULL" },
     });
   });
 
-  await test.step("submit and land in the database explorer", async () => {
+  await test.step("coalesce repeated activation during validation and open the database explorer", async () => {
     const request = waitForRpc(page, CREATE);
 
-    await create.click();
+    await expect(create).toBeEnabled();
+
+    await create.evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement)) {
+        throw new TypeError("Missing create button");
+      }
+
+      button.click();
+
+      button.click();
+    });
 
     expect(await request).toMatchObject({
       spec: {
@@ -138,5 +182,7 @@ test("creates an SSL-configured instance only after retesting edited credentials
     await expect(page).toHaveURL(DATABASE_EXPLORER);
 
     await expect(page.getByRole("heading", { name: "public" })).toBeVisible();
+
+    expect(creations).toBe(1);
   });
 });

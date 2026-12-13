@@ -1,4 +1,4 @@
-import { createClient } from "@connectrpc/connect";
+import { type Client, createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import {
   type UseMutationOptions as TanStackUseMutationOptions,
@@ -37,10 +37,28 @@ function toError(error: unknown) {
   return new Error("Onboarding request failed");
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+async function waitForRetry(ms: number, signal: AbortSignal) {
+  if (signal.aborted) {
+    return;
+  }
+
+  const delay: PromiseWithResolvers<void> = Promise.withResolvers();
+
+  function finish() {
+    delay.resolve();
+  }
+
+  const timer = setTimeout(finish, ms);
+
+  signal.addEventListener("abort", finish, { once: true });
+
+  try {
+    await delay.promise;
+  } finally {
+    clearTimeout(timer);
+
+    signal.removeEventListener("abort", finish);
+  }
 }
 
 interface SetupAppDatabaseMutationVariables {
@@ -75,7 +93,7 @@ interface UseWatchConfigChangesResult {
 interface WatchStreamRunOptions {
   controller: AbortController;
   isCancelled: () => boolean;
-  onboardingStreamingClient: ReturnType<typeof useOnboardingStreamingClient>;
+  onboardingStreamingClient: Client<typeof OnboardingService>;
   onComplete?: () => void;
   onError?: (error: Error, reason: WatchErrorReason) => void;
   onProgress?: StepProgressCallback;
@@ -113,8 +131,16 @@ async function runWatchAttempt(
           timeoutMs: 0,
         }
       ),
-      (event) => onProgress?.(event)
+      (event) => {
+        if (!isCancelled()) {
+          onProgress?.(event);
+        }
+      }
     );
+
+    if (isCancelled()) {
+      return;
+    }
 
     if (setupFailedMessage) {
       onError?.(
@@ -140,7 +166,7 @@ async function runWatchAttempt(
     const waitMs = WATCH_RETRY_BACKOFF_MS[attempt];
 
     if (waitMs !== undefined) {
-      await sleep(waitMs);
+      await waitForRetry(waitMs, controller.signal);
 
       await runWatchAttempt(options, attempt + 1);
 
@@ -153,44 +179,24 @@ async function runWatchAttempt(
   }
 }
 
-function settleRetryState({
-  retryPromiseRef,
-  retryResolveRef,
-  setRetryPending,
-}: {
-  retryPromiseRef: { current: Promise<void> | null };
-  retryResolveRef: { current: (() => void) | null };
-  setRetryPending: (pending: boolean) => void;
-}) {
-  setRetryPending(false);
-
-  const resolve = retryResolveRef.current;
-
-  retryResolveRef.current = null;
-
-  retryPromiseRef.current = null;
-
-  resolve?.();
-}
-
-function useOnboardingStreamingClient() {
-  const transport = useTransport();
-
-  return createClient(OnboardingService, transport);
-}
-
 function useSetupAppDatabaseMutation(
   options?: UseSetupAppDatabaseMutationOptions
 ) {
-  const onboardingStreamingClient = useOnboardingStreamingClient();
+  const onboardingStreamingClient = createClient(
+    OnboardingService,
+    useTransport()
+  );
 
-  return useTanStackMutation<void, Error, SetupAppDatabaseMutationVariables>({
+  return useTanStackMutation({
     ...options,
     meta: {
       ...options?.meta,
       appErrorSurface: "silent",
     },
-    mutationFn: async ({ request, signal }) => {
+    mutationFn: async ({
+      request,
+      signal,
+    }: SetupAppDatabaseMutationVariables) => {
       const setupFailedMessage = await consumeSetupStreamWithProgress(
         onboardingStreamingClient.setupAppDatabase(
           request,
@@ -212,36 +218,64 @@ function useWatchConfigChanges({
   onError,
   onProgress,
 }: UseWatchConfigChangesOptions) {
-  const onboardingStreamingClient = useOnboardingStreamingClient();
+  const transport = useTransport();
 
   const [run, setRun] = useState({
     enabled,
     tick: 0,
+    retryPending: false,
     isRunning: enabled,
     manualRetryRequired: false,
   });
 
-  const [retryPending, setRetryPending] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
 
   if (run.enabled !== enabled || run.tick !== retryTick) {
     setRun({
       enabled,
       tick: retryTick,
+      retryPending: enabled && retryTick !== run.tick,
       isRunning: enabled,
       manualRetryRequired: false,
     });
   }
 
-  const { isRunning, manualRetryRequired } = run;
+  const { isRunning, manualRetryRequired, retryPending } = run;
 
   const setManualRetryRequired = useEffectEvent((required: boolean) => {
     setRun((current) => ({ ...current, manualRetryRequired: required }));
   });
 
   const retryTickRef = useRef(retryTick);
-  const retryPromiseRef = useRef<Promise<void> | null>(null);
-  const retryResolveRef = useRef<(() => void) | null>(null);
+  const retryRef = useRef<PromiseWithResolvers<void> | null>(null);
+
+  const settleRetry = useEffectEvent(() => {
+    const pending = retryRef.current;
+
+    if (pending) {
+      retryRef.current = null;
+
+      setRun((current) => ({ ...current, retryPending: false }));
+
+      pending.resolve();
+    }
+  });
+
+  useEffect(
+    function releaseRetryOnStop() {
+      if (!enabled) {
+        return undefined;
+      }
+
+      return (() => {
+        retryRef.current?.resolve();
+
+        retryRef.current = null;
+      }) satisfies (() => void) | undefined;
+    },
+    [enabled]
+  );
+
   const handleComplete = useEffectEvent(() => onComplete?.());
 
   const handleError = useEffectEvent((error: Error, reason: WatchErrorReason) =>
@@ -253,21 +287,21 @@ function useWatchConfigChanges({
   );
 
   const retry = () => {
-    if (retryPromiseRef.current) {
-      return retryPromiseRef.current;
+    if (!enabled) {
+      return Promise.resolve();
     }
 
-    setRetryPending(true);
+    if (retryRef.current) {
+      return retryRef.current.promise;
+    }
 
-    const retryPromise = new Promise<void>((resolve) => {
-      retryResolveRef.current = resolve;
+    const pending: PromiseWithResolvers<void> = Promise.withResolvers();
 
-      setRetryTick((prev) => prev + 1);
-    });
+    retryRef.current = pending;
 
-    retryPromiseRef.current = retryPromise;
+    setRetryTick((prev) => prev + 1);
 
-    return retryPromise;
+    return pending.promise;
   };
 
   useEffect(() => {
@@ -276,12 +310,6 @@ function useWatchConfigChanges({
 
   useEffect(() => {
     if (!enabled) {
-      settleRetryState({
-        retryPromiseRef,
-        retryResolveRef,
-        setRetryPending,
-      });
-
       return undefined;
     }
 
@@ -292,31 +320,19 @@ function useWatchConfigChanges({
       runWatchStreamWithRetries({
         controller,
         isCancelled: () => controller.signal.aborted,
-        onboardingStreamingClient,
+        onboardingStreamingClient: createClient(OnboardingService, transport),
         onComplete: () => {
-          settleRetryState({
-            retryPromiseRef,
-            retryResolveRef,
-            setRetryPending,
-          });
+          settleRetry();
 
           handleComplete();
         },
         onError: (error, reason) => {
-          settleRetryState({
-            retryPromiseRef,
-            retryResolveRef,
-            setRetryPending,
-          });
+          settleRetry();
 
           handleError(error, reason);
         },
         onProgress: (event) => {
-          settleRetryState({
-            retryPromiseRef,
-            retryResolveRef,
-            setRetryPending,
-          });
+          settleRetry();
 
           handleProgress(event);
         },
@@ -326,11 +342,7 @@ function useWatchConfigChanges({
           if (!controller.signal.aborted) {
             setManualRetryRequired(true);
 
-            settleRetryState({
-              retryPromiseRef,
-              retryResolveRef,
-              setRetryPending,
-            });
+            settleRetry();
 
             handleError(toError(error), "stream_error");
           }
@@ -345,7 +357,7 @@ function useWatchConfigChanges({
     return (() => {
       controller.abort();
     }) satisfies (() => void) | undefined;
-  }, [enabled, onboardingStreamingClient, retryTick]);
+  }, [enabled, retryTick, transport]);
 
   return {
     isRunning,

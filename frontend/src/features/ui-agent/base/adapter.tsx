@@ -16,10 +16,10 @@ import {
   useContext,
 } from "react";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
+import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useBaseUiAnchor } from "./anchor";
 import {
   baseUiState,
-  nextUiFrame,
   requireBaseUiTarget,
   setBaseUiChecked,
   setBaseUiOpen,
@@ -158,7 +158,7 @@ function adapter(name: string, actions: string[], closed = false) {
           try {
             await withSource("agent", () => action(element, guard));
 
-            await nextUiFrame();
+            await waitForNextFrame();
 
             if (element.isConnected) {
               refresh(element, "agent");
@@ -194,7 +194,7 @@ function adapter(name: string, actions: string[], closed = false) {
                   run(async (element) => {
                     setBaseUiOpen(element, open);
 
-                    await nextUiFrame();
+                    await waitForNextFrame();
 
                     if (baseUiState(element).open !== open) {
                       throw new Error(

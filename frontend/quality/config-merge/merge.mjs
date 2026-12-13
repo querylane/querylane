@@ -35,5 +35,18 @@ export function mergeAll(values, options) {
     throw new TypeError("Configuration merge requires an array");
   }
 
-  return values.reduce((target, source) => merge(target, source, options), {});
+  const entries = values.entries().filter(([index]) => index in values);
+  const first = entries.next();
+
+  if (first.done === true) {
+    return {};
+  }
+
+  let result = merge({}, first.value[1], options);
+
+  for (const [, source] of entries) {
+    result = merge(result, source, options);
+  }
+
+  return result;
 }

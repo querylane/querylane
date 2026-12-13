@@ -405,4 +405,4 @@ async function assertLintBoundaries(root: string) {
   assertDoctor(doctor);
 }
 
-export { assertLintBoundaries, ruleSeverity };
+export { assertLintBoundaries, isErrorLevel, ruleSeverity };

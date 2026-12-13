@@ -1,5 +1,10 @@
 import { toast } from "@ui-sdk/react/toast";
 
+const notifyCopied = () => toast.success("Copied", { duration: 1500 });
+
+const notifyFullValueFailure = () =>
+  toast.error("Couldn't copy the full value");
+
 function writeClipboard(value: string) {
   if (!Boolean(navigator.clipboard)) {
     toast.error("Clipboard isn't available in this browser");
@@ -9,11 +14,7 @@ function writeClipboard(value: string) {
 
   navigator.clipboard
     .writeText(value)
-    .then(() => {
-      toast.success("Copied", { duration: 1500 });
-
-      return undefined;
-    })
+    .then(notifyCopied)
     .catch(() => {
       toast.error("Couldn't copy to clipboard");
     });
@@ -26,17 +27,14 @@ function writeClipboardDeferred(getText: () => Promise<string>) {
     return;
   }
 
-  const onDone = () => toast.success("Copied", { duration: 1500 });
-  const onError = () => toast.error("Couldn't copy the full value");
-
   if (
     typeof ClipboardItem === "undefined" ||
     typeof navigator.clipboard.write !== "function"
   ) {
     getText()
       .then((text) => navigator.clipboard.writeText(text))
-      .then(onDone)
-      .catch(onError);
+      .then(notifyCopied)
+      .catch(notifyFullValueFailure);
 
     return;
   }
@@ -47,7 +45,10 @@ function writeClipboardDeferred(getText: () => Promise<string>) {
     ),
   });
 
-  navigator.clipboard.write([item]).then(onDone).catch(onError);
+  navigator.clipboard
+    .write([item])
+    .then(notifyCopied)
+    .catch(notifyFullValueFailure);
 }
 
 export { writeClipboard, writeClipboardDeferred };

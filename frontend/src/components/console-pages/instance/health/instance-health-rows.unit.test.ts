@@ -146,7 +146,7 @@ describe("PostgreSQL 19 health rows", () => {
           byType: [
             create(LockTypeStatisticsSchema, {
               lockType: "relation",
-              waits: 9007199254740993n,
+              waits: 9_007_199_254_740_993n,
               waitTimeMs: 12.5,
               fastpathExceeded: 2n,
             }),
@@ -162,7 +162,7 @@ describe("PostgreSQL 19 health rows", () => {
 
     expect(locks?.detail).toContainEqual({
       label: "Completed waits",
-      value: 9007199254740993n.toLocaleString(),
+      value: 9_007_199_254_740_993n.toLocaleString(),
     });
 
     expect(locks?.summary).toContain("Cumulative");

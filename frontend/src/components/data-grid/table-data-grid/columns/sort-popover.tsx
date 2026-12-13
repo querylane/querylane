@@ -329,9 +329,9 @@ function SortRow({
 
     event.preventDefault();
 
-    const from = Number.parseInt(raw, 10);
+    const from = Number(raw);
 
-    if (Number.isNaN(from)) {
+    if (!Number.isSafeInteger(from) || from < 0 || String(from) !== raw) {
       return;
     }
 
@@ -373,15 +373,15 @@ function SortRow({
           <SelectValue>{sort.columnKey}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {columns.reduce<React.ReactNode[]>((items, column) => {
+          {columns.map((column) => {
             if (
               column.columnName !== sort.columnKey &&
               usedKeys.has(column.columnName)
             ) {
-              return items;
+              return null;
             }
 
-            items.push(
+            return (
               <SelectItem
                 key={column.columnName}
                 label={column.columnName}
@@ -397,9 +397,7 @@ function SortRow({
                 </span>
               </SelectItem>
             );
-
-            return items;
-          }, [])}
+          })}
         </SelectContent>
       </Select>
       <Select onValueChange={swapDirection} value={sort.direction}>

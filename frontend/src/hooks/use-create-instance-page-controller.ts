@@ -36,6 +36,7 @@ import {
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { handleNavigationError } from "@/lib/routes/navigation-errors";
+import { runPendingAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { CreateInstanceSpecSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { focusFirstCreateInstanceInvalidField } from "@/routes/new-instance-focus";
@@ -187,7 +188,8 @@ export function useCreateInstancePageController() {
     [invalidFieldFocusRequest]
   );
 
-  const isSubmittingRef = useRef(false);
+  const actionPendingRef = useRef(false);
+  const connectionRevisionRef = useRef(0);
 
   const formState = readCreateInstanceFormState({
     form,
@@ -211,6 +213,8 @@ export function useCreateInstancePageController() {
   const canCreate = canCreateInstance(workflowState);
 
   const resetConnectionVerification = () => {
+    connectionRevisionRef.current += 1;
+
     setLastSuccessfulConnectionFingerprint(null);
 
     setTestResult(null);
@@ -312,24 +316,50 @@ export function useCreateInstancePageController() {
     });
   };
 
-  const handleTestConnection = async () => {
-    if (!(await validate())) {
+  const runValidatedAction = async (
+    setPending: (pending: boolean) => void,
+    action: () => Promise<void>
+  ) => {
+    if (actionPendingRef.current) {
       return;
     }
 
-    form.clearServerErrorContext();
+    const revision = connectionRevisionRef.current;
 
-    setFormNotice(null);
+    await runPendingAction(
+      (pending) => {
+        actionPendingRef.current = pending;
 
-    setTestResult(null);
+        setPending(pending);
+      },
+      async () => {
+        if (!(await validate()) || revision !== connectionRevisionRef.current) {
+          return;
+        }
 
-    setIsTesting(true);
+        form.clearServerErrorContext();
 
-    try {
+        setFormNotice(null);
+
+        await action();
+      }
+    );
+  };
+
+  const handleTestConnection = () =>
+    runValidatedAction(setIsTesting, async () => {
+      setTestResult(null);
+
+      const revision = connectionRevisionRef.current;
+
       const outcome = await testInstanceConnection({
         formState,
         mutateAsync: testInstanceConnectionMutation.mutateAsync,
       });
+
+      if (revision !== connectionRevisionRef.current) {
+        return;
+      }
 
       if (Boolean(outcome.error)) {
         setTestResult(
@@ -346,25 +376,14 @@ export function useCreateInstancePageController() {
       setLastSuccessfulConnectionFingerprint(
         getConnectionFingerprint(formState)
       );
-    } finally {
-      setIsTesting(false);
-    }
-  };
+    });
 
   const handleCreate = async () => {
-    if (isSubmittingRef.current || !(await validate()) || !canCreate) {
+    if (!canCreate) {
       return;
     }
 
-    form.clearServerErrorContext();
-
-    setFormNotice(null);
-
-    isSubmittingRef.current = true;
-
-    setIsSubmitting(true);
-
-    try {
+    await runValidatedAction(setIsSubmitting, async () => {
       const outcome = await createInstanceAndNavigate({
         formState,
         mutateAsync: createInstanceMutation.mutateAsync,
@@ -378,11 +397,7 @@ export function useCreateInstancePageController() {
           ? applyServerError(outcome.error, "create instance")
           : outcome.notice
       );
-    } finally {
-      isSubmittingRef.current = false;
-
-      setIsSubmitting(false);
-    }
+    });
   };
 
   return {

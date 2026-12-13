@@ -190,31 +190,31 @@ describe("buildExport formatting", () => {
   });
 });
 
+function doubleCell(value: number) {
+  return create(TableCellSchema, {
+    value: create(TableValueSchema, {
+      kind: { case: "doubleValue", value },
+    }),
+  });
+}
+
+function timestampCell(value: string) {
+  return create(TableCellSchema, {
+    value: create(TableValueSchema, {
+      kind: { case: "timestampValue", value },
+    }),
+  });
+}
+
+function typedColumn(name: string, dataType: DataType, rawType: string) {
+  return create(TableResultColumnSchema, {
+    columnName: name,
+    dataType,
+    rawType,
+  });
+}
+
 describe("buildExport raw value fidelity", () => {
-  function doubleCell(value: number) {
-    return create(TableCellSchema, {
-      value: create(TableValueSchema, {
-        kind: { case: "doubleValue", value },
-      }),
-    });
-  }
-
-  function timestampCell(value: string) {
-    return create(TableCellSchema, {
-      value: create(TableValueSchema, {
-        kind: { case: "timestampValue", value },
-      }),
-    });
-  }
-
-  function typedColumn(name: string, dataType: DataType, rawType: string) {
-    return create(TableResultColumnSchema, {
-      columnName: name,
-      dataType,
-      rawType,
-    });
-  }
-
   test("preserves typed negative numbers in CSV", () => {
     const columns = [typedColumn("amount", DataType.FLOAT, "double precision")];
     const rows: SelectedRow[] = [row({ amount: doubleCell(-1.5) })];

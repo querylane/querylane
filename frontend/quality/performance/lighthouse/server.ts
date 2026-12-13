@@ -14,6 +14,8 @@ import { isNonEmptyString } from "../../../src/lib/value-guards";
 import { createLighthouseMockResponse, JSON_HEADERS } from "./responses";
 
 const DEFAULT_PORT = 4173;
+const MAX_PORT = 65_535;
+const DECIMAL_PORT = /^\d+$/u;
 
 const FRONTEND_ROOT = join(import.meta.dirname, "../../..");
 
@@ -310,13 +312,15 @@ function readPort() {
   const { PORT: runtimePort } = env;
   const rawPort = runtimePort?.trim();
 
-  if (!isNonEmptyString(rawPort)) {
+  if (!(isNonEmptyString(rawPort) && DECIMAL_PORT.test(rawPort))) {
     return DEFAULT_PORT;
   }
 
-  const port = Number.parseInt(rawPort, 10);
+  const port = Number(rawPort);
 
-  return Number.isFinite(port) ? port : DEFAULT_PORT;
+  return Number.isSafeInteger(port) && port >= 0 && port <= MAX_PORT
+    ? port
+    : DEFAULT_PORT;
 }
 
 function headersFromIncoming(headers: IncomingHttpHeaders) {

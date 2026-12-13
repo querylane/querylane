@@ -103,7 +103,9 @@ const draftRevisions = Object.assign(
           tabindex: part.api.roving.tabIndex(state, part),
           "data-value": part.key,
         }),
-        press: ({ api, key }, event) => api.choose(key, event),
+        press: ({ api, key }, event) => {
+          api.choose(key, event);
+        },
         on: {
           keydown: (event, { el, api }) => {
             if (el) {

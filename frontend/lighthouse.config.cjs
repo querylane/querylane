@@ -27,17 +27,18 @@ const FILESYSTEM_UPLOAD_TARGET = "filesystem";
 const PUBLIC_UPLOAD_TARGET = "temporary-public-storage";
 const DEFAULT_LIGHTHOUSE_RUNS = 3;
 const MIN_LIGHTHOUSE_RUNS = 1;
+const DECIMAL_RUNS = /^\d+$/u;
 
 function readLighthouseRuns() {
   const rawRuns = runtimeEnv.get("LIGHTHOUSE_RUNS")?.trim();
 
-  if (!(typeof rawRuns === "string" && rawRuns.length > 0)) {
+  if (!(typeof rawRuns === "string" && DECIMAL_RUNS.test(rawRuns))) {
     return DEFAULT_LIGHTHOUSE_RUNS;
   }
 
-  const runs = Number.parseInt(rawRuns, 10);
+  const runs = Number(rawRuns);
 
-  return Number.isFinite(runs)
+  return Number.isSafeInteger(runs)
     ? Math.max(MIN_LIGHTHOUSE_RUNS, runs)
     : DEFAULT_LIGHTHOUSE_RUNS;
 }

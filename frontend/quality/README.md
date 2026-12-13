@@ -45,6 +45,16 @@ Build-only Tailwind and the router plugin are devDependencies. Both TanStack dev
 
 Biome's formatting settings are materialized from Ultracite. Its configuration explicitly extends `ultracite/biome/playwright` and restores `noEmptyPattern` for tests instead of accepting the preset's fixture waiver. Oxlint copies preset rules, not preset overrides. Upstream test/declaration waivers and broad generated-file globs cannot silently weaken coverage.
 
+## Preset coverage
+
+Landmines 0.4.0 is a direct plugin: every installed rule must be an error, even if the inventory and config are edited together. The Playwright preset has the same requirement. The gate also compares the installed Ultracite 8.3.2 presets against project errors. The [reviewed differences](rule-options.json) are **11 of 587** Oxlint rules (core, React, shadcn) and **7 of 367** Biome rules (core, React). Counts are per engine and overlap. These are root severities, not claims that every rule option matches upstream.
+
+- TypeScript requires indexed access for dictionary keys. Typed boolean checks require explicit narrowing, and protobuf switches preserve explicit wire cases.
+- React Compiler owns memoization. State can hold a per-mount resource without a setter. Biome also flags valid text labels as leaked renders.
+- Async bridges preserve promise identity and callback contracts. DOM safety markers need exact attribute presence. PostgreSQL uses `UTF8` as a server encoding, and the shadcn alias must not become an export barrel.
+
+See [the inventory](rule-inventory.json) for each decision. Check the actual preset and compiler together before changing one. Importing MSW is forbidden; use the real client and a local HTTP server.
+
 ## Reviewed rule policy
 
 The inventory records each installed Biome, native Oxlint, Doctor, shadcn, Landmines, and project-plugin rule. The inventory guard inside `bun run lint` rejects unreviewed catalog changes, duplicates, changed pins, severity drift, and narrowed file-role scopes. Every delegated decision names an enforced owner: another error rule, a compiler option, a Biome assist, or its formatter. Recorded global disabled levels cannot silently change or fall back to inherited defaults. The gate also compares every installed Playwright preset rule with the explicit project errors. Disabled Biome linting and Doctor rule/tag/per-file suppression lists fail the gate. Review new rules individually on upgrade. Keep an error unless another tool owns the same contract, the framework does not apply, or a concrete false positive changes valid behavior.

@@ -87,6 +87,14 @@ const optionsSchema = {
   onSslNegotiationChange: "callback",
 } satisfies PropSchema<InstanceDraftOptions>;
 
+function draftText(value: unknown) {
+  if (typeof value !== "string") {
+    throw new TypeError("Draft text values must be strings.");
+  }
+
+  return value;
+}
+
 const instanceDraft = Object.assign(
   definePrimitive({
     name: "instance-draft",
@@ -109,21 +117,15 @@ const instanceDraft = Object.assign(
     api: (context) => {
       const change = createChange(context);
 
-      function text(value: unknown) {
-        if (typeof value !== "string") {
-          throw new TypeError("Draft text values must be strings.");
-        }
-
-        return value;
-      }
-
       return {
         setDisplayName(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
 
-          return change("displayName", text(value), { reason: "input-change" });
+          return change("displayName", draftText(value), {
+            reason: "input-change",
+          });
         },
         setLabels(value: unknown) {
           if (
@@ -157,14 +159,14 @@ const instanceDraft = Object.assign(
             return false;
           }
 
-          return change("sslMode", text(value), { reason: "item-press" });
+          return change("sslMode", draftText(value), { reason: "item-press" });
         },
         setSslNegotiation(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
 
-          return change("sslNegotiation", text(value), {
+          return change("sslNegotiation", draftText(value), {
             reason: "item-press",
           });
         },

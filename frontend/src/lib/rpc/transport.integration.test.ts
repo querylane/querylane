@@ -88,8 +88,8 @@ test("keeps proxy HTML out of recovery copy but retains it in technical details"
 });
 
 test("an unavailable instance cannot starve other instances or the meta database", async () => {
-  const allAdmitted = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
+  const allAdmitted: PromiseWithResolvers<void> = Promise.withResolvers();
+  const release: PromiseWithResolvers<void> = Promise.withResolvers();
   const primary = "instances/primary/databases/postgres";
   const replica = "instances/replica/databases/postgres";
   const received: string[] = [];

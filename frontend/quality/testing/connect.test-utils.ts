@@ -1,6 +1,7 @@
 import {
   create,
   type DescMessage,
+  type DescMethod,
   type DescMethodUnary,
   fromJson,
   type JsonValue,
@@ -62,7 +63,7 @@ function registerRpcHandlers(...entries: RpcHandler[]) {
   }
 }
 
-function respondToRpc(method: DescMethodUnary, reply: HttpHandler) {
+function respondToRpc(method: DescMethod, reply: HttpHandler) {
   return [
     `/${method.parent.typeName}/${method.name}`,
     reply,

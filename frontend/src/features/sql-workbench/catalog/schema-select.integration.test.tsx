@@ -69,7 +69,7 @@ function schema(displayName: string) {
 
 function createPendingSession() {
   const started = Promise.withResolvers<string>();
-  const aborted = Promise.withResolvers<void>();
+  const aborted: PromiseWithResolvers<void> = Promise.withResolvers();
   const response = Promise.withResolvers<ReturnType<typeof schema>>();
 
   return {

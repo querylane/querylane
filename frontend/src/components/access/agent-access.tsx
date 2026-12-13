@@ -9,6 +9,35 @@ import {
 } from "@/components/ui/overlays/dialog/layout";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 
+function registerAgentSession() {
+  let active = true;
+  let unregister: (() => void) | undefined;
+
+  import("@/features/user-settings/agent-tools")
+    .then(({ registerAgentTools }) => {
+      if (!active) {
+        return undefined;
+      }
+
+      unregister = registerAgentTools();
+
+      return undefined;
+    })
+    .catch(() => {
+      if (active) {
+        useAgentAccessStore.getState().setEnabled(false);
+      }
+    });
+
+  return () => {
+    active = false;
+
+    unregister?.();
+
+    useAgentAccessStore.getState().approval?.decide(false);
+  };
+}
+
 function AgentAccessIntegration() {
   const enabled = useAgentAccessStore((state) => state.enabled);
   const approval = useAgentAccessStore((state) => state.approval);
@@ -19,30 +48,7 @@ function AgentAccessIntegration() {
         return undefined;
       }
 
-      let active = true;
-      let unregister: (() => void) | undefined;
-
-      import("@/features/user-settings/agent-tools")
-        .then(({ registerAgentTools }) => {
-          if (!active) {
-            return undefined;
-          }
-
-          unregister = registerAgentTools();
-
-          return undefined;
-        })
-        .catch(() => {
-          useAgentAccessStore.getState().setEnabled(false);
-        });
-
-      return () => {
-        active = false;
-
-        unregister?.();
-
-        useAgentAccessStore.getState().approval?.decide(false);
-      };
+      return registerAgentSession();
     },
     [enabled]
   );

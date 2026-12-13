@@ -266,8 +266,9 @@ const useRefreshSettingsStore = create<RefreshSettingsState>()(
   persist(
     (set) => ({
       refreshIntervalMs: null,
-      setRefreshIntervalMs: (next) =>
-        set({ refreshIntervalMs: normalizeRefreshIntervalMs(next) }),
+      setRefreshIntervalMs: (next) => {
+        set({ refreshIntervalMs: normalizeRefreshIntervalMs(next) });
+      },
     }),
     {
       merge: (persisted, current) => {

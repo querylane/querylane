@@ -19,8 +19,8 @@ test.each([
 ])(
   "an older onboarding $outcome cannot undo a verified setup",
   async ({ fails }) => {
-    const started = Promise.withResolvers<void>();
-    const releaseStale = Promise.withResolvers<void>();
+    const started: PromiseWithResolvers<void> = Promise.withResolvers();
+    const releaseStale: PromiseWithResolvers<void> = Promise.withResolvers();
     const method = OnboardingService.method.getOnboardingState;
 
     registerRpcHandlers(

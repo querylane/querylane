@@ -53,7 +53,9 @@ function CopyErrorDetailsButton({ error }: { error: AppUiError }) {
 
           try {
             if (!Boolean(navigator.clipboard)) {
-              throw new Error("Clipboard unavailable");
+              setFeedback("error");
+
+              return;
             }
 
             await navigator.clipboard.writeText(error.technicalDetails);

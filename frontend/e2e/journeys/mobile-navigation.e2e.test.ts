@@ -62,29 +62,30 @@ test("mobile navigation dismisses by swiping and restores keyboard focus", async
     const timestamp = Date.now() / 1000;
 
     try {
-      await session.send("Input.dispatchTouchEvent", {
+      let moved = session.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [{ x: 258, y: 4 }],
         timestamp,
       });
 
-      await [230, 180, 130, 80, 20, 20].reduce<Promise<void>>(
-        async (previous, x, index) => {
-          await previous;
+      const positions = [230, 180, 130, 80, 20, 20];
 
-          await session.send("Input.dispatchTouchEvent", {
+      for (const [index, x] of positions.entries()) {
+        moved = moved.then(() =>
+          session.send("Input.dispatchTouchEvent", {
             type: "touchMove",
             touchPoints: [{ x, y: 4 }],
             timestamp: timestamp + (index + 1) / 120,
-          });
-        },
-        Promise.resolve()
-      );
+          })
+        );
+      }
+
+      await moved;
 
       await session.send("Input.dispatchTouchEvent", {
         type: "touchEnd",
         touchPoints: [],
-        timestamp: timestamp + 7 / 120,
+        timestamp: timestamp + (positions.length + 1) / 120,
       });
 
       await expect(drawer).toBeHidden();

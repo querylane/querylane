@@ -182,7 +182,7 @@ function parseTypeLength(rawType: string, characterMaximumLength: number) {
     return 0;
   }
 
-  return Number.parseInt(match[1], 10);
+  return Number(match[1]);
 }
 
 function withDisplay(column: ColumnTypeInput, meta: TypeDisplayMeta) {

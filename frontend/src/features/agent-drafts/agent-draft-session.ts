@@ -46,6 +46,20 @@ function keyForAction(action: AgentAction) {
   );
 }
 
+function previewNotice(actual: number, expected: number) {
+  if (actual === expected && actual > 0) {
+    return "Preview applied to the draft only. Keep it or revert it; saving remains manual.";
+  }
+
+  return "Preview was incomplete or refused. Review any applied fields before keeping or reverting them.";
+}
+
+function releaseGuard(guard: (action: AgentAction) => boolean) {
+  if (useAgentDraftStore.getState().approvalGuard === guard) {
+    useAgentDraftStore.setState({ approvalGuard: null });
+  }
+}
+
 function createAgentDraftSession(
   anchor: HTMLElement,
   read: () => InstanceDraftValue,
@@ -203,23 +217,9 @@ function createAgentDraftSession(
     return key !== undefined && sameValue(read()[key], change.value);
   }
 
-  function previewNotice(actual: number, expected: number) {
-    if (actual === expected && actual > 0) {
-      return "Preview applied to the draft only. Keep it or revert it; saving remains manual.";
-    }
-
-    return "Preview was incomplete or refused. Review any applied fields before keeping or reverting them.";
-  }
-
   function setNotice(message: string, started = epoch) {
     if (alive && epoch === started) {
       notice = message;
-    }
-  }
-
-  function releaseGuard(guard: (action: AgentAction) => boolean) {
-    if (useAgentDraftStore.getState().approvalGuard === guard) {
-      useAgentDraftStore.setState({ approvalGuard: null });
     }
   }
 

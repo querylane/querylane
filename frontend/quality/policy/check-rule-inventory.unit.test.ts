@@ -191,6 +191,30 @@ const policyCases = [
   },
   {
     config: "oxlint.config.ts",
+    original: '"landmines/no-fixed-sleep": "error"',
+    replacement: '"landmines/no-fixed-sleep": "off"',
+    inventoryChange: {
+      original:
+        '"rule": "landmines/no-fixed-sleep",\n      "decision": "error"',
+      replacement:
+        '"rule": "landmines/no-fixed-sleep",\n      "decision": "inapplicable"',
+    },
+    rule: "coordinated Landmines downgrade",
+    message: "All installed Landmines rules must be errors",
+  },
+  {
+    config: "oxlint.config.ts",
+    original: "...react.rules,",
+    replacement: '...react.rules, "react/todo": "off",',
+    inventoryChange: {
+      original: '"rule": "react/todo",\n      "decision": "error"',
+      replacement: '"rule": "react/todo",\n      "decision": "inapplicable"',
+    },
+    rule: "coordinated Ultracite downgrade",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "oxlint.config.ts",
     original: "overrides: [",
     replacement:
       'overrides: [{ files: ["src/features/**"], rules: { "landmines/no-fixed-sleep": "off" } },',

@@ -298,6 +298,18 @@ describe("real formatter, size and fix contracts", () => {
 
 const typedOxlintProbes = [
   {
+    rule: "no-restricted-imports",
+    invalid:
+      'import { setupServer } from "msw/node";\n\nexport const server = setupServer();\n',
+    valid:
+      'import { createServer } from "node:http";\n\nexport const server = createServer();\n',
+  },
+  {
+    rule: "no-restricted-globals",
+    invalid: "export const current = globalThis.event;\n",
+    valid: "export function read(event: Event) { return event.type; }\n",
+  },
+  {
     rule: "no-unsafe-class-instance-assignment",
     invalid:
       'class Label { readonly value: string;\n\nconstructor(value: string) { this.value = value; } }\n\nexport const label: Label = { value: "ready" };\n',

@@ -9,8 +9,6 @@ import type {
 import type { FlowCanvasDensity } from "./geometry";
 import { positionNodes } from "./layout";
 
-const MAX_LAYOUT_CACHE_ENTRIES = 100;
-
 interface FlowNodeData extends Record<string, unknown>, VisualizationNodeData {
   density: FlowCanvasDensity;
   direction: VisualizationDirection;
@@ -25,9 +23,12 @@ interface GraphLayout {
   positionedNodes: ReturnType<typeof positionNodes>;
 }
 
-const layoutIdentityCache = new WeakMap<object, string>();
-const graphLayoutCache = new Map<string, GraphLayout>();
-let nextLayoutIdentity = 0;
+type LayoutVariants = Map<string, GraphLayout>;
+
+const graphLayoutCache = new WeakMap<
+  VisualizationNode[],
+  WeakMap<VisualizationEdge[], LayoutVariants>
+>();
 
 const EDGE_LABEL_BACKGROUND_OPACITY = 0.92;
 const EDGE_LABEL_BORDER_RADIUS = 6;
@@ -48,34 +49,24 @@ function flowTargetPosition(direction: VisualizationDirection) {
   return direction === "LR" ? Position.Left : Position.Top;
 }
 
-function layoutIdentityKey(value: object) {
-  const cached = layoutIdentityCache.get(value);
+function layoutsFor(nodes: VisualizationNode[], edges: VisualizationEdge[]) {
+  let byEdges = graphLayoutCache.get(nodes);
 
-  if (isNonEmptyString(cached)) {
-    return cached;
+  if (!byEdges) {
+    byEdges = new WeakMap<VisualizationEdge[], LayoutVariants>();
+
+    graphLayoutCache.set(nodes, byEdges);
   }
 
-  nextLayoutIdentity += 1;
+  let layouts = byEdges.get(edges);
 
-  const nextKey = String(nextLayoutIdentity);
+  if (!layouts) {
+    layouts = new Map<string, GraphLayout>();
 
-  layoutIdentityCache.set(value, nextKey);
-
-  return nextKey;
-}
-
-function rememberGraphLayout(key: string, value: GraphLayout) {
-  if (graphLayoutCache.size >= MAX_LAYOUT_CACHE_ENTRIES) {
-    const oldestKey = graphLayoutCache.keys().next().value;
-
-    if (oldestKey !== undefined) {
-      graphLayoutCache.delete(oldestKey);
-    }
+    byEdges.set(edges, layouts);
   }
 
-  graphLayoutCache.set(key, value);
-
-  return value;
+  return layouts;
 }
 
 function computeGraphLayout({
@@ -89,8 +80,9 @@ function computeGraphLayout({
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
 }) {
-  const cacheKey = `${density}:${direction}:${layoutIdentityKey(nodes)}:${layoutIdentityKey(edges)}`;
-  const cached = graphLayoutCache.get(cacheKey);
+  const layouts = layoutsFor(nodes, edges);
+  const cacheKey = `${density}:${direction}`;
+  const cached = layouts.get(cacheKey);
 
   if (cached) {
     return cached;
@@ -126,7 +118,11 @@ function computeGraphLayout({
     };
   });
 
-  return rememberGraphLayout(cacheKey, { flowEdges, positionedNodes });
+  const layout = { flowEdges, positionedNodes };
+
+  layouts.set(cacheKey, layout);
+
+  return layout;
 }
 
 function createFlowGraph({

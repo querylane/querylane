@@ -202,37 +202,37 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
   await expect(draftReview(page)).toBeHidden();
 });
 
+async function openReview(page: Page) {
+  await mockConsoleResources(page);
+
+  const writes: string[] = [];
+
+  page.on("request", (request) => {
+    if (request.url().endsWith("/UpdateInstance")) {
+      writes.push(request.url());
+    }
+  });
+
+  await page.goto(CONFIGURATION_URL);
+
+  const name = page.getByRole("textbox", {
+    name: "Display name",
+    exact: true,
+  });
+
+  await expect(name).toBeVisible();
+
+  await expect(draftReview(page)).toBeHidden();
+
+  return { name, original: await name.inputValue(), writes };
+}
+
 test.describe("animated draft review", () => {
   test.use({
     reducedMotion: "no-preference",
     colorScheme: "dark",
     viewport: { width: 1280, height: 900 },
   });
-
-  async function openReview(page: Page) {
-    await mockConsoleResources(page);
-
-    const writes: string[] = [];
-
-    page.on("request", (request) => {
-      if (request.url().endsWith("/UpdateInstance")) {
-        writes.push(request.url());
-      }
-    });
-
-    await page.goto(CONFIGURATION_URL);
-
-    const name = page.getByRole("textbox", {
-      name: "Display name",
-      exact: true,
-    });
-
-    await expect(name).toBeVisible();
-
-    await expect(draftReview(page)).toBeHidden();
-
-    return { name, original: await name.inputValue(), writes };
-  }
 
   test("draft revisions can be previewed, reverted, kept and restored without saving", async ({
     page,

@@ -4,9 +4,8 @@ import { Button } from "@/components/ui/buttons/button";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { SelectContent } from "@/components/ui/forms/select/popup";
 import { Select, SelectTrigger } from "@/components/ui/forms/select/select";
-import { PAGE_SIZE_OPTIONS } from "@/lib/pagination";
+import { PAGE_SIZE_OPTIONS, pageSizeFromValue } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { isNonEmptyString } from "@/lib/value-guards";
 
 interface PaginationFooterProps {
   className?: string | undefined;
@@ -48,11 +47,11 @@ export function PaginationFooter({
         <span className="text-(length:--text-label-sm)">{pageSizeLabel}</span>
         <Select
           onValueChange={(value) => {
-            if (!isNonEmptyString(value)) {
-              return;
-            }
+            const nextPageSize = pageSizeFromValue(value, pageSizeOptions);
 
-            onPageSizeChange(Number.parseInt(value, 10));
+            if (nextPageSize !== undefined) {
+              onPageSizeChange(nextPageSize);
+            }
           }}
           value={String(pageSize)}
         >

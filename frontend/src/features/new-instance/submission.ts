@@ -113,15 +113,18 @@ async function fetchCreatedInstanceDatabases({
   }
 }
 
-function settleImmediate<T>(promise: Promise<T>, fallback: T) {
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => {
-      setTimeout(() => {
-        resolve(fallback);
-      }, CREATE_INSTANCE_DISCOVERY_GRACE_MS);
-    }),
-  ]);
+async function settleImmediate<T>(promise: Promise<T>, fallback: T) {
+  const deadline = Promise.withResolvers<T>();
+
+  const timer = setTimeout(() => {
+    deadline.resolve(fallback);
+  }, CREATE_INSTANCE_DISCOVERY_GRACE_MS);
+
+  try {
+    return await Promise.race([promise, deadline.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function navigateAfterCreate({

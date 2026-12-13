@@ -247,7 +247,7 @@ function MetadataTabResult<Row extends RowData>({
   filterColumn,
   filterPlaceholder,
   filters,
-  hasUnfilteredData = data.length > 0,
+  hasUnfilteredData = false,
   tableKey,
   toolbar,
 }: {

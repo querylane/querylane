@@ -1,5 +1,6 @@
 import { withSource } from "@ui-sdk/core/observe";
 import { isUnknownArray } from "@/lib/value-guards";
+import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 
 const HIDDEN = '[data-agent-hidden]:not([data-agent-hidden="false"])';
 
@@ -143,14 +144,6 @@ function requireBaseUiTarget(element: HTMLElement | undefined) {
   return element;
 }
 
-function nextUiFrame() {
-  return new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      resolve();
-    });
-  });
-}
-
 function setBaseUiOpen(element: HTMLElement, open: unknown) {
   requireBaseUiTarget(element);
 
@@ -229,7 +222,7 @@ async function setNativeBaseUiValue(
     throw new Error("The app refused the requested value.");
   }
 
-  await nextUiFrame();
+  await waitForNextFrame();
 
   if (
     !element.isConnected ||
@@ -256,7 +249,7 @@ async function setBaseUiChecked(element: HTMLElement, checked: unknown) {
     element.click();
   }
 
-  await nextUiFrame();
+  await waitForNextFrame();
 
   if (baseUiState(element).checked !== checked) {
     throw new Error("The app refused the checked state.");
@@ -360,7 +353,7 @@ async function setBaseUiValue(
 
   setBaseUiOpen(element, true);
 
-  await nextUiFrame();
+  await waitForNextFrame();
 
   guard();
 
@@ -370,21 +363,23 @@ async function setBaseUiValue(
 
   const changes = selectionChanges(element, value);
 
-  await changes.reduce(
-    (pending, choice) =>
-      pending.then(() => {
-        guard();
+  let applied = Promise.resolve();
 
-        requireBaseUiTarget(choice.element);
+  for (const choice of changes) {
+    applied = applied.then(() => {
+      guard();
 
-        withSource("agent", () => {
-          choice.element.click();
-        });
+      requireBaseUiTarget(choice.element);
 
-        return nextUiFrame();
-      }),
-    Promise.resolve()
-  );
+      withSource("agent", () => {
+        choice.element.click();
+      });
+
+      return waitForNextFrame();
+    });
+  }
+
+  await applied;
 
   guard();
 
@@ -395,7 +390,6 @@ async function setBaseUiValue(
 
 export {
   baseUiState,
-  nextUiFrame,
   requireBaseUiTarget,
   setBaseUiChecked,
   setBaseUiOpen,

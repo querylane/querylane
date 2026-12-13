@@ -24,9 +24,11 @@ const PAGE_SIZE_OPTIONS = [
 
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 
-function isPageSize(value: number): value is PageSize {
-  return PAGE_SIZE_OPTIONS.some((pageSize) => pageSize === value);
-}
+const pageSizeFromValue: <T extends number>(
+  value: string | null,
+  options: readonly T[]
+) => T | undefined = (value, options) =>
+  options.find((size) => String(size) === value);
 
 const HIGH_VOLUME_PAGE_SIZE_OPTIONS = [
   MEDIUM_PAGE_SIZE,
@@ -41,7 +43,7 @@ export type { PageSize };
 export {
   DEFAULT_PAGE_SIZE,
   HIGH_VOLUME_PAGE_SIZE_OPTIONS,
-  isPageSize,
   PAGE_SIZE_OPTIONS,
   pageIndexForPageSizeChange,
+  pageSizeFromValue,
 };

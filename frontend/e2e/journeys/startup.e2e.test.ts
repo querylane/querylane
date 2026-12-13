@@ -6,7 +6,7 @@ const SCRIPT_CSP = "script-src 'self'; object-src 'none'; base-uri 'self'";
 const PRIMARY_FONT = /\/sans-core\.[\w]+\.woff2$/u;
 
 async function holdReact(page: Page) {
-  const gate = Promise.withResolvers<void>();
+  const gate: PromiseWithResolvers<void> = Promise.withResolvers();
   const errors: string[] = [];
 
   page.on("pageerror", (error) => {

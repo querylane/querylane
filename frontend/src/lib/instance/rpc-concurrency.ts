@@ -35,11 +35,6 @@ function extractInstanceScopeKey(message: unknown) {
   return null;
 }
 
-interface QueuedAcquire {
-  onDispatch: () => void;
-  settled: boolean;
-}
-
 interface KeyedRpcSemaphore {
   acquire: (key: string, signal?: AbortSignal) => Promise<() => void>;
 }
@@ -61,10 +56,22 @@ function abortError(reason: unknown) {
 
 function createKeyedRpcSemaphore(limit: number) {
   const activeCounts = new Map<string, number>();
-  const queues = new Map<string, QueuedAcquire[]>();
+  const queues = new Map<string, Set<() => void>>();
 
   function occupySlot(key: string) {
     activeCounts.set(key, (activeCounts.get(key) ?? 0) + 1);
+  }
+
+  function removeWaiter(
+    key: string,
+    queue: Set<() => void>,
+    grant: () => void
+  ) {
+    queue.delete(grant);
+
+    if (queue.size === 0) {
+      queues.delete(key);
+    }
   }
 
   function dispatchNext(key: string) {
@@ -74,25 +81,15 @@ function createKeyedRpcSemaphore(limit: number) {
       return;
     }
 
-    let waiter = queue.shift();
+    const grant = queue.values().next().value;
 
-    while (waiter?.settled === true) {
-      waiter = queue.shift();
+    if (grant) {
+      removeWaiter(key, queue, grant);
+
+      occupySlot(key);
+
+      grant();
     }
-
-    if (queue.length === 0) {
-      queues.delete(key);
-    }
-
-    if (!waiter) {
-      return;
-    }
-
-    waiter.settled = true;
-
-    occupySlot(key);
-
-    waiter.onDispatch();
   }
 
   function releaseSlot(key: string) {
@@ -105,18 +102,6 @@ function createKeyedRpcSemaphore(limit: number) {
     }
 
     dispatchNext(key);
-  }
-
-  function enqueue(key: string, waiter: QueuedAcquire) {
-    const queue = queues.get(key);
-
-    if (queue) {
-      queue.push(waiter);
-
-      return;
-    }
-
-    queues.set(key, [waiter]);
   }
 
   function acquire(key: string, signal?: AbortSignal) {
@@ -132,32 +117,30 @@ function createKeyedRpcSemaphore(limit: number) {
       });
     }
 
-    return new Promise<() => void>((resolve, reject) => {
-      const waiter: QueuedAcquire = {
-        onDispatch: () => {
-          signal?.removeEventListener("abort", onAbort);
+    const waiting = Promise.withResolvers<() => void>();
+    const queue = queues.get(key) ?? new Set<() => void>();
 
-          resolve(() => {
-            releaseSlot(key);
-          });
-        },
-        settled: false,
-      };
+    function grant() {
+      signal?.removeEventListener("abort", onAbort);
 
-      const onAbort = () => {
-        if (waiter.settled) {
-          return;
-        }
+      waiting.resolve(() => {
+        releaseSlot(key);
+      });
+    }
 
-        waiter.settled = true;
+    function onAbort() {
+      removeWaiter(key, queue, grant);
 
-        reject(abortError(signal?.reason));
-      };
+      waiting.reject(abortError(signal?.reason));
+    }
 
-      signal?.addEventListener("abort", onAbort, { once: true });
+    queue.add(grant);
 
-      enqueue(key, waiter);
-    });
+    queues.set(key, queue);
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    return waiting.promise;
   }
 
   return { acquire } satisfies KeyedRpcSemaphore;

@@ -20,16 +20,16 @@ function isScriptOrStyleResponse(response: Response) {
   return pathname.endsWith(".js") || pathname.endsWith(".css");
 }
 
+const isAsset = (request: Request) =>
+  request.resourceType() === "script" ||
+  request.resourceType() === "stylesheet";
+
 function createAssetPayloadRecorder(page: Page) {
   const pending = new Set<Request>();
   let idle: PromiseWithResolvers<void> | undefined;
   const assets: Response[] = [];
   const failures: string[] = [];
   let recording = false;
-
-  const isAsset = (request: Request) =>
-    request.resourceType() === "script" ||
-    request.resourceType() === "stylesheet";
 
   const handleRequest = (request: Request) => {
     if (isAsset(request)) {

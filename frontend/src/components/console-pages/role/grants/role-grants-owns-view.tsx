@@ -87,6 +87,27 @@ function ownedTableFilter(activeKind: string, search: string) {
     : null;
 }
 
+const ownedColumns: DataTableColumnDef<OwnedObject>[] = [
+  {
+    accessorFn: (object) => ownedObjectName(object),
+    cell: ({ row }) => <OwnedObjectCell object={row.original} />,
+    filterFn: "includesString",
+    header: ({ column }) => (
+      <SortableHeader column={column}>Object</SortableHeader>
+    ),
+    id: "object",
+  },
+  {
+    accessorFn: (object) => getObjectTypeLabel(object.objectType),
+    cell: ({ row }) => <GrantObjectKindBadge type={row.original.objectType} />,
+    header: ({ column }) => (
+      <SortableHeader column={column}>Kind</SortableHeader>
+    ),
+    id: "kind",
+    meta: { cellClassName: "whitespace-nowrap" },
+  },
+];
+
 function OwnedObjectsTable({
   facetObjects,
   objects,
@@ -128,29 +149,6 @@ function OwnedObjectsTable({
   const serverSlice = selectRoleGrantsTableSlice(tableSlice, "owned", filter);
   const tableObjects = serverSlice?.ownedObjects ?? objects;
 
-  const columns: DataTableColumnDef<OwnedObject>[] = [
-    {
-      accessorFn: (object) => ownedObjectName(object),
-      cell: ({ row }) => <OwnedObjectCell object={row.original} />,
-      filterFn: "includesString",
-      header: ({ column }) => (
-        <SortableHeader column={column}>Object</SortableHeader>
-      ),
-      id: "object",
-    },
-    {
-      accessorFn: (object) => getObjectTypeLabel(object.objectType),
-      cell: ({ row }) => (
-        <GrantObjectKindBadge type={row.original.objectType} />
-      ),
-      header: ({ column }) => (
-        <SortableHeader column={column}>Kind</SortableHeader>
-      ),
-      id: "kind",
-      meta: { cellClassName: "whitespace-nowrap" },
-    },
-  ];
-
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-2.5 px-0.5">
@@ -166,7 +164,7 @@ function OwnedObjectsTable({
       >
         <KindFilteredTable
           activeKind={activeKind}
-          columns={columns}
+          columns={ownedColumns}
           data={tableObjects}
           facetData={facetObjects}
           filterColumnId="object"

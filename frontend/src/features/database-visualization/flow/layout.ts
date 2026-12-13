@@ -8,7 +8,9 @@ interface PositionedVisualizationNode {
 }
 
 interface RankGraph {
+  firstParent: Map<string, number>;
   incomingCounts: Map<string, number>;
+  order: Map<string, number>;
   outgoing: Map<string, string[]>;
   ranks: Map<string, number>;
 }
@@ -47,12 +49,15 @@ function createRankGraph({
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
 }) {
-  const nodeIds = new Set(nodes.map((node) => node.id));
+  const order = new Map<string, number>();
+  const firstParent = new Map<string, number>();
   const incomingCounts = new Map<string, number>();
   const outgoing = new Map<string, string[]>();
   const ranks = new Map<string, number>();
 
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
+    order.set(node.id, index);
+
     incomingCounts.set(node.id, 0);
 
     outgoing.set(node.id, []);
@@ -61,114 +66,75 @@ function createRankGraph({
   }
 
   for (const edge of edges) {
-    if (!(nodeIds.has(edge.source) && nodeIds.has(edge.target))) {
+    const sourceOrder = order.get(edge.source);
+
+    if (sourceOrder === undefined || !order.has(edge.target)) {
       continue;
     }
+
+    firstParent.set(
+      edge.target,
+      Math.min(sourceOrder, firstParent.get(edge.target) ?? sourceOrder)
+    );
 
     outgoing.get(edge.source)?.push(edge.target);
 
     incomingCounts.set(edge.target, (incomingCounts.get(edge.target) ?? 0) + 1);
   }
 
-  return { incomingCounts, outgoing, ranks } satisfies RankGraph;
+  return {
+    firstParent,
+    order,
+    incomingCounts,
+    outgoing,
+    ranks,
+  } satisfies RankGraph;
 }
 
-function applyAcyclicRanks({
-  incomingCounts,
-  nodes,
-  outgoing,
-  ranks,
-}: {
-  incomingCounts: Map<string, number>;
-  nodes: VisualizationNode[];
-  outgoing: Map<string, string[]>;
-  ranks: Map<string, number>;
-}) {
+function rootNodes(incomingCounts: ReadonlyMap<string, number>) {
   const queue: string[] = [];
 
-  for (const node of nodes) {
-    if ((incomingCounts.get(node.id) ?? 0) === 0) {
-      queue.push(node.id);
+  for (const [id, count] of incomingCounts) {
+    if (count === 0) {
+      queue.push(id);
     }
   }
+
+  return queue;
+}
+
+function applyAcyclicRanks({ incomingCounts, outgoing, ranks }: RankGraph) {
+  const queue = rootNodes(incomingCounts);
 
   for (const source of queue) {
-    applyOutgoingRanks({ incomingCounts, outgoing, queue, ranks, source });
-  }
-}
+    const targets = outgoing.get(source) ?? [];
 
-function applyOutgoingRanks({
-  incomingCounts,
-  outgoing,
-  queue,
-  ranks,
-  source,
-}: {
-  incomingCounts: Map<string, number>;
-  outgoing: Map<string, string[]>;
-  queue: string[];
-  ranks: Map<string, number>;
-  source: string;
-}) {
-  const targets = outgoing.get(source) ?? [];
+    for (const target of targets) {
+      ranks.set(target, childRank(ranks, source, target));
 
-  for (const target of targets) {
-    ranks.set(target, childRank(ranks, source, target));
+      const remaining = (incomingCounts.get(target) ?? 1) - 1;
 
-    incomingCounts.set(target, (incomingCounts.get(target) ?? 1) - 1);
+      incomingCounts.set(target, remaining);
 
-    if ((incomingCounts.get(target) ?? 0) === 0) {
-      queue.push(target);
+      if (remaining === 0) {
+        queue.push(target);
+      }
     }
   }
 }
 
-function computeNodeRanks({
-  edges,
-  nodes,
-}: {
-  edges: VisualizationEdge[];
-  nodes: VisualizationNode[];
-}) {
-  const graph = createRankGraph({ edges, nodes });
+function rankOrder({ firstParent, order }: RankGraph) {
+  return (left: VisualizationNode, right: VisualizationNode) => {
+    const leftIndex = order.get(left.id) ?? 0;
+    const rightIndex = order.get(right.id) ?? 0;
 
-  applyAcyclicRanks({ ...graph, nodes });
-
-  return graph.ranks;
-}
-
-function firstIncomingOrder({
-  edges,
-  nodeId,
-  orderById,
-}: {
-  edges: VisualizationEdge[];
-  nodeId: string;
-  orderById: Map<string, number>;
-}) {
-  return edges
-    .filter((edge) => edge.target === nodeId)
-    .reduce(
-      (minOrder, edge) =>
-        Math.min(minOrder, orderById.get(edge.source) ?? minOrder),
-      Number.POSITIVE_INFINITY
+    return (
+      (firstParent.get(left.id) ?? leftIndex) -
+        (firstParent.get(right.id) ?? rightIndex) ||
+      NODE_KIND_LAYOUT_ORDER[left.kind] - NODE_KIND_LAYOUT_ORDER[right.kind] ||
+      leftIndex - rightIndex
     );
-}
-
-function incomingSortOrder({
-  edges,
-  node,
-  orderById,
-}: {
-  edges: VisualizationEdge[];
-  node: VisualizationNode;
-  orderById: Map<string, number>;
-}) {
-  const parentOrder = firstIncomingOrder({ edges, nodeId: node.id, orderById });
-
-  return Number.isFinite(parentOrder)
-    ? parentOrder
-    : (orderById.get(node.id) ?? 0);
+  };
 }
 
 function positionRankNodes({
@@ -184,14 +150,12 @@ function positionRankNodes({
 }) {
   const dimensions = flowDimensions(density);
 
-  const crossAxisSpan =
-    nodes.reduce(
-      (span, node) =>
-        span +
-        (direction === "LR" ? nodeHeight(node, density) : dimensions.nodeWidth),
-      0
-    ) +
-    Math.max(0, nodes.length - 1) * dimensions.nodesep;
+  let crossAxisSpan = Math.max(0, nodes.length - 1) * dimensions.nodesep;
+
+  for (const node of nodes) {
+    crossAxisSpan +=
+      direction === "LR" ? nodeHeight(node, density) : dimensions.nodeWidth;
+  }
 
   let crossAxisCursor = -crossAxisSpan / 2;
 
@@ -225,10 +189,13 @@ function rankAxisSize({
     return dimensions.nodeWidth;
   }
 
-  return nodes.reduce(
-    (maxHeight, node) => Math.max(maxHeight, nodeHeight(node, density)),
-    0
-  );
+  let height = 0;
+
+  for (const node of nodes) {
+    height = Math.max(height, nodeHeight(node, density));
+  }
+
+  return height;
 }
 
 function positionNodes({
@@ -243,50 +210,37 @@ function positionNodes({
   nodes: VisualizationNode[];
 }) {
   const dimensions = flowDimensions(density);
-  const ranks = computeNodeRanks({ edges, nodes });
-  const orderById = new Map(nodes.map((node, index) => [node.id, index]));
-  const nodesByRank = new Map<number, VisualizationNode[]>();
+  const graph = createRankGraph({ edges, nodes });
 
-  for (const node of nodes) {
-    const rank = ranks.get(node.id) ?? FIRST_RANK;
+  applyAcyclicRanks(graph);
 
-    nodesByRank.set(rank, [...(nodesByRank.get(rank) ?? []), node]);
-  }
+  const compare = rankOrder(graph);
+
+  const nodesByRank = Map.groupBy(
+    nodes,
+    (node) => graph.ranks.get(node.id) ?? FIRST_RANK
+  );
 
   const positionedNodes: PositionedVisualizationNode[] = [];
   let rankOffset = 0;
 
-  const orderedRanks = [...nodesByRank.keys()].toSorted(
-    (left, right) => left - right
+  const orderedRanks = [...nodesByRank].toSorted(
+    ([left], [right]) => left - right
   );
 
-  for (const rank of orderedRanks) {
-    const rankNodes = nodesByRank.get(rank) ?? [];
+  for (const [, rankNodes] of orderedRanks) {
+    rankNodes.sort(compare);
 
-    rankNodes.sort((left, right) => {
-      const leftParentOrder = incomingSortOrder({
-        edges,
-        node: left,
-        orderById,
-      });
-
-      const rightParentOrder = incomingSortOrder({
-        edges,
-        node: right,
-        orderById,
-      });
-
-      return (
-        leftParentOrder - rightParentOrder ||
-        NODE_KIND_LAYOUT_ORDER[left.kind] -
-          NODE_KIND_LAYOUT_ORDER[right.kind] ||
-        (orderById.get(left.id) ?? 0) - (orderById.get(right.id) ?? 0)
-      );
+    const row = positionRankNodes({
+      density,
+      direction,
+      nodes: rankNodes,
+      rankOffset,
     });
 
-    positionedNodes.push(
-      ...positionRankNodes({ density, direction, nodes: rankNodes, rankOffset })
-    );
+    for (const entry of row) {
+      positionedNodes.push(entry);
+    }
 
     rankOffset +=
       rankAxisSize({ density, direction, nodes: rankNodes }) +

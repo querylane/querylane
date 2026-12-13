@@ -37,6 +37,6 @@ describe("autovacuum priority presentation", () => {
     expect(formatAutovacuumScore(Number.NaN)).toBe("Unknown");
     expect(formatAutovacuumScore(Number.POSITIVE_INFINITY)).toBe("Unknown");
     expect(formatAutovacuumScore(0)).toBe("0");
-    expect(formatAutovacuumScore(0.000_000_005)).not.toBe("0");
+    expect(formatAutovacuumScore(5e-9)).not.toBe("0");
   });
 });

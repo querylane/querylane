@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   type QueryPageSize,
-  queryPageSizeFromValue,
   queryPaginationRange,
 } from "@/components/console-pages/database/query-insights/pagination-model";
 import { SelectValue } from "@/components/form-controls/select-extensions";
@@ -11,8 +10,7 @@ import { Button } from "@/components/querylane-ui/buttons/button";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { SelectContent } from "@/components/ui/forms/select/popup";
 import { Select, SelectTrigger } from "@/components/ui/forms/select/select";
-import { PAGE_SIZE_OPTIONS } from "@/lib/pagination";
-import { isNonEmptyString } from "@/lib/value-guards";
+import { PAGE_SIZE_OPTIONS, pageSizeFromValue } from "@/lib/pagination";
 
 function QueryPaginationFooter({
   onNextPage,
@@ -50,13 +48,9 @@ function QueryPaginationFooter({
       <span className="ml-2 text-xs">Rows per page</span>
       <Select
         onValueChange={(value) => {
-          if (!isNonEmptyString(value)) {
-            return;
-          }
+          const nextPageSize = pageSizeFromValue(value, PAGE_SIZE_OPTIONS);
 
-          const nextPageSize = queryPageSizeFromValue(value);
-
-          if (nextPageSize !== null) {
+          if (nextPageSize !== undefined) {
             onPageSizeChange(nextPageSize);
           }
         }}

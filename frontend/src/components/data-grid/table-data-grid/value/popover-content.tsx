@@ -13,6 +13,25 @@ type DataGridPopoverContentProps = PopoverPrimitive.Popup.Props &
     | "sideOffset"
   >;
 
+function gridBoundary(
+  collisionBoundary: DataGridPopoverContentProps["collisionBoundary"]
+) {
+  return collisionBoundary instanceof HTMLElement
+    ? {
+        get x() {
+          return collisionBoundary.getBoundingClientRect().left;
+        },
+        y: 0,
+        get width() {
+          return collisionBoundary.getBoundingClientRect().width;
+        },
+        get height() {
+          return collisionBoundary.ownerDocument.defaultView?.innerHeight ?? 0;
+        },
+      }
+    : collisionBoundary;
+}
+
 function DataGridPopoverContent({
   align = "center",
   alignOffset = 0,
@@ -23,23 +42,7 @@ function DataGridPopoverContent({
   sideOffset = 4,
   ...props
 }: DataGridPopoverContentProps) {
-  const boundary =
-    collisionBoundary instanceof HTMLElement
-      ? {
-          get x() {
-            return collisionBoundary.getBoundingClientRect().left;
-          },
-          y: 0,
-          get width() {
-            return collisionBoundary.getBoundingClientRect().width;
-          },
-          get height() {
-            return (
-              collisionBoundary.ownerDocument.defaultView?.innerHeight ?? 0
-            );
-          },
-        }
-      : collisionBoundary;
+  const boundary = gridBoundary(collisionBoundary);
 
   return (
     <PopoverPrimitive.Portal>

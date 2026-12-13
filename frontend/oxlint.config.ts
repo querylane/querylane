@@ -9,6 +9,21 @@ import "./quality/lint/querylane-lint.config.ts";
 
 const MAX_BLOCK_DEPTH = 4;
 
+const LOOPBACK_ONLY = {
+  group: ["msw", "msw/**", "@mswjs/**"],
+  message: "Use a real client with Querylane's loopback HTTP fixture.",
+};
+
+const IMPLICIT_GLOBALS = [
+  "event",
+  "fit",
+  "xit",
+  "ftest",
+  "xtest",
+  "fdescribe",
+  "xdescribe",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -89,8 +104,11 @@ export default defineConfig({
     "querylane/no-rstest-doubles": "error",
     "querylane/no-runner-overrides": "error",
     "querylane/test-boundaries": "error",
-    "no-restricted-imports": "off",
-    "no-restricted-globals": "off",
+    "no-restricted-imports": ["error", { patterns: [LOOPBACK_ONLY] }],
+    "no-restricted-globals": [
+      "error",
+      { globals: IMPLICIT_GLOBALS, checkGlobalObject: true },
+    ],
     "jest/consistent-test-it": "off",
     "jest/expect-expect": "off",
     "jest/max-expects": "off",
@@ -201,14 +219,12 @@ export default defineConfig({
     "import/no-dynamic-require": "error",
     "unicorn/explicit-length-check": "error",
     "unicorn/no-nested-ternary": "error",
-    "unicorn/numeric-separators-style": "off",
     "typescript/no-empty-interface": ["error", { allowSingleExtends: true }],
     "typescript/no-empty-object-type": [
       "error",
       { allowInterfaces: "with-single-extends" },
     ],
     "react/exhaustive-effect-dependencies": "error",
-    "typescript/no-invalid-void-type": "off",
     "typescript/only-throw-error": [
       "error",
       {
@@ -236,20 +252,17 @@ export default defineConfig({
       "error",
       "prefer-top-level-if-only-type-imports",
     ],
-    "no-use-before-define": "off",
+    "no-use-before-define": ["error", { functions: false, variables: false }],
     "unicorn/import-style": [
       "error",
       { styles: { "node:path": { named: true } } },
     ],
-    "typescript/non-nullable-type-assertion-style": "off",
     "unicorn/filename-case": ["error", { case: "kebabCase", ignore: ["^\\$"] }],
     "unicorn/prefer-export-from": "off",
     "no-extra-boolean-cast": "off",
     "unicorn/no-useless-switch-case": "off",
     "typescript/no-unnecessary-condition": "off",
-    "react/no-unstable-nested-components": "off",
     "react/hook-use-state": "off",
-    "unicorn/consistent-function-scoping": "off",
     "shadcn/no-restyle": [
       "error",
       {
@@ -276,23 +289,17 @@ export default defineConfig({
     ],
     "unicorn/no-useless-undefined": "off",
     "sort-keys": "off",
-    "react/todo": "off",
     "react/jsx-no-constructed-context-values": "off",
     "no-undef": "off",
     "unicorn/switch-case-braces": ["error", "avoid"],
     "typescript/array-type": ["error", { default: "array" }],
     "typescript/consistent-return": "error",
-    "typescript/strict-void-return": "off",
     "promise/prefer-await-to-then": "off",
     "promise/prefer-await-to-callbacks": "off",
-    "promise/avoid-new": "off",
-    "unicorn/no-array-reduce": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
-    "require-await": "off",
     "typescript/promise-function-async": "off",
     "unicorn/prefer-dom-node-dataset": "off",
     "unicorn/text-encoding-identifier-case": "off",
-    "unicorn/prefer-number-coercion": "off",
     "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
 
     "shadcn/no-unknown-classes": [
@@ -329,6 +336,7 @@ export default defineConfig({
           "error",
           {
             patterns: [
+              LOOPBACK_ONLY,
               {
                 group: ["@/**", "!@/lib/domain/**", "!@/lib/value-guards"],
                 allowTypeImports: true,
@@ -358,6 +366,7 @@ export default defineConfig({
           "error",
           {
             globals: [
+              ...IMPLICIT_GLOBALS,
               "globalThis",
               "global",
               "window",

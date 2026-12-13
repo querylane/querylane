@@ -151,6 +151,14 @@ function readRowsResponse(columns: ColumnInit[]) {
   });
 }
 
+function found<T>(name: string, value: T | undefined) {
+  if (value === undefined) {
+    throw new ConnectError(`${name} not found`, Code.NotFound);
+  }
+
+  return value;
+}
+
 function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
   const failing = new Set(catalog.failing);
   const truncated = new Set(catalog.truncatedSchemas);
@@ -185,14 +193,6 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
     }
 
     return response();
-  }
-
-  function found<T>(name: string, value: T | undefined) {
-    if (value === undefined) {
-      throw new ConnectError(`${name} not found`, Code.NotFound);
-    }
-
-    return value;
   }
 
   const schemaService: Partial<ServiceImpl<typeof SchemaService>> = {

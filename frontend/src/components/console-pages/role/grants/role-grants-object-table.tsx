@@ -216,6 +216,48 @@ function KindFilteredTable<T extends RowData>({
   );
 }
 
+const grantedColumns: DataTableColumnDef<GrantedObject>[] = [
+  {
+    accessorFn: (row) => objectDisplayName(row),
+    cell: ({ row }) => <ObjectNameCell object={row.original} />,
+    filterFn: "includesString",
+    header: ({ column }) => (
+      <SortableHeader column={column}>Object</SortableHeader>
+    ),
+    id: "object",
+  },
+  {
+    accessorFn: (row) => getObjectTypeLabel(row.objectType),
+    cell: ({ row }) => <GrantObjectKindBadge type={row.original.objectType} />,
+    header: ({ column }) => (
+      <SortableHeader column={column}>Kind</SortableHeader>
+    ),
+    id: "kind",
+    meta: { cellClassName: "whitespace-nowrap" },
+  },
+  {
+    accessorFn: (row) => grantorSummary(row.grantors)?.text ?? "",
+    cell: ({ row }) => <GrantorCell object={row.original} />,
+    header: ({ column }) => (
+      <SortableHeader column={column}>Granted by</SortableHeader>
+    ),
+    id: "grantor",
+    meta: { cellClassName: "whitespace-nowrap" },
+  },
+  {
+    cell: ({ row }) => (
+      <HeldPillStrip
+        columns={columnsFor(row.original.objectType, [row.original])}
+        object={row.original}
+      />
+    ),
+    enableSorting: false,
+    header: "Privileges",
+    id: "privileges",
+    meta: { cellClassName: "text-right", headerClassName: "text-right" },
+  },
+];
+
 function GrantedObjectsTable({
   activeKind,
   facetObjects,
@@ -233,54 +275,10 @@ function GrantedObjectsTable({
   onSearchChange: (value: string) => void;
   search: string;
 }) {
-  const columns: DataTableColumnDef<GrantedObject>[] = [
-    {
-      accessorFn: (row) => objectDisplayName(row),
-      cell: ({ row }) => <ObjectNameCell object={row.original} />,
-      filterFn: "includesString",
-      header: ({ column }) => (
-        <SortableHeader column={column}>Object</SortableHeader>
-      ),
-      id: "object",
-    },
-    {
-      accessorFn: (row) => getObjectTypeLabel(row.objectType),
-      cell: ({ row }) => (
-        <GrantObjectKindBadge type={row.original.objectType} />
-      ),
-      header: ({ column }) => (
-        <SortableHeader column={column}>Kind</SortableHeader>
-      ),
-      id: "kind",
-      meta: { cellClassName: "whitespace-nowrap" },
-    },
-    {
-      accessorFn: (row) => grantorSummary(row.grantors)?.text ?? "",
-      cell: ({ row }) => <GrantorCell object={row.original} />,
-      header: ({ column }) => (
-        <SortableHeader column={column}>Granted by</SortableHeader>
-      ),
-      id: "grantor",
-      meta: { cellClassName: "whitespace-nowrap" },
-    },
-    {
-      cell: ({ row }) => (
-        <HeldPillStrip
-          columns={columnsFor(row.original.objectType, [row.original])}
-          object={row.original}
-        />
-      ),
-      enableSorting: false,
-      header: "Privileges",
-      id: "privileges",
-      meta: { cellClassName: "text-right", headerClassName: "text-right" },
-    },
-  ];
-
   return (
     <KindFilteredTable
       activeKind={activeKind}
-      columns={columns}
+      columns={grantedColumns}
       data={objects}
       {...(facetObjects ? { facetData: facetObjects } : {})}
       filterColumnId="object"

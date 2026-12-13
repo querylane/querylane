@@ -67,14 +67,20 @@ function defaultPlanMetric(nodes: PlanNode[], analyze: boolean) {
 }
 
 function largestMetricNode(nodes: PlanNode[], metric: PlanMetric) {
-  return nodes.reduce<PlanNode | undefined>(
-    (largest, node) =>
-      (planMetricValue(node, metric) ?? 0) >
-      (largest ? (planMetricValue(largest, metric) ?? 0) : 0)
-        ? node
-        : largest,
-    undefined
-  );
+  let largest: PlanNode | undefined;
+  let highest = 0;
+
+  for (const node of nodes) {
+    const value = planMetricValue(node, metric) ?? 0;
+
+    if (value > highest) {
+      highest = value;
+
+      largest = node;
+    }
+  }
+
+  return largest;
 }
 
 export type { PlanMetric };

@@ -67,36 +67,40 @@ const CACHE_PERCENT_TENTHS_SCALE = 1000n;
 const CACHE_HIT_DESCRIPTION =
   "PostgreSQL shared-buffer hit ratio; operating-system cache reads count as reads.";
 
-function sumIndexSizeBytes(indexes: TableIndex[]) {
-  return indexes.reduce<bigint>((total, index) => {
-    if (index.sizeBytes < 0n) {
-      return total;
+function summarizeIndexes(indexes: TableIndex[]) {
+  let sizeBytes = 0n;
+  let scans = 0n;
+  let hasUsageStats = false;
+  let unusedCount = 0;
+  let invalidCount = 0;
+
+  for (const index of indexes) {
+    if (index.sizeBytes > 0n) {
+      sizeBytes += index.sizeBytes;
     }
 
-    return total + index.sizeBytes;
-  }, 0n);
-}
-
-function sumIndexScans(indexes: TableIndex[]) {
-  return indexes.reduce<bigint>((total, index) => {
-    if (!(index.hasUsageStats && index.scanCount > 0n)) {
-      return total;
+    if (!index.isValid) {
+      invalidCount += 1;
     }
 
-    return total + index.scanCount;
-  }, 0n);
-}
+    if (!index.hasUsageStats) {
+      continue;
+    }
 
-function hasIndexUsageStats(indexes: TableIndex[]) {
-  return indexes.some((index) => index.hasUsageStats);
+    hasUsageStats = true;
+
+    if (index.scanCount > 0n) {
+      scans += index.scanCount;
+    }
+
+    unusedCount += Number(isIndexUnused(index));
+  }
+
+  return { sizeBytes, scans, hasUsageStats, unusedCount, invalidCount };
 }
 
 function isIndexUnused(index: TableIndex) {
   return index.hasUsageStats && index.scanCount === 0n;
-}
-
-function indexInvalidCount(indexes: TableIndex[]) {
-  return indexes.filter((index) => !index.isValid).length;
 }
 
 function formatCompactInteger(value: bigint) {
@@ -165,17 +169,16 @@ function IndexSummaryStrip({
   heapSizeBytes: bigint | undefined;
   indexes: TableIndex[];
 }) {
+  const { sizeBytes, scans, hasUsageStats, unusedCount, invalidCount } =
+    summarizeIndexes(indexes);
+
   const segments = [
     `${indexes.length.toLocaleString()} ${indexes.length === 1 ? "index" : "indexes"}`,
-    `${formatBytes(sumIndexSizeBytes(indexes))} total vs heap ${formatBytes(heapSizeBytes)}`,
+    `${formatBytes(sizeBytes)} total vs heap ${formatBytes(heapSizeBytes)}`,
   ];
 
-  if (hasIndexUsageStats(indexes)) {
-    segments.push(
-      `${formatCompactInteger(sumIndexScans(indexes))} scans since stats reset`
-    );
-
-    const unusedCount = indexes.filter((value) => isIndexUnused(value)).length;
+  if (hasUsageStats) {
+    segments.push(`${formatCompactInteger(scans)} scans since stats reset`);
 
     if (unusedCount > 0) {
       segments.push(`${unusedCount.toLocaleString()} unused`);
@@ -183,8 +186,6 @@ function IndexSummaryStrip({
   } else {
     segments.push("usage stats unavailable");
   }
-
-  const invalidCount = indexInvalidCount(indexes);
 
   return (
     <p

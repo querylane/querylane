@@ -24,7 +24,7 @@ describe("pG19 lock statistics", () => {
               fastpathExceeded: 0n,
               lockType: "relation",
               statsResetAt: timestampFromDate(reset),
-              waits: 9007199254740993n,
+              waits: 9_007_199_254_740_993n,
               waitTimeMs: 12.5,
             }),
           ],
@@ -37,7 +37,7 @@ describe("pG19 lock statistics", () => {
     });
 
     expect(
-      within(table).getByText(9007199254740993n.toLocaleString())
+      within(table).getByText(9_007_199_254_740_993n.toLocaleString())
     ).toBeTruthy();
 
     expect(within(table).getByText("13 ms")).toBeTruthy();

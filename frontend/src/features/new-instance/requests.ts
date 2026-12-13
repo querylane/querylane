@@ -55,7 +55,7 @@ function toSslNegotiation(value: SslNegotiationOptionValue) {
 
 function parseStrictPostgresPort(rawPort: string) {
   const normalizedPort = rawPort.trim();
-  const port = Number.parseInt(normalizedPort, 10);
+  const port = Number(normalizedPort);
 
   if (
     !(POSTGRES_PORT_PATTERN.test(normalizedPort) && Number.isInteger(port)) ||
