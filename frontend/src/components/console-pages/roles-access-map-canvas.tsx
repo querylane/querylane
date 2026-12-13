@@ -711,7 +711,7 @@ function RolesAccessMapCanvas({
       {collapsedMapSurface}
       <Dialog onOpenChange={setIsExpanded} open={isExpanded}>
         <DialogContent
-          className="!flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] !max-w-[calc(100vw-2rem)] flex-col overflow-hidden"
+          className="flex! h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)]! flex-col overflow-hidden"
           presentation="spacious-padded"
         >
           <DialogHeader>

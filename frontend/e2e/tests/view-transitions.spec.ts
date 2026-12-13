@@ -6,12 +6,7 @@ import { mockRpc } from "./helpers";
 const EXPLORER_URL = /\/instances\/production\/databases\/appdb\/explorer/u;
 const DATABASE_URL = /\/instances\/production\/databases\/appdb\/?$/u;
 type Motion =
-  | "no-preference"
-  | "reduce"
-  | "unsupported"
-  | "untyped"
-  | "dark"
-  | "mobile";
+  "no-preference" | "reduce" | "unsupported" | "untyped" | "dark" | "mobile";
 
 async function openDatabase(page: Page, motion: Motion) {
   const errors: string[] = [];

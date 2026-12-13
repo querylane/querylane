@@ -3,9 +3,7 @@ import { normalizeAppUiError, reportAppUiError } from "@/lib/ui-error";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 type ReactRootErrorLifecycle =
-  | "caught-error"
-  | "recoverable-error"
-  | "uncaught-error";
+  "caught-error" | "recoverable-error" | "uncaught-error";
 
 type ReactRootErrorInfo = Parameters<
   NonNullable<RootOptions["onCaughtError"]>

@@ -10,8 +10,7 @@ interface KeyedPostgresArrayItem {
 }
 
 type PostgresArrayParseResult =
-  | { items: PostgresArrayItem[]; ok: true }
-  | { items?: undefined; ok: false };
+  { items: PostgresArrayItem[]; ok: true } | { items?: undefined; ok: false };
 
 interface ArrayScanState {
   buffer: string;

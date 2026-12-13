@@ -261,6 +261,18 @@ test("page structured data uses the first Git commit as its publication date", a
 	);
 });
 
+test("instance labels show that both the keys and values must be strings", async () => {
+	const response = await fetch(
+		`${baseUrl}/api/instance/instance-service-create-instance`,
+	);
+	expect(response.status).toBe(200);
+	const page = parse(await response.text());
+	const labels = page
+		.querySelectorAll("code")
+		.find((field) => field.textContent === "labels");
+	expect(labels?.nextElementSibling?.textContent).toBe("map<string, string>");
+});
+
 test("API pages render all 18 native sample languages", async () => {
 	const response = await fetch(
 		`${baseUrl}/api/instance/instance-service-get-instance`,

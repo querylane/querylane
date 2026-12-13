@@ -2,7 +2,7 @@
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { env, exit, stderr, stdout } from "node:process";
+import { argv, env, exit, stderr, stdout } from "node:process";
 import { z } from "zod";
 import { isNonEmptyString } from "../src/lib/value-guards";
 
@@ -16,7 +16,18 @@ const doctorDiagnosticSchema = z.looseObject({
   tags: z.array(z.string()).optional(),
   title: z.string().optional(),
 });
-const doctorReportSchema = z.looseObject({
+const projectSchema = z.object({
+  analyzedFileCount: z.int().nonnegative(),
+  scannedFileCount: z.int().nonnegative(),
+  complete: z.boolean(),
+  skippedChecks: z.array(z.string()),
+  skippedCheckReasons: z.record(z.string(), z.string()).optional(),
+});
+const doctorReportSchema = z.object({
+  mode: z.string(),
+  reactDetected: z.boolean(),
+  projects: z.array(projectSchema),
+  skippedProjects: z.array(z.unknown()).optional(),
   ok: z.boolean(),
   error: z.string().nullable(),
   diagnostics: z.array(doctorDiagnosticSchema),
@@ -25,20 +36,7 @@ const doctorReportSchema = z.looseObject({
     warningCount: z.number().int().nonnegative(),
     affectedFileCount: z.number().int().nonnegative(),
     totalDiagnosticCount: z.number().int().nonnegative(),
-    score: z.number().nullable().optional(),
-    scoreLabel: z.string().nullable().optional(),
   }),
-  projects: z
-    .array(
-      z.looseObject({
-        score: z
-          .looseObject({ label: z.string(), score: z.number() })
-          .nullable()
-          .optional(),
-      })
-    )
-    .optional(),
-  version: z.string().optional(),
 });
 const pullRequestEventSchema = z.looseObject({
   pull_request: z
@@ -88,32 +86,45 @@ function readReport(rawOutput: string) {
   }
 }
 
-function summarize(report: DoctorReport) {
-  const summary = report.summary ?? {};
-  const diagnostics = report.diagnostics ?? [];
-  const score =
-    summary.score ??
-    report.projects?.find((project) => project.score)?.score?.score;
-  const scoreLabel =
-    summary.scoreLabel ??
-    report.projects?.find((project) => project.score)?.score?.label ??
-    "Unknown";
-  return {
-    affectedFileCount: summary.affectedFileCount ?? 0,
-    diagnostics,
-    errorCount: summary.errorCount ?? 0,
-    score,
-    scoreLabel,
-    totalDiagnosticCount: summary.totalDiagnosticCount ?? diagnostics.length,
-    warningCount: summary.warningCount ?? 0,
-  };
+function completedRequiredChecks(project: z.infer<typeof projectSchema>) {
+  // Socket is advisory. Even when it times out, every file and every
+  // local check (including partial lint workers) must be accounted for.
+  const skipped = project.skippedChecks;
+  return (
+    project.analyzedFileCount > 0 &&
+    project.analyzedFileCount === project.scannedFileCount &&
+    (project.complete || skipped.includes("supply-chain")) &&
+    skipped.every((name) => name === "supply-chain") &&
+    Object.keys(project.skippedCheckReasons ?? {}).every(
+      (name) => name === "supply-chain"
+    )
+  );
+}
+
+function scanFailure(report: DoctorReport, status: number | null) {
+  if (
+    report.mode !== "full" ||
+    !report.reactDetected ||
+    report.projects.length === 0 ||
+    (report.skippedProjects?.length ?? 0) > 0 ||
+    !report.projects.every(completedRequiredChecks)
+  ) {
+    return "Full scan incomplete";
+  }
+  if (report.summary.errorCount > 0 || report.summary.warningCount > 0) {
+    return "Blocking diagnostics";
+  }
+  if (status !== 0 || !report.ok || report.error !== null) {
+    return "Scan failed";
+  }
+  return null;
 }
 
 function escapeTableCell(value: string) {
   return value.replaceAll("|", "\\|").replaceAll("\n", " ");
 }
 
-function renderDiagnostic(diagnostic: DoctorDiagnostic) {
+function diagnosticFields(diagnostic: DoctorDiagnostic) {
   const lineSuffix =
     typeof diagnostic.line === "number" &&
     diagnostic.line !== 0 &&
@@ -127,37 +138,57 @@ function renderDiagnostic(diagnostic: DoctorDiagnostic) {
     diagnostic.tags && diagnostic.tags.length > 0
       ? diagnostic.tags.join(", ")
       : "none";
-  return `| ${escapeTableCell(diagnostic.severity ?? "unknown")} | ${escapeTableCell(diagnostic.rule ?? "unknown")} | ${escapeTableCell(tags)} | ${escapeTableCell(location)} | ${escapeTableCell(diagnostic.message ?? diagnostic.title ?? "")} |`;
+  return [
+    diagnostic.severity ?? "unknown",
+    diagnostic.rule ?? "unknown",
+    tags,
+    location,
+    diagnostic.message ?? diagnostic.title ?? "",
+  ];
 }
 
-function renderMarkdown(report: DoctorReport, commitSha: string | undefined) {
-  const summary = summarize(report);
-  const score =
-    typeof summary.score === "number"
-      ? `${summary.score} / 100 ${summary.scoreLabel}`
-      : summary.scoreLabel;
-  const lines = [
-    COMMENT_MARKER,
-    "",
-    `**React Doctor** ${summary.totalDiagnosticCount === 0 ? "found no new issues. 🎉" : "found blocking diagnostics."}`,
-    "",
-    `Score: **${score}**`,
-    `Errors: **${summary.errorCount}** · Warnings: **${summary.warningCount}** · Affected files: **${summary.affectedFileCount}**`,
+function scanSummary(report: DoctorReport, failure: string | null) {
+  const { summary } = report;
+  const analyzedFiles = report.projects.reduce(
+    (total, project) => total + project.analyzedFileCount,
+    0
+  );
+  const skipped = new Set(
+    report.projects.flatMap((project) => [
+      ...project.skippedChecks,
+      ...Object.keys(project.skippedCheckReasons ?? {}),
+    ])
+  );
+  return [
+    `React Doctor: ${failure ?? "found no new issues"}.`,
+    `Analyzed files: ${analyzedFiles} · Errors: ${summary.errorCount} · Warnings: ${summary.warningCount} · Affected files: ${summary.affectedFileCount}`,
+    ...(skipped.size > 0 ? [`Skipped checks: ${[...skipped].join(", ")}`] : []),
   ];
+}
 
-  if (summary.diagnostics.length > 0) {
+function renderMarkdown(
+  summary: string[],
+  diagnostics: DoctorDiagnostic[],
+  commitSha: string | undefined
+) {
+  const lines = [COMMENT_MARKER, "", summary.join("\n\n")];
+
+  if (diagnostics.length > 0) {
     lines.push(
       "",
       "| Severity | Rule | Tags | Location | Message |",
       "|---|---|---|---|---|",
-      ...summary.diagnostics
-        .slice(0, MAX_COMMENT_DIAGNOSTICS)
-        .map((value) => renderDiagnostic(value))
+      ...diagnostics.slice(0, MAX_COMMENT_DIAGNOSTICS).map(
+        (value) =>
+          `| ${diagnosticFields(value)
+            .map((cell) => escapeTableCell(cell))
+            .join(" | ")} |`
+      )
     );
-    if (summary.diagnostics.length > MAX_COMMENT_DIAGNOSTICS) {
+    if (diagnostics.length > MAX_COMMENT_DIAGNOSTICS) {
       lines.push(
         "",
-        `Showing ${MAX_COMMENT_DIAGNOSTICS} of ${summary.diagnostics.length} diagnostics. See CI logs for the rest.`
+        `Showing ${MAX_COMMENT_DIAGNOSTICS} of ${diagnostics.length} diagnostics. See CI logs for the rest.`
       );
     }
   }
@@ -171,15 +202,6 @@ function renderMarkdown(report: DoctorReport, commitSha: string | undefined) {
   );
 
   return `${lines.join("\n")}\n`;
-}
-
-function buildStatusDescription(report: DoctorReport) {
-  const summary = summarize(report);
-  const score =
-    typeof summary.score === "number"
-      ? `${summary.score}/100`
-      : summary.scoreLabel;
-  return `Score ${score}, ${summary.errorCount} errors, ${summary.warningCount} warnings`;
 }
 
 function buildHeaders(token: string) {
@@ -227,26 +249,30 @@ function buildRunUrl(repository: string) {
     : undefined;
 }
 
-async function publishGitHubResult(
-  report: DoctorReport,
-  markdown: string,
-  passed: boolean
-) {
+function commitStatus(failure: string | null) {
+  return {
+    context: "React Doctor",
+    description: failure ?? "Full frontend scan passed",
+    state: failure === null ? "success" : "failure",
+  };
+}
+
+async function publishGitHubResult({
+  commitSha,
+  failure,
+  markdown,
+  pullNumber,
+}: {
+  commitSha: string | undefined;
+  failure: string | null;
+  markdown: string;
+  pullNumber: number | undefined;
+}) {
   const token = getEnv("GITHUB_TOKEN");
   const repository = getEnv("GITHUB_REPOSITORY");
-  const event = readPullRequestEvent();
-  const pullNumber = event?.pull_request?.number;
-  const commitSha = event?.pull_request?.head?.sha ?? getEnv("GITHUB_SHA");
-
   if (
-    !(
-      isNonEmptyString(token) &&
-      typeof repository === "string" &&
-      repository.length > 0 &&
-      typeof pullNumber === "number" &&
-      pullNumber !== 0 &&
-      !Number.isNaN(pullNumber)
-    )
+    !(isNonEmptyString(token) && isNonEmptyString(repository)) ||
+    pullNumber === undefined
   ) {
     return;
   }
@@ -287,9 +313,7 @@ async function publishGitHubResult(
   if (isNonEmptyString(commitSha)) {
     await githubRequest(`/repos/${owner}/${repo}/statuses/${commitSha}`, {
       body: {
-        context: "React Doctor",
-        description: buildStatusDescription(report),
-        state: passed ? "success" : "failure",
+        ...commitStatus(failure),
         target_url: buildRunUrl(repository),
       },
       method: "POST",
@@ -298,8 +322,6 @@ async function publishGitHubResult(
   }
 }
 
-const analysisScope = "full";
-
 const result = spawnSync(
   "bun",
   [
@@ -307,7 +329,7 @@ const result = spawnSync(
     ".",
     "-y",
     "--scope",
-    analysisScope,
+    "full",
     "--blocking",
     "warning",
     "--no-respect-inline-disables",
@@ -330,20 +352,35 @@ if (!doctorReport) {
   stdout.write(result.stdout);
   exit(1);
 }
-const success =
-  result.status === 0 && doctorReport.ok && doctorReport.error === null;
+const scanError = scanFailure(doctorReport, result.status);
+const overview = scanSummary(doctorReport, scanError);
+stdout.write(`${overview.join("\n")}\n`);
+for (const diagnostic of doctorReport.diagnostics) {
+  stdout.write(`${diagnosticFields(diagnostic).join(" · ")}\n`);
+}
+if (!argv.includes("--publish")) {
+  exit(scanError === null ? 0 : 1);
+}
 
 const event = readPullRequestEvent();
 const headCommitSha = event?.pull_request?.head?.sha ?? getEnv("GITHUB_SHA");
-const summaryMarkdown = renderMarkdown(doctorReport, headCommitSha);
+const summaryMarkdown = renderMarkdown(
+  overview,
+  doctorReport.diagnostics,
+  headCommitSha
+);
 const stepSummaryPath = getEnv("GITHUB_STEP_SUMMARY");
 if (isNonEmptyString(stepSummaryPath)) {
   appendFileSync(stepSummaryPath, summaryMarkdown);
 }
-stdout.write(summaryMarkdown);
 
 try {
-  await publishGitHubResult(doctorReport, summaryMarkdown, success);
+  await publishGitHubResult({
+    commitSha: headCommitSha,
+    failure: scanError,
+    markdown: summaryMarkdown,
+    pullNumber: event?.pull_request?.number,
+  });
 } catch (error) {
   stderr.write(
     `Could not publish React Doctor GitHub result: ${String(error)}\n`
@@ -351,4 +388,4 @@ try {
   exit(1);
 }
 
-exit(success ? 0 : 1);
+exit(scanError === null ? 0 : 1);

@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, test } from "@rstest/core";
 import { z } from "zod";
 
 const root = resolve(import.meta.dirname, "..");
+const playwrightImports = 'import { expect, test } from "playwright/test";\n';
 const compilers = ["tsrs", "tsc"];
 const DEBUGGER_RULE_PATTERN = /noDebugger|no-debugger/u;
 const NODE_VERSION_PATTERN =
@@ -78,6 +79,35 @@ test("default imports require a default export", () => {
   }
 });
 
+test("wildcard type re-exports require named exports while allowing global augmentations", () => {
+  const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
+  const file = join(directory, "consumer.ts");
+  const lint = () => lintBiome(file);
+  try {
+    writeFileSync(join(directory, "only-default.ts"), "export default 42;\n");
+    writeFileSync(
+      join(directory, "named-types.ts"),
+      "export type Label = string;\n"
+    );
+    writeFileSync(
+      join(directory, "global-augmentation.d.ts"),
+      "declare global {\n  interface QuerylaneProbeWindow {\n    ready?: boolean;\n  }\n}\nexport {};\n"
+    );
+    writeFileSync(file, 'export type * from "./only-default";\n');
+    const invalid = lint();
+    expect(invalid.status).toBe(1);
+    expect(invalid.stdout + invalid.stderr).toContain("noUselessReExportAll");
+    writeFileSync(
+      file,
+      'export type * from "./named-types";\nexport type * from "./global-augmentation";\n'
+    );
+    const valid = lint();
+    expect(valid.status, valid.stdout + valid.stderr).toBe(0);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
 test("rejects oversized authored files instead of passing a skipped scan", () => {
   const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
   const file = join(directory, "oversized.ts");
@@ -101,7 +131,244 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
   }
 });
 
-test.each([
+test("keeps Unicode regex rewrites out of safe autofixes", () => {
+  const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
+  const file = join(directory, "unicode-safe-fix.ts");
+  const source =
+    'export const matches = /k/i.test("K");\nexport const plain = /ready/.test("ready");\n';
+  try {
+    writeFileSync(file, source);
+    const result = spawnSync(
+      join(root, "node_modules/.bin/biome"),
+      ["lint", "--write", "--error-on-warnings", file],
+      { cwd: root, encoding: "utf8" }
+    );
+    const output = result.stdout + result.stderr;
+    expect(result.status, output).toBe(1);
+    expect(output).toContain("lint/style/useUnicodeRegex");
+    expect(output).toContain("Unsafe fix");
+    expect(readFileSync(file, "utf8")).toBe(source);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+const probeManifest = {
+  name: "quality-probe",
+  private: true,
+  packageManager: "bun@1.4.4",
+  scripts: {
+    lint: "biome check .",
+    "lint:fix": "biome check --write .",
+    "quality:gate":
+      "bun run lint && bun run type:check && bun run build && bun run test",
+    "type:check": "tsc --noEmit",
+    build: "rsbuild build",
+    test: "rstest",
+  },
+};
+const supportedManifest = { ...probeManifest, engines: { node: ">=26.13.0" } };
+
+const biomeProbes = [
+  {
+    name: "recognized package operating systems",
+    rule: "usePackageJsonValidOs",
+    suffix: "json",
+    invalid: JSON.stringify({ ...supportedManifest, os: ["win64"] }),
+    valid: JSON.stringify({ ...supportedManifest, os: ["win32", "linux"] }),
+  },
+  {
+    name: "declared CSS descriptors",
+    rule: "noUnknownAtRuleDescriptor",
+    suffix: "css",
+    invalid: '@font-face { font-famly: "Example"; src: local("Arial"); }\n',
+    valid: '@font-face { font-family: "Example"; src: local("Arial"); }\n',
+  },
+  {
+    name: "case-insensitive exponent markers",
+    rule: "useRegexIgnoreCase",
+    suffix: "ts",
+    invalid: "export const pattern = /[eE]/u;\n",
+    valid: "export const pattern = /e/iu;\n",
+  },
+  {
+    name: "explicit Playwright API imports",
+    rule: "noUndeclaredVariables",
+    suffix: "spec.ts",
+    invalid:
+      'import { test } from "playwright/test"; test("starts ready", () => { expect("ready").toBe("ready"); });\n',
+    valid: `${playwrightImports}test("starts ready", () => { expect("ready").toBe("ready"); });\n`,
+  },
+  {
+    name: "onboarding credential autofill tokens",
+    rule: "useValidAutocomplete",
+    suffix: "tsx",
+    invalid:
+      'import { LabeledInput } from "@/components/onboarding-wizard/shared/labeled-input"; export const field = <LabeledInput autoComplete="usrname" label="Username" />;\n',
+    valid:
+      'import { LabeledInput } from "@/components/onboarding-wizard/shared/labeled-input"; export const field = <LabeledInput autoComplete="username" label="Username" />;\n',
+  },
+  {
+    name: "collection lookup APIs",
+    rule: "noCollectionBracketAccess",
+    suffix: "ts",
+    invalid:
+      'const labels = new Map([["ready", "yes"]]); export const label = labels["ready"];\n',
+    valid:
+      'const labels = new Map([["ready", "yes"]]); export const label = labels.get("ready");\n',
+  },
+  {
+    name: "distinct conditional branches",
+    rule: "noDuplicateIfBranches",
+    suffix: "ts",
+    invalid:
+      'export function label(ready: boolean) { if (ready) { return "ready"; } else { return "ready"; } }\n',
+    valid:
+      'export function label(ready: boolean) { return ready ? "ready" : "waiting"; }\n',
+  },
+  {
+    name: "direct equality predicates",
+    rule: "noNegatedComparison",
+    suffix: "ts",
+    invalid:
+      "export function shouldWait(ready: boolean | undefined) { return !(ready === true); }\n",
+    valid:
+      "export function shouldWait(ready: boolean | undefined) { return ready !== true; }\n",
+  },
+  {
+    name: "canonical Tailwind important suffix",
+    rule: "noTailwindLegacyImportant",
+    suffix: "tsx",
+    invalid: 'export const label = <span className="sm:!w-full">Name</span>;\n',
+    valid: 'export const label = <span className="sm:w-full!">Name</span>;\n',
+  },
+  {
+    name: "stable TanStack Query hook dependencies",
+    rule: "noTanstackQueryUnstableDeps",
+    suffix: "ts",
+    invalid:
+      'import { useMutation } from "@tanstack/react-query"; import { useEffect } from "react"; export function useTrackMutation(report: (pending: boolean) => void) { const mutation = useMutation({ mutationFn: () => Promise.resolve("ready") }); useEffect(function track() { report(mutation.isPending); }, [mutation, report]); }\n',
+    valid:
+      'import { useMutation } from "@tanstack/react-query"; import { useEffect } from "react"; export function useTrackMutation(report: (pending: boolean) => void) { const { isPending } = useMutation({ mutationFn: () => Promise.resolve("ready") }); useEffect(function track() { report(isPending); }, [isPending, report]); }\n',
+  },
+  {
+    name: "direct initialization",
+    rule: "noImmediateMutation",
+    suffix: "ts",
+    invalid:
+      'export function statuses() { const values = ["ready"]; values.push("waiting"); return values; }\n',
+    valid: 'export function statuses() { return ["ready", "waiting"]; }\n',
+  },
+  {
+    name: "early guards for multi-statement loops",
+    rule: "useEarlyContinue",
+    suffix: "ts",
+    invalid:
+      "export function sum(values: readonly number[]) { let total = 0; let count = 0; for (const value of values) { if (value > 0) { total += value; count += 1; } } return { count, total }; }\n",
+    valid:
+      "export function sum(values: readonly number[]) { let total = 0; let count = 0; for (const value of values) { if (!(value > 0)) { continue; } total += value; count += 1; } return { count, total }; }\n",
+  },
+  {
+    name: "explicit Rstest API imports",
+    rule: "noUndeclaredVariables",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { test } from "@rstest/core"; test("starts ready", () => { expect("ready").toBe("ready"); });\n',
+    valid:
+      'import { expect, test } from "@rstest/core"; test("starts ready", () => { expect("ready").toBe("ready"); });\n',
+  },
+  {
+    name: "exact mock call counts",
+    rule: "noExpectToHaveBeenCalledOnce",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, rs, test } from "@rstest/core"; test("invokes the action once", () => { const action = rs.fn(); action(); expect(action).toHaveBeenCalledOnce(); });\n',
+    valid:
+      'import { expect, rs, test } from "@rstest/core"; test("invokes the action once", () => { const action = rs.fn(); action(); expect(action).toHaveBeenCalledTimes(1); });\n',
+  },
+  {
+    name: "mock call occurrence without pinning arguments",
+    rule: "useExpectToHaveBeenCalled",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, rs, test } from "@rstest/core"; test("invokes the action", () => { const action = rs.fn(); action(); expect(action).not.toHaveBeenCalledTimes(0); });\n',
+    valid:
+      'import { expect, rs, test } from "@rstest/core"; test("invokes the action", () => { const action = rs.fn(); action(); expect(action).toHaveBeenCalled(); });\n',
+  },
+  {
+    name: "complete Tailwind utility choices",
+    rule: "useTailwindStaticClassStrings",
+    suffix: "tsx",
+    invalid: `export function Tone({ active }: { active: boolean }) { return <span className={\`bg-\${active ? "primary" : "muted"}\`}>Live</span>; }\n`,
+    valid:
+      'export function Tone({ active }: { active: boolean }) { return <span className={active ? "bg-primary" : "bg-muted"}>Live</span>; }\n',
+  },
+  {
+    name: "one Tailwind wrapping utility per variant",
+    rule: "noTailwindConflictingClasses",
+    suffix: "tsx",
+    invalid:
+      'export const label = <span className="[overflow-wrap:anywhere] wrap-break-word">Name</span>;\n',
+    valid:
+      'export const label = <span className="wrap-break-word sm:wrap-anywhere">Name</span>;\n',
+  },
+  {
+    name: "canonical Tailwind wrapping utilities",
+    rule: "noTailwindLegacyUtilities",
+    suffix: "tsx",
+    invalid:
+      'export const label = <span className="sm:break-words">Name</span>;\n',
+    valid:
+      'export const label = <span className="sm:wrap-break-word">Name</span>;\n',
+  },
+  {
+    name: "explicit YAML keys",
+    rule: "noYamlEmptyMapKeys",
+    suffix: "yaml",
+    invalid: ": value\n",
+    valid: "connection: value\n",
+  },
+  {
+    name: "explicit YAML values",
+    rule: "noYamlEmptyMapValues",
+    suffix: "yaml",
+    invalid: "connection:\n",
+    valid: "connection: null\n",
+  },
+  {
+    name: "explicit YAML sequence entries",
+    rule: "noYamlEmptySequenceEntries",
+    suffix: "yaml",
+    invalid: "targets:\n  -\n",
+    valid: 'targets:\n  - ""\n',
+  },
+  {
+    name: "void test callbacks",
+    rule: "noReturnInTest",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, test } from "@rstest/core"; test("returns a value", () => { expect(1).toBe(1); return 1; });\n',
+    valid:
+      'import { expect, test } from "@rstest/core"; test("stays void", () => { expect(1).toBe(1); });\n',
+  },
+  {
+    name: "length matchers in test assertions",
+    rule: "useExpectToHaveLength",
+    suffix: "unit.test.ts",
+    invalid:
+      'import { expect, test } from "@rstest/core"; test("checks count", () => { const items = ["a", "b"]; expect(items.length).toBe(2); });\n',
+    valid:
+      'import { expect, test } from "@rstest/core"; test("checks count", () => { const items = ["a", "b"]; expect(items).toHaveLength(2); });\n',
+  },
+  {
+    name: "top-level CommonJS requires",
+    rule: "useTopLevelRequire",
+    suffix: "cjs",
+    invalid:
+      '"use strict";\nfunction load() { const path = require("node:path"); return path.sep; }\nmodule.exports = { load };\n',
+    valid:
+      '"use strict";\nconst path = require("node:path");\nfunction load() { return path.sep; }\nmodule.exports = { load };\n',
+  },
   {
     name: "explicit buffer creation",
     rule: "noBufferConstructor",
@@ -366,10 +633,8 @@ test.each([
     name: "declared runtime engines without CPU restrictions",
     rule: "usePackageJsonEngines",
     suffix: "json",
-    invalid:
-      '{"name":"quality-probe","private":true,"packageManager":"bun@1.4.4","scripts":{"lint":"biome check .","lint:fix":"biome check --write .","quality:gate":"bun run lint && bun run type:check && bun run build && bun run test","type:check":"tsc --noEmit","build":"rsbuild build","test":"rstest"}}\n',
-    valid:
-      '{"name":"quality-probe","private":true,"packageManager":"bun@1.4.4","scripts":{"lint":"biome check .","lint:fix":"biome check --write .","quality:gate":"bun run lint && bun run type:check && bun run build && bun run test","type:check":"tsc --noEmit","build":"rsbuild build","test":"rstest"},"engines":{"node":">=26.13.0"}}\n',
+    invalid: JSON.stringify(probeManifest),
+    valid: JSON.stringify(supportedManifest),
   },
   {
     name: "possible numeric ranges",
@@ -447,10 +712,8 @@ test.each([
     name: "Playwright browser isolation",
     rule: "noPlaywrightUnsafeReferences",
     suffix: "spec.ts",
-    invalid:
-      'const label = "ready"; test("reads the page", async ({ page }) => { const result = await page.evaluate(() => label); expect(result).toBe(label); });\n',
-    valid:
-      'const label = "ready"; test("reads the page", async ({ page }) => { const result = await page.evaluate((value) => value, label); expect(result).toBe(label); });\n',
+    invalid: `${playwrightImports}const label = "ready"; test("reads the page", async ({ page }) => { const result = await page.evaluate(() => label); expect(result).toBe(label); });\n`,
+    valid: `${playwrightImports}const label = "ready"; test("reads the page", async ({ page }) => { const result = await page.evaluate((value) => value, label); expect(result).toBe(label); });\n`,
   },
   {
     name: "TanStack query return values",
@@ -537,29 +800,208 @@ test.each([
     invalid: "true: enabled\n",
     valid: '"true": enabled\n',
   },
-])("biome enforces $name without rejecting valid alternatives", (probe) => {
-  const directory = mkdtempSync(
-    join(root, probe.directory ?? "scripts", "quality-probe-")
+  {
+    directory: "src",
+    name: "render-time component factory",
+    suffix: "tsx",
+    rule: "noComponentHookFactories",
+    invalid:
+      "export function Parent() { function Child() { return <div />; } return <Child />; }\n",
+  },
+  {
+    directory: "src",
+    name: "module-level components",
+    suffix: "tsx",
+    rule: null,
+    valid:
+      "function Child() { return <div />; }\nexport function Parent() { return <Child />; }\n",
+  },
+  {
+    directory: "src",
+    name: "explicit known cases with an unknown-value fallback",
+    suffix: "ts",
+    rule: null,
+    valid:
+      'export function label(value: "ready" | "missing") { switch (value) { case "ready": return "Ready"; case "missing": default: return "Unknown"; } }\n',
+  },
+  {
+    directory: "src",
+    name: "native disabled form contracts",
+    suffix: "tsx",
+    rule: null,
+    valid:
+      "export const field = <fieldset disabled={true}><legend>Pending</legend></fieldset>;\n",
+  },
+  {
+    directory: "src",
+    name: "component callback boolean vocabulary",
+    suffix: "ts",
+    rule: null,
+    valid:
+      "export function isDisabled(disabled: boolean) { return disabled; }\n",
+  },
+  {
+    directory: "src",
+    name: "independent async lifecycle writes",
+    suffix: "ts",
+    rule: null,
+    valid:
+      'const resource: { current: string | null } = { current: "ready" }; export async function clearResource(work: () => Promise<void>) { if (resource.current) { await work(); } resource.current = null; }\n',
+  },
+  {
+    directory: "src",
+    name: "explicit nullable platform contracts",
+    suffix: "ts",
+    rule: null,
+    valid: "export function absent(): string | null { return null; }\n",
+  },
+  {
+    directory: "src",
+    name: "missing Playwright await",
+    suffix: "spec.ts",
+    rule: "noPlaywrightMissingAwait",
+    invalid: `${playwrightImports}test("shows content", ({ page }) => { expect(page.getByRole("heading")).toBeVisible(); });\n`,
+  },
+  {
+    directory: "src",
+    name: "brittle Playwright timeout",
+    suffix: "spec.ts",
+    rule: "noPlaywrightWaitForTimeout",
+    invalid: `${playwrightImports}test("shows content", async ({ page }) => { await page.waitForTimeout(1000); await expect(page.getByRole("heading")).toBeVisible(); });\n`,
+  },
+  {
+    directory: "src",
+    name: "empty Playwright fixture pattern",
+    suffix: "spec.ts",
+    rule: "noEmptyPattern",
+    invalid: `${playwrightImports}test("reads the browser", ({}) => { expect(globalThis).toBeDefined(); });\n`,
+  },
+  {
+    directory: "src",
+    name: "condition-based Playwright assertion",
+    suffix: "spec.ts",
+    rule: null,
+    valid: `${playwrightImports}test("shows content", async ({ page }) => { await expect(page.getByRole("heading")).toBeVisible(); });\n`,
+  },
+];
+
+function lintBiomeBatch(files: readonly string[], status: 0 | 1) {
+  const result = spawnSync(
+    join(root, "node_modules/.bin/biome"),
+    [
+      "lint",
+      "--error-on-warnings",
+      "--reporter=json",
+      "--max-diagnostics=none",
+      ...files,
+    ],
+    { cwd: root, encoding: "utf8" }
   );
-  const file = join(
-    directory,
-    probe.suffix === "json" ? "package.json" : `probe.${probe.suffix}`
-  );
-  const lint = () => lintBiome(file);
-  try {
-    writeFileSync(file, probe.invalid);
-    const invalid = lint();
-    expect(invalid.status).toBe(1);
-    expect(invalid.stdout + invalid.stderr).toContain(probe.rule);
-    writeFileSync(file, probe.valid);
-    const valid = lint();
-    expect(valid.status, valid.stdout + valid.stderr).toBe(0);
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
+  expect(result.status, result.stdout + result.stderr).toBe(status);
+  const report = z
+    .object({
+      summary: z.object({
+        diagnosticsNotPrinted: z.literal(0),
+        skipped: z.literal(0),
+        unchanged: z.number(),
+      }),
+      diagnostics: z.array(
+        z.object({
+          category: z.string(),
+          location: z.object({ path: z.string() }),
+          severity: z.string(),
+        })
+      ),
+    })
+    .parse(JSON.parse(result.stdout));
+  expect(report.summary.unchanged).toBe(files.length);
+  return report.diagnostics;
+}
+
+describe("biome rule contracts", () => {
+  const errors = new Map<string, string[]>();
+
+  // Share project indexing, not assertions: each violation must be reported
+  // against its own file, and the entire corrected batch must be clean.
+  beforeAll(() => {
+    const directories: string[] = [];
+    try {
+      const cases = biomeProbes.map((probe) => {
+        const directory = mkdtempSync(
+          join(root, probe.directory ?? "scripts", "quality-probe-")
+        );
+        directories.push(directory);
+        const file = join(
+          directory,
+          probe.suffix === "json" ? "package.json" : `probe.${probe.suffix}`
+        );
+        return { file, probe };
+      });
+      const writeBatch = (phase: "invalid" | "valid") =>
+        cases.flatMap(({ file, probe }) => {
+          const source = probe[phase];
+          if (source === undefined) {
+            return [];
+          }
+          writeFileSync(file, source);
+          return [file];
+        });
+      const diagnostics = lintBiomeBatch(writeBatch("invalid"), 1);
+      const byFile = Map.groupBy(diagnostics, ({ location }) =>
+        resolve(root, location.path)
+      );
+      expect(lintBiomeBatch(writeBatch("valid"), 0)).toEqual([]);
+      for (const { file, probe } of cases) {
+        const categories = (byFile.get(file) ?? []).flatMap(
+          ({ category, severity }) =>
+            severity === "error"
+              ? [category.slice(category.lastIndexOf("/") + 1)]
+              : []
+        );
+        errors.set(probe.name, categories);
+      }
+    } finally {
+      for (const directory of directories) {
+        rmSync(directory, { recursive: true });
+      }
+    }
+  });
+
+  test.each(biomeProbes)("enforces $name", ({ name, rule }) => {
+    expect(errors.get(name)).toEqual(
+      rule === null ? [] : expect.arrayContaining([rule])
+    );
+  });
 });
 
-test.each([
+const oxlintReportSchema = z.object({
+  number_of_files: z.number(),
+  diagnostics: z.array(
+    z.object({ code: z.string().optional(), filename: z.string() })
+  ),
+});
+
+function runTypedOxlintBatch(sources: readonly string[], status: 0 | 1) {
+  const result = spawnSync(
+    join(root, "node_modules/.bin/oxlint"),
+    [
+      "--config",
+      "oxlint.config.ts",
+      "--type-aware",
+      "--deny-warnings",
+      "--format",
+      "json",
+      ...sources,
+    ],
+    { cwd: root, encoding: "utf8" }
+  );
+  expect(result.status, result.stdout + result.stderr).toBe(status);
+  const report = oxlintReportSchema.parse(JSON.parse(result.stdout));
+  expect(report.number_of_files).toBe(sources.length);
+  return report.diagnostics;
+}
+
+const domainProbes = [
   {
     name: "readonly inputs",
     rule: "typescript(prefer-readonly-parameter-types)",
@@ -632,35 +1074,44 @@ test.each([
     source:
       "export function count(values: readonly string[]): number { return values.length; }\n",
   },
-])("pure domain lint enforces $name", ({ rule, source }) => {
-  const domain = join(root, "src/lib/domain");
-  mkdirSync(domain, { recursive: true });
-  const directory = mkdtempSync(join(domain, "quality-probe-"));
-  const file = join(directory, "probe.ts");
-  try {
-    writeFileSync(file, source);
-    const result = spawnSync(
-      join(root, "node_modules/.bin/oxlint"),
-      [
-        "--config",
-        "oxlint.config.ts",
-        "--type-aware",
-        "--deny-warnings",
-        "--format=json",
-        file,
-      ],
-      { cwd: root, encoding: "utf8" }
-    );
-    expect(result.status).toBe(rule === null ? 0 : 1);
-    const { diagnostics } = z
-      .object({ diagnostics: z.array(z.object({ code: z.string() })) })
-      .parse(JSON.parse(result.stdout));
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
-      rule === null ? [] : [rule]
-    );
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
+];
+
+describe("pure domain lint", () => {
+  const codes = new Map<string, (string | undefined)[]>();
+
+  beforeAll(() => {
+    const directory = mkdtempSync(join(root, "src/lib/domain/quality-probe-"));
+    try {
+      const cases = domainProbes.map(({ name, rule, source }, index) => {
+        const file = join(directory, `probe-${index}.ts`);
+        writeFileSync(file, source);
+        return { file, name, rule };
+      });
+      const blocked = cases.flatMap(({ file, rule }) =>
+        rule === null ? [] : [file]
+      );
+      const allowed = cases.flatMap(({ file, rule }) =>
+        rule === null ? [file] : []
+      );
+      const diagnostics = runTypedOxlintBatch(blocked, 1);
+      expect(runTypedOxlintBatch(allowed, 0)).toEqual([]);
+      const byFile = Map.groupBy(diagnostics, ({ filename }) =>
+        resolve(root, filename)
+      );
+      for (const { file, name } of cases) {
+        codes.set(
+          name,
+          (byFile.get(file) ?? []).map(({ code }) => code)
+        );
+      }
+    } finally {
+      rmSync(directory, { recursive: true });
+    }
+  });
+
+  test.each(domainProbes)("enforces $name", ({ name, rule }) => {
+    expect(codes.get(name)).toEqual(rule === null ? [] : [rule]);
+  });
 });
 
 test("platform adapters retain capability guards and mutable resource contracts", () => {
@@ -720,102 +1171,6 @@ test("domain formatter and typed fixes converge without contradictory rewrites",
       { biome: 0, oxlint: 0, source: formatted },
       { biome: 0, oxlint: 0, source: formatted },
     ]);
-  } finally {
-    rmSync(directory, { recursive: true });
-  }
-});
-
-test.each([
-  {
-    name: "render-time component factory",
-    suffix: "tsx",
-    rule: "noComponentHookFactories",
-    source:
-      "export function Parent() { function Child() { return <div />; } return <Child />; }\n",
-  },
-  {
-    name: "module-level components",
-    suffix: "tsx",
-    rule: null,
-    source:
-      "function Child() { return <div />; }\nexport function Parent() { return <Child />; }\n",
-  },
-  {
-    name: "explicit known cases with an unknown-value fallback",
-    suffix: "ts",
-    rule: null,
-    source:
-      'export function label(value: "ready" | "missing") { switch (value) { case "ready": return "Ready"; case "missing": default: return "Unknown"; } }\n',
-  },
-  {
-    name: "native disabled form contracts",
-    suffix: "tsx",
-    rule: null,
-    source:
-      "export const field = <fieldset disabled={true}><legend>Pending</legend></fieldset>;\n",
-  },
-  {
-    name: "component callback boolean vocabulary",
-    suffix: "ts",
-    rule: null,
-    source:
-      "export function isDisabled(disabled: boolean) { return disabled; }\n",
-  },
-  {
-    name: "independent async lifecycle writes",
-    suffix: "ts",
-    rule: null,
-    source:
-      'const resource: { current: string | null } = { current: "ready" }; export async function clearResource(work: () => Promise<void>) { if (resource.current) { await work(); } resource.current = null; }\n',
-  },
-  {
-    name: "explicit nullable platform contracts",
-    suffix: "ts",
-    rule: null,
-    source: "export function absent(): string | null { return null; }\n",
-  },
-  {
-    name: "missing Playwright await",
-    suffix: "spec.ts",
-    rule: "noPlaywrightMissingAwait",
-    source:
-      'test("shows content", ({ page }) => { expect(page.getByRole("heading")).toBeVisible(); });\n',
-  },
-  {
-    name: "brittle Playwright timeout",
-    suffix: "spec.ts",
-    rule: "noPlaywrightWaitForTimeout",
-    source:
-      'test("shows content", async ({ page }) => { await page.waitForTimeout(1000); await expect(page.getByRole("heading")).toBeVisible(); });\n',
-  },
-  {
-    name: "empty Playwright fixture pattern",
-    suffix: "spec.ts",
-    rule: "noEmptyPattern",
-    source:
-      'test("reads the browser", ({}) => { expect(globalThis).toBeDefined(); });\n',
-  },
-  {
-    name: "condition-based Playwright assertion",
-    suffix: "spec.ts",
-    rule: null,
-    source:
-      'test("shows content", async ({ page }) => { await expect(page.getByRole("heading")).toBeVisible(); });\n',
-  },
-])("biome checks $name", ({ rule, source, suffix }) => {
-  const directory = mkdtempSync(join(root, "src", "quality-probe-"));
-  const file = join(directory, `probe.${suffix}`);
-  try {
-    writeFileSync(file, source);
-    const result = spawnSync(
-      join(root, "node_modules/.bin/biome"),
-      ["lint", "--error-on-warnings", file],
-      { cwd: root, encoding: "utf8" }
-    );
-    expect(result.status, result.stdout + result.stderr).toBe(
-      rule === null ? 0 : 1
-    );
-    expect(result.stdout + result.stderr).toContain(rule ?? "Checked 1 file");
   } finally {
     rmSync(directory, { recursive: true });
   }
@@ -965,6 +1320,39 @@ test.each([
 
 const typedOxlintProbes = [
   {
+    rule: "no-bad-blocks",
+    invalid:
+      '/* @see https://example.org/status */\nexport const label = "Ready";\n',
+    valid:
+      '/** @see https://example.org/status */\nexport const label = "Ready";\n',
+  },
+  {
+    rule: "require-asterisk-prefix",
+    invalid: '/**\n Missing asterisk.\n */\nexport const label = "Ready";\n',
+    valid: '/**\n * Readiness label.\n */\nexport const label = "Ready";\n',
+  },
+  {
+    rule: "require-hyphen-before-param-description",
+    invalid:
+      "/** @param value The current value. */\nexport function label(value: string): string { return value; }\n",
+    valid:
+      "/** @param value - The current value. */\nexport function label(value: string): string { return value; }\n",
+  },
+  {
+    rule: "check-tag-names",
+    invalid:
+      '/** Readiness signal.\n * @todo Restore cancellation.\n */\nexport const status = "ready";\n',
+    valid:
+      '/** Readiness signal.\n * @see https://example.org/status\n */\nexport const status = "ready";\n',
+  },
+  {
+    rule: "no-warning-comments",
+    invalid:
+      '/** @todo Replace this placeholder implementation. */\nexport const status = "ready";\n',
+    valid:
+      '/** The current readiness of the service. */\nexport const status = "ready";\n',
+  },
+  {
     rule: "no-unsafe-class-instance-assignment",
     invalid:
       'class Label { readonly value: string; constructor(value: string) { this.value = value; } }\nexport const label: Label = { value: "ready" };\n',
@@ -1018,30 +1406,6 @@ const typedOxlintProbes = [
     valid: 'const name = "querylane";\nexport const label = name;\n',
   },
 ];
-
-const oxlintReportSchema = z.object({
-  diagnostics: z.array(
-    z.object({ code: z.string().optional(), filename: z.string() })
-  ),
-});
-
-function runTypedOxlintBatch(sources: readonly string[], status: 0 | 1) {
-  const result = spawnSync(
-    join(root, "node_modules/.bin/oxlint"),
-    [
-      "--config",
-      "oxlint.config.ts",
-      "--type-aware",
-      "--deny-warnings",
-      "--format",
-      "json",
-      ...sources,
-    ],
-    { cwd: root, encoding: "utf8" }
-  );
-  expect(result.status, result.stdout + result.stderr).toBe(status);
-  return oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
-}
 
 describe("type-aware Oxlint", () => {
   const codesByRule = new Map<string, (string | undefined)[]>();

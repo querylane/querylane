@@ -34,7 +34,7 @@ function tooltipRow(tooltip: Locator, label: string) {
 
 // Pixels for the hovered chart kit live in e2e/visual/charts.spec.ts, which
 // opens the same scenario through the visual harness.
-test("renders the metric chart kit", async () => {
+async function renderChartKit() {
   await render(
     <ScreenshotFrame>
       <MetricChartKitScenario />
@@ -43,6 +43,14 @@ test("renders the metric chart kit", async () => {
 
   const chart = page.getByRole("img", { name: "Metric time series" });
   await expect.element(chart).toBeVisible();
+  await expect
+    .element(chart.getByText("25 req/s", { exact: true }))
+    .toBeVisible();
+  return chart;
+}
+
+test("renders the metric chart kit with full-width grid lines", async () => {
+  const chart = await renderChartKit();
   await expect
     .element(page.getByRole("img", { name: "Metric trend" }))
     .toBeVisible();
@@ -58,9 +66,6 @@ test("renders the metric chart kit", async () => {
   await expect
     .element(chart.getByText("0 req/s", { exact: true }))
     .toBeVisible();
-  await expect
-    .element(chart.getByText("25 req/s", { exact: true }))
-    .toBeVisible();
   const guideLines = screen
     .getByRole("img", { name: "Metric time series" })
     .querySelectorAll<SVGLineElement>("line");
@@ -71,6 +76,10 @@ test("renders the metric chart kit", async () => {
       Math.abs(line.x2.baseVal.value - line.x1.baseVal.value)
     ).toBeGreaterThan(100);
   }
+});
+
+test("places the tooltip above the point and tracks the hovered series", async () => {
+  const chart = await renderChartKit();
   const currentPoint = await hoverLineEnd(chart, CURRENT_LINE_SELECTOR);
   await expect.element(page.getByText("15.00 req/s")).toBeVisible();
   const tooltip = page.getByRole("status");
@@ -100,7 +109,13 @@ test("renders the metric chart kit", async () => {
   await expect
     .element(tooltipRow(tooltip, "Current"))
     .toHaveAttribute("data-active", "false");
+});
 
+test("keyboard navigation takes over a hovered chart and blur hides the tooltip", async () => {
+  const chart = await renderChartKit();
+  await hoverLineEnd(chart, PREVIOUS_LINE_SELECTOR);
+  const tooltip = page.getByRole("status");
+  await expect.element(tooltip.getByText("16.00 req/s")).toBeVisible();
   await chart.focus();
   await chart.press("Home");
   await expect.element(tooltip.getByText("12.00 req/s")).toBeVisible();

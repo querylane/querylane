@@ -45,7 +45,9 @@ Biome's formatting settings are materialized from Ultracite. Its configuration e
 
 ## Reviewed rule policy
 
-The inventory records each installed Biome, native Oxlint, Doctor, shadcn and project-plugin rule. The inventory guard inside `bun run lint` rejects unreviewed catalog changes, duplicates, changed pins, severity drift, and narrowed file-role scopes. Every delegated decision names an enforced owner: another error rule, a compiler option, a Biome assist, or its formatter. Recorded global disabled levels cannot silently change or fall back to inherited defaults. The gate also compares every installed Playwright preset rule with the explicit project errors. Disabled Biome linting and Doctor rule/tag/per-file suppression lists fail the gate. Review new rules individually on upgrade. Keep an error unless another tool owns the same contract, the framework does not apply, or a concrete false positive changes valid behavior.
+We reviewed [Lintmax](https://github.com/1qh/lintmax) for gaps rather than installing a second formatter and ESLint. Biome sorts package fields and rejects partial Tailwind classes. Choose between complete tokens instead of interpolating fragments. React Doctor checks JSX extensions, and the source guard rejects opt-outs even when both compilers silently skip a file.
+
+The inventory records each installed Biome, native Oxlint, Doctor, shadcn and project-plugin rule. The inventory guard inside `bun run lint` rejects unreviewed catalog changes, duplicates, missing or changed pins, severity drift, and narrowed file-role scopes. Every delegated decision names an enforced owner: another error rule, a compiler option, a Biome assist, or its formatter. Recorded global disabled levels cannot silently change or fall back to inherited defaults. The gate also compares every installed Playwright preset rule with the explicit project errors. Disabled Biome linting and Doctor rule/tag/per-file suppression lists fail the gate. Review new rules individually on upgrade. Keep an error unless another tool owns the same contract, the framework does not apply, or a concrete false positive changes valid behavior.
 
 [Configuration boundaries](../scripts/quality-boundaries.ts) run before tool catalogs. They reject hidden overrides, broadened waiver roles, authored-source exclusions, disabled engines, and unreviewed preset inheritance. The inventory's `overrideExceptions` records only the existing Node, test, route, and primitive-author roles; it adds no new waivers. Biome keeps the explicit Playwright preset, while Oxlint presets remain materialized without inherited overrides.
 
@@ -63,7 +65,7 @@ The canonical Playwright container owns its dependency and `dist` volumes. A con
 
 The other 23 additions stay off: 22 require unused Vue or Svelte frameworks, and `noNull` would replace valid DOM, React-ref, and external JSON/RPC sentinels with a different value. A positive nullable-contract probe protects that decision. This patch does not change Markdown ownership or re-enable its formatter. No rule waivers, authored-source exclusions, or production bundle-cap increases accompany the patch.
 
-Tailwind sorting reads the project stylesheet and recognizes merge functions plus `cva`/`tv` variant objects. Sorting classes requires an explicit unsafe fix. YAML and SCSS use Biome's formatter when present. Markdown formatting remains disabled because Biome 2.6.3 can change whitespace around inline code; Blume owns documentation. Querylane does not use Astro, React Native, Drizzle, or GraphQL, so their presets and GraphQL selection-set sorting are not enabled.
+Tailwind sorting reads the project stylesheet and recognizes merge functions plus `cva`/`tv` variant objects. Sorting classes requires an explicit unsafe fix. YAML and SCSS use Biome’s formatter when present. Frontend Markdown retains its existing lint and formatting policy; Blume validates the published documentation site, and Changesets generates the release changelog. Querylane does not use Astro, React Native, Drizzle, or GraphQL, so their presets and GraphQL selection-set sorting are not enabled.
 
 The CLI regression tests exercise `ultracite fix --hook` with missing, malformed, empty, and valid path payloads. Invalid payloads leave all files unchanged; a valid payload formats only its named file. The tests also exercise Tailwind variant sorting through the actual Biome binary.
 
@@ -128,17 +130,21 @@ The current frontend refresh aligns direct runtime dependencies and their couple
 
 `bun audit --production --json` returns an empty report for the frontend graph. Google RPC details and field-behavior annotations now use the existing local generated schemas; the unaudited remote Google APIs package and its Buf npm registry configuration are removed. Package advisory coverage is not a complete source-security review.
 
-The full frontend development audit is also clean. Supported Sentry/ESLint graph updates remove affected glob/minimatch versions. Version-qualified overrides move get-uri's FTP consumer to basic-ftp 6.2.6 and ts-morph's matcher to minimatch 11.0.8 after real-consumer compatibility and adverse-input tests. Three pinned shadcn/Ultracite consumers use the bounded, Fastify-backed [configuration-merge adapter](../scripts/config-merge) for returned-prototype hardening. The [CNA rejected CVE-2026-93753](https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/93xxx/CVE-2026-93753.json), but npm and GitHub still report its advisory; do not describe it as an undisputed vulnerability. `scripts/dependency-consumers.unit.test.ts` exercises the real CLI/registry, matching, prototype protection and loopback FTP paths. No audit suppressions are added.
+Run `bun audit` for frontend tooling too. [Lighthouse CI 0.17](https://github.com/GoogleChrome/lighthouse-ci/releases/tag/v0.17.0) removes the old launcher → rimraf → glob 7 chain without forcing an incompatible glob major. Version-qualified overrides move get-uri's FTP consumer to basic-ftp 6.2.6 and ts-morph's matcher to minimatch 11.0.10 after real-consumer compatibility and adverse-input tests. Three pinned shadcn/Ultracite consumers use the bounded, Fastify-backed [configuration-merge adapter](../scripts/config-merge) for returned-prototype hardening. The [CNA rejected CVE-2026-93753](https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/93xxx/CVE-2026-93753.json), but npm and GitHub still report its advisory; do not describe it as an undisputed vulnerability. `scripts/dependency-consumers.unit.test.ts` exercises the real CLI/registry, matching, prototype protection and loopback FTP paths. No audit suppressions are added.
 
 The frontend uses no package patch files. Upgrade supported parents first and remove an exception when their published dependencies satisfy the tested contract; do not substitute install-time source rewriting. The merge adapter supports the pinned consumers' merge, `all` and array-replacement calls, cloning and enumerable symbols, rejects prototype keys, and fails closed for unsupported options. Copy `frontend/scripts/config-merge` before Docker dependency installation; after editing the adapter, refresh installed copies with `bun install --frozen-lockfile --force` and replay the consumer tests. Basic-ftp 6 rejects separate passive-transfer hosts; normal same-host FTP/PAC remains supported.
 
 Rstest declares Happy DOM and jsdom as optional peers. The unit and integration suites install and prebundle Happy DOM; jsdom is not installed. Deprecated transitive packages retained by current parents are not replaced through incompatible API aliases. Reproduce audits with `bun audit --json` and inspect ownership with `bun why <package>`.
 
-Run the root full audit separately for the docs build graph; its direct dependencies are dev-classified, so a production-only audit omits those tools. The supported Vercel adapter refresh removes nested vulnerable Zod. Version-qualified parent overrides select patched `path-to-regexp` 6.3.0 and `postcss-selector-parser` 6.1.5; real route/typography consumers and adverse inputs are covered by `scripts/docs-dependencies.test.ts`. The full root audit is clean. Custom routing regular expressions still require their own safety review.
+Run the root full audit separately for the docs build graph; its direct dependencies are dev-classified, so a production-only audit omits those tools. The supported Vercel adapter refresh removes nested vulnerable Zod. Version-qualified parent overrides select patched `path-to-regexp` 6.3.0 and `postcss-selector-parser` 6.1.5; real route/typography consumers and adverse inputs are covered by `scripts/docs-dependencies.test.ts`. The HTML parser used by our docs tests resolves `css-what` 8.1. Blume's EPUB and SVG tools still resolve older [selector parsers](https://github.com/advisories/GHSA-2xp8-p559-r942), and the Vercel adapter pulls in [tar 7](https://github.com/advisories/GHSA-wpwg-r92p-fjjh) through node-pre-gyp. Do not force unsupported major versions into those tools. Custom routing regular expressions still require their own safety review.
 
 `bun run docs:package` assembles a fresh `.build/docs-runtime` from emitted server imports and their production dependencies, including installed optional dependencies, assets and license notices. An explicit output argument selects another fresh directory. Unselected optional peer integrations are excluded; selecting a new provider requires replaying the packaged runtime checks. `Dockerfile.docs` builds for the target platform and verifies Node 24 from `/runtime`, outside the build install, before copying only that closure to the nonroot final image. `DOCS_RUNTIME_ROOT` selects an isolated artifact for `docs:test:runtime`; use a directory without ancestor `node_modules` when verifying locally.
 
-The Bun patch for MIT-licensed Blume 2.2.7 synchronizes native form values when its lazy playground client initializes, preserving edits made before the download finishes. `frontend/e2e/docs/reader.spec.ts` delays that download to verify recovery. The docs builder consumes the pinned patch; the packaged artifact retains the modified output and notices. Remove it when an upstream release passes that regression; use `bun patch blume` and `bun patch --commit node_modules/blume` to regenerate it rather than editing installed cache files.
+[Blume 2.3.0](https://github.com/haydenbleasel/blume/releases/tag/blume%402.3.0) checks generated OpenAPI examples against their schemas. The packaged docs test also checks that instance labels render as a string-to-string map, not a generic object. The offline audit fails on warnings; deployment headers and external links need separate checks.
+
+The Bun patch for MIT-licensed Blume 2.3.0 synchronizes native form values when its lazy playground client initializes, preserving edits made before the download finishes. `frontend/e2e/docs/reader.spec.ts` delays that download to verify recovery. The docs builder consumes the pinned patch; the packaged artifact retains the modified output and notices. Remove it when an upstream release passes that regression; use `bun patch blume` and `bun patch --commit node_modules/blume` to regenerate it rather than editing installed cache files.
+
+The root `bun run docs:audit` fails on offline Blume audit warnings and errors, including in the docs Docker build. Informational findings stay advisory: the generated changelog legitimately has a low word count. No network checks are added to the gate.
 
 Keep untrusted archives, proxy configuration and project input outside these build tools' trust boundary. Scoped security migrations require real-consumer compatibility and adverse-input evidence; a clean advisory report alone does not establish source security. No advisory is suppressed in the audit command.
 
@@ -190,7 +196,7 @@ The review also enables the older `noUnreadableForOfExpression` rule; compound i
 
 Native disabled controls, nullable DOM/RPC values, external callback vocabulary, and independent post-await lifecycle writes remain valid. TypeScript Bundler resolution intentionally permits extensionless imports. Runtime CSS variables and generated/dynamic CSS classes are not constrained by a closed stylesheet-declaration graph. No new source exclusions, per-file waivers, or custom plugins accompany this Biome update.
 
-### Cloudflare Oxlint preset (initial adoption)
+### Cloudflare Oxlint preset
 
 [Cloudflare's Oxlint preset](https://github.com/cloudflare/oxlint-config) provides the
 `quality` plugin from nkzw. Querylane enables four reviewed errors: chained type
@@ -202,20 +208,51 @@ regressions exercise each rule with rejected and accepted examples.
 The preset's categories, native rule options, other plugins, overrides, and ignores
 are not inherited. A trial of all preset rules flagged valid Querylane contracts such as
 unparsed RPC/JSON boundary values, runtime guards, and optional property construction.
-The existing checks and file coverage still apply. Oxlint stays on 1.94; tsrs moves
-to 0.25.0-ts7.1.0-beta to satisfy the preset's peer minimum. The separate TypeScript
-nightly cross-check is unchanged.
+The 0.3.0 review keeps the same four checks. The preset does not control
+which files are linted or how TypeScript is checked.
 
-### Biome 2.6.10 and typed Oxlint 1.96
+### Biome 2.6.8–2.6.11 and Oxlint 1.97
 
-Biome reports sparse array deletion, event targets read after suspension, and
-misused spreads as errors. The inventory records all 53 new rules; runtime and
-test-framework contracts are unchanged. Oxlint adds
-`typescript/no-unsafe-class-instance-assignment` with the updated
-`tsrs-lint` from tsrs `7.1.0-beta.tsrs8`. The TypeScript nightly canary is
-unchanged. Ultracite 8.3.2's preset changes do not relax existing decisions, and
-the new Jest/Vitest whitespace rules do not apply to Rstest.
+[Biome 2.6.11](https://github.com/biomejs/biome/releases/tag/%40biomejs/biome%402.6.11)
+brings the reviewed catalog to 888 rules. We enforce 673 globally and one by
+file role. The latest eight have three outcomes:
 
-Biome 2.6.10 adds 36 catalog entries. Keep the approved lint scope, including the
-existing Tailwind checks, and enable `noBufferConstructor` and
-`noUselessSetConstruction`. Convex and Vue rules stay off.
+- Error on unknown CSS descriptors, invalid package OS names and redundant
+  case pairs in regexes.
+- Let typed Oxlint own unsafe member access, promise parameter names, generic
+  constructors and repeated membership checks.
+- Allow promise chains. Converting every chain to an async wrapper can change
+  promise identity and callback timing.
+
+Earlier additions catch invalid collection access, event targets read after
+suspension, misused spreads, unstable TanStack Query dependencies and legacy
+Tailwind utilities. Autocomplete validation covers `Input`, `PasswordInput`
+and the onboarding `LabeledInput`. One legacy-utility rule handles `break-words`.
+Undeclared-variable checks require explicit Rstest and Playwright imports
+without suggesting Jest.
+Convex, Vue and Biome JS plugin authoring rules do not apply to our React app or
+Oxlint plugin. Set-operation rewrites must preserve column order.
+
+[Ultracite 8.3.2](https://www.ultracite.ai/changelog/ultracite-8-3-2) keeps
+missing Unicode regex flags fatal but marks insertion unsafe. The option
+snapshot checks explicit fix classifications as well as rule options and
+entrypoints, including `doctor:changed`. CLI tests verify that normal
+`--write` does not change regex semantics.
+
+[Oxlint 1.97](https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0)
+adds three JSDoc checks for malformed blocks, missing asterisks and ambiguous
+parameter descriptions. Both single-line and multiline `@todo` tags fail.
+Typed checks include unsafe class-instance assignment. The inventory covers
+889 native rules, with 578 global errors and five scoped errors.
+
+### How coverage is verified
+
+- Rule tests share CLI launches, not assertions. Each failing fixture must
+  produce its own rule ID. Clean fixtures must all be scanned and pass.
+- [The suppression guard](../scripts/check-suppressions.ts) compares authored
+  JS/TS paths with Oxlint's file list. If Git ignores hide a tracked file,
+  narrow the ignore instead of adding a lint exception.
+- [Doctor](../scripts/run-react-doctor.ts) runs the same checks locally and
+  in CI. Only CI passes `--publish` to post the result. Both require a full scan,
+  no skipped projects, matching nonzero file counts and complete local checks.
+  An advisory Socket timeout alone does not block the PR.

@@ -75,7 +75,7 @@ function hasReadWriteBuiltin(role: Role): boolean {
 }
 
 function connectionLimitSubText(role: Role): string | undefined {
-  if (!(role.attributes?.canLogin === true)) {
+  if (role.attributes?.canLogin !== true) {
     return undefined;
   }
   return connLimitDisplay(role.attributes.connectionLimit);

@@ -10,6 +10,7 @@ import {
   mockReadyAppWithDeletableInstance,
   mockReadyEmptyApp,
   mockRpc,
+  mockRpcWith,
   sampleDatabase,
   sampleInstance,
 } from "./helpers";
@@ -55,6 +56,32 @@ async function mockTestConnection(page: Page) {
 async function testConnection(page: Page) {
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText("Connection successful.")).toBeVisible();
+}
+
+async function createInstanceAndReadRequest(page: Page) {
+  const database = await page.getByLabel("Database").inputValue();
+  const instance = {
+    ...sampleInstance,
+    config: { ...sampleInstance.config, database },
+  };
+  await mockInstanceCatalog(page, [instance]);
+  await mockInstanceDetails(page, instance);
+  await mockDatabases(page, []);
+  // Slow discovery can open the submitted database before the empty list arrives.
+  await mockDatabaseDetails(page, {
+    ...sampleDatabase,
+    displayName: database,
+    name: `${instance.name}/databases/${database}`,
+  });
+  await mockTestConnection(page);
+  const { promise, resolve } = Promise.withResolvers<Record<string, unknown>>();
+  await mockRpcWith(page, "CreateInstance", (request) => {
+    resolve(readRpcRequestBody(request));
+    return { instance };
+  });
+  await testConnection(page);
+  await page.getByRole("button", { name: "Create instance" }).click();
+  return await promise;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -106,21 +133,6 @@ test("new instance: DSN SSL mode is sent with create request", {
   tag: ["@feat:instances", "@flow:create"],
 }, async ({ page }) => {
   await gotoCreateInstance(page);
-  await mockInstanceCatalog(page, [sampleInstance]);
-  await mockInstanceDetails(page, sampleInstance);
-  await mockDatabases(page, []);
-  await mockTestConnection(page);
-
-  let createBody: Record<string, unknown> | undefined;
-  await page.route("**/CreateInstance", async (route) => {
-    createBody = readRpcRequestBody(route.request().postDataJSON());
-    await fulfillJson(route, { instance: sampleInstance });
-  });
-  await page.route("**.CreateInstance", async (route) => {
-    createBody = readRpcRequestBody(route.request().postDataJSON());
-    await fulfillJson(route, { instance: sampleInstance });
-  });
-
   await page.getByLabel("Display name").fill("Production Postgres");
   await page
     .getByLabel("Connection string")
@@ -135,11 +147,9 @@ test("new instance: DSN SSL mode is sent with create request", {
   await expect(page.getByRole("textbox", { name: "Password" })).toHaveValue(
     "s3cret"
   );
-  await testConnection(page);
-  await page.getByRole("button", { name: "Create instance" }).click();
+  const createBody = await createInstanceAndReadRequest(page);
 
-  await expect.poll(() => createBody).toBeDefined();
-  expect(createBody?.["spec"]).toMatchObject({
+  expect(createBody["spec"]).toMatchObject({
     config: { sslMode: "SSL_MODE_VERIFY_FULL" },
   });
 });
@@ -271,9 +281,10 @@ test("new instance: API error keeps user on form with retryable feedback", {
   await testConnection(page);
   await page.getByRole("button", { name: "Create instance" }).click();
 
-  await expect(
-    page.getByRole("alert").getByText("duplicate instance", { exact: true })
-  ).toBeVisible();
+  // A separate live region can announce the same error outside the form.
+  const notice = page.getByTestId("create-instance-page").getByRole("alert");
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveText("duplicate instance");
   await expect(page).toHaveURL(NEW_INSTANCE_URL_RE);
 });
 
@@ -333,31 +344,15 @@ test("new instance: advanced instance id and labels are sent on create", {
 }, async ({ page }) => {
   await gotoCreateInstance(page);
   await fillRequiredInstanceFields(page);
-  await mockInstanceCatalog(page, [sampleInstance]);
-  await mockInstanceDetails(page, sampleInstance);
-  await mockDatabases(page, []);
-  await mockTestConnection(page);
-
-  let createBody: Record<string, unknown> | undefined;
-  await page.route("**/CreateInstance", async (route) => {
-    createBody = readRpcRequestBody(route.request().postDataJSON());
-    await fulfillJson(route, { instance: sampleInstance });
-  });
-  await page.route("**.CreateInstance", async (route) => {
-    createBody = readRpcRequestBody(route.request().postDataJSON());
-    await fulfillJson(route, { instance: sampleInstance });
-  });
-
   await page.getByRole("button", { name: "Show advanced options" }).click();
   await page.getByLabel("Instance ID (optional)").fill("production");
   await page.getByRole("button", { name: "Add label" }).click();
   await page.getByPlaceholder("Key").fill("env");
   await page.getByPlaceholder("Value").fill("prod");
-  await testConnection(page);
-  await page.getByRole("button", { name: "Create instance" }).click();
+  const createBody = await createInstanceAndReadRequest(page);
 
-  expect(createBody?.["instanceId"]).toBe("production");
-  expect(createBody?.["spec"]).toMatchObject({
+  expect(createBody["instanceId"]).toBe("production");
+  expect(createBody["spec"]).toMatchObject({
     displayName: "Production Postgres",
     labels: { env: "prod" },
   });

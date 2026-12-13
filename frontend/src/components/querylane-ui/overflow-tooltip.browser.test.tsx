@@ -1,10 +1,13 @@
 import { page } from "@rstest/browser";
 import { expect, test } from "@rstest/core";
+import { screen } from "@testing-library/dom";
 import { render } from "@/__tests__/render-ui";
 import { OverflowTooltip } from "@/components/ui/overflow-tooltip";
 
-test("shows the full value when truncated text is hovered", async () => {
-  const value = "A deliberately long value that cannot fit";
+const MAX_IDENTIFIER_BYTES = 63;
+
+test("wraps a full PostgreSQL identifier when truncated text is hovered", async () => {
+  const value = "W".repeat(MAX_IDENTIFIER_BYTES);
   await render(
     <div className="w-24">
       <OverflowTooltip className="block truncate">{value}</OverflowTooltip>
@@ -20,4 +23,6 @@ test("shows the full value when truncated text is hovered", async () => {
   await expect
     .element(page.getByRole("tooltip").getByText(value))
     .toBeVisible();
+  const tooltip = screen.getByRole("tooltip");
+  expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
 });

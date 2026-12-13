@@ -20,7 +20,7 @@ z.config(en());
 const MAX_FILTER_RULES = 64;
 const DEFAULT_FILTER_LOGIC = "and" as const;
 const FILTER_LOGICS = ["and", "or"] as const;
-const FLOAT_LITERAL_PATTERN = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
+const FLOAT_LITERAL_PATTERN = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu;
 const INTEGER_LITERAL_PATTERN = /^-?\d+$/u;
 // Postgres uuid_in also accepts upper-case digits, surrounding braces, and a
 // hyphen after any group of four digits (or no hyphens at all) — not just the

@@ -232,6 +232,23 @@ describe("collectBundleBudgetStats", () => {
     expect(stats.coreTotalGzip).toBeLessThan(stats.totalGzip);
   });
 
+  test("counts each HTML reference in order even when asset sizes are reused", () => {
+    const distDir = createDistDir();
+    const indexHtmlPath = join(distDir, "index.html");
+    const script = '<script src="/app.js"></script>';
+    writeFileSync(indexHtmlPath, `${script}<link href="/app.css">${script}`);
+    writeAsset(distDir, "app.js", "export const value = 1;");
+    writeAsset(distDir, "app.css", "body { margin: 0; }");
+
+    const stats = collectBundleBudgetStats({ distDir, indexHtmlPath });
+    expect(stats.initialAssets.map((asset) => asset.path)).toEqual([
+      "app.js",
+      "app.css",
+      "app.js",
+    ]);
+    expect(stats.allAssets).toHaveLength(3);
+  });
+
   test("reports raw, gzip, brotli, and initial request counts", () => {
     const distDir = createDistDir();
     const indexHtmlPath = join(distDir, "index.html");

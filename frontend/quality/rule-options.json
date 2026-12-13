@@ -1,9 +1,10 @@
 {
   "biome": {
     "root": true,
+    "javascriptGlobals": ["__API_BASE_URL__"],
     "rules": {
       "a11y/useValidAutocomplete": {
-        "inputComponents": ["Input"]
+        "inputComponents": ["Input", "LabeledInput", "PasswordInput"]
       },
       "complexity/noExcessiveCognitiveComplexity": {
         "maxAllowedComplexity": 10
@@ -113,6 +114,10 @@
         "function": "test",
         "withinDescribe": "test"
       },
+      "style/useUnicodeRegex": {
+        "level": "error",
+        "fix": "unsafe"
+      },
       "suspicious/noImportCycles": {
         "ignoreTypes": true
       },
@@ -199,6 +204,12 @@
       "no-void": [
         {
           "allowAsStatement": true
+        }
+      ],
+      "no-warning-comments": [
+        {
+          "decoration": ["*"],
+          "terms": ["todo", "fixme", "xxx", "@todo"]
         }
       ],
       "one-var": ["never"],
@@ -428,6 +439,11 @@
       }
     ],
     "settings": {
+      "jsdoc": {
+        "tagNamePreference": {
+          "todo": false
+        }
+      },
       "shadcn": {
         "ui": ["@/components/ui", "@/components/querylane-ui"]
       }
@@ -450,7 +466,8 @@
   "entrypoints": {
     "lint": "bun scripts/check-rule-inventory.ts && biome check --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error && bun scripts/check-suppressions.ts",
     "lint:fix": "biome check --write --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error --fix && bun run lint",
-    "doctor": "react-doctor . -y --scope full --blocking warning --no-respect-inline-disables --supply-chain --no-score",
+    "doctor": "bun scripts/run-react-doctor.ts",
+    "doctor:changed": "react-doctor . -y --scope changed --base ${QUALITY_BASE_REF:-origin/main} --blocking warning --no-respect-inline-disables --supply-chain --no-score",
     "doctor:dead-code": "react-doctor . -y --scope full --no-lint --blocking warning --no-respect-inline-disables --no-score",
     "quality:gate": "bun run lint && bun run doctor && bun run type:check && bun run build && bun run test:unit && bun run test:integration",
     "quality:changed": "bun run lint && bun run doctor:changed && bun run type:check && bun run test:unit:changed && bun run test:integration:changed && bun run test:browser:changed",

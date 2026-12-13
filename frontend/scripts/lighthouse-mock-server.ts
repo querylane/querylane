@@ -9,7 +9,7 @@ import {
 } from "node:http";
 import { join, normalize, resolve, sep } from "node:path";
 import { env } from "node:process";
-import { brotliCompressSync, gzipSync } from "node:zlib";
+import { gzipSync } from "node:zlib";
 import { isNonEmptyString } from "../src/lib/value-guards";
 
 const DEFAULT_PORT = 4173;
@@ -22,6 +22,7 @@ const IMMUTABLE_STATIC_CACHE_CONTROL = `public, max-age=${ONE_YEAR_CACHE_SECONDS
 const NO_CACHE_CONTROL = "no-cache";
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 const LEADING_SLASH_PATTERN = /^[/\\]+/u;
+const ZERO_QUALITY = /^q\s*=\s*0(?:\.0*)?$/iu;
 const COMPRESSIBLE_CONTENT_TYPE_PREFIXES = [
   "application/json",
   "image/svg+xml",
@@ -29,7 +30,6 @@ const COMPRESSIBLE_CONTENT_TYPE_PREFIXES = [
 ];
 
 interface StaticBodyCacheEntry {
-  brotliBody?: Buffer | undefined;
   gzipBody?: Buffer | undefined;
   sourceBody: Buffer;
 }
@@ -164,6 +164,12 @@ const orderTriggers = [
 const LIGHTHOUSE_MOCK_RESPONSES = {
   "ConsoleService/GetConsoleConfig": {
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
+    // Measure the orders grid, not the access-denied fallback.
+    effectivePermissions: [
+      "PERMISSION_INSTANCES_READ",
+      "PERMISSION_CATALOG_READ",
+      "PERMISSION_DATA_READ",
+    ],
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   },
   "DatabaseService/GetDatabase": { database: sampleDatabase },
@@ -359,11 +365,16 @@ function shouldServeSpaFallback(request: Request) {
   return acceptHeader.includes("text/html") || !pathname.includes(".");
 }
 
-function acceptsContentEncoding(request: Request, encoding: "br" | "gzip") {
-  const acceptEncoding = request.headers.get("accept-encoding") ?? "";
-  return acceptEncoding
-    .split(",")
-    .some((value) => value.trim().toLowerCase().split(";").at(0) === encoding);
+// Match backend/middleware/spa.go: the bundled server negotiates gzip, not Brotli.
+function acceptsGzip(request: Request) {
+  const encodings = request.headers.get("accept-encoding") ?? "";
+  for (const coding of encodings.split(",")) {
+    const [name, ...parameters] = coding.split(";");
+    if (name?.trim().toLowerCase() === "gzip") {
+      return parameters.every((item) => !ZERO_QUALITY.test(item.trim()));
+    }
+  }
+  return false;
 }
 
 function isCompressibleContentType(contentType: string) {
@@ -380,7 +391,6 @@ function createStaticBodyCacheEntry(filePath: string): StaticBodyCacheEntry {
   }
 
   return {
-    brotliBody: brotliCompressSync(sourceBody),
     gzipBody: gzipSync(sourceBody),
     sourceBody,
   };
@@ -406,14 +416,7 @@ function encodedStaticBody({
 }) {
   const entry = getStaticBodyCacheEntry(filePath);
 
-  if (acceptsContentEncoding(request, "br") && entry.brotliBody) {
-    return {
-      body: entry.brotliBody,
-      contentEncoding: "br" as const,
-    };
-  }
-
-  if (acceptsContentEncoding(request, "gzip") && entry.gzipBody) {
+  if (entry.gzipBody && acceptsGzip(request)) {
     return {
       body: entry.gzipBody,
       contentEncoding: "gzip" as const,
@@ -538,7 +541,10 @@ function primeStaticResponseCache(distDir = DEFAULT_DIST_DIR) {
       primeStaticResponseCache(entryPath);
       continue;
     }
-    if (entry.isFile()) {
+    if (
+      entry.isFile() &&
+      isCompressibleContentType(contentTypeFor(entry.name))
+    ) {
       getStaticBodyCacheEntry(entryPath);
     }
   }

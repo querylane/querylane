@@ -17,11 +17,7 @@ import {
 } from "@/stores/setup-routing";
 
 type SetupStatus =
-  | "booting"
-  | "boot_error"
-  | "onboarding"
-  | "verifying"
-  | "ready";
+  "booting" | "boot_error" | "onboarding" | "verifying" | "ready";
 
 interface SetupState {
   bootError: AppUiError | null;

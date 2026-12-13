@@ -6,7 +6,12 @@ import shadcn from "@shadcn/lint";
 import { z } from "zod";
 import oxlintConfig from "../oxlint.config";
 import { isRecord } from "../src/lib/value-guards";
-import { assertQualityBoundaries, ruleSeverity } from "./quality-boundaries";
+import {
+  assertCompilerContracts,
+  assertToolBoundaries,
+  ruleSeverity,
+  trueCompilerOptions,
+} from "./quality-boundaries";
 import { assertReviewedQualityOptions } from "./quality-options";
 import querylanePlugin from "./querylane-lint.config";
 
@@ -53,7 +58,21 @@ const ruleEntry = z
     }
   );
 const inventorySchema = z.object({
-  versions: z.record(z.string(), z.string()),
+  // A partial version map would silently opt the missing tools out of review.
+  versions: z.record(
+    z.enum([
+      "@biomejs/biome",
+      "@cloudflare/oxlint-config",
+      "@shadcn/lint",
+      "oxlint",
+      "react-doctor",
+      "react-scan",
+      "tsrs",
+      "typescript",
+      "ultracite",
+    ]),
+    z.string().min(1)
+  ),
   biome: z.array(ruleEntry),
   oxlint: z.array(ruleEntry),
   reactDoctor: z.array(ruleEntry),
@@ -349,8 +368,7 @@ function resolvedPluginPath(specifier: string): string {
 }
 
 async function assertDelegatedOwners(
-  inventory: z.infer<typeof inventorySchema>,
-  compiler: ReadonlySet<string>
+  inventory: z.infer<typeof inventorySchema>
 ) {
   const biomeModule: unknown = await import(join(ROOT, "biome.jsonc"));
   const biome = z
@@ -372,7 +390,7 @@ async function assertDelegatedOwners(
         entry.decision === "error" ? [`${tool}/${entry.rule}`] : []
       )
     ),
-    ...Array.from(compiler, (rule) => `typescript/${rule}`),
+    ...trueCompilerOptions.map((rule) => `typescript/${rule}`),
     ...Object.entries(assists).flatMap(([rule, level]) =>
       level === "on" ? [`biome/assist/source/${rule}`] : []
     ),
@@ -396,21 +414,7 @@ async function checkRuleInventory() {
   const inventory = inventorySchema.parse(
     readJson(join(ROOT, "quality/rule-inventory.json"))
   );
-  const compiler = await assertQualityBoundaries(ROOT);
-  const native = z
-    .array(z.object({ scope: z.string(), value: z.string() }))
-    .parse(toolJson("oxlint", ["--rules", "--format", "json"]));
-  const doctor = z
-    .array(z.object({ key: z.string(), severity: z.string() }))
-    .parse(toolJson("react-doctor", ["rules", "list", "--json"]));
-  assertReviewedRuleIds(
-    inventory.oxlint.map((entry) => entry.rule),
-    native.map((entry) => `${entry.scope}/${entry.value}`)
-  );
-  assertReviewedRuleIds(
-    inventory.reactDoctor.map((entry) => entry.rule),
-    doctor.map((entry) => entry.key)
-  );
+  await assertToolBoundaries(ROOT);
   assertReviewedRuleIds(
     inventory.biome.map((entry) => entry.rule),
     biomeRuleIds()
@@ -442,10 +446,7 @@ async function checkRuleInventory() {
     );
   }
   await assertBiomeRuleLevels(inventory.biome);
-  assertNativeRuleLevels(inventory.oxlint);
-  await assertDoctorRuleLevels(inventory.reactDoctor, doctor);
   assertShadcnRuleLevels(inventory.shadcn);
-  await assertDelegatedOwners(inventory, compiler);
   const manifest = z
     .object({
       dependencies: z.record(z.string(), z.string()),
@@ -470,7 +471,27 @@ async function checkRuleInventory() {
       );
     }
   }
+  assertNativeRuleLevels(inventory.oxlint);
+  await assertDelegatedOwners(inventory);
   await assertReviewedQualityOptions(ROOT);
+
+  // Reject local policy drift before starting compilers or querying native catalogs.
+  assertCompilerContracts(ROOT);
+  const native = z
+    .array(z.object({ scope: z.string(), value: z.string() }))
+    .parse(toolJson("oxlint", ["--rules", "--format", "json"]));
+  const doctor = z
+    .array(z.object({ key: z.string(), severity: z.string() }))
+    .parse(toolJson("react-doctor", ["rules", "list", "--json"]));
+  assertReviewedRuleIds(
+    inventory.oxlint.map((entry) => entry.rule),
+    native.map((entry) => `${entry.scope}/${entry.value}`)
+  );
+  assertReviewedRuleIds(
+    inventory.reactDoctor.map((entry) => entry.rule),
+    doctor.map((entry) => entry.key)
+  );
+  await assertDoctorRuleLevels(inventory.reactDoctor, doctor);
   console.log("Every installed rule has a recorded policy decision.");
 }
 

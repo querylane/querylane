@@ -259,11 +259,43 @@ describe("buildRowFilter", () => {
     });
   });
 
+  test("preserves both exponent cases in floating-point filter bounds", () => {
+    const filter = buildRowFilter(
+      [
+        {
+          column: "rating",
+          id: "range",
+          operator: "between",
+          value: "1e-3",
+          value2: "2E+2",
+        },
+      ],
+      columns
+    );
+    if (filter?.node.case !== "group") {
+      throw new Error("expected group filter");
+    }
+    expect(filter.node.value.children[0]?.node.value).toMatchObject({
+      column: "rating",
+      operator: RowPredicate_Operator.BETWEEN,
+      values: [
+        { kind: { case: "doubleValue", value: 0.001 } },
+        { kind: { case: "doubleValue", value: 200 } },
+      ],
+    });
+  });
+
   test("omits incomplete or invalid predicates", () => {
     expect(
       buildRowFilter(
         [
           { column: "id", id: "a", operator: "eq", value: "not-an-int" },
+          {
+            column: "rating",
+            id: "invalid-exponent",
+            operator: "eq",
+            value: "1E+",
+          },
           { column: "email", id: "b", operator: "eq", value: "" },
         ],
         columns

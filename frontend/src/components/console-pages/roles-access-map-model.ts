@@ -16,11 +16,7 @@ import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 type RoleMapVisibleKind = Exclude<"all" | RoleKind, "all">;
 type RoleMapKindVisibility = Record<RoleMapVisibleKind, boolean>;
 type RolesAccessMapEdgeTone =
-  | "default"
-  | "direct"
-  | "member"
-  | "owner"
-  | "public";
+  "default" | "direct" | "member" | "owner" | "public";
 type RolesAccessMapObjectKind =
   | "database"
   | "foreign table"

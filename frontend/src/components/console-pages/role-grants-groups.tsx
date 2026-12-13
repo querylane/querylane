@@ -409,7 +409,7 @@ function schemaSectionReducer(
         ...state,
         privFilter: {
           ...state.privFilter,
-          [action.name]: !(state.privFilter[action.name] === true),
+          [action.name]: state.privFilter[action.name] !== true,
         },
       };
     case "toggleGrantOnly":

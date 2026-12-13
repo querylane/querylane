@@ -13,11 +13,7 @@ interface ExtensionFilterOption<Value extends string> {
 
 type ExtensionScope = "cluster" | "database" | "schema" | "table";
 type ExtensionSource =
-  | "bundled"
-  | "community"
-  | "core"
-  | "postgresql"
-  | "vendor";
+  "bundled" | "community" | "core" | "postgresql" | "vendor";
 
 interface CuratedExtensionDocs {
   about: string;

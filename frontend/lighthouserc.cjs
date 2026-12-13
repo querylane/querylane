@@ -1,8 +1,14 @@
 "use strict";
+const { join, relative } = require("node:path");
 const { env } = require("node:process");
 
 const runtimeEnv = new Map(Object.entries(env));
 const LIGHTHOUSE_PORT = 4173;
+// LHCI writes its staging files under the working directory (test-results).
+const SERVER_SCRIPT = relative(
+  ".",
+  join(__dirname, "scripts/lighthouse-mock-server.ts")
+);
 const PERF_DEMO_PATH = [
   "instances",
   "production",
@@ -40,14 +46,14 @@ function readUploadConfig() {
   }
 
   return {
-    outputDir: "./dist/lighthouse",
+    outputDir: join(__dirname, "test-results", "lighthouse"),
     reportFilenamePattern:
       "%%HOSTNAME%%-%%PATHNAME%%-%%DATETIME%%.report.%%EXTENSION%%",
     target: FILESYSTEM_UPLOAD_TARGET,
   };
 }
 
-/** @param {{ minScore?: number, maxNumericValue?: number }} options Assertion threshold. */
+/** @param {{ minScore?: number, maxNumericValue?: number }} options - Assertion threshold. */
 const required = (options) => [
   "error",
   { aggregationMethod: "median-run", ...options },
@@ -89,7 +95,7 @@ module.exports = {
         },
         throttlingMethod: "provided",
       },
-      startServerCommand: "bun run scripts/lighthouse-mock-server.ts",
+      startServerCommand: `bun run "${SERVER_SCRIPT}"`,
       startServerReadyPattern: "Lighthouse mock server ready",
       startServerReadyTimeout: 10_000,
       url: [PERF_DEMO_URL],

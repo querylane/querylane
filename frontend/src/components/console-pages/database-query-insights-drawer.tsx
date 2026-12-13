@@ -39,7 +39,7 @@ function DatabaseQueryInsightsDrawer({
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
-        className="!w-full !max-w-none overflow-hidden sm:!w-[80vw] sm:!max-w-5xl"
+        className="w-full! max-w-none! overflow-hidden sm:w-[80vw]! sm:max-w-5xl!"
         presentation="detail"
         side="right"
       >
