@@ -221,7 +221,7 @@ test("new instance: test connection sends standalone request and shows success",
   });
 });
 
-test("new instance: test connection API error stays on form", {
+test("new instance: test connection API error clears on retry", {
   tag: ["@feat:instances", "@flow:error"],
 }, async ({ page }) => {
   await gotoCreateInstance(page);
@@ -243,8 +243,14 @@ test("new instance: test connection API error stays on form", {
 
   await page.getByRole("button", { name: "Test connection" }).click();
 
-  await expect(page.getByText("connection refused")).toBeVisible();
+  const failure = page.getByText("connection refused");
+  await expect(failure).toBeVisible();
   await expect(page).toHaveURL(NEW_INSTANCE_URL_RE);
+
+  await mockTestConnection(page);
+  await testConnection(page);
+  await expect(failure).toHaveCount(0);
+  await expect(page.getByLabel("Host")).toHaveValue("db.local");
 });
 
 test("new instance: API error keeps user on form with retryable feedback", {
@@ -271,22 +277,26 @@ test("new instance: API error keeps user on form with retryable feedback", {
   await testConnection(page);
   await page.getByRole("button", { name: "Create instance" }).click();
 
-  await expect(
-    page.getByRole("alert").getByText("duplicate instance", { exact: true })
-  ).toBeVisible();
+  const message = page
+    .getByRole("alert")
+    .filter({ hasText: "duplicate instance" });
+  await expect(message).toHaveCount(1);
+  await expect(message).toHaveText("duplicate instance");
+  await expect(message).toBeVisible();
+  const create = page.getByRole("button", { name: "Create instance" });
+  await expect(create).toBeEnabled();
   await expect(page).toHaveURL(NEW_INSTANCE_URL_RE);
+
+  await mockSuccessfulCreation(page);
+  await create.click();
+  await expect(page).toHaveURL(PRODUCTION_APPDB_EXPLORER_URL_RE);
 });
 
-test("new instance: successful create opens first database explorer", {
-  tag: ["@smoke", "@feat:instances", "@flow:navigate"],
-}, async ({ page }) => {
-  await gotoCreateInstance(page);
-  await fillRequiredInstanceFields(page);
+async function mockSuccessfulCreation(page: Page) {
   await mockInstanceCatalog(page, [sampleInstance]);
   await mockInstanceDetails(page, sampleInstance);
   await mockDatabases(page, [sampleDatabase]);
   await mockDatabaseDetails(page, sampleDatabase);
-  await mockTestConnection(page);
   await mockRpc(page, "SchemaService/ListSchemas", {
     nextPageToken: "",
     schemas: [
@@ -307,7 +317,15 @@ test("new instance: successful create opens first database explorer", {
   await page.route("**.CreateInstance", async (route) => {
     await fulfillJson(route, { instance: sampleInstance });
   });
+}
 
+test("new instance: successful create opens first database explorer", {
+  tag: ["@smoke", "@feat:instances", "@flow:navigate"],
+}, async ({ page }) => {
+  await gotoCreateInstance(page);
+  await fillRequiredInstanceFields(page);
+  await mockTestConnection(page);
+  await mockSuccessfulCreation(page);
   await testConnection(page);
   await page.getByRole("button", { name: "Create instance" }).click();
 

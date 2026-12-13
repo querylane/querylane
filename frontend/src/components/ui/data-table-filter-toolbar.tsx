@@ -17,6 +17,7 @@ function DataTableFilterToolbar({
   className,
   dataSlot = "data-table-filter-toolbar",
   facets,
+  hideSearchFromAgent,
   onClearAll,
   onSearchChange,
   searchPlaceholder = "Filter...",
@@ -57,6 +58,7 @@ function DataTableFilterToolbar({
         <Input
           aria-label={searchPlaceholder}
           className="h-8 pl-8 text-sm"
+          data-agent-hidden={hideSearchFromAgent}
           name="table-filter"
           onValueChange={(value) => {
             onSearchChange(value);

@@ -4,7 +4,10 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { RouteErrorView } from "@/components/route-error-view";
-import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
+import {
+  supportsWebMcp,
+  useAgentAccessStore,
+} from "@/features/user-settings/agent-access";
 import { logger } from "@/lib/diagnostics";
 import { queryClient } from "@/lib/query-client";
 import { createReactRootErrorHandlers } from "@/lib/react-root-errors";
@@ -69,7 +72,10 @@ if (!rootElement) {
   throw new Error("Missing #root element in index.html");
 }
 
-initializeUiObservation();
+if (!supportsWebMcp()) {
+  // Neither registration nor the configuration route should fetch agent code.
+  useAgentAccessStore.getState().setEnabled(false);
+}
 
 createRoot(rootElement, createReactRootErrorHandlers()).render(
   <StrictMode>

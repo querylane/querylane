@@ -42,7 +42,10 @@ import { Button } from "@/components/ui/button";
 import { DisabledReasonButton } from "@/components/ui/disabled-reason-button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectTrigger } from "@/components/ui/select";
-import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
+import {
+  bindDraftForm,
+  useAgentDraftStore,
+} from "@/features/agent-drafts/agent-draft-state";
 import {
   agentDraftChangeError,
   type DraftKey,
@@ -575,7 +578,9 @@ function InstanceConfigurationSection({
   pending: boolean;
 }) {
   const isReadOnly = isConfigManaged || canEdit === false;
-  const agentEnabled = useAgentAccessStore((state) => state.enabled);
+  const draftFormRef = useAgentAccessStore((state) =>
+    state.enabled ? bindDraftForm : undefined
+  );
   const [draftRefusal, setDraftRefusal] = useState<string | null>(null);
   const credentialGuidanceId = useId();
   const formDefaults = createInstanceFormDefaults(instance);
@@ -782,6 +787,7 @@ function InstanceConfigurationSection({
         )
       }
       description={sectionDescription}
+      ref={draftFormRef}
       title="Configuration"
     >
       <InstanceCredentialAlert
@@ -812,7 +818,7 @@ function InstanceConfigurationSection({
         rowErrors={labelRowErrors(errors.labels, labels, labelsError)}
       />
 
-      {agentEnabled ? (
+      {draftFormRef === undefined ? null : (
         <CatchBoundary
           errorComponent={AgentDraftUnavailable}
           getResetKey={() => instance.name}
@@ -833,7 +839,7 @@ function InstanceConfigurationSection({
             <LazyAgentDraftPanel draft={draft} />
           </Suspense>
         </CatchBoundary>
-      ) : null}
+      )}
       {draftRefusal === null ? null : (
         <p className="mt-3 text-sm text-destructive" role="alert">
           {draftRefusal}

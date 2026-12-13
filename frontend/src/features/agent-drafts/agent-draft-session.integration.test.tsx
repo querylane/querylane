@@ -1,5 +1,5 @@
 import { expect, rs, test } from "@rstest/core";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { withSource } from "@ui-sdk/core/observe";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import { useEffect, useState } from "react";
@@ -74,13 +74,8 @@ test("draft undo works beyond the agent's capped page snapshot", async () => {
       withSource("agent", () => draft.api.setDisplayName("Agent draft"));
     });
     expect(draft.get().displayName).toBe("Agent draft");
-    const undo = session.undoAgent();
-    await waitFor(() => {
-      expect(useAgentAccessStore.getState().approval).not.toBeNull();
-    });
     await act(async () => {
-      useAgentAccessStore.getState().approval?.decide(true);
-      await undo;
+      await session.undoAgent();
     });
     expect(draft.get().displayName).toBe("Original");
   } finally {

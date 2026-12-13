@@ -9,14 +9,11 @@ import {
 } from "@rstest/core";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
 import { Toaster } from "@/components/ui/toast";
 import { ViewDetail } from "@/features/data-explorer/explorer-view-detail";
-import {
-  requestAgentApproval,
-  useAgentAccessStore,
-} from "@/features/user-settings/agent-access";
+import { useAgentAccessStore } from "@/features/user-settings/agent-access";
+import { agent } from "@/features/user-settings/agent-tools";
 import {
   ListTableColumnsResponseSchema,
   ListTableConstraintsResponseSchema,
@@ -422,9 +419,6 @@ function MockTableDataGrid({
 
 test("both materialized-view refresh modes remain human-operated", async () => {
   const user = userEvent.setup();
-  const agent = createAgent({
-    allow: (action, { signal }) => requestAgentApproval(action, signal),
-  });
   useAgentAccessStore.getState().setEnabled(true);
   try {
     render(
@@ -454,7 +448,6 @@ test("both materialized-view refresh modes remain human-operated", async () => {
       })
     );
     expect(viewApi.refresh.mutateAsync).not.toHaveBeenCalled();
-    expect(useAgentAccessStore.getState().approval).toBeNull();
   } finally {
     useAgentAccessStore.getState().setEnabled(false);
   }

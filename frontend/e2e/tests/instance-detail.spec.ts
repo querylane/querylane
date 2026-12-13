@@ -482,6 +482,9 @@ test("instance configuration: API error stays inline and keeps form editable", {
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(
+    page.getByRole("alert").filter({ hasText: "save failed" })
+  ).toHaveCount(1);
+  await expect(
     page.getByRole("main").getByRole("alert").getByText("save failed", {
       exact: true,
     })
@@ -604,6 +607,9 @@ test("instance configuration: delete API error keeps instance page open", {
     .fill("instances/production");
   await dialog.getByRole("button", { name: "Delete instance" }).click();
 
+  await expect(
+    page.getByRole("alert").filter({ hasText: "delete failed" })
+  ).toHaveCount(1);
   await expect(
     page.getByRole("main").getByRole("alert").getByText("delete failed")
   ).toBeVisible();

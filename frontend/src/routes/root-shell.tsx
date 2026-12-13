@@ -1,7 +1,6 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Outlet } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect } from "react";
-import { AgentAccessIntegration } from "@/components/agent-access";
+import { lazy, Suspense } from "react";
 import { AppErrorRedirectController } from "@/components/app-error-redirect-controller";
 import { AppShellFrame } from "@/components/app-shell-frame";
 import { BootGate } from "@/components/boot-gate";
@@ -11,7 +10,7 @@ import { RouteAnnouncer } from "@/components/route-announcer";
 import { RouteErrorView } from "@/components/route-error-view";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
+import { useWebMcp } from "@/features/user-settings/use-web-mcp";
 import { DbProvider } from "@/lib/db-context";
 import { ThemeProvider } from "@/theme-provider";
 
@@ -22,13 +21,10 @@ const LazyDatabaseLayout = lazy(() =>
 );
 
 export function RootComponent() {
-  useEffect(function observeUiChanges() {
-    return initializeUiObservation();
-  }, []);
+  useWebMcp();
   return (
     <ThemeProvider defaultTheme="system">
       <TooltipProvider>
-        <AgentAccessIntegration />
         <RouteAnnouncer />
         <AppErrorRedirectController />
         <UrlListColumnsProvider>

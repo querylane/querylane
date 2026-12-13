@@ -1,5 +1,6 @@
 import { isNonEmptyString } from "../../src/lib/value-guards";
 import { expect, test } from "./base";
+import { mockClipboard } from "./clipboard";
 import {
   mockDataExplorerApp,
   mockDefaultReadRows,
@@ -23,12 +24,6 @@ import {
   sampleDatabase,
   sampleInstance,
 } from "./helpers";
-
-declare global {
-  interface Window {
-    querylaneE2eClipboard?: string;
-  }
-}
 
 const EXPLORER_URL_RE = /\/instances\/production\/databases\/appdb\/explorer/u;
 const BILLING_SCHEMA_URL_RE = /[?&]schema=billing\b/u;
@@ -653,17 +648,7 @@ test("data explorer: renders null boolean json and long text cells", {
 test("data explorer: freezes wide table columns and copies selected rows", {
   tag: ["@feat:data-explorer", "@flow:query"],
 }, async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: (value: string) => {
-          globalThis.window.querylaneE2eClipboard = value;
-          return Promise.resolve();
-        },
-      },
-    });
-  });
+  const readClipboard = await mockClipboard(page);
   await mockExplorerShell(page);
   await mockTableCatalog(page);
   await mockRpc(page, "ReadRows", {
@@ -710,16 +695,8 @@ test("data explorer: freezes wide table columns and copies selected rows", {
   await page.getByLabel("Select All").click();
   await page.getByRole("button", { name: COPY_BUTTON_RE }).click();
   await page.getByRole("menuitem", { name: "CSV" }).click();
-  await expect
-    .poll(
-      async () =>
-        await page.evaluate(() => globalThis.window.querylaneE2eClipboard ?? "")
-    )
-    .toContain("ada@example.com");
-  const clipboardText = await page.evaluate(
-    () => globalThis.window.querylaneE2eClipboard ?? ""
-  );
-  expect(clipboardText).toContain("grace@example.com");
+  await expect.poll(readClipboard).toContain("ada@example.com");
+  expect(await readClipboard()).toContain("grace@example.com");
 });
 
 test("data explorer: stale catalog notices persist across schema navigation", {

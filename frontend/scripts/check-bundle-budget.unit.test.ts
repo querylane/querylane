@@ -328,12 +328,12 @@ test("allows production assets without profiling sources", () => {
   ).toEqual([]);
 });
 
-describe("opt-in agent bundle contract", () => {
+describe("deferred agent bundle contract", () => {
   const agentSource = "../../src/features/agent-drafts/agent-draft-session.ts";
   const agentPath = "static/js/async/agent-tools.test.js";
   function agentAsset(
     sources: string[],
-    text = "console.info('opt-in agent');"
+    text = "console.info('deferred agent');"
   ) {
     const dir = createDistDir();
     writeAsset(
@@ -350,12 +350,34 @@ describe("opt-in agent bundle contract", () => {
     const input = agentAsset([agentSource]);
     const stats = collectBundleBudgetStats(input);
     expect(stats.deferredAgentToolsGzip).toBe(
-      gzipSync("console.info('opt-in agent');").byteLength
+      gzipSync("console.info('deferred agent');").byteLength
     );
     expect(stats.coreTotalGzip).toBe(
       stats.totalGzip - stats.deferredAgentToolsGzip
     );
     expect(stats.productionContractViolations).toEqual([]);
+  });
+  test("charges the bridge and configuration-only review to the same budget", () => {
+    const input = agentAsset([
+      "../../node_modules/@ui-sdk/core/dist/page/agent/agent.js",
+    ]);
+    const reviewPath = "static/js/async/agent-tools.review.test.js";
+    writeAsset(input.distDir, reviewPath, "console.info('review');");
+    writeAsset(
+      input.distDir,
+      `${reviewPath}.map`,
+      JSON.stringify({
+        sources: [
+          agentSource,
+          "../../node_modules/@ui-sdk/core/dist/page/history/history.js",
+        ],
+      })
+    );
+    const stats = collectBundleBudgetStats(input);
+    expect(stats.deferredAgentToolsGzip).toBe(
+      gzipSync("console.info('deferred agent');").byteLength +
+        gzipSync("console.info('review');").byteLength
+    );
   });
   test.each([
     "../../src/components/console-pages/instance-page.tsx",
@@ -379,7 +401,7 @@ describe("opt-in agent bundle contract", () => {
     expect(
       collectBundleBudgetStats(input).productionContractViolations
     ).toEqual([
-      "Agent tools must stay opt-in and deferred: static/js/index.js",
+      "Agent tools must stay out of the initial download: static/js/index.js",
     ]);
   });
   test("the real checker rejects an oversized optional agent chunk", () => {

@@ -16,6 +16,7 @@ interface CopyIconButtonProps {
   children?: ReactNode;
   className?: string;
   copiedLabel?: string;
+  "data-agent-hidden"?: boolean;
   size?: "icon-xs" | "icon-sm" | "icon" | "sm";
   value: string;
   variant?: "ghost" | "outline";
@@ -69,6 +70,7 @@ function CopyIconButton({
   children,
   className,
   copiedLabel = "Copied",
+  "data-agent-hidden": agentHidden,
   size = "icon-xs",
   value,
   variant = "ghost",
@@ -107,6 +109,7 @@ function CopyIconButton({
           <Button
             aria-label={stateLabel}
             className={className}
+            data-agent-hidden={agentHidden}
             data-copy-state={copyState}
             onClick={handleCopyText}
             size={size}

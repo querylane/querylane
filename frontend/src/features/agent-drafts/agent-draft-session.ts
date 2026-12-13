@@ -104,7 +104,6 @@ function createAgentDraftSession(
       return;
     }
     epoch += 1;
-    useAgentAccessStore.getState().approval?.decide(false);
     preview = null;
     selected = "0";
     notice = message;
@@ -121,7 +120,7 @@ function createAgentDraftSession(
     const started = epoch;
     const guard = (action: AgentAction) =>
       inScope() && epoch === started && (!valueGuard || valueGuard(action));
-    useAgentDraftStore.setState({ approvalGuard: guard });
+    useAgentDraftStore.setState({ actionGuard: guard });
     emit();
     try {
       const message = await work();
@@ -176,8 +175,8 @@ function createAgentDraftSession(
     }
   }
   function releaseGuard(guard: (action: AgentAction) => boolean) {
-    if (useAgentDraftStore.getState().approvalGuard === guard) {
-      useAgentDraftStore.setState({ approvalGuard: null });
+    if (useAgentDraftStore.getState().actionGuard === guard) {
+      useAgentDraftStore.setState({ actionGuard: null });
     }
   }
   function matches(action: AgentAction, expected: Map<DraftKey, unknown>) {
@@ -209,7 +208,9 @@ function createAgentDraftSession(
     return previewNotice(actual.length, changes.length);
   }
   const stop = history.subscribe(emit);
-  useAgentDraftStore.setState({ clearDraft: clear });
+  const { loadingDraft } = useAgentDraftStore.getState();
+  useAgentDraftStore.setState({ clearDraft: clear, loadingDraft: null });
+  loadingDraft?.ready.resolve(loadingDraft.form.contains(anchor));
   emit();
   return {
     select(value: string) {
@@ -300,7 +301,6 @@ function createAgentDraftSession(
       if (useAgentDraftStore.getState().clearDraft === clear) {
         useAgentDraftStore.setState({ clearDraft: null });
       }
-      useAgentAccessStore.getState().approval?.decide(false);
     },
   };
 }

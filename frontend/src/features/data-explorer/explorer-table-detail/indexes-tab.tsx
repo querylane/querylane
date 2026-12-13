@@ -383,6 +383,7 @@ function buildIndexInventoryColumns({
       cell: ({ row }) => (
         <CopyIconButton
           ariaLabel="Copy CREATE INDEX SQL"
+          data-agent-hidden={true}
           value={createIndexSql({ index: row.original, schemaName, tableName })}
         />
       ),

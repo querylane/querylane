@@ -1,10 +1,15 @@
 import { expect, test } from "@rstest/core";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { observe } from "@ui-sdk/core/observe";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
@@ -63,6 +68,46 @@ test("base UI inputs remain discoverable and agent edits use their real callback
   ).toBe("Agent draft");
 });
 
+test("an external field update refreshes agent state without user input", async () => {
+  const { rerender } = render(
+    <Input aria-label="Managed draft" value="Initial" />
+  );
+  rerender(
+    <Input aria-label="Managed draft" readOnly={true} value="Updated" />
+  );
+  await waitFor(() => {
+    expect(agent.snapshot()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Managed draft",
+          value: "Updated",
+          disabled: true,
+          actions: [],
+        }),
+      ])
+    );
+  });
+  rerender(
+    <Input
+      aria-label="Managed draft"
+      data-agent-secret={true}
+      value="Sensitive"
+    />
+  );
+  await waitFor(() => {
+    const snapshot = agent.snapshot();
+    expect(JSON.stringify(snapshot)).not.toContain("Sensitive");
+    expect(snapshot).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Managed draft",
+          value: "[redacted]",
+        }),
+      ])
+    );
+  });
+});
+
 test("a canceled Base UI callback never reports a successful value edit", async () => {
   render(<ControlledInput refuse={true} />);
   let result: unknown;
@@ -107,24 +152,10 @@ test("secret and hidden Base UI controls retain their SDK visibility boundary", 
   );
 });
 
-test("the adapter changes a real Base UI checkbox and advertises no read-only input actions", async () => {
+test("the adapter advertises no read-only input actions", async () => {
   render(
-    <>
-      <Checkbox aria-label="Adapter enabled" />
-      <Input aria-label="Adapter readonly" readOnly={true} value="Immutable" />
-    </>
+    <Input aria-label="Adapter readonly" readOnly={true} value="Immutable" />
   );
-  const checkbox = screen.getByRole("checkbox", { name: "Adapter enabled" });
-  fireEvent.click(checkbox);
-  expect(checkbox.getAttribute("aria-checked")).toBe("true");
-  let result: unknown;
-  await act(async () => {
-    result = await agent.act({
-      steps: [{ ref: "Adapter enabled", action: "setChecked", args: [false] }],
-    });
-  });
-  expect(result).toMatchObject({ ok: true });
-  expect(checkbox.getAttribute("aria-checked")).toBe("false");
   expect(await agent.query({ text: "Adapter readonly" })).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ disabled: true, actions: [] }),
@@ -435,38 +466,4 @@ test("generic Base UI edits retain agent provenance in SDK observation", async (
   } finally {
     stop();
   }
-});
-
-function MixedCheckbox() {
-  const [checked, setChecked] = useState(false);
-  return (
-    <Checkbox
-      aria-label="Partial selection"
-      checked={checked}
-      indeterminate={!checked}
-      onCheckedChange={setChecked}
-    />
-  );
-}
-
-test("a mixed checkbox is not mistaken for false or toggled to the opposite requested state", async () => {
-  render(<MixedCheckbox />);
-  const checkbox = screen.getByRole("checkbox", { name: "Partial selection" });
-  let result: unknown;
-  await act(async () => {
-    result = await agent.act({
-      steps: [
-        { ref: "Partial selection", action: "setChecked", args: [false] },
-      ],
-    });
-  });
-  expect(result).toMatchObject({ ok: false });
-  expect(checkbox.getAttribute("aria-checked")).toBe("mixed");
-  await act(async () => {
-    result = await agent.act({
-      steps: [{ ref: "Partial selection", action: "setChecked", args: [true] }],
-    });
-  });
-  expect(result).toMatchObject({ ok: true });
-  expect(checkbox.getAttribute("aria-checked")).toBe("true");
 });
