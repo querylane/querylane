@@ -46,7 +46,7 @@ function useUrlTableSearch(
     [routeSearchText]
   );
 
-  function setUrlSearchText(value: string): Promise<void> {
+  async function setUrlSearchText(value: string): Promise<void> {
     const nextValue = normalizeSearchText(value);
     const pendingNavigation = {
       settledRevisionAtStart: settledRouteRevisionRef.current,
@@ -55,36 +55,33 @@ function useUrlTableSearch(
     pendingNavigationRef.current = pendingNavigation;
     setDraftSearchText(nextValue);
 
-    return navigate({
-      hash: true,
-      ignoreBlocker: true,
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        q: nextValue === "" ? undefined : nextValue,
-      }),
-    })
-      .then(() => {
-        if (pendingNavigationRef.current === pendingNavigation) {
-          pendingNavigationRef.current = null;
-          if (
-            settledRouteRevisionRef.current !==
-            pendingNavigation.settledRevisionAtStart
-          ) {
-            setDraftSearchText(settledRouteSearchTextRef.current);
-          }
-        }
-
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        handleNavigationError(error, { area: "url-table-search" });
-        if (pendingNavigationRef.current === pendingNavigation) {
-          pendingNavigationRef.current = null;
+    try {
+      await navigate({
+        hash: true,
+        ignoreBlocker: true,
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({
+          ...previous,
+          q: nextValue === "" ? undefined : nextValue,
+        }),
+      });
+      if (pendingNavigationRef.current === pendingNavigation) {
+        pendingNavigationRef.current = null;
+        if (
+          settledRouteRevisionRef.current !==
+          pendingNavigation.settledRevisionAtStart
+        ) {
           setDraftSearchText(settledRouteSearchTextRef.current);
         }
-      });
+      }
+    } catch (error) {
+      handleNavigationError(error, { area: "url-table-search" });
+      if (pendingNavigationRef.current === pendingNavigation) {
+        pendingNavigationRef.current = null;
+        setDraftSearchText(settledRouteSearchTextRef.current);
+      }
+    }
   }
 
   return [draftSearchText, setUrlSearchText];

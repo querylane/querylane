@@ -49,8 +49,9 @@ async function openDatabase(page: Page, motion: Motion) {
       const count = Number(root.dataset["transitionCount"] ?? 0) + 1;
       root.dataset["transitionCount"] = String(count);
       const transition = start(options);
-      transition.ready
-        .then(() => {
+      async function observeTransition() {
+        try {
+          await transition.ready;
           root.dataset["transitionAnimations"] = JSON.stringify(
             document
               .getAnimations()
@@ -61,20 +62,16 @@ async function openDatabase(page: Page, motion: Motion) {
               )
           );
 
-          return undefined;
-        })
-        .catch((error: unknown) => {
-          root.dataset["transitionError"] = String(error);
-        });
-      transition.finished
-        .then(() => {
+          await transition.finished;
           root.dataset["transitionFinished"] = String(count);
-
-          return undefined;
-        })
-        .catch((error: unknown) => {
+        } catch (error) {
           root.dataset["transitionError"] = String(error);
-        });
+        }
+      }
+      Object.defineProperty(document, "transitionObservation", {
+        configurable: true,
+        value: observeTransition(),
+      });
       return transition;
     };
   }, motion);
@@ -153,6 +150,11 @@ for (const motion of ["no-preference", "dark", "mobile"] as const) {
     await expect
       .poll(() => page.locator("html").getAttribute("data-transition-finished"))
       .toBe("1");
+    await page.evaluate(() =>
+      "transitionObservation" in document
+        ? document.transitionObservation
+        : undefined
+    );
     const animations = await page
       .locator("html")
       .getAttribute("data-transition-animations");

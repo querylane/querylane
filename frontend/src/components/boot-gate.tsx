@@ -10,6 +10,7 @@ import { BrandedLoadingState } from "@/components/branded-loading-state";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/config-managed-guidance";
 import { InternalStorageRecoveryAction } from "@/components/internal-storage-recovery";
 import { useRetainedRetryError } from "@/components/use-retained-retry-error";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import {
   getBlockingRoutePath,
@@ -124,7 +125,7 @@ export function BootGate({ children }: { children: React.ReactNode }) {
       return;
     }
     bootstrappedRef.current = true;
-    bootstrap().catch((error: unknown) => {
+    observeTask(bootstrap(), (error: unknown) => {
       captureException(error);
     });
   }, [bootstrap]);

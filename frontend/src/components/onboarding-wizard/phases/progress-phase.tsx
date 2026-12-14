@@ -6,6 +6,7 @@ import { getProgressSummary } from "@/components/onboarding-wizard/shared/progre
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
 import { Button } from "@/components/querylane-ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ function WaitingForConfigBody({
           className="h-9"
           disabled={retryPending}
           onClick={() => {
-            onRetryWatch().catch((error: unknown) => {
+            observeTask(onRetryWatch(), (error: unknown) => {
               captureException(error);
             });
           }}

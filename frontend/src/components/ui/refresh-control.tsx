@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
+import { observeTask } from "@/lib/background-task";
 import { cn } from "@/lib/utils";
 
 interface RefreshControlProps {
@@ -46,7 +47,7 @@ function RefreshControl({
         onClick={() => {
           // Failures are surfaced via the caller-controlled isRefreshing state;
           // swallow the rejection here so it isn't an unhandled promise.
-          onRefresh()?.catch(() => undefined);
+          observeTask(onRefresh(), () => undefined);
         }}
         size="icon-xs"
         type="button"

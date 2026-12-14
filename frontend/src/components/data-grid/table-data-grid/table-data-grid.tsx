@@ -38,6 +38,7 @@ import {
   useRefreshSettingsStore,
 } from "@/features/user-settings/refresh-settings";
 import { useReadCellValueMutation } from "@/hooks/api/table-data";
+import { observeTask } from "@/lib/background-task";
 import { parseRelationQualifiedName } from "@/lib/console-resources";
 import { useListLayout } from "@/lib/list-columns";
 import { normalizeAppUiError } from "@/lib/ui-error";
@@ -109,7 +110,10 @@ function useAutoRefresh({
       const remaining = Math.max(0, startAt + intervalMs - Date.now());
       const timeoutId = globalThis.window.setTimeout(() => {
         setManualRefreshAt(Date.now());
-        Promise.resolve(refreshRef.current()).catch(reportAutoRefreshError);
+        observeTask(
+          Promise.resolve(refreshRef.current()),
+          reportAutoRefreshError
+        );
       }, remaining);
       return () => {
         globalThis.window.clearTimeout(timeoutId);

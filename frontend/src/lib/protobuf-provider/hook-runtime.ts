@@ -1814,17 +1814,21 @@ function validateFormValuesAgainstProtoSchema<Desc extends DescMessage>({
     const validationResult = schema["~standard"].validate(message);
 
     if (validationResult instanceof Promise) {
-      return validationResult
-        .then((result) =>
-          normalizeValidationResult({
+      const validateAsync = async () => {
+        try {
+          const result = await validationResult;
+          return normalizeValidationResult({
             desc,
             values,
             validationResult: result,
             fallbackValue: message,
             context,
-          })
-        )
-        .catch((error: unknown) => toFailureResult(error));
+          });
+        } catch (error) {
+          return toFailureResult(error);
+        }
+      };
+      return validateAsync();
     }
 
     return normalizeValidationResult({

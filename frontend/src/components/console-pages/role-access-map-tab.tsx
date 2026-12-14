@@ -63,11 +63,10 @@ import {
   GrantObjectType,
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-const FlowCanvas = lazy(() =>
-  import("@/features/database-visualization/flow-canvas").then((module) => ({
-    default: module.FlowCanvas,
-  }))
-);
+const FlowCanvas = lazy(async () => {
+  const module = await import("@/features/database-visualization/flow-canvas");
+  return { default: module.FlowCanvas };
+});
 
 type AccessMapVisibleFacet =
   | "defaultPrivileges"

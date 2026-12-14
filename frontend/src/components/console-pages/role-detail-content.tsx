@@ -40,7 +40,7 @@ import {
 } from "@/hooks/api/role";
 import { parseResourceLeafId } from "@/lib/console-resources";
 import { useDb } from "@/lib/db-context-state";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import {
   buildRoleSql,
   deriveRoleKind,
@@ -248,46 +248,49 @@ function useGrantsNavigation(setChosenDbId: (next: string) => void) {
     from: "/instances/$instanceId/roles/$roleId",
   });
   const setSection = (next: Section) => {
-    navigate({
-      replace: true,
-      // The grants drill-in is only meaningful on the grants tab; drop it
-      // when leaving so a later visit lands on the grants overview.
-      search: (previous) => roleSectionSearch(previous, next),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.section" });
-    });
+    handleNavigationResult(
+      navigate({
+        replace: true,
+        // The grants drill-in is only meaningful on the grants tab; drop it
+        // when leaving so a later visit lands on the grants overview.
+        search: (previous) => roleSectionSearch(previous, next),
+      }),
+      { area: "role-detail.section" }
+    );
   };
   const onNavigateGrants = (next: GrantsView) => {
-    navigate({
-      // replace:false so the browser Back button steps a drill-in back to the
-      // grants overview rather than leaving the page.
-      replace: false,
-      search: (previous) => ({
-        ...previous,
-        grantsReach: next.kind === "reach" ? next.reach : undefined,
-        grantsSchema: next.kind === "schema" ? next.schema : undefined,
-        grantsType: next.kind === "schema" ? next.type : undefined,
-        tab: "grants",
+    handleNavigationResult(
+      navigate({
+        // replace:false so the browser Back button steps a drill-in back to the
+        // grants overview rather than leaving the page.
+        replace: false,
+        search: (previous) => ({
+          ...previous,
+          grantsReach: next.kind === "reach" ? next.reach : undefined,
+          grantsSchema: next.kind === "schema" ? next.schema : undefined,
+          grantsType: next.kind === "schema" ? next.type : undefined,
+          tab: "grants",
+        }),
       }),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.grants" });
-    });
+      { area: "role-detail.grants" }
+    );
   };
   // Switching databases from inside the Grants tab: a drilled-in schema/reach
   // may not exist in the new database, so reset to the grants overview.
   const onSelectGrantsDatabase = (next: string) => {
     setChosenDbId(next);
-    navigate({
-      replace: true,
-      search: (previous) => ({
-        ...previous,
-        grantsReach: undefined,
-        grantsSchema: undefined,
-        grantsType: undefined,
+    handleNavigationResult(
+      navigate({
+        replace: true,
+        search: (previous) => ({
+          ...previous,
+          grantsReach: undefined,
+          grantsSchema: undefined,
+          grantsType: undefined,
+        }),
       }),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.grants-database" });
-    });
+      { area: "role-detail.grants-database" }
+    );
   };
   return { onNavigateGrants, onSelectGrantsDatabase, setSection };
 }

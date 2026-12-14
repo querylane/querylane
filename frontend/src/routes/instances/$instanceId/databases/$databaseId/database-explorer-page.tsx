@@ -8,7 +8,7 @@ import {
   normalizeExplorerSearch,
 } from "@/features/data-explorer/use-data-explorer-state";
 import { ExplorerSidebarPortal } from "@/lib/explorer-sidebar-slot";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 
 // TanStack Router already splits this route component. A second lazy page
 // adds another request waterfall and Suspense reveal before the explorer.
@@ -65,15 +65,16 @@ export function DatabaseExplorerRoute() {
   useLayoutEffect(
     function normalizeExplorerUrlSearch() {
       if (!isExplorerSearchNormalized(search)) {
-        navigate({
-          params: { databaseId, instanceId },
-          replace: true,
-          search: () => normalizedSearch,
-        }).catch((error: unknown) => {
-          handleNavigationError(error, {
+        handleNavigationResult(
+          navigate({
+            params: { databaseId, instanceId },
+            replace: true,
+            search: () => normalizedSearch,
+          }),
+          {
             area: "data-explorer.normalize-search",
-          });
-        });
+          }
+        );
       }
     },
     [databaseId, instanceId, navigate, normalizedSearch, search]

@@ -89,10 +89,12 @@ describe("createKeyedRpcSemaphore", () => {
     const releaseSecond = await semaphore.acquire("instances/a");
 
     let thirdAcquired = false;
-    const thirdAcquire = semaphore.acquire("instances/a").then((release) => {
+    async function acquireThird() {
+      const release = await semaphore.acquire("instances/a");
       thirdAcquired = true;
       return release;
-    });
+    }
+    const thirdAcquire = acquireThird();
 
     await Promise.resolve();
     expect(thirdAcquired).toBe(false);
@@ -110,14 +112,13 @@ describe("createKeyedRpcSemaphore", () => {
     const order: number[] = [];
 
     const releaseFirst = await semaphore.acquire("instances/a");
-    const second = semaphore.acquire("instances/a").then((release) => {
-      order.push(2);
+    async function acquireInOrder(position: number) {
+      const release = await semaphore.acquire("instances/a");
+      order.push(position);
       return release;
-    });
-    const third = semaphore.acquire("instances/a").then((release) => {
-      order.push(3);
-      return release;
-    });
+    }
+    const second = acquireInOrder(2);
+    const third = acquireInOrder(3);
 
     releaseFirst();
     const releaseSecond = await second;

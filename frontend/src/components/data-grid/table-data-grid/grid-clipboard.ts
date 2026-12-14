@@ -1,20 +1,18 @@
 import { toast } from "@ui-sdk/react/toast";
+import { observeTask } from "@/lib/background-task";
 
 function writeClipboard(value: string) {
   if (!Boolean(navigator.clipboard)) {
     toast.error("Clipboard isn't available in this browser");
     return;
   }
-  navigator.clipboard
-    .writeText(value)
-    .then(() => {
-      toast.success("Copied", { duration: 1500 });
-
-      return undefined;
-    })
-    .catch(() => {
-      toast.error("Couldn't copy to clipboard");
-    });
+  observeTask(copy(), () => {
+    toast.error("Couldn't copy to clipboard");
+  });
+  async function copy() {
+    await navigator.clipboard.writeText(value);
+    toast.success("Copied", { duration: 1500 });
+  }
 }
 
 // writeClipboardDeferred copies text that still has to be produced
@@ -28,24 +26,24 @@ function writeClipboardDeferred(getText: () => Promise<string>) {
     toast.error("Clipboard isn't available in this browser");
     return;
   }
-  const onDone = () => toast.success("Copied", { duration: 1500 });
-  const onError = () => toast.error("Couldn't copy the full value");
-  if (
-    typeof ClipboardItem === "undefined" ||
-    typeof navigator.clipboard.write !== "function"
-  ) {
-    getText()
-      .then((text) => navigator.clipboard.writeText(text))
-      .then(onDone)
-      .catch(onError);
-    return;
-  }
-  const item = new ClipboardItem({
-    "text/plain": getText().then(
-      (text) => new Blob([text], { type: "text/plain" })
-    ),
+  observeTask(copy(), () => {
+    toast.error("Couldn't copy the full value");
   });
-  navigator.clipboard.write([item]).then(onDone).catch(onError);
+  async function textBlob() {
+    return new Blob([await getText()], { type: "text/plain" });
+  }
+  async function copy() {
+    if (
+      typeof ClipboardItem === "undefined" ||
+      typeof navigator.clipboard.write !== "function"
+    ) {
+      await navigator.clipboard.writeText(await getText());
+    } else {
+      const item = new ClipboardItem({ "text/plain": textBlob() });
+      await navigator.clipboard.write([item]);
+    }
+    toast.success("Copied", { duration: 1500 });
+  }
 }
 
 export { writeClipboard, writeClipboardDeferred };

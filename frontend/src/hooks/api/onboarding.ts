@@ -274,8 +274,8 @@ function useWatchConfigChanges({
     const controller = new AbortController();
     const runId = retryTick;
 
-    handleAsyncAction(() =>
-      runWatchStreamWithRetries({
+    function watchStream() {
+      return runWatchStreamWithRetries({
         controller,
         isCancelled: () => controller.signal.aborted,
         onboardingStreamingClient,
@@ -304,24 +304,31 @@ function useWatchConfigChanges({
           handleProgress(event);
         },
         setManualRetryRequired,
-      })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) {
-            setManualRetryRequired(true);
-            settleRetryState({
-              retryPromiseRef,
-              retryResolveRef,
-              setRetryPending,
-            });
-            handleError(toError(error), "stream_error");
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted && runId === retryTickRef.current) {
-            setRun((current) => ({ ...current, isRunning: false }));
-          }
-        })
-    )();
+      });
+    }
+    function reportWatchFailure(error: unknown) {
+      if (!controller.signal.aborted) {
+        setManualRetryRequired(true);
+        settleRetryState({
+          retryPromiseRef,
+          retryResolveRef,
+          setRetryPending,
+        });
+        handleError(toError(error), "stream_error");
+      }
+    }
+    async function runWatch() {
+      try {
+        await watchStream();
+      } catch (error) {
+        reportWatchFailure(error);
+      } finally {
+        if (!controller.signal.aborted && runId === retryTickRef.current) {
+          setRun((current) => ({ ...current, isRunning: false }));
+        }
+      }
+    }
+    handleAsyncAction(runWatch)();
 
     return () => {
       controller.abort();

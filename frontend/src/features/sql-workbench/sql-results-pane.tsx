@@ -53,11 +53,10 @@ import type { AppUiError } from "@/lib/ui-error-types";
 import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-const ExplainPlanView = lazy(() =>
-  import("@/features/query-plan/explain-plan-view").then((module) => ({
-    default: module.ExplainPlanView,
-  }))
-);
+const ExplainPlanView = lazy(async () => {
+  const module = await import("@/features/query-plan/explain-plan-view");
+  return { default: module.ExplainPlanView };
+});
 
 function ResultsPlaceholder({
   description,

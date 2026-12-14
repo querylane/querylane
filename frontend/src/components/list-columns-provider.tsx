@@ -2,7 +2,7 @@ import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ColumnSelectionContext } from "@/lib/list-columns";
 import type { ListSort } from "@/lib/list-layout";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 
 function withEntry<T>(
   record: Record<string, T> | undefined,
@@ -30,29 +30,31 @@ function UrlListColumnsProvider({ children }: { children: ReactNode }) {
       sorting?: ListSort[] | undefined;
     }
   ) {
-    navigate({
-      to: pathname,
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        ...("columns" in patch
-          ? {
-              columns: withEntry(
-                previous.columns,
-                key,
-                patch.columns?.toSorted()
-              ),
-            }
-          : {}),
-        ...("order" in patch
-          ? { columnOrder: withEntry(previous.columnOrder, key, patch.order) }
-          : {}),
-        ...("sorting" in patch
-          ? { listSort: withEntry(previous.listSort, key, patch.sorting) }
-          : {}),
-      }),
-    }).catch(handleNavigationError);
+    handleNavigationResult(
+      navigate({
+        to: pathname,
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({
+          ...previous,
+          ...("columns" in patch
+            ? {
+                columns: withEntry(
+                  previous.columns,
+                  key,
+                  patch.columns?.toSorted()
+                ),
+              }
+            : {}),
+          ...("order" in patch
+            ? { columnOrder: withEntry(previous.columnOrder, key, patch.order) }
+            : {}),
+          ...("sorting" in patch
+            ? { listSort: withEntry(previous.listSort, key, patch.sorting) }
+            : {}),
+        }),
+      })
+    );
   }
   return (
     <ColumnSelectionContext

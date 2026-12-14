@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
+import { observeTask } from "@/lib/background-task";
 
 function AgentAccessIntegration() {
   const enabled = useAgentAccessStore((state) => state.enabled);
@@ -20,17 +21,18 @@ function AgentAccessIntegration() {
       }
       let active = true;
       let unregister: (() => void) | undefined;
-      import("@/features/user-settings/agent-tools")
-        .then(({ registerAgentTools }) => {
-          if (!active) {
-            return undefined;
-          }
-          unregister = registerAgentTools();
-          return undefined;
-        })
-        .catch(() => {
-          useAgentAccessStore.getState().setEnabled(false);
-        });
+      async function registerTools() {
+        const { registerAgentTools } = await import(
+          "@/features/user-settings/agent-tools"
+        );
+        if (!active) {
+          return;
+        }
+        unregister = registerAgentTools();
+      }
+      observeTask(registerTools(), () => {
+        useAgentAccessStore.getState().setEnabled(false);
+      });
       return () => {
         active = false;
         unregister?.();

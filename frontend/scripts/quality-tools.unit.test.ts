@@ -106,6 +106,48 @@ const validPackageJson =
 
 test.each([
   {
+    name: "typed member access",
+    rule: "noUnsafeMemberAccess",
+    suffix: "unit.test.ts",
+    invalid: "export function read(value: any) { return value.name; }\n",
+    valid:
+      "export function read(value: { name: string }) { return value.name; }\n",
+  },
+  {
+    name: "awaited promise results",
+    rule: "useAwaitInsteadOfThen",
+    suffix: "unit.test.ts",
+    invalid:
+      "export function read(task: Promise<string>) { return task.then((value) => value.trim()); }\n",
+    valid:
+      "export async function read(task: Promise<string>) { const value = await task; return value.trim(); }\n",
+  },
+  {
+    name: "constructor type argument placement",
+    rule: "useConsistentGenericConstructors",
+    suffix: "unit.test.ts",
+    invalid: "export const names: Set<string> = new Set();\n",
+    valid: "export const names = new Set<string>();\n",
+  },
+  {
+    name: "promise executor names",
+    rule: "usePromiseParamNames",
+    suffix: "unit.test.ts",
+    invalid:
+      "export const task = new Promise<number>((done) => { done(1); });\n",
+    valid:
+      "export const task = new Promise<number>((resolve) => { resolve(1); });\n",
+  },
+  {
+    name: "repeated set membership",
+    rule: "useSetHas",
+    suffix: "unit.test.ts",
+    invalid:
+      'const names = ["red", "blue", "green"];\nexport function known(name: string) { return names.includes(name); }\n',
+    valid:
+      'const names = new Set(["red", "blue", "green"]);\nexport function known(name: string) { return names.has(name); }\n',
+  },
+  {
     name: "known font descriptors",
     rule: "noUnknownAtRuleDescriptor",
     suffix: "css",
@@ -186,7 +228,7 @@ test.each([
     invalid:
       "export function finish(promise: Promise<void>, cleanup: () => Promise<void>) { return promise.finally(async () => { await cleanup(); }); }\n",
     valid:
-      "export function finish(promise: Promise<void>, cleanup: () => void) { return promise.finally(cleanup); }\n",
+      "export async function finish(promise: Promise<void>, cleanup: () => void) { try { await promise; } finally { cleanup(); } }\n",
   },
   {
     name: "unique type constituents",
@@ -250,9 +292,9 @@ test.each([
     rule: "useCatchErrorName",
     suffix: "unit.test.ts",
     invalid:
-      "export function recover(promise: Promise<string>) { return promise.catch((err: unknown) => String(err)); }\n",
+      "export async function recover(promise: Promise<string>) { try { return await promise; } catch (err) { return String(err); } }\n",
     valid:
-      "export function recover(promise: Promise<string>) { return promise.catch((error: unknown) => String(error)); }\n",
+      "export async function recover(promise: Promise<string>) { try { return await promise; } catch (error) { return String(error); } }\n",
   },
   {
     name: "numeric font weights",

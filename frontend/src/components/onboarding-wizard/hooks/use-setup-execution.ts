@@ -7,6 +7,7 @@ import type {
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
 import type { SetupAppDatabaseMutationVariables } from "@/hooks/api/onboarding";
+import { observeTask } from "@/lib/background-task";
 import { isAlreadyConfigured, toConnectError } from "@/lib/connect-errors";
 import {
   buildEmbeddedSetupRequest,
@@ -210,23 +211,22 @@ function useSetupExecution({
       const controller = new AbortController();
       setupAbortRef.current = controller;
 
-      executeSetupRequest({
-        controller,
-        runSetupMutation: currentOptions.runSetupMutation,
-        selectedMethod: currentOptions.selectedMethod,
-        submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
-        submittedPostgresConfig: currentOptions.submittedPostgresConfig,
-      })
-        .then(() => {
-          handleSetupSuccess();
-
-          return undefined;
-        })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) {
-            handleSetupFailure(error);
-          }
+      const method = currentOptions.selectedMethod;
+      async function submitSetup() {
+        await executeSetupRequest({
+          controller,
+          runSetupMutation: currentOptions.runSetupMutation,
+          selectedMethod: method,
+          submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
+          submittedPostgresConfig: currentOptions.submittedPostgresConfig,
         });
+        handleSetupSuccess();
+      }
+      observeTask(submitSetup(), (error: unknown) => {
+        if (!controller.signal.aborted) {
+          handleSetupFailure(error);
+        }
+      });
 
       return () => {
         controller.abort();

@@ -74,6 +74,7 @@ import {
   useInstancePreviousMetricsQuery,
 } from "@/hooks/api/metrics";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
+import { observeTask } from "@/lib/background-task";
 import type { DbConnectionStatus } from "@/lib/console-resources";
 import {
   buildInstanceName,
@@ -94,7 +95,7 @@ import {
   seriesByMetric,
   sparklineValues,
 } from "@/lib/metrics";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import { parsePostgresPlatform } from "@/lib/postgres-platform";
 import { formatReplicationRole } from "@/lib/protobuf-enums";
 import { handleQueryActionError } from "@/lib/query-action-errors";
@@ -127,11 +128,12 @@ import {
 
 type InstanceSection = "activity" | "configuration" | "overview";
 
-const InstanceConfigurationSection = lazy(() =>
-  import("@/components/console-pages/instance-configuration-section").then(
-    (module) => ({ default: module.InstanceConfigurationSection })
-  )
-);
+const InstanceConfigurationSection = lazy(async () => {
+  const module = await import(
+    "@/components/console-pages/instance-configuration-section"
+  );
+  return { default: module.InstanceConfigurationSection };
+});
 
 interface OverviewLiveData {
   activity: ConnectionActivityHealth | undefined;
@@ -223,10 +225,8 @@ function getInstanceDeleteDestination({
 }
 
 function runDeleteNavigationFollowUp(promise: Promise<unknown>) {
-  promise.catch((error: unknown) => {
-    handleNavigationError(error, {
-      area: "console.instance.delete.navigate-home",
-    });
+  handleNavigationResult(promise, {
+    area: "console.instance.delete.navigate-home",
   });
 }
 
@@ -987,7 +987,7 @@ interface RefetchableQuery {
 }
 
 function refetchInstancePageQuery(query: RefetchableQuery, area: string) {
-  query.refetch().catch((error: unknown) => {
+  observeTask(query.refetch(), (error: unknown) => {
     handleQueryActionError(error, {
       action: "retry",
       area,
@@ -1044,7 +1044,7 @@ function refreshInstancePageData({
   if (isConnected && section === "overview" && configuredDatabase.length > 0) {
     refetchInstancePageQuery(extensionsQuery, "console.instance.extensions");
   }
-  retryInstanceCatalog().catch((error: unknown) => {
+  observeTask(retryInstanceCatalog(), (error: unknown) => {
     handleQueryActionError(error, {
       action: "retry",
       area: "console.instance.catalog",
@@ -1277,15 +1277,16 @@ function BackendInstancePage({
         return;
       }
 
-      navigate({
-        params: { instanceId },
-        replace: true,
-        to: "/instances/$instanceId/configuration",
-      }).catch((error: unknown) => {
-        handleNavigationError(error, {
+      handleNavigationResult(
+        navigate({
+          params: { instanceId },
+          replace: true,
+          to: "/instances/$instanceId/configuration",
+        }),
+        {
           area: "console.instance.credentials-recovery",
-        });
-      });
+        }
+      );
     },
     [credentialsUnreadable, instanceId, navigate, section]
   );

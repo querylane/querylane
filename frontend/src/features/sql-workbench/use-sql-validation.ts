@@ -47,19 +47,21 @@ function useSqlValidator({
   const transport = useTransport();
   const parent = buildDatabaseName(instanceId, databaseId);
   return {
-    check: (statement, signal) =>
-      createClient(SQLService, transport)
-        .validateQuery(
+    check: async (statement, signal) => {
+      try {
+        const { diagnostic } = await createClient(
+          SQLService,
+          transport
+        ).validateQuery(
           { defaultSchema: defaultSchema ?? "", parent, statement },
           { signal }
-        )
-        .then(({ diagnostic }) =>
-          diagnostic ? toSqlProblem(diagnostic) : null
-        )
-        .catch(
-          // The check itself failed: nothing is known about the statement.
-          () => undefined
-        ),
+        );
+        return diagnostic ? toSqlProblem(diagnostic) : null;
+      } catch {
+        // A failed check tells us nothing about the statement.
+        return undefined;
+      }
+    },
     scopeKey: defaultSchema ?? "",
   };
 }

@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CircleOff } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import { cn } from "@/lib/utils";
 
 interface NotFoundStateProps {
@@ -18,18 +18,20 @@ export function NotFoundState({ containerClassName }: NotFoundStateProps) {
       globalThis.window.history.back();
       return;
     }
-    navigate({
-      to: "/",
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "not-found.back-home" });
-    });
+    handleNavigationResult(
+      navigate({
+        to: "/",
+      }),
+      { area: "not-found.back-home" }
+    );
   };
   const handleGoHome = () => {
-    navigate({
-      to: "/",
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "not-found.home" });
-    });
+    handleNavigationResult(
+      navigate({
+        to: "/",
+      }),
+      { area: "not-found.home" }
+    );
   };
   return (
     <div

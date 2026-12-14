@@ -184,13 +184,10 @@ function ErrorSummaryFooter({
       <RetryActionButton
         className="h-9"
         label="Retry"
-        onRetry={() =>
-          waitForNextFrame().then(() => {
-            retry();
-
-            return undefined;
-          })
-        }
+        onRetry={async () => {
+          await waitForNextFrame();
+          retry();
+        }}
         pendingLabel="Retrying…"
         presentation="onboarding-primary"
         variant="default"

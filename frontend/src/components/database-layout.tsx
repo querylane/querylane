@@ -21,11 +21,10 @@ import { normalizeAppUiError, reportAppUiError } from "@/lib/ui-error";
 import { cn } from "@/lib/utils";
 import { useSetupStore } from "@/stores/setup-store";
 
-const AppSidebar = lazy(() =>
-  import("@/components/app-sidebar").then((module) => ({
-    default: module.AppSidebar,
-  }))
-);
+const AppSidebar = lazy(async () => {
+  const module = await import("@/components/app-sidebar");
+  return { default: module.AppSidebar };
+});
 
 function SidebarFallback({ isExplorerRoute }: { isExplorerRoute: boolean }) {
   // On the explorer route the rail mounts a database button + filter + object

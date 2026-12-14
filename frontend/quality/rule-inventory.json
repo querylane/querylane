@@ -5368,29 +5368,21 @@
     },
     {
       "rule": "nursery/noUnsafeMemberAccess",
-      "decision": "delegated",
-      "reason": "Typed Oxlint checks member access on any with compiler context.",
-      "docs": "https://biomejs.dev/linter/rules/no-unsafe-member-access/",
-      "owner": {
-        "tool": "oxlint",
-        "rule": "typescript/no-unsafe-member-access"
-      }
+      "decision": "error",
+      "reason": "Reject unsafe property reads in Biome as well as the compiler-backed Oxlint pass.",
+      "docs": "https://biomejs.dev/linter/rules/no-unsafe-member-access/"
     },
     {
       "rule": "nursery/useAwaitInsteadOfThen",
-      "decision": "inapplicable",
-      "reason": "Promise chains preserve promise identity and settlement timing in synchronous adapters. Requiring async wrappers can change both.",
+      "decision": "error",
+      "reason": "Keep rejection handling and cleanup visible in async control flow, including synchronous event adapters.",
       "docs": "https://biomejs.dev/linter/rules/use-await-instead-of-then/"
     },
     {
       "rule": "nursery/useConsistentGenericConstructors",
-      "decision": "delegated",
-      "reason": "Oxlint already enforces placement of generic constructor arguments.",
-      "docs": "https://biomejs.dev/linter/rules/use-consistent-generic-constructors/",
-      "owner": {
-        "tool": "oxlint",
-        "rule": "typescript/consistent-generic-constructors"
-      }
+      "decision": "error",
+      "reason": "Keep type arguments on constructors consistently in both lint passes.",
+      "docs": "https://biomejs.dev/linter/rules/use-consistent-generic-constructors/"
     },
     {
       "rule": "nursery/usePackageJsonValidOs",
@@ -5400,13 +5392,9 @@
     },
     {
       "rule": "nursery/usePromiseParamNames",
-      "decision": "delegated",
-      "reason": "Oxlint already enforces resolve and reject names for promise executors.",
-      "docs": "https://biomejs.dev/linter/rules/use-promise-param-names/",
-      "owner": {
-        "tool": "oxlint",
-        "rule": "promise/param-names"
-      }
+      "decision": "error",
+      "reason": "Use recognizable resolve and reject parameters for promise executors.",
+      "docs": "https://biomejs.dev/linter/rules/use-promise-param-names/"
     },
     {
       "rule": "nursery/useRegexIgnoreCase",
@@ -5416,13 +5404,9 @@
     },
     {
       "rule": "nursery/useSetHas",
-      "decision": "delegated",
-      "reason": "Oxlint already checks repeated array membership tests for conversion to Set.has.",
-      "docs": "https://biomejs.dev/linter/rules/use-set-has/",
-      "owner": {
-        "tool": "oxlint",
-        "rule": "unicorn/prefer-set-has"
-      }
+      "decision": "error",
+      "reason": "Prefer Set.has for repeated membership checks over reusable arrays.",
+      "docs": "https://biomejs.dev/linter/rules/use-set-has/"
     }
   ],
   "oxlint": [

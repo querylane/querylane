@@ -18,11 +18,10 @@ import {
 } from "@/components/querylane-ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const RoleAccessMapTab = lazy(() =>
-  import("@/components/console-pages/role-access-map-tab").then((module) => ({
-    default: module.RoleAccessMapTab,
-  }))
-);
+const RoleAccessMapTab = lazy(async () => {
+  const module = await import("@/components/console-pages/role-access-map-tab");
+  return { default: module.RoleAccessMapTab };
+});
 
 function RoleAccessMapFallback() {
   return (

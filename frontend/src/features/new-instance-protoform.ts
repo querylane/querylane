@@ -14,6 +14,7 @@ import {
   toSslMode,
   toSslNegotiation,
 } from "@/lib/protobuf-enums";
+import type { ProtoFormShape } from "@/lib/protobuf-provider/form-values";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
   CreateInstanceSpecSchema,
@@ -80,7 +81,8 @@ function readCreateInstanceFormState({
   instanceId: string;
   labels: CreateInstanceLabel[];
 }): CreateInstanceFormState {
-  const values = form.getValues();
+  const values: ProtoFormShape<typeof CreateInstanceSpecSchema> =
+    form.getValues();
   return {
     database: values.config?.database ?? "",
     displayName: values.displayName,
