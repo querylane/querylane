@@ -101,7 +101,31 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
   }
 });
 
+const validPackageJson =
+  '{"name":"quality-probe","private":true,"packageManager":"bun@1.4.4","scripts":{"lint":"biome check .","lint:fix":"biome check --write .","quality:gate":"bun run lint && bun run type:check && bun run build && bun run test","type:check":"tsc --noEmit","build":"rsbuild build","test":"rstest"},"engines":{"node":">=26.13.0"}}\n';
+
 test.each([
+  {
+    name: "known font descriptors",
+    rule: "noUnknownAtRuleDescriptor",
+    suffix: "css",
+    invalid: '@font-face { font-famly: "Probe"; src: local("Probe"); }\n',
+    valid: '@font-face { font-family: "Probe"; src: local("Probe"); }\n',
+  },
+  {
+    name: "valid package operating systems",
+    rule: "usePackageJsonValidOs",
+    suffix: "json",
+    invalid: validPackageJson.replace("{", '{"os":["macos"],'),
+    valid: validPackageJson.replace("{", '{"os":["darwin"],'),
+  },
+  {
+    name: "case-insensitive exponent markers",
+    rule: "useRegexIgnoreCase",
+    suffix: "unit.test.ts",
+    invalid: "export const exponent = /[eE]/u;\n",
+    valid: "export const exponent = /e/iu;\n",
+  },
   {
     name: "explicit buffer creation",
     rule: "noBufferConstructor",
@@ -368,8 +392,7 @@ test.each([
     suffix: "json",
     invalid:
       '{"name":"quality-probe","private":true,"packageManager":"bun@1.4.4","scripts":{"lint":"biome check .","lint:fix":"biome check --write .","quality:gate":"bun run lint && bun run type:check && bun run build && bun run test","type:check":"tsc --noEmit","build":"rsbuild build","test":"rstest"}}\n',
-    valid:
-      '{"name":"quality-probe","private":true,"packageManager":"bun@1.4.4","scripts":{"lint":"biome check .","lint:fix":"biome check --write .","quality:gate":"bun run lint && bun run type:check && bun run build && bun run test","type:check":"tsc --noEmit","build":"rsbuild build","test":"rstest"},"engines":{"node":">=26.13.0"}}\n',
+    valid: validPackageJson,
   },
   {
     name: "possible numeric ranges",

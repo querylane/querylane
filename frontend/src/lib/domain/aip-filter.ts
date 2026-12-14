@@ -1,11 +1,7 @@
 import { isNonEmptyString } from "@/lib/value-guards";
 
 type ContainsFilterField =
-  | "display_name"
-  | "name"
-  | "object_name"
-  | "role_name"
-  | "schema_name";
+  "display_name" | "name" | "object_name" | "role_name" | "schema_name";
 
 type RoleFilterKind = "builtin" | "group" | "login" | "repl" | "super";
 

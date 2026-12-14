@@ -1,6 +1,5 @@
 type JsonParseResult =
-  | { ok: true; value: unknown }
-  | { ok: false; value?: undefined };
+  { ok: true; value: unknown } | { ok: false; value?: undefined };
 
 const JSON_TITLE_MAX_LENGTH = 1000;
 /**

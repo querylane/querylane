@@ -20,11 +20,7 @@ import { splitSqlStatements } from "@/features/sql-workbench/sql-statements";
  * - `other`: LIMIT/OFFSET and similar: clause keywords only.
  */
 type CompletionClause =
-  | "alias"
-  | "expression"
-  | "other"
-  | "relation"
-  | "statement";
+  "alias" | "expression" | "other" | "relation" | "statement";
 
 const STRING_OR_COMMENT_PATTERN =
   /'(?:[^']|'')*'?|"(?:[^"]|"")*"?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/gu;
