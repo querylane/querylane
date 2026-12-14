@@ -73,11 +73,10 @@ import {
   PostgresConfig_SslNegotiation,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-const LazyAgentDraftPanel = lazy(() =>
-  import("@/features/agent-drafts/agent-draft-panel").then((module) => ({
-    default: module.AgentDraftPanel,
-  }))
-);
+const LazyAgentDraftPanel = lazy(async () => {
+  const module = await import("@/features/agent-drafts/agent-draft-panel");
+  return { default: module.AgentDraftPanel };
+});
 function AgentDraftUnavailable() {
   return (
     <p
@@ -115,22 +114,17 @@ interface InstanceConfigurationFieldErrors {
 }
 
 function focusInstanceConfigurationInvalidField(field: string) {
-  handleAsyncAction(() =>
-    waitForNextFrame().then(() => {
-      const fields = [
-        ...document.querySelectorAll<HTMLElement>(
-          "[data-instance-config-field]"
-        ),
-      ].filter((element) => element.dataset["instanceConfigField"] === field);
-      const target =
-        fields.find(
-          (element) => element.getAttribute("aria-invalid") === "true"
-        ) ?? fields[0];
-      target?.focus();
-
-      return undefined;
-    })
-  )();
+  handleAsyncAction(async () => {
+    await waitForNextFrame();
+    const fields = [
+      ...document.querySelectorAll<HTMLElement>("[data-instance-config-field]"),
+    ].filter((element) => element.dataset["instanceConfigField"] === field);
+    const target =
+      fields.find(
+        (element) => element.getAttribute("aria-invalid") === "true"
+      ) ?? fields[0];
+    target?.focus();
+  })();
 }
 
 function getInstanceSaveDisabledReason({

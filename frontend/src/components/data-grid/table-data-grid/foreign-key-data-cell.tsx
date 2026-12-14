@@ -22,6 +22,7 @@ import {
   useReadRowsQuery,
   useReadRowsQueryActions,
 } from "@/hooks/api/table-data";
+import { observeTask } from "@/lib/background-task";
 import { INTENT_PREFETCH_POLICY } from "@/lib/query-policy";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { normalizeAppUiError } from "@/lib/ui-error";
@@ -296,15 +297,13 @@ function ForeignKeyDataCell({
     if (rowsQueryActions.getState()?.fetchStatus === "paused") {
       finishOpenIntent(intent);
     }
-    fetchPromise
-      .then(() => {
-        finishOpenIntent(intent);
-
-        return undefined;
-      })
-      .catch(() => {
-        finishOpenIntent(intent);
-      });
+    observeTask(finishFetch(), () => {
+      finishOpenIntent(intent);
+    });
+    async function finishFetch() {
+      await fetchPromise;
+      finishOpenIntent(intent);
+    }
   }
 
   function handleOpenChange(nextOpen: boolean) {

@@ -16,22 +16,24 @@ function shouldPreloadTableDetail(search: TableDetailPreloadSearch) {
   );
 }
 
-function preloadTableDetail() {
-  tableDetailPreloadPromise ??= import(
-    "@/features/data-explorer/explorer-table-detail"
-  ).catch((error: unknown) => {
+async function preloadTableDetail() {
+  try {
+    await import("@/features/data-explorer/explorer-table-detail");
+  } catch {
+    // Speculative loads must not block navigation; allow the next attempt to retry.
     tableDetailPreloadPromise = undefined;
-    throw error;
-  });
-  return tableDetailPreloadPromise;
+  }
 }
 
 function preloadSelectedTableDetail(search: TableDetailPreloadSearch) {
-  if (!shouldPreloadTableDetail(search)) {
+  if (
+    tableDetailPreloadPromise !== undefined ||
+    !shouldPreloadTableDetail(search)
+  ) {
     return;
   }
 
-  preloadTableDetail().catch(() => undefined);
+  tableDetailPreloadPromise = preloadTableDetail();
 }
 
 export { preloadSelectedTableDetail, shouldPreloadTableDetail };

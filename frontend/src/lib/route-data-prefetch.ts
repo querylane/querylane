@@ -15,6 +15,7 @@ import {
   selectedInstanceQueryOptions,
 } from "@/hooks/api/instance";
 import { tableDetailQueryOptions } from "@/hooks/api/table";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query-policy";
 import {
@@ -71,7 +72,7 @@ function routeDataQuery<
 ): RouteDataQuery {
   return {
     prefetch: (queryClient) => {
-      prefetchRouteQuery(queryClient, options).catch(captureException);
+      observeTask(prefetchRouteQuery(queryClient, options), captureException);
     },
     queryKey: options.queryKey,
     staleTime: options.staleTime,

@@ -17,4 +17,16 @@ function handleQueryActionError(
   });
 }
 
-export { handleQueryActionError };
+async function runQueryAction<T>(
+  task: Promise<T>,
+  context: QueryActionErrorContext
+) {
+  try {
+    return await task;
+  } catch (error) {
+    handleQueryActionError(error, context);
+    return undefined;
+  }
+}
+
+export { handleQueryActionError, runQueryAction };

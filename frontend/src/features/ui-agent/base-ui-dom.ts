@@ -310,16 +310,21 @@ async function setBaseUiValue(
     (choice) => choice.value
   );
   const changes = selectionChanges(element, value);
+  // Each click re-renders the options; validate the next target only after that frame.
+  async function applyChoice(
+    pending: Promise<void>,
+    choice: (typeof changes)[number]
+  ) {
+    await pending;
+    guard();
+    requireBaseUiTarget(choice.element);
+    withSource("agent", () => {
+      choice.element.click();
+    });
+    await nextUiFrame();
+  }
   await changes.reduce(
-    (pending, choice) =>
-      pending.then(() => {
-        guard();
-        requireBaseUiTarget(choice.element);
-        withSource("agent", () => {
-          choice.element.click();
-        });
-        return nextUiFrame();
-      }),
+    (pending, choice) => applyChoice(pending, choice),
     Promise.resolve()
   );
   guard();

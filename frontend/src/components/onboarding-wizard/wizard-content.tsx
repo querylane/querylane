@@ -17,6 +17,7 @@ import type {
 import { Button } from "@/components/querylane-ui/button";
 import { Card, CardContent } from "@/components/querylane-ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import type { AppUiError } from "@/lib/ui-error-types";
 import { cn } from "@/lib/utils";
@@ -290,7 +291,7 @@ function LoadingContent({ onRefresh }: { onRefresh: () => Promise<void> }) {
           <Button
             className="h-9"
             onClick={() => {
-              onRefresh().catch((error: unknown) => {
+              observeTask(onRefresh(), (error: unknown) => {
                 captureException(error);
               });
             }}

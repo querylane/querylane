@@ -3,7 +3,10 @@ import { ShieldX } from "lucide-react";
 import { AppErrorView } from "@/components/app-error-view";
 import { AppShellFrame } from "@/components/app-shell-frame";
 import { Button } from "@/components/ui/button";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import {
+  handleNavigationError,
+  handleNavigationResult,
+} from "@/lib/navigation-errors";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import type { AppUiError } from "@/lib/ui-error-types";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
@@ -64,14 +67,15 @@ export function AccessDeniedRoutePage() {
               <Button
                 onClick={() => {
                   clearBlockingError();
-                  navigate({
-                    replace: true,
-                    to: "/",
-                  }).catch((navigationError: unknown) => {
-                    handleNavigationError(navigationError, {
+                  handleNavigationResult(
+                    navigate({
+                      replace: true,
+                      to: "/",
+                    }),
+                    {
                       area: "access-denied.home",
-                    });
-                  });
+                    }
+                  );
                 }}
                 size="sm"
                 variant="secondary"
@@ -81,19 +85,18 @@ export function AccessDeniedRoutePage() {
             }
             error={error}
             onRetry={async () => {
-              await waitForNextFrame()
-                .then(() => {
-                  clearBlockingError();
-                  return navigate({
-                    href: search.returnTo ?? "/",
-                    replace: true,
-                  });
-                })
-                .catch((navigationError: unknown) => {
-                  handleNavigationError(navigationError, {
-                    area: "access-denied.retry",
-                  });
+              try {
+                await waitForNextFrame();
+                clearBlockingError();
+                await navigate({
+                  href: search.returnTo ?? "/",
+                  replace: true,
                 });
+              } catch (navigationError) {
+                handleNavigationError(navigationError, {
+                  area: "access-denied.retry",
+                });
+              }
             }}
             retryLabel="Retry"
             variant="page"

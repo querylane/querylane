@@ -32,7 +32,7 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDb } from "@/lib/db-context-state";
 import { handleNavigationResult } from "@/lib/navigation-errors";
-import { handleQueryActionError } from "@/lib/query-action-errors";
+import { runQueryAction } from "@/lib/query-action-errors";
 import { createResourceLoader } from "@/lib/resource-loader";
 
 const EXPLORER_SEARCH_DEBOUNCE_MS = 200;
@@ -179,18 +179,14 @@ function useDataExplorerPageController({
   );
 
   const onRetryTables = () =>
-    tablesQuery.refetch().catch((error: unknown) => {
-      handleQueryActionError(error, {
-        action: "retry",
-        area: "data-explorer.tables",
-      });
+    runQueryAction(tablesQuery.refetch(), {
+      action: "retry",
+      area: "data-explorer.tables",
     });
   const onRetryViews = () =>
-    viewsQuery.refetch().catch((error: unknown) => {
-      handleQueryActionError(error, {
-        action: "retry",
-        area: "data-explorer.views",
-      });
+    runQueryAction(viewsQuery.refetch(), {
+      action: "retry",
+      area: "data-explorer.views",
     });
 
   return {
@@ -202,26 +198,20 @@ function useDataExplorerPageController({
     itemsByCategory: itemsByCategory(activeSchema, tables, views),
     onLoadMoreCategory: (category: CategoryKey) => {
       if (category === "tables") {
-        return tablesQuery.fetchNextPage().catch((error: unknown) => {
-          handleQueryActionError(error, {
-            action: "load-more",
-            area: "data-explorer.tables",
-          });
+        return runQueryAction(tablesQuery.fetchNextPage(), {
+          action: "load-more",
+          area: "data-explorer.tables",
         });
       }
-      return viewsQuery.fetchNextPage().catch((error: unknown) => {
-        handleQueryActionError(error, {
-          action: "load-more",
-          area: "data-explorer.views",
-        });
+      return runQueryAction(viewsQuery.fetchNextPage(), {
+        action: "load-more",
+        area: "data-explorer.views",
       });
     },
     onLoadMoreSchemas: () =>
-      schemasQuery.fetchNextPage().catch((error: unknown) => {
-        handleQueryActionError(error, {
-          action: "load-more",
-          area: "data-explorer.schemas",
-        });
+      runQueryAction(schemasQuery.fetchNextPage(), {
+        action: "load-more",
+        area: "data-explorer.schemas",
       }),
     onRetryTables,
     onRetryViews,

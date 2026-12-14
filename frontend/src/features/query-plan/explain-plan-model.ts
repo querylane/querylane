@@ -169,6 +169,10 @@ function parseExplainPlan(planJson: string): ExplainPlan | null {
   } catch {
     return null;
   }
+  return parsePlanValue(parsed);
+}
+
+function parsePlanValue(parsed: unknown): ExplainPlan | null {
   const first = isUnknownArray(parsed) ? parsed[0] : parsed;
   if (!isRecord(first)) {
     return null;

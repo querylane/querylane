@@ -117,7 +117,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@changesets/cli": "3.0.3",
     "@cloudflare/oxlint-config": "0.1.0",
     "@lhci/cli": "0.16.1",

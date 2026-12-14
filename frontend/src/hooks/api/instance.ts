@@ -16,6 +16,7 @@ import {
   useQueryClient,
   useQuery as useTanStackQuery,
 } from "@tanstack/react-query";
+import { observeTask } from "@/lib/background-task";
 import {
   createConnectListAllQueryKey,
   createConnectMethodQueryKey,
@@ -241,36 +242,41 @@ function runInstanceMutationCacheFollowUp({
     queryClient.setQueryData(canonicalQueryKey, canonicalDataToRestore);
   }
 
-  queryClient
-    .invalidateQueries({
+  observeTask(
+    queryClient.invalidateQueries({
       predicate: (query) =>
         query.queryHash !== canonicalQueryHash &&
         query.getObserversCount() > 0 &&
         !query.isActive(),
       queryKey: methodQueryKey,
       refetchType: "none",
-    })
-    .catch(captureException);
-  queryClient
-    .invalidateQueries({
+    }),
+    captureException
+  );
+  observeTask(
+    queryClient.invalidateQueries({
       predicate: (query) =>
         disabledObservedDescendantQueryHashes.has(query.queryHash),
       refetchType: "none",
-    })
-    .catch(captureException);
+    }),
+    captureException
+  );
 
-  refreshInstanceMutationCaches({
-    activeDescendantQueryHashes,
-    canonicalQueryHash,
-    methodQueryKey,
-    queryClient,
-    transport,
-  }).catch((error: unknown) => {
-    logger.warn("Instance mutation cache refresh failed", {
-      error: error instanceof Error ? error.message : String(error),
-      instanceName,
-    });
-  });
+  observeTask(
+    refreshInstanceMutationCaches({
+      activeDescendantQueryHashes,
+      canonicalQueryHash,
+      methodQueryKey,
+      queryClient,
+      transport,
+    }),
+    (error: unknown) => {
+      logger.warn("Instance mutation cache refresh failed", {
+        error: error instanceof Error ? error.message : String(error),
+        instanceName,
+      });
+    }
+  );
 }
 
 export function listAllInstancesQueryOptions({

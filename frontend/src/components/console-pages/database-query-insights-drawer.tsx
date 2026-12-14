@@ -9,11 +9,12 @@ import {
   SheetTitle,
 } from "@/components/querylane-ui/sheet";
 
-const DatabaseQueryInsightsContent = lazy(() =>
-  import("@/components/console-pages/database-query-insights-content").then(
-    (module) => ({ default: module.DatabaseQueryInsightsContent })
-  )
-);
+const DatabaseQueryInsightsContent = lazy(async () => {
+  const module = await import(
+    "@/components/console-pages/database-query-insights-content"
+  );
+  return { default: module.DatabaseQueryInsightsContent };
+});
 
 function QueryInsightsDrawerFallback() {
   return (

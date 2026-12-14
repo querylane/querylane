@@ -322,16 +322,9 @@ function StandardViewDetail({
 }
 
 type MaterializedViewTab =
-  | "data"
-  | "columns"
-  | "indexes"
-  | "dependencies"
-  | "definition";
+  "data" | "columns" | "indexes" | "dependencies" | "definition";
 type ConcurrentRefreshReadiness =
-  | "checking"
-  | "ready"
-  | "standard"
-  | "unavailable";
+  "checking" | "ready" | "standard" | "unavailable";
 
 const MATERIALIZED_VIEW_TABS: {
   label: string;

@@ -46,7 +46,7 @@ import {
   useListAllRolesQuery,
 } from "@/hooks/api/role";
 import { useDb } from "@/lib/db-context-state";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import { resolveBreadcrumbTail } from "@/lib/page-breadcrumb";
 import { roleIdOf } from "@/lib/role-display";
 import { useCurrentRouteIds } from "@/lib/route-ids";
@@ -389,14 +389,15 @@ function InstanceCommandItem({
   const navigate = useNavigate({ from: "/" });
   const handleSelect = () => {
     if (instance.credentialsUnreadable) {
-      navigate({
-        params: { instanceId: instance.id },
-        to: "/instances/$instanceId/configuration",
-      }).catch((error: unknown) => {
-        handleNavigationError(error, {
+      handleNavigationResult(
+        navigate({
+          params: { instanceId: instance.id },
+          to: "/instances/$instanceId/configuration",
+        }),
+        {
           area: "admin-header.recover-instance-credentials",
-        });
-      });
+        }
+      );
       close();
       return;
     }
@@ -500,10 +501,8 @@ function RegisterInstanceCommand({
   return (
     <CommandItem
       onSelect={() => {
-        navigate({ to: "/new-instance" }).catch((error: unknown) => {
-          handleNavigationError(error, {
-            area: "admin-header.register-instance",
-          });
+        handleNavigationResult(navigate({ to: "/new-instance" }), {
+          area: "admin-header.register-instance",
         });
         close();
       }}

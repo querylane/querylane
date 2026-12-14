@@ -137,8 +137,7 @@ function walkInto(
 }
 
 type Resolved =
-  | { kind: "field"; field: DescField }
-  | { kind: "oneof"; oneof: DescOneof };
+  { kind: "field"; field: DescField } | { kind: "oneof"; oneof: DescOneof };
 
 function findOneofMember(
   member: DescOneof,

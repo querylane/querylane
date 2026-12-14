@@ -43,23 +43,21 @@ function createAssetPayloadRecorder(page: Page) {
       failures.push(`Asset request failed: ${request.url()}`);
     }
   };
-  const handleResponse = (response: Response) => {
-    if (!(recording && isScriptOrStyleResponse(response))) {
-      return;
+  async function readSize(response: Response) {
+    try {
+      const body = await response.body();
+      return gzipSync(body).byteLength;
+    } catch (error) {
+      failures.push(
+        `${response.url()}: ${error instanceof Error ? error.message : "Body unavailable"}`
+      );
+      return 0;
     }
-    // Attach rejection handling immediately, but never turn failed reads into
-    // a deceptively smaller payload that could pass the performance budget.
-    bodyReads.push(
-      response
-        .body()
-        .then((body) => gzipSync(body).byteLength)
-        .catch((error: unknown) => {
-          failures.push(
-            `${response.url()}: ${error instanceof Error ? error.message : "Body unavailable"}`
-          );
-          return 0;
-        })
-    );
+  }
+  const handleResponse = (response: Response) => {
+    if (recording && isScriptOrStyleResponse(response)) {
+      bodyReads.push(readSize(response));
+    }
   };
   page.on("request", handleRequest);
   page.on("requestfinished", handleFinished);

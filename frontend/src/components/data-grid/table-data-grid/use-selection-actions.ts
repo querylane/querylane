@@ -33,6 +33,7 @@ import {
   type ExportFormat,
   type SelectedRow,
 } from "@/features/data-explorer/table-data/selection-formatters";
+import { observeTask } from "@/lib/background-task";
 import { downloadBlob } from "@/lib/download-blob";
 import type {
   TableCell,
@@ -229,22 +230,23 @@ function useSelectionActions({
       if (pending === null) {
         return;
       }
-      pending.rows
-        .then((exportRows) => {
-          const result = buildSelectionExport(exportFormat, exportRows);
-          if (!result.ok) {
-            reportTruncatedExport(result);
-            return undefined;
-          }
-          downloadBlob(
-            result.payload.filename,
-            result.payload.contents,
-            result.payload.mimeType
-          );
-
-          return undefined;
-        })
-        .catch(() => toast.error("Couldn't fetch full values for the export"));
+      const pendingRows = pending.rows;
+      async function exportSelection() {
+        const exportRows = await pendingRows;
+        const result = buildSelectionExport(exportFormat, exportRows);
+        if (!result.ok) {
+          reportTruncatedExport(result);
+          return;
+        }
+        downloadBlob(
+          result.payload.filename,
+          result.payload.contents,
+          result.payload.mimeType
+        );
+      }
+      observeTask(exportSelection(), () =>
+        toast.error("Couldn't fetch full values for the export")
+      );
     },
   };
 }

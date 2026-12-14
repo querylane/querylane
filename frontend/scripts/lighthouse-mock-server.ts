@@ -10,6 +10,7 @@ import {
 import { join, normalize, resolve, sep } from "node:path";
 import { env } from "node:process";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { observeTask } from "../src/lib/background-task";
 import { isNonEmptyString } from "../src/lib/value-guards";
 
 const DEFAULT_PORT = 4173;
@@ -576,15 +577,18 @@ function startLighthouseMockServer() {
   const hostname = "127.0.0.1";
   primeStaticResponseCache();
   const server = createServer((incomingRequest, outgoingResponse) => {
-    sendLighthouseResponse(incomingRequest, outgoingResponse, {
-      hostname,
-      port,
-    }).catch((error: unknown) => {
-      outgoingResponse.writeHead(HTTP_INTERNAL_SERVER_ERROR, {
-        "Content-Type": "text/plain",
-      });
-      outgoingResponse.end(error instanceof Error ? error.message : "Error");
-    });
+    observeTask(
+      sendLighthouseResponse(incomingRequest, outgoingResponse, {
+        hostname,
+        port,
+      }),
+      (error: unknown) => {
+        outgoingResponse.writeHead(HTTP_INTERNAL_SERVER_ERROR, {
+          "Content-Type": "text/plain",
+        });
+        outgoingResponse.end(error instanceof Error ? error.message : "Error");
+      }
+    );
   });
 
   server.listen(port, hostname, () => {

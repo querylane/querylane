@@ -1,4 +1,4 @@
-import { handleQueryActionError } from "@/lib/query-action-errors";
+import { runQueryAction } from "@/lib/query-action-errors";
 
 interface QueryLike<T = unknown> {
   data: T | undefined;
@@ -33,9 +33,7 @@ export function createResourceLoader<T>(
   const hasData = query.data !== null && query.data !== undefined;
 
   const retry = () =>
-    query.refetch().catch((error: unknown) => {
-      handleQueryActionError(error, { action: "retry", area });
-    });
+    runQueryAction(query.refetch(), { action: "retry", area });
 
   return {
     data: query.data,

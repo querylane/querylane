@@ -31,7 +31,7 @@ import {
   useTestInstanceConnectionMutation,
 } from "@/hooks/api/instance";
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { CreateInstanceSpecSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
@@ -268,10 +268,8 @@ export function useCreateInstancePageController(
     });
   };
   const handleBack = () => {
-    navigate({ to: "/" }).catch((error: unknown) => {
-      handleNavigationError(error, {
-        area: "new-instance.back",
-      });
+    handleNavigationResult(navigate({ to: "/" }), {
+      area: "new-instance.back",
     });
   };
   const handleTestConnection = async () => {

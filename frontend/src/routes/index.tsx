@@ -10,7 +10,7 @@ import { InternalStorageRecoveryAction } from "@/components/internal-storage-rec
 import { AccessDenied } from "@/components/permission-gate";
 import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
 import { useDb } from "@/lib/db-context-state";
-import { handleNavigationError } from "@/lib/navigation-errors";
+import { handleNavigationResult } from "@/lib/navigation-errors";
 import { normalizeAppUiError } from "@/lib/ui-error";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
@@ -100,12 +100,13 @@ function HomeRedirectPage() {
         return;
       }
 
-      navigate({
-        replace: true,
-        to: "/new-instance",
-      }).catch((error: unknown) => {
-        handleNavigationError(error, { area: "home.new-instance-redirect" });
-      });
+      handleNavigationResult(
+        navigate({
+          replace: true,
+          to: "/new-instance",
+        }),
+        { area: "home.new-instance-redirect" }
+      );
 
       return;
     }
@@ -114,13 +115,14 @@ function HomeRedirectPage() {
       targetInstance?.credentialsUnreadable === true
         ? "/instances/$instanceId/configuration"
         : "/instances/$instanceId";
-    navigate({
-      params: { instanceId: targetInstanceId },
-      replace: true,
-      to: destination,
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "home.instance-redirect" });
-    });
+    handleNavigationResult(
+      navigate({
+        params: { instanceId: targetInstanceId },
+        replace: true,
+        to: destination,
+      }),
+      { area: "home.instance-redirect" }
+    );
   }, [
     navigate,
     shouldRedirectToNewInstance,

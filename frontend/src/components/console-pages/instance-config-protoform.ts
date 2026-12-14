@@ -6,6 +6,7 @@ import {
 } from "@/components/console-pages/instance-config-model";
 import type { UseProtoFormReturn } from "@/hooks/use-proto-form/use-proto-form";
 import { normalizeSslNegotiation } from "@/lib/protobuf-enums";
+import type { ProtoFormShape } from "@/lib/protobuf-provider/form-values";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
   Instance_CredentialState,
@@ -35,7 +36,7 @@ function createInstanceFormDefaults(instance: InstanceRecord) {
 }
 
 function normalizeInstanceProtoForm(form: InstanceProtoForm) {
-  const values = form.getValues();
+  const values: ProtoFormShape<typeof InstanceSchema> = form.getValues();
   const options = {
     shouldDirty: true,
     shouldTouch: false,

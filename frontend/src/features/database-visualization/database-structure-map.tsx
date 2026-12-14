@@ -57,11 +57,10 @@ import {
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-const FlowCanvas = lazy(() =>
-  import("@/features/database-visualization/flow-canvas").then((module) => ({
-    default: module.FlowCanvas,
-  }))
-);
+const FlowCanvas = lazy(async () => {
+  const module = await import("@/features/database-visualization/flow-canvas");
+  return { default: module.FlowCanvas };
+});
 
 interface DatabaseStructureMapProps {
   activeSchemaName?: string | undefined;

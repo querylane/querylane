@@ -4,38 +4,32 @@ import { lazy, Suspense } from "react";
 import type { AdminPageId, InstanceLayoutSearch } from "@/lib/admin-page";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-const BackendDatabasePage = lazy(() =>
-  import("@/components/console-pages/database-page").then((module) => ({
-    default: module.BackendDatabasePage,
-  }))
-);
-const BackendDatabaseExtensionsPage = lazy(() =>
-  import("@/components/console-pages/database-extensions-page").then(
-    (module) => ({
-      default: module.BackendDatabaseExtensionsPage,
-    })
-  )
-);
-const BackendInstancePage = lazy(() =>
-  import("@/components/console-pages/instance-page").then((module) => ({
-    default: module.BackendInstancePage,
-  }))
-);
-const DataExplorerPage = lazy(() =>
-  import("@/features/data-explorer/data-explorer-page").then((module) => ({
-    default: module.DataExplorerPage,
-  }))
-);
-const SqlWorkbenchPage = lazy(() =>
-  import("@/features/sql-workbench/sql-workbench-page").then((module) => ({
-    default: module.SqlWorkbenchPage,
-  }))
-);
-const InstanceRolesPage = lazy(() =>
-  import("@/components/console-pages/instance-roles-page").then((module) => ({
-    default: module.InstanceRolesPage,
-  }))
-);
+const BackendDatabasePage = lazy(async () => {
+  const module = await import("@/components/console-pages/database-page");
+  return { default: module.BackendDatabasePage };
+});
+const BackendDatabaseExtensionsPage = lazy(async () => {
+  const module = await import(
+    "@/components/console-pages/database-extensions-page"
+  );
+  return { default: module.BackendDatabaseExtensionsPage };
+});
+const BackendInstancePage = lazy(async () => {
+  const module = await import("@/components/console-pages/instance-page");
+  return { default: module.BackendInstancePage };
+});
+const DataExplorerPage = lazy(async () => {
+  const module = await import("@/features/data-explorer/data-explorer-page");
+  return { default: module.DataExplorerPage };
+});
+const SqlWorkbenchPage = lazy(async () => {
+  const module = await import("@/features/sql-workbench/sql-workbench-page");
+  return { default: module.SqlWorkbenchPage };
+});
+const InstanceRolesPage = lazy(async () => {
+  const module = await import("@/components/console-pages/instance-roles-page");
+  return { default: module.InstanceRolesPage };
+});
 
 interface RouteIds {
   databaseId?: string;

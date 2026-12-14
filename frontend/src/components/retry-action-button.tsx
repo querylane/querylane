@@ -45,28 +45,29 @@ export function RetryActionButton({
   }, []);
 
   function handleRetry() {
-    handleAsyncAction((): Promise<unknown> | undefined => {
-      if (retryPending) {
-        return undefined;
-      }
+    if (retryPending) {
+      return;
+    }
+    setRetryPending(true);
+    setRetryError(null);
+    handleAsyncAction(runRetry)();
+  }
 
-      setRetryPending(true);
-      setRetryError(null);
-      return Promise.resolve()
-        .then(() => onRetry())
-        .catch(() => {
-          if (mountedRef.current) {
-            setRetryError(
-              "Retry failed. Review the error details or try again in a moment."
-            );
-          }
-        })
-        .finally(() => {
-          if (mountedRef.current) {
-            setRetryPending(false);
-          }
-        });
-    })();
+  async function runRetry() {
+    try {
+      await Promise.resolve();
+      await onRetry();
+    } catch {
+      if (mountedRef.current) {
+        setRetryError(
+          "Retry failed. Review the error details or try again in a moment."
+        );
+      }
+    } finally {
+      if (mountedRef.current) {
+        setRetryPending(false);
+      }
+    }
   }
 
   return (

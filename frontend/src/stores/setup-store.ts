@@ -1,5 +1,6 @@
 import { createClient } from "@connectrpc/connect";
 import { create, type StateCreator } from "zustand";
+import { observeTask } from "@/lib/background-task";
 
 import { captureException, logger } from "@/lib/diagnostics";
 import { transport } from "@/lib/transport";
@@ -17,11 +18,7 @@ import {
 } from "@/stores/setup-routing";
 
 type SetupStatus =
-  | "booting"
-  | "boot_error"
-  | "onboarding"
-  | "verifying"
-  | "ready";
+  "booting" | "boot_error" | "onboarding" | "verifying" | "ready";
 
 interface SetupState {
   bootError: AppUiError | null;
@@ -201,11 +198,9 @@ function createSetSetupRequiredAction(
       warningCode: null,
     });
 
-    get()
-      .refreshOnboardingState()
-      .catch((error: unknown) => {
-        captureException(error);
-      });
+    observeTask(get().refreshOnboardingState(), (error: unknown) => {
+      captureException(error);
+    });
   };
 }
 

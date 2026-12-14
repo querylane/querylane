@@ -836,18 +836,17 @@ describe("backend instance activity interactions", () => {
     expect(screen.getByText("Activity data unavailable")).toBeTruthy();
     expect(screen.getByText("relation")).toBeTruthy();
   });
-  function openBlockedSessionInspector(
+  async function openBlockedSessionInspector(
     user: ReturnType<typeof userEvent.setup>
   ) {
     const activity = screen.getByRole("region", { name: "Activity" });
     const table = within(activity).getByRole("table");
-    return user
-      .click(
-        within(table).getByRole("button", {
-          name: BLOCKED_ACTIVITY_TABLE_ROW_NAME,
-        })
-      )
-      .then(() => screen.findByRole("dialog", { name: "Session 4302" }));
+    await user.click(
+      within(table).getByRole("button", {
+        name: BLOCKED_ACTIVITY_TABLE_ROW_NAME,
+      })
+    );
+    return await screen.findByRole("dialog", { name: "Session 4302" });
   }
 
   test("opens the session inspector from a table row", async () => {

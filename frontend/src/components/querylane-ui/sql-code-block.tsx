@@ -50,13 +50,12 @@ type SqlCodeBlockProps = {
   wrap?: boolean;
 } & VariantProps<typeof sqlCodeBlockPresentations>;
 
-const HighlightedSql = lazy(() =>
-  import("@/components/querylane-ui/sql-syntax-highlight-content").then(
-    (module) => ({
-      default: module.SqlSyntaxHighlight,
-    })
-  )
-);
+const HighlightedSql = lazy(async () => {
+  const module = await import(
+    "@/components/querylane-ui/sql-syntax-highlight-content"
+  );
+  return { default: module.SqlSyntaxHighlight };
+});
 
 function observeSqlScrollFocus(node: HTMLPreElement | null) {
   if (!node) {
