@@ -7,6 +7,7 @@ import type {
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
 import type { SetupAppDatabaseMutationVariables } from "@/hooks/api/onboarding";
+import { observeTask } from "@/lib/background-task";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import type { AppUiError } from "@/lib/errors/types";
 import { isAlreadyConfigured, toConnectError } from "@/lib/rpc/connect-errors";
@@ -226,7 +227,7 @@ const useSetupExecution = ({
         }
       };
 
-      submit().catch((setupError: unknown) => {
+      observeTask(submit(), (setupError: unknown) => {
         if (!controller.signal.aborted) {
           handleSetupFailure(setupError);
         }

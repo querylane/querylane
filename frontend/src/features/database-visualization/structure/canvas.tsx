@@ -13,14 +13,13 @@ import type {
   VisualizationNode,
 } from "../graph-model";
 
-const FlowCanvas = lazy(
-  async () =>
-    await import("@/features/database-visualization/flow-canvas").then(
-      (module) => ({
-        default: module.FlowCanvas,
-      })
-    )
-);
+const FlowCanvas = lazy(async () => {
+  const loaded = await import("@/features/database-visualization/flow-canvas");
+
+  return {
+    default: loaded.FlowCanvas,
+  };
+});
 
 const DatabaseMapLoadingCard = () => (
   <Card>

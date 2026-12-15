@@ -1,9 +1,5 @@
 type StructureConstraintKind =
-  | "check"
-  | "exclusion"
-  | "foreign_key"
-  | "primary_key"
-  | "unique";
+  "check" | "exclusion" | "foreign_key" | "primary_key" | "unique";
 
 interface StructureMapSchema {
   id: string;

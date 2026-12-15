@@ -5,6 +5,7 @@ import { OnboardingWizard } from "@/components/onboarding-wizard/wizard";
 import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
+import { observeTask } from "@/lib/background-task";
 import { useDb } from "@/lib/database/context-state";
 import { logger } from "@/lib/diagnostics";
 import { errorMessageOf } from "@/lib/errors/message";
@@ -133,7 +134,7 @@ export const SetupRoutePage = () => {
   }
 
   const finishSetup = () => {
-    verifyAfterSetup().catch((verificationError: unknown) => {
+    observeTask(verifyAfterSetup(), (verificationError: unknown) => {
       logger.warn("Setup verification failed", {
         area: "setup.verify-after-finish",
         errorMessage: errorMessageOf(verificationError),

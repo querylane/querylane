@@ -33,6 +33,7 @@ import {
   resolveFullCell,
   resolveRowCells,
 } from "@/features/data-explorer/table-data/full-cell-resolver";
+import { observeTask } from "@/lib/background-task";
 import { downloadBlob } from "@/lib/download-blob";
 import type {
   TableCell,
@@ -270,9 +271,9 @@ const useSelectionActions = ({
         );
       };
 
-      exportFullSelection().catch(() =>
-        toast.error("Couldn't fetch full values for the export")
-      );
+      observeTask(exportFullSelection(), () => {
+        toast.error("Couldn't fetch full values for the export");
+      });
     },
   };
 };

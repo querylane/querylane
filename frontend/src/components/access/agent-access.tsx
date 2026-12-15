@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/overlays/dialog/layout";
 import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
+import { observeTask } from "@/lib/background-task";
 
 const registerAgentSession = () => {
   let active = true;
@@ -24,7 +25,7 @@ const registerAgentSession = () => {
     }
   };
 
-  register().catch(() => {
+  observeTask(register(), () => {
     if (active) {
       useAgentAccessStore.getState().setEnabled(false);
     }

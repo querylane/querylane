@@ -9,12 +9,7 @@ const SUPPORTED_QUERY_PARAMETERS = new Set([
 ]);
 
 type PostgresSslModeValue =
-  | "allow"
-  | "disable"
-  | "prefer"
-  | "require"
-  | "verify-ca"
-  | "verify-full";
+  "allow" | "disable" | "prefer" | "require" | "verify-ca" | "verify-full";
 
 type PostgresSslNegotiationValue = "direct" | "postgres";
 

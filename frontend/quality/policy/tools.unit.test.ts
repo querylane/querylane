@@ -9,6 +9,7 @@ import {
 import nodePath from "node:path";
 import { beforeAll, describe, expect, test } from "@rstest/core";
 import { z } from "zod";
+import { biomeProbes } from "./biome-probes.fixture";
 
 const root = nodePath.resolve(import.meta.dirname, "../..");
 const compilers = ["tsrs", "tsc"];
@@ -43,60 +44,6 @@ const rejectOversizedSource = () => {
   }
 };
 
-const biomeProbes = [
-  {
-    name: "default imports require a default export",
-    rule: "noUnresolvedDefaultImport",
-    suffix: "ts",
-    invalid: 'import read from "./source"; export const value = read();\n',
-    valid: 'import { read } from "./source"; export const value = read();\n',
-  },
-  {
-    name: "explicit buffer creation",
-    rule: "noBufferConstructor",
-    suffix: "unit.test.ts",
-    invalid:
-      'import { Buffer } from "node:buffer";\nexport const bytes = new Buffer("abc");\n',
-    valid:
-      'import { Buffer } from "node:buffer";\nexport const bytes = Buffer.from("abc");\n',
-  },
-  {
-    name: "set operations without redundant copies",
-    rule: "noUselessSetConstruction",
-    suffix: "unit.test.ts",
-    invalid:
-      "const left = new Set([1]);\nconst right = new Set([2]);\nexport const joined = left.union(new Set(right));\n",
-    valid:
-      "const left = new Set([1]);\nconst right = new Set([2]);\nexport const joined = left.union(right);\nexport const defensiveCopy = new Set(right);\n",
-  },
-  {
-    name: "dense array removal",
-    rule: "noArrayDelete",
-    suffix: "unit.test.ts",
-    invalid:
-      "export const remove = () => { const items = [1, 2]; delete items[0]; return items; }\n",
-    valid:
-      "export const remove = () => { const items = [1, 2]; items.shift(); return items; }\n",
-  },
-  {
-    name: "event target across suspension",
-    rule: "noLateCurrentTargetAccess",
-    suffix: "unit.test.ts",
-    invalid:
-      'export const listen = (onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) => { document.addEventListener("click", async (event) => { await work(); onTarget(event.currentTarget); }); }\n',
-    valid:
-      'export const listen = (onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) => { document.addEventListener("click", async (event) => { const target = event.currentTarget; await work(); onTarget(target); }); }\n',
-  },
-  {
-    name: "spreading resolved values",
-    rule: "noMisusedSpread",
-    suffix: "unit.test.ts",
-    invalid: "export const result = { ...Promise.resolve({ id: 1 }) };\n",
-    valid:
-      'export const read = async (input: Promise<{ id: number }>) => ({ ...(await input), status: "ready" });\n',
-  },
-];
-
 const biomeReport = z.object({
   diagnostics: z.array(
     z.object({
@@ -109,7 +56,13 @@ const biomeReport = z.object({
 const runBiomeBatch = (files: readonly string[], status: 0 | 1) => {
   const result = spawnSync(
     nodePath.join(root, "node_modules/.bin/biome"),
-    ["lint", "--reporter=json", "--error-on-warnings", ...files],
+    [
+      "lint",
+      "--reporter=json",
+      "--max-diagnostics=none",
+      "--error-on-warnings",
+      ...files,
+    ],
     { cwd: root, encoding: "utf-8" }
   );
 
@@ -128,7 +81,12 @@ describe("biome", () => {
 
     const sources = biomeProbes.map((probe, index) => ({
       ...probe,
-      file: nodePath.join(directory, `probe-${index}.${probe.suffix}`),
+      file: nodePath.join(
+        directory,
+        probe.suffix === "json"
+          ? "package.json"
+          : `probe-${index}.${probe.suffix}`
+      ),
     }));
 
     const files = sources.map(({ file }) => file);

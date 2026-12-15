@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
 import type { QueryClient } from "@tanstack/react-query";
 import { hashKey } from "@tanstack/react-query";
+import { observeTask } from "@/lib/background-task";
 import { captureException, logger } from "@/lib/diagnostics";
 import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import { createConnectMethodQueryKey } from "@/lib/rpc/query-key";
@@ -188,40 +189,45 @@ export const runInstanceMutationCacheFollowUp = ({
     queryClient.setQueryData(canonicalQueryKey, canonicalDataToRestore);
   }
 
-  queryClient
-    .invalidateQueries({
+  observeTask(
+    queryClient.invalidateQueries({
       predicate: (query) =>
         query.queryHash !== canonicalQueryHash &&
         query.getObserversCount() > 0 &&
         !query.isActive(),
       queryKey: methodQueryKey,
       refetchType: "none",
-    })
-    .catch(captureException);
+    }),
+    captureException
+  );
 
-  queryClient
-    .invalidateQueries({
+  observeTask(
+    queryClient.invalidateQueries({
       predicate: (query) =>
         disabledObservedDescendantQueryHashes.has(query.queryHash),
       refetchType: "none",
-    })
-    .catch(captureException);
+    }),
+    captureException
+  );
 
-  refreshInstanceMutationCaches({
-    activeDescendantQueryHashes,
-    canonicalQueryHash,
-    methodQueryKey,
-    queryClient,
-    transport,
-  }).catch((refreshError: unknown) => {
-    logger.warn("Instance mutation cache refresh failed", {
-      error:
-        refreshError instanceof Error
-          ? refreshError.message
-          : String(refreshError),
-      instanceName,
-    });
-  });
+  observeTask(
+    refreshInstanceMutationCaches({
+      activeDescendantQueryHashes,
+      canonicalQueryHash,
+      methodQueryKey,
+      queryClient,
+      transport,
+    }),
+    (refreshError: unknown) => {
+      logger.warn("Instance mutation cache refresh failed", {
+        error:
+          refreshError instanceof Error
+            ? refreshError.message
+            : String(refreshError),
+        instanceName,
+      });
+    }
+  );
 };
 
 export const refreshAllInstancesCache = async ({

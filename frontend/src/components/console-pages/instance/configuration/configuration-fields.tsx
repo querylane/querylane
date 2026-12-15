@@ -73,12 +73,7 @@ const InstanceCredentialAlert = ({
 };
 
 type ConfigurationInputKey =
-  | "displayName"
-  | "host"
-  | "port"
-  | "database"
-  | "username"
-  | "password";
+  "displayName" | "host" | "port" | "database" | "username" | "password";
 
 const INPUT_LABELS = {
   database: "Default database",

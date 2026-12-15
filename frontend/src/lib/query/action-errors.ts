@@ -17,16 +17,19 @@ const handleQueryActionError = (
   });
 };
 
-async function runQueryAction<T>(
-  task: Promise<T>,
+const runQueryAction = async <Result>(
+  action: () => Promise<Result> | undefined,
   context: QueryActionErrorContext
-) {
+) => {
+  let result: Result | undefined;
+
   try {
-    return await task;
+    result = await action();
   } catch (error) {
     handleQueryActionError(error, context);
-    return undefined;
   }
-}
 
-export { handleQueryActionError, runQueryAction };
+  return result;
+};
+
+export { runQueryAction };

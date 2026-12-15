@@ -226,14 +226,14 @@ const waitForRpc = async (
 ) => {
   const path = rpcPathSuffix(method);
 
-  return await page
-    .waitForRequest(
-      (request) =>
-        request.method() === "POST" &&
-        new URL(request.url()).pathname.endsWith(path) &&
-        matches(readRpcRequestBody(request.postDataJSON()))
-    )
-    .then((request) => readRpcRequestBody(request.postDataJSON()));
+  const matched = await page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname.endsWith(path) &&
+      matches(readRpcRequestBody(request.postDataJSON()))
+  );
+
+  return readRpcRequestBody(matched.postDataJSON());
 };
 
 const mockRpc = async (

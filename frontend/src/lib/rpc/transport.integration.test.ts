@@ -66,9 +66,15 @@ test("keeps proxy HTML out of recovery copy but retains it in technical details"
     })
   );
 
-  const error = await consoleClient
-    .getConsoleConfig({})
-    .catch(normalizeAppUiError);
+  const [response] = await Promise.allSettled([
+    consoleClient.getConsoleConfig({}),
+  ]);
+
+  if (response.status !== "rejected") {
+    throw new Error("Expected the HTML gateway error to reject the RPC");
+  }
+
+  const error = normalizeAppUiError(response.reason);
 
   expect(error).toMatchObject({
     summary:
@@ -125,7 +131,7 @@ test("an unavailable instance cannot starve other instances or the meta database
     { signal: controller.signal }
   );
 
-  const outcome = queued.catch((queueError: unknown) => queueError);
+  const outcome = Promise.allSettled([queued]);
 
   try {
     await allAdmitted.promise;
@@ -136,7 +142,9 @@ test("an unavailable instance cannot starve other instances or the meta database
 
     controller.abort();
 
-    expect(await outcome).toMatchObject({ code: Code.Canceled });
+    expect(await outcome).toMatchObject([
+      { status: "rejected", reason: { code: Code.Canceled } },
+    ]);
 
     expect(received).toEqual([primary, primary, primary, primary, replica]);
   } finally {

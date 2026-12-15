@@ -1,3 +1,4 @@
+import { observeTask } from "@/lib/background-task";
 import { logger } from "@/lib/diagnostics";
 import { errorMessageOf } from "@/lib/errors/message";
 
@@ -51,7 +52,7 @@ const handleNavigationResult = (
   result: NavigationResult,
   context: NavigationErrorContext = DEFAULT_CONTEXT
 ) => {
-  Promise.resolve(result).catch((navigationError: unknown) => {
+  observeTask(result, (navigationError: unknown) => {
     handleNavigationError(navigationError, context);
   });
 };

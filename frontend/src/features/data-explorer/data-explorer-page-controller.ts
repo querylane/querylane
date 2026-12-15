@@ -26,7 +26,7 @@ import {
 } from "@/features/data-explorer/use-data-explorer-state";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDb } from "@/lib/database/context-state";
-import { handleQueryActionError } from "@/lib/query/action-errors";
+import { runQueryAction } from "@/lib/query/action-errors";
 import { createResourceLoader } from "@/lib/resources/loader";
 import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 
@@ -195,13 +195,13 @@ const useDataExplorerPageController = ({
   ]);
 
   const onRetryTables = async () =>
-    await runExplorerQueryAction(tablesQuery.refetch, {
+    await runQueryAction(tablesQuery.refetch, {
       action: "retry",
       area: "data-explorer.tables",
     });
 
   const onRetryViews = async () =>
-    await runExplorerQueryAction(viewsQuery.refetch, {
+    await runQueryAction(viewsQuery.refetch, {
       action: "retry",
       area: "data-explorer.views",
     });
@@ -217,14 +217,14 @@ const useDataExplorerPageController = ({
       const context = {
         action: "load-more",
         area: `data-explorer.${category}`,
-      } satisfies Parameters<typeof handleQueryActionError>[1];
+      } satisfies Parameters<typeof runQueryAction>[1];
 
       return category === "tables"
-        ? await runExplorerQueryAction(tablesQuery.fetchNextPage, context)
-        : await runExplorerQueryAction(viewsQuery.fetchNextPage, context);
+        ? await runQueryAction(tablesQuery.fetchNextPage, context)
+        : await runQueryAction(viewsQuery.fetchNextPage, context);
     },
     onLoadMoreSchemas: async () =>
-      await runExplorerQueryAction(schemasQuery.fetchNextPage, {
+      await runQueryAction(schemasQuery.fetchNextPage, {
         action: "load-more",
         area: "data-explorer.schemas",
       }),
@@ -335,21 +335,6 @@ const useDataExplorerPageController = ({
       isLoading: viewsQuery.isLoading,
     },
   };
-};
-
-const runExplorerQueryAction = async <Result>(
-  action: () => Promise<Result>,
-  context: Parameters<typeof handleQueryActionError>[1]
-) => {
-  let result: Result | undefined;
-
-  try {
-    result = await action();
-  } catch (error) {
-    handleQueryActionError(error, context);
-  }
-
-  return result;
 };
 
 interface ExplorerSearchPatch {

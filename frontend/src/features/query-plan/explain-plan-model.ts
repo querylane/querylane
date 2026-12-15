@@ -165,15 +165,7 @@ const buildNode = (record: JsonRecord, id: string) => {
   } satisfies PlanNode;
 };
 
-const parseExplainPlan = (planJson: string) => {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(planJson);
-  } catch {
-    return null;
-  }
-
+const parsePlanValue = (parsed: unknown) => {
   const first = isUnknownArray(parsed) ? parsed[0] : parsed;
 
   if (!isRecord(first)) {
@@ -201,6 +193,18 @@ const parseExplainPlan = (planJson: string) => {
     root,
     suppliedAdvice: stringField(first, "Supplied Plan Advice")?.trim(),
   } satisfies ExplainPlan | null;
+};
+
+const parseExplainPlan = (planJson: string) => {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(planJson);
+  } catch {
+    return null;
+  }
+
+  return parsePlanValue(parsed);
 };
 
 const flattenPlan: (node: PlanNode) => PlanNode[] = (node) =>

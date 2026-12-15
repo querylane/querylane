@@ -20,7 +20,7 @@ import { DEFAULT_FILTER_LOGIC } from "./logic";
 import type { FilterOperator, FilterOperatorMeta } from "./operators";
 import { FILTER_OPERATOR_META } from "./operators";
 
-const FLOAT_LITERAL_PATTERN = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
+const FLOAT_LITERAL_PATTERN = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu;
 
 const INTEGER_LITERAL_PATTERN = /^-?\d+$/u;
 

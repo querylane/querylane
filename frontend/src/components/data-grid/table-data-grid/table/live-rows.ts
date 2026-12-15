@@ -14,6 +14,7 @@ import { serializeSortSearch } from "@/features/data-explorer/table-data/table-d
 import type { RefreshIntervalMs } from "@/features/user-settings/refresh-settings";
 import { useRefreshSettingsStore } from "@/features/user-settings/refresh-settings";
 import { useReadCellValueMutation } from "@/hooks/api/table-data/cell";
+import { observeTask } from "@/lib/background-task";
 import { ReadCellValueRequestSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
 const reportAutoRefreshError = (error: unknown) => {
@@ -56,7 +57,7 @@ const useAutoRefresh = ({
       timeoutId = globalThis.window.setTimeout(() => {
         setManualRefreshAt(Date.now());
 
-        Promise.resolve(refreshRef.current()).catch(reportAutoRefreshError);
+        observeTask(refreshRef.current(), reportAutoRefreshError);
       }, remaining);
     }
 

@@ -21,14 +21,13 @@ import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { SchemaObjectsTable } from "./objects-table";
 
-const ExplorerSchemaMap = lazy(
-  async () =>
-    await import("./map/explorer-schema-map").then(
-      ({ ExplorerSchemaMap: map }) => ({
-        default: map,
-      })
-    )
-);
+const ExplorerSchemaMap = lazy(async () => {
+  const { ExplorerSchemaMap: map } = await import("./map/explorer-schema-map");
+
+  return {
+    default: map,
+  };
+});
 
 const ZERO_BYTES = 0n;
 

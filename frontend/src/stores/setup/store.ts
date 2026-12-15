@@ -1,6 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import type { StateCreator } from "zustand";
 import { create } from "zustand";
+import { observeTask } from "@/lib/background-task";
 
 import { captureException, logger } from "@/lib/diagnostics";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
@@ -15,11 +16,7 @@ import type { RoutingWarningCode } from "@/stores/setup/routing";
 import { resolveRoutingDecision } from "@/stores/setup/routing";
 
 type SetupStatus =
-  | "booting"
-  | "boot_error"
-  | "onboarding"
-  | "verifying"
-  | "ready";
+  "booting" | "boot_error" | "onboarding" | "verifying" | "ready";
 
 interface SetupState {
   bootError: AppUiError | null;
@@ -189,11 +186,7 @@ const createSetSetupRequiredAction = (set: SetupStoreSet, get: SetupStoreGet) =>
       warningCode: null,
     });
 
-    get()
-      .refreshOnboardingState()
-      .catch((refreshError: unknown) => {
-        captureException(refreshError);
-      });
+    observeTask(get().refreshOnboardingState(), captureException);
   }) satisfies SetupState["setSetupRequired"];
 
 const createSetupStore = () => {

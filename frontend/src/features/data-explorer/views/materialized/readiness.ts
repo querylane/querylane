@@ -2,10 +2,7 @@ import { isConcurrentRefreshReady } from "@/features/data-explorer/views/materia
 import type { TableIndex } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
 type ConcurrentRefreshReadiness =
-  | "checking"
-  | "ready"
-  | "standard"
-  | "unavailable";
+  "checking" | "ready" | "standard" | "unavailable";
 
 const refreshReadinessLabel = (readiness: ConcurrentRefreshReadiness) => {
   switch (readiness) {

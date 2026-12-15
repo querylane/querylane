@@ -62,7 +62,7 @@ test("mobile navigation dismisses by swiping and restores keyboard focus", async
     const timestamp = Date.now() / 1000;
 
     try {
-      let moved = session.send("Input.dispatchTouchEvent", {
+      await session.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [{ x: 258, y: 4 }],
         timestamp,
@@ -70,18 +70,23 @@ test("mobile navigation dismisses by swiping and restores keyboard focus", async
 
       const positions = [230, 180, 130, 80, 20, 20];
 
-      for (const [index, x] of positions.entries()) {
-        moved = moved.then(
-          async () =>
-            await session.send("Input.dispatchTouchEvent", {
-              type: "touchMove",
-              touchPoints: [{ x, y: 4 }],
-              timestamp: timestamp + (index + 1) / 120,
-            })
-        );
-      }
+      const move = async (index: number): Promise<void> => {
+        const x = positions.at(index);
 
-      await moved;
+        if (x === undefined) {
+          return;
+        }
+
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: 4 }],
+          timestamp: timestamp + (index + 1) / 120,
+        });
+
+        await move(index + 1);
+      };
+
+      await move(0);
 
       await session.send("Input.dispatchTouchEvent", {
         type: "touchEnd",

@@ -1,9 +1,5 @@
 type MaterializedViewTab =
-  | "data"
-  | "columns"
-  | "indexes"
-  | "dependencies"
-  | "definition";
+  "data" | "columns" | "indexes" | "dependencies" | "definition";
 
 const MATERIALIZED_VIEW_TABS: {
   label: string;

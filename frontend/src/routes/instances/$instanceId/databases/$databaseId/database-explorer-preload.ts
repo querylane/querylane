@@ -1,3 +1,4 @@
+import { observeTask } from "@/lib/background-task";
 import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 
@@ -23,7 +24,8 @@ const preloadSelectedTableDetail = (search: TableDetailPreloadSearch) => {
 
   tableDetailPreloadStarted = true;
 
-  import("@/features/data-explorer/explorer-table-detail").catch(
+  observeTask(
+    import("@/features/data-explorer/explorer-table-detail"),
     (preloadError: unknown) => {
       tableDetailPreloadStarted = false;
 

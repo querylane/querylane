@@ -15,12 +15,13 @@ import { initializeUiObservation } from "@/features/agent-drafts/ui-observation"
 import { DbProvider } from "@/lib/database/context";
 import { ThemeProvider } from "@/theme/provider";
 
-const LazyDatabaseLayout = lazy(
-  async () =>
-    await import("@/components/shell/database-layout").then((module) => ({
-      default: module.DatabaseLayout,
-    }))
-);
+const LazyDatabaseLayout = lazy(async () => {
+  const loaded = await import("@/components/shell/database-layout");
+
+  return {
+    default: loaded.DatabaseLayout,
+  };
+});
 
 export const RootComponent = () => {
   useEffect(initializeUiObservation, []);

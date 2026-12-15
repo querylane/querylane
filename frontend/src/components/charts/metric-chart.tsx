@@ -2,19 +2,21 @@ import type { ComponentProps } from "react";
 import { lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/feedback/skeleton";
 
-const MetricTimeChart = lazy(
-  async () =>
-    await import("@/components/charts/metric-time-chart").then((module) => ({
-      default: module.MetricTimeChart,
-    }))
-);
+const MetricTimeChart = lazy(async () => {
+  const loaded = await import("@/components/charts/metric-time-chart");
 
-const SparklineChart = lazy(
-  async () =>
-    await import("@/components/charts/sparkline-chart").then((module) => ({
-      default: module.SparklineChart,
-    }))
-);
+  return {
+    default: loaded.MetricTimeChart,
+  };
+});
+
+const SparklineChart = lazy(async () => {
+  const loaded = await import("@/components/charts/sparkline-chart");
+
+  return {
+    default: loaded.SparklineChart,
+  };
+});
 
 /**
  * Lazy boundary around the full time-series chart. Fills its parent, so the

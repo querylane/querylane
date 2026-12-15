@@ -6,12 +6,13 @@ import { AppInlineError } from "@/components/shell/errors/error-view";
 import type { SqlExplain } from "@/features/sql-workbench/execution/use-execution";
 import { ResultsPlaceholder } from "@/features/sql-workbench/results/placeholder";
 
-const ExplainPlanView = lazy(
-  async () =>
-    await import("@/features/query-plan/explain-plan-view").then((module) => ({
-      default: module.ExplainPlanView,
-    }))
-);
+const ExplainPlanView = lazy(async () => {
+  const loaded = await import("@/features/query-plan/explain-plan-view");
+
+  return {
+    default: loaded.ExplainPlanView,
+  };
+});
 
 const PlanBody = ({ explain }: { explain: SqlExplain | undefined }) => {
   if (!explain) {

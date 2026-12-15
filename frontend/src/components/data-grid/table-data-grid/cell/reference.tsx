@@ -27,6 +27,7 @@ import {
   useReadRowsQuery,
   useReadRowsQueryActions,
 } from "@/hooks/api/table-data/rows";
+import { observeTask } from "@/lib/background-task";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { INTENT_PREFETCH_POLICY } from "@/lib/query/policy";
 import { handleAsyncAction } from "@/lib/ui-action";
@@ -319,18 +320,12 @@ const ForeignKeyDataCell = ({
     }
 
     const settleOpenIntent = async () => {
-      try {
-        await fetchPromise;
-      } catch {
-        finishOpenIntent(intent);
-
-        return;
-      }
+      await fetchPromise;
 
       finishOpenIntent(intent);
     };
 
-    settleOpenIntent().catch(() => {
+    observeTask(settleOpenIntent(), () => {
       finishOpenIntent(intent);
     });
   };

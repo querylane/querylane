@@ -9,7 +9,7 @@ import type {
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
 const DECIMAL =
-  /^(?<sign>[+-]?)(?<integer>\d*)(?:\.(?<fraction>\d*))?(?:[eE](?<exponent>[+-]?\d+))?$/u;
+  /^(?<sign>[+-]?)(?<integer>\d*)(?:\.(?<fraction>\d*))?(?:e(?<exponent>[+-]?\d+))?$/iu;
 
 const LEADING_ZEROES = /^0+/u;
 const TRAILING_ZEROES = /0+$/u;

@@ -2,6 +2,7 @@ import { once } from "node:events";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
+import { observeTask } from "../../src/lib/background-task";
 
 const LOOPBACK = "127.0.0.1";
 const HTTP_INTERNAL_SERVER_ERROR = 500;
@@ -68,7 +69,8 @@ const serveLoopback = async (handle: HttpHandler) => {
   const failures: { error: unknown; request: string }[] = [];
 
   const server = createServer({ keepAliveTimeout: 0 }, (input, output) => {
-    respond(input, output, { origin, handle }).catch(
+    observeTask(
+      respond(input, output, { origin, handle }),
       (requestError: unknown) => {
         failures.push({
           error: requestError,

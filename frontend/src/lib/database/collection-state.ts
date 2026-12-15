@@ -1,8 +1,7 @@
 type ResourceCollectionQueryStatus = "error" | "idle" | "pending" | "success";
 
 type ResourceCollectionSuppressedReason =
-  | "instance-not-connected"
-  | "permission-denied";
+  "instance-not-connected" | "permission-denied";
 
 interface ResourceCollectionQueryState {
   error: unknown;

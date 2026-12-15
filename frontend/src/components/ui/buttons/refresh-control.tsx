@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/buttons/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
-import { handleQueryActionError } from "@/lib/query/action-errors";
+import { runQueryAction } from "@/lib/query/action-errors";
 
 interface RefreshControlProps {
   ariaLabel?: string;
@@ -29,11 +29,7 @@ const RefreshControl = ({
   const isSpinning = useMinimumSpin(isRefreshing);
 
   const refresh = async () => {
-    try {
-      await onRefresh();
-    } catch (error) {
-      handleQueryActionError(error, { action: "refresh", area: "table" });
-    }
+    await runQueryAction(onRefresh, { action: "refresh", area: "table" });
   };
 
   return (

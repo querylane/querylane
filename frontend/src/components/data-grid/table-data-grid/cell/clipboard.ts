@@ -1,9 +1,5 @@
 import { toast } from "@ui-sdk/react/toast";
-
-const notifyCopied = () => toast.success("Copied", { duration: 1500 });
-
-const notifyFullValueFailure = () =>
-  toast.error("Couldn't copy the full value");
+import { observeTask } from "@/lib/background-task";
 
 const writeClipboard = (value: string) => {
   if (navigator.clipboard === undefined) {
@@ -12,12 +8,15 @@ const writeClipboard = (value: string) => {
     return;
   }
 
-  navigator.clipboard
-    .writeText(value)
-    .then(notifyCopied)
-    .catch(() => {
-      toast.error("Couldn't copy to clipboard");
-    });
+  const copy = async () => {
+    await navigator.clipboard.writeText(value);
+
+    toast.success("Copied", { duration: 1500 });
+  };
+
+  observeTask(copy(), () => {
+    toast.error("Couldn't copy to clipboard");
+  });
 };
 
 const writeClipboardDeferred = (getText: () => Promise<string>) => {
@@ -27,33 +26,27 @@ const writeClipboardDeferred = (getText: () => Promise<string>) => {
     return;
   }
 
-  if (
-    typeof ClipboardItem === "undefined" ||
-    typeof navigator.clipboard.write !== "function"
-  ) {
-    const copyDeferredText = async () => {
-      const text = await getText();
+  const textBlob = async () =>
+    new Blob([await getText()], { type: "text/plain" });
 
-      await navigator.clipboard.writeText(text);
+  const copy = async () => {
+    if (
+      typeof ClipboardItem === "undefined" ||
+      typeof navigator.clipboard.write !== "function"
+    ) {
+      await navigator.clipboard.writeText(await getText());
+    } else {
+      const item = new ClipboardItem({ "text/plain": textBlob() });
 
-      notifyCopied();
-    };
+      await navigator.clipboard.write([item]);
+    }
 
-    copyDeferredText().catch(notifyFullValueFailure);
+    toast.success("Copied", { duration: 1500 });
+  };
 
-    return;
-  }
-
-  const item = new ClipboardItem({
-    "text/plain": getText().then(
-      (text) => new Blob([text], { type: "text/plain" })
-    ),
+  observeTask(copy(), () => {
+    toast.error("Couldn't copy the full value");
   });
-
-  navigator.clipboard
-    .write([item])
-    .then(notifyCopied)
-    .catch(notifyFullValueFailure);
 };
 
 export { writeClipboard, writeClipboardDeferred };

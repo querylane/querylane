@@ -10,6 +10,7 @@ import { useRetainedRetryError } from "@/components/section-feedback/use-retaine
 import { AppErrorView } from "@/components/shell/errors/error-view";
 import { InternalStorageRecoveryAction } from "@/components/shell/errors/internal-storage-recovery";
 import { AppShellFrame } from "@/components/shell/frame";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import {
   getBlockingRoutePath,
@@ -122,7 +123,7 @@ export const BootGate = ({ children }: { children: React.ReactElement }) => {
 
     bootstrappedRef.current = true;
 
-    bootstrap().catch(captureException);
+    observeTask(bootstrap(), captureException);
   };
 
   useEffect(bootstrapOnce, [bootstrap]);

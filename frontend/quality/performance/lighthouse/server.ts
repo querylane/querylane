@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import nodePath from "node:path";
 import { env } from "node:process";
 import { brotliCompressSync, gzipSync } from "node:zlib";
+import { observeTask } from "../../../src/lib/background-task";
 import { isNonEmptyString } from "../../../src/lib/value-guards";
 import { createLighthouseMockResponse, JSON_HEADERS } from "./responses";
 
@@ -345,18 +346,21 @@ const startLighthouseMockServer = () => {
   primeStaticResponseCache();
 
   const server = createServer((incomingRequest, outgoingResponse) => {
-    sendLighthouseResponse(incomingRequest, outgoingResponse, {
-      hostname,
-      port,
-    }).catch((requestError: unknown) => {
-      outgoingResponse.writeHead(HTTP_INTERNAL_SERVER_ERROR, {
-        "Content-Type": "text/plain",
-      });
+    observeTask(
+      sendLighthouseResponse(incomingRequest, outgoingResponse, {
+        hostname,
+        port,
+      }),
+      (requestError: unknown) => {
+        outgoingResponse.writeHead(HTTP_INTERNAL_SERVER_ERROR, {
+          "Content-Type": "text/plain",
+        });
 
-      outgoingResponse.end(
-        requestError instanceof Error ? requestError.message : "Error"
-      );
-    });
+        outgoingResponse.end(
+          requestError instanceof Error ? requestError.message : "Error"
+        );
+      }
+    );
   });
 
   server.listen(port, hostname, () => {

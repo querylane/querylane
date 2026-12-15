@@ -85,7 +85,7 @@ const buildSchemaIndex = (objects: GrantedObject[]) => {
 
     if (!group) {
       group = {
-        byType: new Map(),
+        byType: new Map<GrantObjectType, GrantedObject[]>(),
         database,
         objects: [],
         schema,

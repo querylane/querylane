@@ -1,9 +1,5 @@
 type RolesAccessMapEdgeTone =
-  | "default"
-  | "direct"
-  | "member"
-  | "owner"
-  | "public";
+  "default" | "direct" | "member" | "owner" | "public";
 
 interface RolesAccessMapEdge {
   id: string;

@@ -10,6 +10,7 @@ import {
   toSslMode,
   toSslNegotiation,
 } from "@/lib/postgres/ssl/enums";
+import type { ProtoFormShape } from "@/lib/protobuf-provider/form-values";
 import {
   CreateInstanceSpecSchema,
   PostgresConfig_SslMode,
@@ -61,7 +62,8 @@ const readCreateInstanceFormState = ({
   instanceId: string;
   labels: CreateInstanceLabel[];
 }) => {
-  const values = form.getValues();
+  const values: ProtoFormShape<typeof CreateInstanceSpecSchema> =
+    form.getValues();
 
   return {
     database: values.config?.database ?? "",

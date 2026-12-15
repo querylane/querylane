@@ -9,14 +9,13 @@ import { ViewDetail } from "@/features/data-explorer/views/explorer-view-detail"
 import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
-const TableDetail = lazy(
-  async () =>
-    await import("@/features/data-explorer/explorer-table-detail").then(
-      (module) => ({
-        default: module.TableDetail,
-      })
-    )
-);
+const TableDetail = lazy(async () => {
+  const loaded = await import("@/features/data-explorer/explorer-table-detail");
+
+  return {
+    default: loaded.TableDetail,
+  };
+});
 
 const TableDetailLoadingFallback = ({
   schemaName,

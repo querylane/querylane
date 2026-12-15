@@ -5,19 +5,21 @@ import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { ViewHeader } from "./header";
 
-const MaterializedViewDetail = lazy(
-  async () =>
-    await import("./materialized/detail").then((module) => ({
-      default: module.MaterializedViewDetail,
-    }))
-);
+const MaterializedViewDetail = lazy(async () => {
+  const loaded = await import("./materialized/detail");
 
-const StandardViewContent = lazy(
-  async () =>
-    await import("./standard").then((module) => ({
-      default: module.StandardViewContent,
-    }))
-);
+  return {
+    default: loaded.MaterializedViewDetail,
+  };
+});
+
+const StandardViewContent = lazy(async () => {
+  const loaded = await import("./standard");
+
+  return {
+    default: loaded.StandardViewContent,
+  };
+});
 
 const ViewDetail = ({
   databaseId,

@@ -14,6 +14,7 @@ import {
 import { selectedInstanceQueryOptions } from "@/hooks/api/instance/detail";
 import { listAllInstancesQueryOptions } from "@/hooks/api/instance/list";
 import { tableDetailQueryOptions } from "@/hooks/api/table/detail";
+import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
 import { buildTableName } from "@/lib/resources/names";
@@ -73,7 +74,7 @@ const routeDataQuery = <
   ({
     permissions,
     prefetch: (queryClient) => {
-      prefetchRouteQuery(queryClient, options).catch(captureException);
+      observeTask(prefetchRouteQuery(queryClient, options), captureException);
     },
   }) satisfies RouteDataQuery;
 

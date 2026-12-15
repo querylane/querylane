@@ -1,5 +1,6 @@
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { observeTask } from "@/lib/background-task";
 import { ColumnSelectionContext } from "@/lib/lists/columns";
 import type { ListSort } from "@/lib/lists/layout";
 import { handleNavigationError } from "@/lib/routes/navigation-errors";
@@ -33,29 +34,32 @@ const UrlListColumnsProvider = ({ children }: { children: ReactNode }) => {
       sorting?: ListSort[] | undefined;
     }
   ) => {
-    navigate({
-      to: pathname,
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        ...("columns" in patch
-          ? {
-              columns: withEntry(
-                previous.columns,
-                key,
-                patch.columns?.toSorted()
-              ),
-            }
-          : {}),
-        ...("order" in patch
-          ? { columnOrder: withEntry(previous.columnOrder, key, patch.order) }
-          : {}),
-        ...("sorting" in patch
-          ? { listSort: withEntry(previous.listSort, key, patch.sorting) }
-          : {}),
+    observeTask(
+      navigate({
+        to: pathname,
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({
+          ...previous,
+          ...("columns" in patch
+            ? {
+                columns: withEntry(
+                  previous.columns,
+                  key,
+                  patch.columns?.toSorted()
+                ),
+              }
+            : {}),
+          ...("order" in patch
+            ? { columnOrder: withEntry(previous.columnOrder, key, patch.order) }
+            : {}),
+          ...("sorting" in patch
+            ? { listSort: withEntry(previous.listSort, key, patch.sorting) }
+            : {}),
+        }),
       }),
-    }).catch(handleNavigationError);
+      handleNavigationError
+    );
   };
 
   return (

@@ -25,6 +25,7 @@ import {
 import type { FormattedCell } from "@/features/data-explorer/table-data/table-value-format";
 import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
 import { useReadCellValueMutation } from "@/hooks/api/table-data/cell";
+import { observeTask } from "@/lib/background-task";
 import { downloadBlob } from "@/lib/download-blob";
 import { parseTableQualifiedName } from "@/lib/resources/parse";
 import type {
@@ -130,7 +131,9 @@ const useRecordValue = ({
       );
     };
 
-    downloadFullValue().catch(() => toast.error("Couldn't download the value"));
+    observeTask(downloadFullValue(), () => {
+      toast.error("Couldn't download the value");
+    });
   };
 
   const handleLoadFullValue = () => {

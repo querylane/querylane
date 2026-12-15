@@ -97,10 +97,6 @@ interface WatchStreamRunOptions {
   setManualRetryRequired: (required: boolean) => void;
 }
 
-const runWatchStreamWithRetries = async (options: WatchStreamRunOptions) => {
-  await runWatchAttempt(options, 0);
-};
-
 const runWatchAttempt = async (
   options: WatchStreamRunOptions,
   attempt: number
@@ -173,6 +169,25 @@ const runWatchAttempt = async (
     setManualRetryRequired(true);
 
     onError?.(toError(error), "stream_error");
+  }
+};
+
+const runWatchStreamWithRetries = async (
+  options: WatchStreamRunOptions,
+  onSettled: () => void
+) => {
+  try {
+    await runWatchAttempt(options, 0);
+  } catch (error) {
+    if (!options.isCancelled()) {
+      options.setManualRetryRequired(true);
+
+      options.onError?.(toError(error), "stream_error");
+    }
+  } finally {
+    if (!options.isCancelled()) {
+      onSettled();
+    }
   }
 };
 
@@ -305,41 +320,37 @@ const useWatchConfigChanges = ({
 
     if (enabled) {
       handleAsyncAction(async () => {
-        await runWatchStreamWithRetries({
-          controller,
-          isCancelled: () => controller.signal.aborted,
-          onboardingStreamingClient: createClient(OnboardingService, transport),
-          onComplete: () => {
-            settleRetry();
-
-            handleComplete();
-          },
-          onError: (error, reason) => {
-            settleRetry();
-
-            handleError(error, reason);
-          },
-          onProgress: (event) => {
-            settleRetry();
-
-            handleProgress(event);
-          },
-          setManualRetryRequired,
-        })
-          .catch((streamError: unknown) => {
-            if (!controller.signal.aborted) {
-              setManualRetryRequired(true);
-
+        await runWatchStreamWithRetries(
+          {
+            controller,
+            isCancelled: () => controller.signal.aborted,
+            onboardingStreamingClient: createClient(
+              OnboardingService,
+              transport
+            ),
+            onComplete: () => {
               settleRetry();
 
-              handleError(toError(streamError), "stream_error");
-            }
-          })
-          .finally(() => {
-            if (!controller.signal.aborted && runId === retryTickRef.current) {
+              handleComplete();
+            },
+            onError: (error, reason) => {
+              settleRetry();
+
+              handleError(error, reason);
+            },
+            onProgress: (event) => {
+              settleRetry();
+
+              handleProgress(event);
+            },
+            setManualRetryRequired,
+          },
+          () => {
+            if (runId === retryTickRef.current) {
               setRun((current) => ({ ...current, isRunning: false }));
             }
-          });
+          }
+        );
       })();
     }
 

@@ -21,12 +21,13 @@ import { routeTree } from "./routeTree.gen";
 import "./index.css";
 
 const TanStackDevtools = import.meta.env.DEV
-  ? lazy(
-      async () =>
-        await import(
-          "@/components/integrations/tanstack-query/tanstack-devtools"
-        ).then((module) => ({ default: module.TanStackDevtools }))
-    )
+  ? lazy(async () => {
+      const loaded = await import(
+        "@/components/integrations/tanstack-query/tanstack-devtools"
+      );
+
+      return { default: loaded.TanStackDevtools };
+    })
   : null;
 
 const router = createRouter({
