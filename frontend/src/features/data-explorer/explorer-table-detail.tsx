@@ -1,57 +1,42 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { Suspense, useDeferredValue, useState } from "react";
 import { buttonVariants } from "@/components/ui/buttons/variants";
 import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
-import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/column/columns-tab";
-import { ConstraintsTab } from "@/features/data-explorer/explorer-table-detail/constraints-tab";
-import { DefinitionTab } from "@/features/data-explorer/explorer-table-detail/definition/tab";
 import { deriveForeignKeyReferences } from "@/features/data-explorer/explorer-table-detail/foreign-key-references";
-import { IndexesTab } from "@/features/data-explorer/explorer-table-detail/indexes-tab";
 import { deriveTableKeyRows } from "@/features/data-explorer/explorer-table-detail/keys-model";
-import { KeysTab } from "@/features/data-explorer/explorer-table-detail/keys-tab";
 import { TABLE_TYPE_LABELS } from "@/features/data-explorer/explorer-table-detail/labels";
 import { metadataLastFetchedLabel } from "@/features/data-explorer/explorer-table-detail/metadata";
 import { TABLE_DETAIL_TABS } from "@/features/data-explorer/explorer-table-detail/options";
 import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-detail/partition/model";
-import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partition/partitions-tab";
-import { PoliciesTab } from "@/features/data-explorer/explorer-table-detail/policy/policies-tab";
 import { TabSkeleton } from "@/features/data-explorer/explorer-table-detail/shared-ui";
 import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
-import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
-import { TriggersTab } from "@/features/data-explorer/explorer-table-detail/triggers-tab";
+import {
+  isTableDetailTab,
+  resolveTableTab,
+} from "@/features/data-explorer/explorer-table-detail/tab";
 import { formatRows } from "@/features/data-explorer/format-rows";
 import {
   ObjectDetailHeader,
   ObjectDetailTabsBar,
   ObjectDetailTabTrigger,
 } from "@/features/data-explorer/objects/detail-chrome";
+import {
+  preloadTablePanel,
+  TableMetadataPanel,
+} from "@/features/data-explorer/objects/table-panels";
 import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
 import { AuthorizedTableGrid } from "@/features/data-explorer/table-data/authorized-table-grid";
-import {
-  useListTablePoliciesQuery,
-  useListTableTriggersQuery,
-} from "@/hooks/api/table/behavior";
-import {
-  useGetTablePartitionMetadataQuery,
-  useListTableColumnsQuery,
-  useListTableConstraintsQuery,
-  useListTableIndexesQuery,
-} from "@/hooks/api/table/structure";
-import { QUERY_STALE_TIME } from "@/lib/query/defaults";
+import { useTableMetadata } from "@/features/data-explorer/table-metadata/queries";
 import {
   formatBytes,
   normalizeEstimatedRowCount,
 } from "@/lib/resources/format";
 import { buildTableName } from "@/lib/resources/names";
 import { tryParseTableQualifiedName } from "@/lib/resources/parse";
+import { canPreloadRouteCode } from "@/lib/routes/router-options";
 import type { Table as TableProto } from "@/protogen/querylane/console/v1alpha1/table_pb";
-import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
-
-const TABLE_METADATA_QUERY_OPTIONS = {
-  staleTime: QUERY_STALE_TIME.static,
-} as const;
 
 const TableDetailHeader = ({
   columnCount,
@@ -122,7 +107,7 @@ const TableDetail = ({
   table: TableProto | undefined;
   tableName: string;
 }) => {
-  const resolvedUrlTab = isTableDetailTab(initialTab) ? initialTab : "data";
+  const resolvedUrlTab = resolveTableTab(initialTab);
   const [activeTab, setActiveTab] = useState<TableDetailTab>(resolvedUrlTab);
   const deferredTab = useDeferredValue(activeTab);
 
@@ -151,56 +136,16 @@ const TableDetail = ({
     tableId: tableName,
   });
 
-  const tableResourceInput = { parent: tableResourceName };
+  const metadata = useTableMetadata(tableResourceName);
 
-  const columnsQuery = useListTableColumnsQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const constraintsQuery = useListTableConstraintsQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const indexesQuery = useListTableIndexesQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const policiesQuery = useListTablePoliciesQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const triggersQuery = useListTableTriggersQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const partitionMetadataQuery = useGetTablePartitionMetadataQuery(
-    tableResourceName,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-
-  const keys = { constraintsQuery, indexesQuery };
-  const columns = { columnsQuery, ...keys };
-
-  const metadata = {
-    columns,
-    constraints: { query: constraintsQuery },
-    definition: {
-      ...columns,
-      partitionMetadataQuery,
-      policiesQuery,
-      triggersQuery,
-    },
-    indexes: { query: indexesQuery },
-    keys,
-    partitions: { query: partitionMetadataQuery },
-    policies: { query: policiesQuery },
-    triggers: { query: triggersQuery },
-  };
+  const {
+    columnsQuery,
+    constraintsQuery,
+    indexesQuery,
+    policiesQuery,
+    triggersQuery,
+    partitionMetadataQuery,
+  } = metadata.definition;
 
   const metadataLabel =
     activeTab === "data"
@@ -291,14 +236,23 @@ const TableDetail = ({
             value={activeTab}
           >
             <ObjectDetailTabsBar>
-              {TABLE_DETAIL_TABS.map((tabDefinition) => (
-                <ObjectDetailTabTrigger
-                  count={tabCounts[tabDefinition.value]}
-                  key={tabDefinition.value}
-                  label={tabDefinition.label}
-                  value={tabDefinition.value}
-                />
-              ))}
+              {TABLE_DETAIL_TABS.map(({ label, value }) => {
+                const prepareTab = () => {
+                  if (value !== activeTab && canPreloadRouteCode()) {
+                    preloadTablePanel(value);
+                  }
+                };
+
+                return (
+                  <ObjectDetailTabTrigger
+                    count={tabCounts[value]}
+                    key={value}
+                    label={label}
+                    onIntent={prepareTab}
+                    value={value}
+                  />
+                );
+              })}
             </ObjectDetailTabsBar>
 
             <TabsContent presentation="object-fill" value="data">
@@ -310,50 +264,32 @@ const TableDetail = ({
                 </div>
               )}
             </TabsContent>
-            <TabsContent presentation="object-padded" value="columns">
-              <ColumnsTab {...metadata.columns} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="keys">
-              <KeysTab {...metadata.keys} rows={keyRows} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="partitions">
-              <PartitionsTab {...metadata.partitions} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="indexes">
-              <IndexesTab
-                {...metadata.indexes}
-                schemaName={schemaName}
-                table={table}
-                tableName={tableName}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="constraints">
-              <ConstraintsTab
-                {...metadata.constraints}
-                databaseId={databaseId}
-                instanceId={instanceId}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="policies">
-              <PoliciesTab {...metadata.policies} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="triggers">
-              <TriggersTab
-                {...metadata.triggers}
-                schemaName={schemaName}
-                tableName={tableName}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="definition">
-              <DefinitionTab
-                {...metadata.definition}
-                databaseId={databaseId}
-                schemaName={schemaName}
-                tableComment={table?.comment ?? ""}
-                tableName={tableName}
-                tableType={table?.tableType ?? Table_TableType.UNSPECIFIED}
-              />
-            </TabsContent>
+            <Suspense fallback={<TabSkeleton />}>
+              {TABLE_DETAIL_TABS.map(({ value }) =>
+                value === "data" ? null : (
+                  <TabsContent
+                    key={value}
+                    presentation="object-padded"
+                    value={value}
+                  >
+                    {value === deferredTab ? (
+                      <TableMetadataPanel
+                        databaseId={databaseId}
+                        instanceId={instanceId}
+                        keyRows={keyRows}
+                        metadata={metadata}
+                        schemaName={schemaName}
+                        tab={value}
+                        table={table}
+                        tableName={tableName}
+                      />
+                    ) : (
+                      <TabSkeleton />
+                    )}
+                  </TabsContent>
+                )
+              )}
+            </Suspense>
           </Tabs>
         </div>
       )}

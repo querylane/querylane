@@ -83,14 +83,19 @@ const ObjectDetailTabsBar = ({ children }: { children: ReactNode }) => (
 const ObjectDetailTabTrigger = ({
   count,
   label,
+  onIntent,
   value,
 }: {
   count?: number | undefined;
   label: string;
+  onIntent?: () => void;
   value: string;
 }) => (
   <TabsTrigger
     className="h-full flex-none group-data-horizontal/tabs:after:bottom-0"
+    onFocus={onIntent}
+    onMouseEnter={onIntent}
+    onTouchStart={onIntent}
     presentation="inspector"
     value={value}
   >

@@ -10,6 +10,8 @@ import type {
 } from "@/features/data-explorer/catalog/resource-selection";
 import { highlightMatch } from "@/features/data-explorer/catalog/search-match";
 import { MaterializedViewIcon } from "@/features/data-explorer/objects/icons";
+import { preloadTableDetail } from "@/features/data-explorer/objects/lazy-table-detail";
+import { canPreloadRouteCode } from "@/lib/routes/router-options";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 const RESOURCE_ICON_CLASS =
@@ -96,11 +98,24 @@ export const ExplorerResourceButton = ({
     onSelectResource(category, item.name);
   };
 
+  const prepareResource = () => {
+    if (
+      selection.kind === "schema" &&
+      category === "tables" &&
+      canPreloadRouteCode()
+    ) {
+      preloadTableDetail();
+    }
+  };
+
   return (
     <Button
       className="h-[26px] w-full justify-start"
       data-selected={isItemSelected}
       onClick={selectResource}
+      onFocus={prepareResource}
+      onMouseEnter={prepareResource}
+      onTouchStart={prepareResource}
       presentation="resource-row"
       title={item.name}
       variant="ghost"

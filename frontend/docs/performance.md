@@ -68,7 +68,7 @@ Current route-level coverage:
 
 The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. A view plan check still requires a click.
 
-On a cold link, the setup check starts alongside route loading. A table link warms the same code module the detail pane renders. Only the authorized Data tab requests rows, with the saved sort and projection on its first request. Metadata tabs report their own freshness.
+On a cold link, the setup check starts alongside route loading. Table links load the shell and the selected panel in parallel. Data and metadata share the shell, but opening Constraints doesn't require the grid renderer. Focusing or hovering a tab can warm its code, never its data. Only the authorized Data tab requests rows, with the saved sort and projection on its first request. Metadata tabs report their own freshness.
 
 ## Database and role maps
 

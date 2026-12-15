@@ -2,7 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { SortColumn } from "react-data-grid";
 import type {
   RenderOpenReferencedTableLink,
@@ -13,7 +13,8 @@ import {
   useTableColumnLayout,
 } from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
 import { buildPageLabel } from "@/components/data-grid/table-data-grid/grid-helpers";
-import { ResultDataGrid } from "@/components/data-grid/table-data-grid/result-data-grid";
+import { LazyResultDataGrid } from "@/components/data-grid/table-data-grid/table/lazy-result";
+import { TabSkeleton } from "@/features/data-explorer/explorer-table-detail/shared-ui";
 import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
 import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import { serializeTableFilterSearch } from "@/features/data-explorer/table-data/filters/search";
@@ -291,70 +292,72 @@ const TableDataGrid = ({
   };
 
   const grid = (
-    <ResultDataGrid
-      alerts={
-        <TableDataGridAlerts
-          hasStaleRows={hasStaleRows}
-          invalidFilterRules={invalidFilterRules}
-          onClearFilters={clearFilters}
-          onRetry={handleRefresh}
-          queryError={queryError}
-        />
-      }
-      allowSqlExport={allowSqlExport}
-      availableColumns={availableColumns}
-      columnLayout={columnLayout}
-      fetchFullCell={fetchFullCell}
-      filters={{
-        logic: filterLogic,
-        onChange: handleFilterChange,
-        rules: filterRules,
-        title: `Filter ${relationQualifiedName.schema}.${relationQualifiedName.relation}`,
-      }}
-      foreignKeyReferences={foreignKeyReferences}
-      isLoading={gridLoading}
-      isRefetchingRows={isRefetchingRows}
-      onSortChange={handleSortChange}
-      pagination={{
-        currentPageIndex: controller.currentPageIndex,
-        hasNext,
-        onNext: () => {
-          if (nextPageToken) {
-            controller.goNext(nextPageToken);
-          }
-        },
-        onPageSizeChange: controller.setPageSize,
-        onPrev: controller.goPrev,
-        pageLabel,
-        pageSize: controller.pageSize,
-      }}
-      queryErrorActive={Boolean(queryError)}
-      refresh={{
-        isFetching,
-        lastFetchedLabel: refreshState.lastFetchedLabel,
-        onRefresh: handleRefresh,
-      }}
-      renderOpenReferencedTableLink={renderOpenReferencedTableLink}
-      resetKey={navigationStateKey({
-        currentPageIndex: controller.currentPageIndex,
-        filterLogic,
-        filterRules,
-        name,
-        pageSize: controller.pageSize,
-        sortColumns: controller.sortColumns,
-      })}
-      resourceName={name}
-      resultColumns={resultColumns}
-      resultRows={resultRows}
-      rowIdentity={rowIdentity}
-      sortColumns={controller.sortColumns}
-      statusItems={statusItems}
-      suppressStatusAndPagination={shouldSuppressStatusAndPagination({
-        error: queryError,
-        isPreviousRequestFallback,
-        rowCount: resultRows.length,
-      })}
-    />
+    <Suspense fallback={<TabSkeleton />}>
+      <LazyResultDataGrid
+        alerts={
+          <TableDataGridAlerts
+            hasStaleRows={hasStaleRows}
+            invalidFilterRules={invalidFilterRules}
+            onClearFilters={clearFilters}
+            onRetry={handleRefresh}
+            queryError={queryError}
+          />
+        }
+        allowSqlExport={allowSqlExport}
+        availableColumns={availableColumns}
+        columnLayout={columnLayout}
+        fetchFullCell={fetchFullCell}
+        filters={{
+          logic: filterLogic,
+          onChange: handleFilterChange,
+          rules: filterRules,
+          title: `Filter ${relationQualifiedName.schema}.${relationQualifiedName.relation}`,
+        }}
+        foreignKeyReferences={foreignKeyReferences}
+        isLoading={gridLoading}
+        isRefetchingRows={isRefetchingRows}
+        onSortChange={handleSortChange}
+        pagination={{
+          currentPageIndex: controller.currentPageIndex,
+          hasNext,
+          onNext: () => {
+            if (nextPageToken) {
+              controller.goNext(nextPageToken);
+            }
+          },
+          onPageSizeChange: controller.setPageSize,
+          onPrev: controller.goPrev,
+          pageLabel,
+          pageSize: controller.pageSize,
+        }}
+        queryErrorActive={Boolean(queryError)}
+        refresh={{
+          isFetching,
+          lastFetchedLabel: refreshState.lastFetchedLabel,
+          onRefresh: handleRefresh,
+        }}
+        renderOpenReferencedTableLink={renderOpenReferencedTableLink}
+        resetKey={navigationStateKey({
+          currentPageIndex: controller.currentPageIndex,
+          filterLogic,
+          filterRules,
+          name,
+          pageSize: controller.pageSize,
+          sortColumns: controller.sortColumns,
+        })}
+        resourceName={name}
+        resultColumns={resultColumns}
+        resultRows={resultRows}
+        rowIdentity={rowIdentity}
+        sortColumns={controller.sortColumns}
+        statusItems={statusItems}
+        suppressStatusAndPagination={shouldSuppressStatusAndPagination({
+          error: queryError,
+          isPreviousRequestFallback,
+          rowCount: resultRows.length,
+        })}
+      />
+    </Suspense>
   );
 
   if (children) {

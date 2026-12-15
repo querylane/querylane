@@ -15,6 +15,9 @@ type TableDetailTab = (typeof TABLE_DETAIL_TAB_VALUES)[number];
 const isTableDetailTab = (value: string | undefined): value is TableDetailTab =>
   TABLE_DETAIL_TAB_VALUES.some((tab) => tab === value);
 
+const resolveTableTab = (value: string | undefined) =>
+  isTableDetailTab(value) ? value : "data";
+
 export type { TableDetailTab };
 
-export { isTableDetailTab, TABLE_DETAIL_TAB_VALUES };
+export { isTableDetailTab, resolveTableTab, TABLE_DETAIL_TAB_VALUES };

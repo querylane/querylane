@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { preloadTablePanel } from "@/features/data-explorer/objects/table-panels";
 import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
 import { formatTimestampLabel } from "@/lib/resources/format";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
@@ -6,6 +7,8 @@ import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { ViewHeader } from "./header";
 
 const MaterializedViewDetail = lazy(async () => {
+  preloadTablePanel("data");
+
   const loaded = await import("./materialized/detail");
 
   return {
