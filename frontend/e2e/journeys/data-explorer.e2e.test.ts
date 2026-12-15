@@ -23,6 +23,7 @@ import { mockRpc, waitForRpc } from "./rpc-network.test-utils";
 const EXPLORER_URL_RE = /\/instances\/production\/databases\/appdb\/explorer/u;
 const BILLING_SCHEMA_URL_RE = /[?&]schema=billing\b/u;
 const TABLE_CATEGORY_URL_RE = /[?&]category=tables\b/u;
+const CONSTRAINTS_TAB_NAME = /^Constraints/u;
 const ORDERS_NAME_URL_RE = /[?&]name=orders\b/u;
 
 const ORDERS_HEADING_RE = /public\.orders/u;
@@ -280,14 +281,29 @@ for (const { label, operator } of [
   });
 }
 
-test("data explorer distinguishes unenforced check constraints from unvalidated ones", async ({
+test("constraints show enforcement and validation separately without fetching or refreshing rows", async ({
   page,
 }) => {
   await mockExplorerShell(page);
 
   await mockTableCatalog(page);
 
-  await mockDefaultReadRows(page);
+  await page.clock.install();
+
+  let rowReads = 0;
+
+  page.on("request", (request) => {
+    if (request.url().endsWith("/ReadRows")) {
+      rowReads += 1;
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "querylane-refresh-settings",
+      JSON.stringify({ state: { refreshIntervalMs: 60_000 }, version: 1 })
+    );
+  });
 
   await mockRpc(page, "TableService/ListTableConstraints", {
     constraints: [
@@ -335,63 +351,34 @@ test("data explorer distinguishes unenforced check constraints from unvalidated 
   await expect(legacy.getByText("Not enforced", { exact: true })).toHaveCount(
     0
   );
-});
 
-test("data explorer: SQL copy and row details resolve a truncated cell", {
-  tag: ["@feat:data-explorer", "@flow:query"],
-}, async ({ page }) => {
-  await mockExplorerShell(page);
+  await page.clock.fastForward(60_001);
 
-  await mockTableCatalog(page);
+  expect(rowReads).toBe(0);
 
   await mockDefaultReadRows(page);
 
-  await mockRpc(page, "TableDataService/ReadCellValue", {
-    value: { value: { jsonValue: '{"preview":false,"full":true}' } },
-  });
-
-  await page.goto(
-    "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
-  );
-
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(page.url()).origin,
-  });
-
-  await page
-    .getByText("ada@example.com", { exact: true })
-    .click({ button: "right" });
-
-  const fullValue = waitForRpc(page, "TableDataService/ReadCellValue");
-
-  await page.getByRole("menuitem", { name: "Copy row as INSERT" }).click();
-
-  expect(await fullValue).toMatchObject({ fullValueToken: "payload-token-1" });
+  await page.getByRole("tab", { name: "Data", exact: true }).click();
 
   await expect(
-    page
-      .getByRole("region", { name: "Notifications" })
-      .getByText("Copied", { exact: true })
+    page.getByText("ada@example.com", { exact: true })
   ).toBeVisible();
 
-  const sql = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  expect(rowReads).toBe(1);
 
-  expect(sql).toContain('INSERT INTO "public"."orders"');
-  expect(sql).toContain("ada@example.com");
-  expect(sql).toContain('{"preview":false,"full":true}');
-  expect(sql).not.toContain('{"preview":true}');
+  const refresh = waitForRpc(page, "TableDataService/ReadRows");
 
-  await page.getByRole("button", { name: "Expand row" }).first().click();
+  await page.clock.fastForward(60_001);
 
-  await expect(page.getByRole("dialog")).toContainText("public.orders");
+  await refresh;
 
-  await page
-    .getByRole("button", { name: "Load full value for payload" })
-    .click();
+  await page.getByRole("tab", { name: CONSTRAINTS_TAB_NAME }).click();
 
-  await expect(page.getByRole("dialog")).toContainText('"full": true');
+  await expect(legacy).toBeVisible();
+
+  await page.clock.fastForward(60_001);
+
+  expect(rowReads).toBe(2);
 });
 
 test("data explorer: stale catalog notices persist across schema navigation", {

@@ -213,7 +213,9 @@ const StandardViewContent = ({
         </div>
         <DefinitionCard definition={copyableDefinition} />
         <Can permission={Permission.SQL_EXPLAIN}>
-          <ViewNoticeCheck view={view} viewName={viewName} />
+          <Can permission={Permission.DIAGNOSTICS_READ}>
+            <ViewNoticeCheck view={view} viewName={viewName} />
+          </Can>
         </Can>
       </div>
     </div>

@@ -6,12 +6,7 @@ import { buildTableName } from "@/lib/resources/names";
 import { isNonEmptyString } from "@/lib/value-guards";
 import {
   getTable,
-  getTablePartitionMetadata,
   listTableColumns,
-  listTableConstraints,
-  listTableIndexes,
-  listTablePolicies,
-  listTableTriggers,
 } from "@/protogen/querylane/console/v1alpha1/table-TableService_connectquery";
 
 export const useGetTableQuery = (name: string | undefined) =>
@@ -20,7 +15,7 @@ export const useGetTableQuery = (name: string | undefined) =>
     enabled: Boolean(name),
   });
 
-export const tableDetailQueryOptions = ({
+export const tableColumnsQueryOptions = ({
   databaseId,
   instanceId,
   schemaId,
@@ -35,44 +30,8 @@ export const tableDetailQueryOptions = ({
 }) => {
   const parent = buildTableName({ instanceId, databaseId, schemaId, tableId });
 
-  const common = {
+  return {
+    ...createQueryOptions(listTableColumns, { parent }, { transport }),
     ...RESOURCE_QUERY_OPTIONS.tableMetadata,
-  } as const;
-
-  return [
-    {
-      ...createQueryOptions(listTableColumns, { parent }, { transport }),
-      ...common,
-    },
-    {
-      ...createQueryOptions(listTableIndexes, { parent }, { transport }),
-      ...common,
-    },
-    {
-      ...createQueryOptions(listTableConstraints, { parent }, { transport }),
-      ...common,
-    },
-    {
-      ...createQueryOptions(listTablePolicies, { parent }, { transport }),
-      ...common,
-    },
-    {
-      ...createQueryOptions(listTableTriggers, { parent }, { transport }),
-      ...common,
-    },
-    {
-      ...createQueryOptions(
-        getTablePartitionMetadata,
-        { name: parent },
-        { transport }
-      ),
-      ...common,
-    },
-  ] as const;
-};
-
-export const assertNoUnhandledTableDetailQueries = (queries: readonly []) => {
-  if (queries.length > 0) {
-    throw new Error("Unhandled table detail query options");
-  }
+  };
 };

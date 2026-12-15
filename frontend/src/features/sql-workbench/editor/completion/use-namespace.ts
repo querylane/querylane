@@ -42,11 +42,13 @@ const hasSelectWithoutFrom = (text: string) =>
  * and the scope the contextual source ranks columns from.
  */
 const useSqlCompletionNamespace = ({
+  canReadCatalog,
   databaseId,
   defaultSchema,
   instanceId,
   text,
 }: {
+  canReadCatalog: boolean;
   databaseId: string;
   /** The tab's chosen schema; unqualified names resolve there first. */
   defaultSchema?: string | undefined;
@@ -54,8 +56,17 @@ const useSqlCompletionNamespace = ({
   text: string;
 }) => {
   const transport = useTransport();
-  const catalog = useDatabaseCatalogQuery({ databaseId, instanceId });
-  const relations = catalog.data?.objects.map(toSqlRelation) ?? NO_RELATIONS;
+
+  const catalog = useDatabaseCatalogQuery({
+    databaseId,
+    enabled: canReadCatalog,
+    instanceId,
+  });
+
+  const objects = catalog.isEnabled ? catalog.data?.objects : undefined;
+
+  const relations =
+    objects?.map((object) => toSqlRelation(object)) ?? NO_RELATIONS;
 
   const kindByKey = new Map(
     relations.flatMap((relation) =>

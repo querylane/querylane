@@ -104,6 +104,7 @@ const MaterializedViewDetail = ({
 
   return (
     <AuthorizedTableGrid
+      active={activeTab === "data"}
       allowSqlExport={false}
       key={view.name}
       name={view.name}

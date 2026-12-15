@@ -29,10 +29,15 @@ const dataViewerGrants = [
 
 const instanceViewerGrants = [Permission.INSTANCES_READ] satisfies Permission[];
 
+const registrationGrants = {
+  createOnly: [Permission.INSTANCES_CREATE],
+  registerOnly: [Permission.INSTANCES_CREATE, Permission.INSTANCES_TEST],
+} satisfies Record<string, Permission[]>;
+
 const serveRestrictedConsole = async (
   page: Page,
   effectivePermissions: Permission[],
-  { publicDemo = false } = {}
+  { configManaged = true, publicDemo = false } = {}
 ) => {
   await serveService(page, ConsoleService, {
     getConsoleConfig: () =>
@@ -42,7 +47,9 @@ const serveRestrictedConsole = async (
           state: AppDatabaseStatus_State.READY,
         },
         effectivePermissions,
-        instanceManagementMode: InstanceManagementMode.CONFIG,
+        instanceManagementMode: configManaged
+          ? InstanceManagementMode.CONFIG
+          : InstanceManagementMode.API,
         publicDemo,
       }),
   });
@@ -53,5 +60,6 @@ export {
   dataViewerGrants,
   demoGrants,
   instanceViewerGrants,
+  registrationGrants,
   serveRestrictedConsole,
 };

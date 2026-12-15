@@ -40,6 +40,7 @@ import {
 } from "./table/live-rows";
 
 interface TableDataGridProps {
+  active: boolean;
   allowSqlExport?: boolean | undefined;
   children?: (state: {
     grid: ReactNode;
@@ -104,14 +105,14 @@ const availableNextPageToken = ({
 const resolveReadRowsVisibility = ({
   current,
   error,
-  lastSuccessful,
+  getLastSuccessfulPage,
 }: {
   current: ReadRowsResponse | undefined;
   error: unknown;
-  lastSuccessful: ReadRowsResponse | undefined;
+  getLastSuccessfulPage: () => ReadRowsResponse | undefined;
 }) => {
   const readFailed = Boolean(error);
-  const data = current ?? (readFailed ? lastSuccessful : undefined);
+  const data = current ?? (readFailed ? getLastSuccessfulPage() : undefined);
 
   return {
     data,
@@ -132,6 +133,7 @@ const shouldSuppressStatusAndPagination = ({
 }) => isPreviousRequestFallback || (Boolean(error) && rowCount === 0);
 
 const TableDataGrid = ({
+  active,
   allowSqlExport = true,
   children,
   foreignKeyReferences,
@@ -173,6 +175,7 @@ const TableDataGrid = ({
     refetch,
     rowsQuery,
   } = useTableDataQuery({
+    active,
     filterSearch,
     name,
     onFilterSearchChange: setFilterSearch,
@@ -190,7 +193,7 @@ const TableDataGrid = ({
     isFetching,
     isLoading,
     isPlaceholderData,
-    lastSuccessfulData,
+    getLastSuccessfulPage,
   } = rowsQuery;
 
   const queryError = queryStateError ?? error;
@@ -202,11 +205,12 @@ const TableDataGrid = ({
   } = resolveReadRowsVisibility({
     current: data,
     error: queryError,
-    lastSuccessful: lastSuccessfulData,
+    getLastSuccessfulPage,
   });
 
   const refreshState = useDataGridRefreshState({
     dataUpdatedAt,
+    enabled: rowsQuery.isEnabled,
     isFetching,
     refetch,
   });
@@ -358,7 +362,7 @@ const TableDataGrid = ({
       <>
         {children({
           grid,
-          lastFetchedLabel: refreshState.lastFetchedLabel,
+          lastFetchedLabel: active ? refreshState.lastFetchedLabel : "",
         })}
       </>
     );

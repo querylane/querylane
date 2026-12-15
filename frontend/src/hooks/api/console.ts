@@ -3,7 +3,7 @@ import type { UseQueryOptions } from "@connectrpc/connect-query";
 import { useQuery } from "@connectrpc/connect-query";
 import type { SkipToken } from "@connectrpc/connect-query-core";
 import { STATIC_QUERY_OPTIONS } from "@/lib/query/policy";
-import type { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { InstanceManagementMode } from "@/protogen/querylane/console/v1alpha1/console_pb";
 import { getConsoleConfig } from "@/protogen/querylane/console/v1alpha1/console-ConsoleService_connectquery";
 
@@ -53,6 +53,14 @@ const useConfigManagedInstancesStatus = () => {
 const useIsConfigManagedInstances = () =>
   useConfigManagedInstancesStatus().isConfigManaged;
 
+const registrationRequirements = [
+  { feature: "Adding instances", permission: Permission.INSTANCES_CREATE },
+  {
+    feature: "Testing instance connections",
+    permission: Permission.INSTANCES_TEST,
+  },
+];
+
 const usePermissions = () => {
   const query = useGetConsoleConfigQuery(
     undefined,
@@ -68,10 +76,19 @@ const usePermissions = () => {
   return {
     can,
     isLoaded: query.isSuccess || query.isError,
+    registrationDenied: registrationRequirements.find(
+      ({ permission }) => !can(permission)
+    ),
     publicDemo,
 
     unavailableReason: (permission: Permission, feature: string) => {
-      const denied = query.isSuccess && !can(permission);
+      if (!query.isSuccess) {
+        return query.isPending
+          ? "Checking access…"
+          : "Could not verify access.";
+      }
+
+      const denied = !can(permission);
 
       if (denied && publicDemo) {
         return `${feature} is disabled on this public demo.`;

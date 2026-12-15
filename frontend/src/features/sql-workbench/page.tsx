@@ -46,6 +46,7 @@ import { SqlTabStrip } from "@/features/sql-workbench/workspace/tab-strip";
 import { usePermissions } from "@/hooks/api/console";
 import { ExplorerSidebarPortal } from "@/lib/explorer/sidebar-slot";
 import { handleAsyncAction } from "@/lib/ui-action";
+import { isNonEmptyString } from "@/lib/value-guards";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const EDITOR_PLACEHOLDER =
@@ -126,6 +127,7 @@ const SqlWorkbench = ({
 
   const editorRef = useRef<SqlEditorHandle>(null);
   const { can, workbenchRowLimit } = usePermissions();
+  const canReadCatalog = can(Permission.CATALOG_READ);
 
   const [requestedLimit, setRequestedLimit] =
     useState<RowLimit>(DEFAULT_ROW_LIMIT);
@@ -149,6 +151,7 @@ const SqlWorkbench = ({
 
   const { namespace: schema, scope: completionScope } =
     useSqlCompletionNamespace({
+      canReadCatalog,
       databaseId,
       defaultSchema: activeTab.defaultSchema,
       instanceId,
@@ -251,6 +254,12 @@ const SqlWorkbench = ({
   const handleRun = handleAsyncAction(runCurrent);
   const handleRunAll = handleAsyncAction(runAll);
 
+  const readOnlySchema = isNonEmptyString(activeTab.defaultSchema) ? (
+    <span className="max-w-40 truncate text-xs text-muted-foreground">
+      Default schema: {activeTab.defaultSchema}
+    </span>
+  ) : null;
+
   return (
     <Tabs
       className="h-full min-h-0 min-w-0 flex-1"
@@ -260,15 +269,17 @@ const SqlWorkbench = ({
       value={activeTab.id}
     >
       <h1 className="sr-only">SQL workbench</h1>
-      <ExplorerSidebarPortal>
-        <SqlCatalogRail
-          databaseId={databaseId}
-          defaultSchema={activeTab.defaultSchema ?? DEFAULT_SCHEMA}
-          instanceId={instanceId}
-          onInsert={insertFromCatalog}
-          onQueryRelation={handleAsyncAction(queryRelation)}
-        />
-      </ExplorerSidebarPortal>
+      {canReadCatalog ? (
+        <ExplorerSidebarPortal>
+          <SqlCatalogRail
+            databaseId={databaseId}
+            defaultSchema={activeTab.defaultSchema ?? DEFAULT_SCHEMA}
+            instanceId={instanceId}
+            onInsert={insertFromCatalog}
+            onQueryRelation={handleAsyncAction(queryRelation)}
+          />
+        </ExplorerSidebarPortal>
+      ) : null}
       <SqlTabStrip
         activeTabId={activeTab.id}
         onAdd={addTab}
@@ -297,19 +308,23 @@ const SqlWorkbench = ({
           onSave={openSave}
           rowLimit={rowLimit}
           schemaSelect={
-            <Field className="contents *:w-auto" name="default-schema">
-              <FieldLabel className="sr-only">Default schema</FieldLabel>
-              <FieldDescription className="sr-only">
-                Resolve unqualified table names in this SQL tab.
-              </FieldDescription>
-              <SqlSchemaSelect
-                databaseId={databaseId}
-                instanceId={instanceId}
-                key={activeTab.id}
-                onChange={changeSchema}
-                value={activeTab.defaultSchema}
-              />
-            </Field>
+            canReadCatalog ? (
+              <Field className="contents *:w-auto" name="default-schema">
+                <FieldLabel className="sr-only">Default schema</FieldLabel>
+                <FieldDescription className="sr-only">
+                  Resolve unqualified table names in this SQL tab.
+                </FieldDescription>
+                <SqlSchemaSelect
+                  databaseId={databaseId}
+                  instanceId={instanceId}
+                  key={activeTab.id}
+                  onChange={changeSchema}
+                  value={activeTab.defaultSchema}
+                />
+              </Field>
+            ) : (
+              readOnlySchema
+            )
           }
           statementCount={statementCount}
         />

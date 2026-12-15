@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Page } from "playwright/test";
@@ -18,7 +17,11 @@ import {
   instanceViewerGrants,
   serveRestrictedConsole,
 } from "../fixtures/permissions.fixture";
-import { serveService } from "../visual/connect-rpc.test-utils";
+import { workbenchQueryMessages } from "../fixtures/sql-workbench.fixture";
+import {
+  connectStreamResponse,
+  serveService,
+} from "../visual/connect-rpc.test-utils";
 import {
   ACTIVITY_URL,
   DATABASE_URL,
@@ -26,10 +29,7 @@ import {
   mockConsoleResources,
 } from "../visual/console/console-resource.fixture";
 import { expect, test } from "./browser.test-utils";
-import {
-  mockDataExplorerApp,
-  serveBinaryPreviews,
-} from "./data-explorer.fixture";
+import { mockDataExplorerApp } from "./data-explorer.fixture";
 import { mockOverviewSupportData } from "./querylane-rpc.fixture";
 import {
   mockRpc,
@@ -38,6 +38,8 @@ import {
   waitForRpc,
 } from "./rpc-network.test-utils";
 
+const RUN_BUTTON = /^Run/u;
+const SCHEMA_NAME = /^Default schema/u;
 const SEARCH_DEBOUNCE_WINDOW_MS = 250;
 const ANNOUNCEMENT_WINDOW_MS = 650;
 
@@ -137,6 +139,14 @@ test("refreshing an instance only requests data the viewer may read", async ({
 
   await expect(refresh).toBeEnabled();
 
+  let detailReads = 0;
+
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/GetInstance")) {
+      detailReads += 1;
+    }
+  });
+
   const instance = waitForRpc(page, "InstanceService/GetInstance");
 
   await refresh.click();
@@ -158,6 +168,8 @@ test("refreshing an instance only requests data the viewer may read", async ({
       "Live health and connection data isn't included in your access."
     )
   ).toBeVisible();
+
+  expect(detailReads).toBe(1);
 });
 
 test("a metrics viewer gets fresh storage trends without live activity or duplicate reads", async ({
@@ -258,7 +270,7 @@ test("the connections ledger explains when there are no client connections", asy
   ).toBeVisible();
 });
 
-test("catalog navigation never runs SQL or prefetches restricted rows and extensions", async ({
+test("catalog navigation skips restricted data and does not check notices without diagnostics", async ({
   page,
 }) => {
   await mockOverviewSupportData(page);
@@ -268,6 +280,7 @@ test("catalog navigation never runs SQL or prefetches restricted rows and extens
   await serveRestrictedConsole(page, [
     ...instanceViewerGrants,
     Permission.CATALOG_READ,
+    Permission.SQL_EXPLAIN,
   ]);
 
   await rejectRestrictedReads(page, [
@@ -321,64 +334,44 @@ test("catalog navigation never runs SQL or prefetches restricted rows and extens
   ).toBeVisible();
 });
 
-test("the drawer distinguishes withheld binary content from a real empty file", async ({
+test("SQL works without catalog access and denied role URLs do not load the role list", async ({
   page,
 }) => {
-  await mockOverviewSupportData(page);
+  await mockConsoleResources(page);
 
-  await mockDataExplorerApp(page);
+  await serveRestrictedConsole(page, [
+    ...instanceViewerGrants,
+    Permission.SQL_QUERY,
+  ]);
 
-  await serveBinaryPreviews(page);
+  await rejectRestrictedReads(page, privatePaletteRpcs);
 
-  await serveRestrictedConsole(page, dataViewerGrants);
-
-  await rejectRestrictedReads(page, ["TableDataService/ReadCellValue"]);
-
-  await page.goto(
-    "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
-  );
-
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(page.url()).origin,
+  await mockRpcStream(page, "SQLService/ExecuteQuery", {
+    respond: () =>
+      connectStreamResponse(workbenchQueryMessages({ notices: [] })),
   });
 
+  await page.goto(`${DATABASE_URL}/workbench`);
+
   await page
-    .getByRole("gridcell", { name: "1", exact: true })
-    .click({ button: "right" });
+    .getByRole("textbox", { name: "SQL editor, Query 1" })
+    .fill("SELECT * FROM shipping.shipments;");
 
-  await page.getByRole("menuitem", { name: "Copy row as INSERT" }).click();
+  await expect(page.getByRole("button", { name: SCHEMA_NAME })).toHaveCount(0);
+
+  await page.getByRole("button", { name: RUN_BUTTON }).click();
+
+  await expect(page.getByText("ML-2026-048292", { exact: true })).toBeVisible();
+
+  await page.goto(`${INSTANCE_URL}/roles/app_user`);
 
   await expect(
-    page.getByText("Couldn't copy the full value", { exact: true })
+    page.getByText("Browsing roles isn't included in your access.")
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Expand row" }).click();
-
-  const drawer = page.getByRole("dialog");
-
   await expect(
-    drawer.getByRole("button", { name: "Download invoice" })
-  ).toBeDisabled();
-
-  await expect(
-    drawer.getByRole("button", { name: "Copy invoice" })
-  ).toBeDisabled();
-
-  await expect(
-    drawer.getByText("Preview only. The full value isn't available.")
-  ).toBeVisible();
-
-  const download = page.waitForEvent("download");
-
-  await drawer.getByRole("button", { name: "Download empty_file" }).click();
-
-  const file = await download;
-
-  expect(file.suggestedFilename()).toContain("empty_file");
-
-  const saved = await stat(await file.path());
-
-  expect(saved.size).toBe(0);
+    page.getByRole("navigation", { name: "Breadcrumb" })
+  ).toContainText("app_user");
 });
 
 test("a viewer cannot open the SQL workbench through a deep link", async ({

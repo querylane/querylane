@@ -241,3 +241,12 @@ the new Jest/Vitest whitespace rules do not apply to Rstest.
 Biome 2.6.10 adds 36 catalog entries. Keep the approved lint scope, including the
 existing Tailwind checks, and enable `noBufferConstructor` and
 `noUselessSetConstruction`. Convex and Vue rules stay off.
+
+### Biome 2.6.11
+
+All eight additions are errors: `noUnsafeMemberAccess`, `useAwaitInsteadOfThen`,
+`useConsistentGenericConstructors`, `usePromiseParamNames`, `useSetHas`,
+`noUnknownAtRuleDescriptor`, `usePackageJsonValidOs` and `useRegexIgnoreCase`.
+[Paired examples](policy/biome-probes.fixture.ts) check both what Biome rejects and
+what it accepts. For background work, use [observeTask](../src/lib/background-task.ts)
+with an explicit error handler rather than dropping a rejected promise.

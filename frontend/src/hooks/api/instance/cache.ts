@@ -1,11 +1,8 @@
-import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
 import type { QueryClient } from "@tanstack/react-query";
-import { hashKey } from "@tanstack/react-query";
 import { observeTask } from "@/lib/background-task";
 import { captureException, logger } from "@/lib/diagnostics";
-import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import { createConnectMethodQueryKey } from "@/lib/rpc/query-key";
 import { isUnknownArray } from "@/lib/value-guards";
 import type {
@@ -14,10 +11,7 @@ import type {
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ListInstancesResponseSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { listInstances } from "@/protogen/querylane/console/v1alpha1/instance-InstanceService_connectquery";
-import {
-  DEFAULT_ALL_INSTANCES_QUERY_INPUT,
-  listAllInstancesQueryOptions,
-} from "./list";
+import { listAllInstancesQueryOptions } from "./list";
 
 const queryKeyReferencesInstanceResource: (
   value: unknown,
@@ -62,20 +56,14 @@ const queryKeyIsUnscopedOrUsesTransport = (
 
 const refreshInstanceMutationCaches = async ({
   activeDescendantQueryHashes,
-  canonicalQueryHash,
   methodQueryKey,
   queryClient,
-  transport,
 }: {
   activeDescendantQueryHashes: ReadonlySet<string>;
-  canonicalQueryHash: string;
   methodQueryKey: readonly unknown[];
   queryClient: QueryClient;
-  transport: Transport;
 }) => {
-  const activeNoncanonicalListFilters = {
-    predicate: (query: { queryHash: string }) =>
-      query.queryHash !== canonicalQueryHash,
+  const activeLists = {
     queryKey: methodQueryKey,
     type: "active" as const,
   };
@@ -87,18 +75,17 @@ const refreshInstanceMutationCaches = async ({
   };
 
   await Promise.all([
-    queryClient.cancelQueries(activeNoncanonicalListFilters, { silent: true }),
+    queryClient.cancelQueries(activeLists, { revert: false, silent: true }),
     queryClient.cancelQueries(activeDescendantFilters, { silent: true }),
   ]);
 
   await Promise.all([
-    queryClient.refetchQueries(activeNoncanonicalListFilters, {
+    queryClient.refetchQueries(activeLists, {
       throwOnError: true,
     }),
     queryClient.refetchQueries(activeDescendantFilters, {
       throwOnError: true,
     }),
-    refreshAllInstancesCache({ queryClient, transport }),
   ]);
 };
 
@@ -133,8 +120,6 @@ export const runInstanceMutationCacheFollowUp = ({
     method: listInstances,
     transport,
   });
-
-  const canonicalQueryHash = hashKey(canonicalQueryKey);
 
   const methodQueries = queryClient
     .getQueryCache()
@@ -191,10 +176,7 @@ export const runInstanceMutationCacheFollowUp = ({
 
   observeTask(
     queryClient.invalidateQueries({
-      predicate: (query) =>
-        query.queryHash !== canonicalQueryHash &&
-        query.getObserversCount() > 0 &&
-        !query.isActive(),
+      predicate: (query) => !query.isActive(),
       queryKey: methodQueryKey,
       refetchType: "none",
     }),
@@ -213,10 +195,8 @@ export const runInstanceMutationCacheFollowUp = ({
   observeTask(
     refreshInstanceMutationCaches({
       activeDescendantQueryHashes,
-      canonicalQueryHash,
       methodQueryKey,
       queryClient,
-      transport,
     }),
     (refreshError: unknown) => {
       logger.warn("Instance mutation cache refresh failed", {
@@ -228,29 +208,4 @@ export const runInstanceMutationCacheFollowUp = ({
       });
     }
   );
-};
-
-export const refreshAllInstancesCache = async ({
-  input,
-  queryClient,
-  transport,
-}: {
-  input?: MessageInitShape<(typeof listInstances)["input"]>;
-  queryClient: QueryClient;
-  transport: Transport;
-}) => {
-  const cacheQueryOptions = listAllInstancesQueryOptions({
-    input: input ?? DEFAULT_ALL_INSTANCES_QUERY_INPUT,
-    transport,
-  });
-
-  await queryClient.cancelQueries(
-    { exact: true, queryKey: cacheQueryOptions.queryKey },
-    { revert: false, silent: true }
-  );
-
-  return await queryClient.query({
-    ...cacheQueryOptions,
-    staleTime: QUERY_STALE_TIME.immediate,
-  });
 };

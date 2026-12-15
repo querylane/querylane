@@ -316,7 +316,7 @@ const mockPaginatedReadRows = async (page: Page) => {
   );
 };
 
-const serveBinaryPreviews = async (page: Page) => {
+const serveBinaryPreviews = async (page: Page, fullValueToken = "") => {
   const binary = {
     dataType: "DATA_TYPE_BINARY",
     rawType: "bytea",
@@ -341,7 +341,8 @@ const serveBinaryPreviews = async (page: Page) => {
           values: [
             { value: { int64Value: "1" } },
             {
-              fullSizeBytes: "2048",
+              fullSizeBytes: "20971520",
+              fullValueToken,
               truncated: true,
               value: { bytesValue: "" },
             },

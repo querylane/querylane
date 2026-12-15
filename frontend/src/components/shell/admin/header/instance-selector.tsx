@@ -75,8 +75,10 @@ const HeaderStatusDot = ({ status }: { status: ConnectionStatus }) => {
 
 const InstanceSelectorEmptyState = ({
   canCreateInstance,
+  listUnavailable,
 }: {
   canCreateInstance: boolean;
+  listUnavailable: string | null;
 }) => (
   <Empty className="min-h-44" presentation="compact">
     <EmptyHeader>
@@ -84,10 +86,14 @@ const InstanceSelectorEmptyState = ({
         <Monitor aria-hidden="true" />
       </EmptyMedia>
       <EmptyTitle>
-        <h3>No instances found</h3>
+        <h3>
+          {listUnavailable === null
+            ? "No instances found"
+            : "Instances unavailable"}
+        </h3>
       </EmptyTitle>
       <EmptyDescription>
-        Create an instance to connect Querylane.
+        {listUnavailable ?? "Create an instance to connect Querylane."}
       </EmptyDescription>
     </EmptyHeader>
     {canCreateInstance ? (
@@ -269,10 +275,12 @@ export const InstanceSelector = ({
     useConfigManagedInstancesStatus();
 
   const { instanceId } = useCurrentRouteIds();
-  const { can, unavailableReason } = usePermissions();
-  const canCreate = can(Permission.INSTANCES_CREATE);
+  const { registrationDenied, unavailableReason } = usePermissions();
+  const canCreate = !registrationDenied;
 
-  const disabledReason =
+  const canRegister = isModeLoaded && !isConfigManaged && canCreate;
+
+  const listUnavailable =
     unavailableReason(Permission.INSTANCES_READ, "Viewing instances") ??
     (queryState.status === "error" && !queryState.hasData
       ? "Could not load instances."
@@ -284,10 +292,11 @@ export const InstanceSelector = ({
   return (
     <BreadcrumbDropdown
       contentWidth="instance"
-      disabledReason={disabledReason}
+      disabledReason={canRegister ? null : listUnavailable}
       emptyContent={
         <InstanceSelectorEmptyState
-          canCreateInstance={isModeLoaded && !isConfigManaged && canCreate}
+          canCreateInstance={canRegister}
+          listUnavailable={listUnavailable}
         />
       }
       emptyResourceName="instances"

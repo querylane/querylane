@@ -2,7 +2,7 @@
 
 import { Navigate } from "@tanstack/react-router";
 import { Database } from "lucide-react";
-import { AccessDenied, Can } from "@/components/access/permission-gate";
+import { AccessDenied } from "@/components/access/permission-gate";
 import { CreateInstanceConnectionFields } from "@/components/instance-connection/new-instance-connection-fields";
 import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
 import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
@@ -11,9 +11,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/querylane/content/card/heading";
-import { useIsConfigManagedInstances } from "@/hooks/api/console";
+import {
+  useIsConfigManagedInstances,
+  usePermissions,
+} from "@/hooks/api/console";
 import { useCreateInstancePageController } from "@/hooks/use-create-instance-page-controller";
-import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import {
   CreateInstanceActions,
   CreateInstanceAdvancedSection,
@@ -23,23 +25,20 @@ import {
 
 const CreateInstancePage = () => {
   const isConfigManaged = useIsConfigManagedInstances();
+  const { isLoaded, registrationDenied } = usePermissions();
 
   if (isConfigManaged) {
     return <Navigate replace={true} to="/" />;
   }
 
-  return (
-    <Can
-      fallback={
-        <AccessDenied
-          feature="Adding instances"
-          permission={Permission.INSTANCES_CREATE}
-        />
-      }
-      permission={Permission.INSTANCES_CREATE}
-    >
-      <CreateInstancePageInner />
-    </Can>
+  if (!isLoaded) {
+    return null;
+  }
+
+  return registrationDenied ? (
+    <AccessDenied {...registrationDenied} />
+  ) : (
+    <CreateInstancePageInner />
   );
 };
 

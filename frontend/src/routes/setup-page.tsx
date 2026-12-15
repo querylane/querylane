@@ -67,7 +67,7 @@ export const SetupRoutePage = () => {
   const { instances, queryStates } = useDb();
   const instancesState = queryStates.instances;
   const hasInstanceError = Boolean(instancesState.error);
-  const canCreate = usePermissions().can(Permission.INSTANCES_CREATE);
+  const canCreate = !usePermissions().registrationDenied;
   const { isConfigManaged, isLoaded: isModeLoaded } = useConsoleConfigStatus();
 
   const handleSetupNavigation = function handleSetupNavigation() {

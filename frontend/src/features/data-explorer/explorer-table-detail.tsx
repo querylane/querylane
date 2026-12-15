@@ -239,6 +239,7 @@ const TableDetail = ({
 
   return (
     <AuthorizedTableGrid
+      active={activeTab === "data"}
       foreignKeyReferences={foreignKeyReferences}
       key={tableResourceName}
       name={tableResourceName}

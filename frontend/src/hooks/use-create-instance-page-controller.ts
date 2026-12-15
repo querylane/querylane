@@ -390,6 +390,10 @@ export const useCreateInstancePageController = () => {
         transport,
       });
 
+      if (outcome.ok) {
+        resetConnectionVerification();
+      }
+
       setFormNotice(
         outcome.ok
           ? outcome.notice

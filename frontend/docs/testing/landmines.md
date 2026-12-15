@@ -41,8 +41,9 @@ SQL editor validation shares the instance semaphore with Run and Explain. Its ca
 
 ## Request lifetimes
 
-- **Instance overview:** Refresh respects the same permissions as initial load. Live activity and historical metrics have separate grants. A refresh that crosses a minute changes both metrics windows once. Configuration can reuse a permitted extension count without fetching it again.
+- **Explorer:** Routes can prefetch column metadata, never rows. Only an active Data tab owns the row request, its projection, and its refresh timer. The drawer can display a truncated value, but Copy and Download require the complete value. A partial expansion keeps the original token for the larger transfer.
+- **Instance overview:** The shell refreshes instance details once. Refresh respects the same permissions as initial load. Live activity and historical metrics have separate grants. A refresh that crosses a minute changes both metrics windows once. Configuration can reuse a permitted extension count without fetching it again.
 - **Agent edits:** Keep the configuration form interactive while draft history loads. Only approval waits for the recorder, so Undo includes the first agent edit.
-- **Workbench:** Run and Explain own independent requests per tab. Cancel shows feedback. Closing or replacing a request releases ownership before aborting, so a late reply cannot restore the old result.
-- **New instance:** Test and Create share a lock acquired before validation. A connection edit invalidates an in-flight verification, even if the original value is restored.
+- **Workbench:** The editor needs SQL access, not catalog access. Mount schema controls and fetch completions only when catalog reads are allowed. Run and Explain own independent requests per tab. Cancel shows feedback. Closing or replacing a request releases ownership before aborting, so a late reply cannot restore the old result.
+- **New instance:** Registration requires both Test and Create. A failed instance list does not block the form. After creation, check current grants before discovering databases or navigating. Test and Create share a lock acquired before validation. A connection edit invalidates an in-flight verification, even if the original value is restored.
 - **Setup:** repeated retries share one pending watch. Leaving the wizard aborts the stream, clears the backoff timer and releases callers. Canceled requests leave the instance queue immediately.

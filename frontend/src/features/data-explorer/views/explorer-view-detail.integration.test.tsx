@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { expect, test } from "@rstest/core";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
@@ -88,9 +88,17 @@ test("both materialized-view refresh modes stay visible to humans but cannot be 
   );
 
   try {
-    await user.click(
-      await screen.findByRole("button", { name: "Refresh materialized view" })
-    );
+    const refresh = await waitFor(() => {
+      const button = screen.getByRole("button", {
+        name: "Refresh materialized view",
+      });
+
+      expect(button.getAttribute("aria-disabled")).not.toBe("true");
+
+      return button;
+    });
+
+    await user.click(refresh);
 
     await screen.findByRole("button", { name: "Refresh concurrently" });
 

@@ -183,8 +183,6 @@ const useInstanceLiveData = ({
   });
 
   const handleRefresh = () => {
-    refreshEnabledQuery(instanceQuery, "console.instance");
-
     refreshEnabledQuery(overviewQuery, "console.instance.overview");
 
     refreshMetrics();

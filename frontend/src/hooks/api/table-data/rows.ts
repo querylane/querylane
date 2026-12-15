@@ -56,10 +56,10 @@ const findLastSuccessfulReadRows = (
   for (const query of queryClient.getQueryCache().findAll()) {
     if (
       query.state.status !== "success" ||
+      !isMessage(query.state.data, ReadRowsResponseSchema) ||
       JSON.stringify(query.queryKey, (key, value: unknown) =>
         key === "pageToken" ? undefined : value
-      ) !== requestIdentity ||
-      !isMessage(query.state.data, ReadRowsResponseSchema)
+      ) !== requestIdentity
     ) {
       continue;
     }
@@ -97,17 +97,13 @@ export const useReadRowsQuery = (
 
   const query = useConnectQuery(readRows, request, connectOptions);
 
-  const currentQueryKey = createQueryOptions(readRows, request, {
-    transport,
-  }).queryKey;
+  const getLastSuccessfulPage = () => {
+    const { queryKey } = createQueryOptions(readRows, request, { transport });
 
-  return {
-    ...query,
-    lastSuccessfulData:
-      query.data && !query.isPlaceholderData
-        ? query.data
-        : findLastSuccessfulReadRows(queryClient, currentQueryKey),
+    return findLastSuccessfulReadRows(queryClient, queryKey);
   };
+
+  return { ...query, getLastSuccessfulPage };
 };
 
 export const useReadRowsQueryActions = (request: ReadRowsRequest) => {

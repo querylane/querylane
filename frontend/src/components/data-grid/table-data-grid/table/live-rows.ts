@@ -81,10 +81,12 @@ const useAutoRefresh = ({
 
 const useDataGridRefreshState = ({
   dataUpdatedAt,
+  enabled,
   isFetching,
   refetch,
 }: {
   dataUpdatedAt: number;
+  enabled: boolean;
   isFetching: boolean;
   refetch: () => Promise<unknown> | undefined;
 }) => {
@@ -94,7 +96,7 @@ const useDataGridRefreshState = ({
 
   const autoRefresh = useAutoRefresh({
     dataUpdatedAt,
-    intervalMs: refreshIntervalMs,
+    intervalMs: enabled ? refreshIntervalMs : null,
     isFetching,
     onRefresh: refetch,
   });

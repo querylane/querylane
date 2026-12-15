@@ -54,8 +54,12 @@ test("permissions fail closed until granted and after a failed refresh with cach
 
   const effectivePermissions = [Permission.SQL_QUERY, Permission.CATALOG_READ];
 
+  const reason = () =>
+    result.current.unavailableReason(Permission.SQL_QUERY, "Running SQL");
+
   try {
     expect(result.current.isLoaded).toBe(false);
+    expect(reason()).toBeDefined();
     expect(result.current.can(Permission.SQL_QUERY)).toBe(false);
 
     expect(queryClient.getQueryState(prefetch("before"))).toBeUndefined();
@@ -68,6 +72,7 @@ test("permissions fail closed until granted and after a failed refresh with cach
 
     expect(result.current.isLoaded).toBe(true);
     expect(result.current.can(Permission.INSTANCES_UPDATE)).toBe(false);
+    expect(reason()).toBeUndefined();
 
     const allowed = prefetch("warehouse");
 
@@ -101,6 +106,7 @@ test("permissions fail closed until granted and after a failed refresh with cach
 
     expect(result.current.isLoaded).toBe(true);
     expect(queryClient.getQueryState(queryKey)?.status).toBe("error");
+    expect(reason()).toBeDefined();
 
     expect(queryClient.getQueryData(queryKey)).toMatchObject({
       effectivePermissions,

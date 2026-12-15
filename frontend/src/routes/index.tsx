@@ -55,13 +55,12 @@ const useRegistrationAccess = (
   managed: boolean,
   ready: boolean
 ) => {
-  const { can, isLoaded } = usePermissions();
-  const canCreate = can(Permission.INSTANCES_CREATE);
+  const { registrationDenied, isLoaded } = usePermissions();
   const canRegister = noInstances && ready && !managed;
 
   return {
-    redirect: canRegister && canCreate,
-    denied: canRegister && isLoaded && !canCreate,
+    redirect: canRegister && !registrationDenied,
+    denied: canRegister && isLoaded ? registrationDenied : undefined,
   };
 };
 
@@ -163,12 +162,7 @@ const HomeRedirectPage = () => {
   }
 
   if (denied) {
-    return (
-      <AccessDenied
-        feature="Adding instances"
-        permission={Permission.INSTANCES_CREATE}
-      />
-    );
+    return <AccessDenied {...denied} />;
   }
 
   if (shouldRedirectToNewInstance) {

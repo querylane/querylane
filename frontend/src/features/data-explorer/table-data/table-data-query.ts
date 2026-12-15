@@ -22,6 +22,7 @@ interface TableDataSearchState {
 }
 
 interface UseTableDataQueryArgs extends TableDataSearchState {
+  active: boolean;
   name: string;
   onFilterSearchChange: (next: string | undefined) => void;
   onPageSizeChange: (next: number) => void;
@@ -209,6 +210,7 @@ const resolveTableDataQueryState = ({
 };
 
 const useTableDataQuery = ({
+  active,
   filterSearch,
   name,
   onFilterSearchChange,
@@ -227,7 +229,7 @@ const useTableDataQuery = ({
   const columnCatalog = useListTableColumnsQuery(
     { parent: name },
     {
-      enabled: parsed.shouldLoadColumnCatalog,
+      enabled: active && parsed.shouldLoadColumnCatalog,
       refetchOnWindowFocus: false,
       retry: false,
       staleTime: QUERY_STALE_TIME.static,
@@ -265,12 +267,14 @@ const useTableDataQuery = ({
 
   const rowsQuery = useReadRowsQuery(controller.request, {
     enabled:
+      active &&
       !(
         (queryState.shouldLoadColumnCatalog &&
           columnCatalog.data === undefined &&
           !columnCatalog.isError) ||
         columnCatalog.error
-      ) && queryState.invalidFilterRules.length === 0,
+      ) &&
+      queryState.invalidFilterRules.length === 0,
     keepPreviousData: true,
   });
 
@@ -317,7 +321,7 @@ const useTableDataQuery = ({
       return await columnCatalog.refetch();
     }
 
-    return await rowsQuery.refetch();
+    return rowsQuery.isEnabled ? await rowsQuery.refetch() : undefined;
   };
 
   return {

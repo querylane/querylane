@@ -19,9 +19,11 @@ import type {
 } from "@/hooks/api/instance/mutations";
 import { logger } from "@/lib/diagnostics";
 import { resolveCreateInstanceSuccessTarget } from "@/lib/instance/create-navigation";
+import { readGrantedPermissions } from "@/lib/query/permissions";
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { isNavigationCancellationError } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const CREATE_INSTANCE_DISCOVERY_GRACE_MS = 50;
 
@@ -170,16 +172,38 @@ const createInstanceAndNavigate = async ({
       buildCreateInstanceRequest(formState, false)
     );
 
+    const grants = readGrantedPermissions({ queryClient, transport });
+
+    if (!grants) {
+      return successOutcome({
+        message:
+          "Instance created. Querylane could not verify access to its details.",
+        variant: "success",
+      });
+    }
+
+    const canDiscover = grants.includes(Permission.CATALOG_READ);
+
+    if (!(canDiscover || grants.includes(Permission.INSTANCES_READ))) {
+      return successOutcome({
+        message:
+          "Instance created. Viewing instances isn't included in your access.",
+        variant: "success",
+      });
+    }
+
     const fallbackDatabases = [{ name: formState.database }];
 
-    const databases = await settleImmediate(
-      fetchCreatedInstanceDatabases({
-        instanceId: parseResourceLeafId(response.instance?.name ?? ""),
-        queryClient,
-        transport,
-      }),
-      fallbackDatabases
-    );
+    const databases = canDiscover
+      ? await settleImmediate(
+          fetchCreatedInstanceDatabases({
+            instanceId: parseResourceLeafId(response.instance?.name ?? ""),
+            queryClient,
+            transport,
+          }),
+          fallbackDatabases
+        )
+      : [];
 
     return successOutcome(
       await navigateAfterCreate({

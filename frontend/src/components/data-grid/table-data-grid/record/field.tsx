@@ -57,15 +57,16 @@ const useRecordValue = ({
   const formatted = formatTableCell(effectiveCell, column);
 
   const needsFullValue = cellNeedsFullValue(effectiveCell);
-  const token = effectiveCell?.fullValueToken ?? "";
-  const canExpand = needsFullValue && token !== "";
-  const previewOnly = needsFullValue && !canExpand;
+  const token = cell?.fullValueToken ?? "";
+  const canFetch = needsFullValue && token !== "";
+  const canExpand = canFetch && effectiveCell === cell;
+  const previewOnly = needsFullValue && !canFetch;
 
   const isEmptyString = formatted.kind === "text" && formatted.display === "";
   const canCopy = !(formatted.isNull || isEmptyString);
 
   const fetchFullCell = async () => {
-    if (!canExpand) {
+    if (!canFetch) {
       throw new Error("Only a preview of this value is available");
     }
 
@@ -93,7 +94,7 @@ const useRecordValue = ({
       return;
     }
 
-    if (canExpand) {
+    if (canFetch) {
       writeClipboardDeferred(async () =>
         formatCellForClipboard(await fetchFullCell())
       );
@@ -110,7 +111,7 @@ const useRecordValue = ({
     }
 
     const downloadFullValue = async () => {
-      const full = canExpand ? await fetchFullCell() : effectiveCell;
+      const full = canFetch ? await fetchFullCell() : effectiveCell;
 
       const kind = full.value?.kind;
 
@@ -137,13 +138,13 @@ const useRecordValue = ({
   };
 
   const handleLoadFullValue = () => {
-    if (!(effectiveCell && canExpand)) {
+    if (!canExpand) {
       return;
     }
 
     fullValueMutation.mutate(
       create(ReadCellValueRequestSchema, {
-        fullValueToken: effectiveCell.fullValueToken,
+        fullValueToken: token,
         name: tableName,
       }),
       {
@@ -151,7 +152,7 @@ const useRecordValue = ({
           if (response.value) {
             setResolved({
               cell: response.value,
-              fullValueToken: effectiveCell.fullValueToken,
+              fullValueToken: token,
             });
           }
         },
@@ -167,6 +168,7 @@ const useRecordValue = ({
     handleCopy,
     handleDownload,
     handleLoadFullValue,
+    partial: canFetch && !canExpand,
     pending: fullValueMutation.isPending,
     previewOnly,
   };
@@ -183,6 +185,7 @@ const RecordField = (props: RecordFieldProps) => {
     handleCopy,
     handleDownload,
     handleLoadFullValue,
+    partial,
     pending,
     previewOnly,
   } = useRecordValue(props);
@@ -272,6 +275,11 @@ const RecordField = (props: RecordFieldProps) => {
           ) : null}
         </div>
       </div>
+      {partial ? (
+        <p className="text-xs text-muted-foreground">
+          Preview only. The value is too large to display in full.
+        </p>
+      ) : null}
       {previewOnly ? (
         <p className="text-xs text-muted-foreground">
           Preview only. The full value isn&apos;t available.
