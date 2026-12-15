@@ -315,6 +315,20 @@ test("catalog navigation skips restricted data and does not check notices withou
     page.getByText("Reading table rows isn't included in your access.")
   ).toBeVisible();
 
+  const summary = page.getByRole("paragraph").filter({ hasText: "3 columns" });
+
+  await expect(summary).toBeVisible();
+
+  await expect(summary).not.toContainText("Last fetched");
+
+  await page.getByRole("tab", { name: "Columns" }).click();
+
+  await expect(
+    page.getByRole("tabpanel").getByText("payload", { exact: true })
+  ).toBeVisible();
+
+  await expect(summary).toContainText("Last fetched");
+
   await page.goto(
     `${database}/explorer?schema=public&category=views&name=active_accounts`
   );

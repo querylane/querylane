@@ -12,6 +12,7 @@ import { IndexesTab } from "@/features/data-explorer/explorer-table-detail/index
 import { deriveTableKeyRows } from "@/features/data-explorer/explorer-table-detail/keys-model";
 import { KeysTab } from "@/features/data-explorer/explorer-table-detail/keys-tab";
 import { TABLE_TYPE_LABELS } from "@/features/data-explorer/explorer-table-detail/labels";
+import { metadataLastFetchedLabel } from "@/features/data-explorer/explorer-table-detail/metadata";
 import { TABLE_DETAIL_TABS } from "@/features/data-explorer/explorer-table-detail/options";
 import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-detail/partition/model";
 import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partition/partitions-tab";
@@ -92,7 +93,11 @@ const TableDetailHeader = ({
           <HeaderStat label="Size" value={sizeLabel} />
         </>
       }
-      subtitle={headerDetails.join(" · ")}
+      subtitle={
+        <span className="block text-balance whitespace-normal max-sm:font-sans">
+          {headerDetails.join(" · ")}
+        </span>
+      }
       title={tableName}
       titleAriaLabel={`${schemaName}.${tableName}`}
       titlePrefix={`${schemaName}.`}
@@ -178,6 +183,30 @@ const TableDetail = ({
     TABLE_METADATA_QUERY_OPTIONS
   );
 
+  const keys = { constraintsQuery, indexesQuery };
+  const columns = { columnsQuery, ...keys };
+
+  const metadata = {
+    columns,
+    constraints: { query: constraintsQuery },
+    definition: {
+      ...columns,
+      partitionMetadataQuery,
+      policiesQuery,
+      triggersQuery,
+    },
+    indexes: { query: indexesQuery },
+    keys,
+    partitions: { query: partitionMetadataQuery },
+    policies: { query: policiesQuery },
+    triggers: { query: triggersQuery },
+  };
+
+  const metadataLabel =
+    activeTab === "data"
+      ? undefined
+      : metadataLastFetchedLabel(Object.values(metadata[activeTab]));
+
   const columnCount = columnsQuery.data?.columns.length;
 
   const keyRows =
@@ -249,7 +278,7 @@ const TableDetail = ({
         <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
           <TableDetailHeader
             columnCount={columnCount}
-            lastFetchedLabel={lastFetchedLabel}
+            lastFetchedLabel={metadataLabel ?? lastFetchedLabel}
             schemaName={schemaName}
             table={table}
             tableName={tableName}
@@ -282,25 +311,17 @@ const TableDetail = ({
               )}
             </TabsContent>
             <TabsContent presentation="object-padded" value="columns">
-              <ColumnsTab
-                columnsQuery={columnsQuery}
-                constraintsQuery={constraintsQuery}
-                indexesQuery={indexesQuery}
-              />
+              <ColumnsTab {...metadata.columns} />
             </TabsContent>
             <TabsContent presentation="object-padded" value="keys">
-              <KeysTab
-                constraintsQuery={constraintsQuery}
-                indexesQuery={indexesQuery}
-                rows={keyRows}
-              />
+              <KeysTab {...metadata.keys} rows={keyRows} />
             </TabsContent>
             <TabsContent presentation="object-padded" value="partitions">
-              <PartitionsTab query={partitionMetadataQuery} />
+              <PartitionsTab {...metadata.partitions} />
             </TabsContent>
             <TabsContent presentation="object-padded" value="indexes">
               <IndexesTab
-                query={indexesQuery}
+                {...metadata.indexes}
                 schemaName={schemaName}
                 table={table}
                 tableName={tableName}
@@ -308,34 +329,29 @@ const TableDetail = ({
             </TabsContent>
             <TabsContent presentation="object-padded" value="constraints">
               <ConstraintsTab
+                {...metadata.constraints}
                 databaseId={databaseId}
                 instanceId={instanceId}
-                query={constraintsQuery}
               />
             </TabsContent>
             <TabsContent presentation="object-padded" value="policies">
-              <PoliciesTab query={policiesQuery} />
+              <PoliciesTab {...metadata.policies} />
             </TabsContent>
             <TabsContent presentation="object-padded" value="triggers">
               <TriggersTab
-                query={triggersQuery}
+                {...metadata.triggers}
                 schemaName={schemaName}
                 tableName={tableName}
               />
             </TabsContent>
             <TabsContent presentation="object-padded" value="definition">
               <DefinitionTab
-                columnsQuery={columnsQuery}
-                constraintsQuery={constraintsQuery}
+                {...metadata.definition}
                 databaseId={databaseId}
-                indexesQuery={indexesQuery}
-                partitionMetadataQuery={partitionMetadataQuery}
-                policiesQuery={policiesQuery}
                 schemaName={schemaName}
                 tableComment={table?.comment ?? ""}
                 tableName={tableName}
                 tableType={table?.tableType ?? Table_TableType.UNSPECIFIED}
-                triggersQuery={triggersQuery}
               />
             </TabsContent>
           </Tabs>

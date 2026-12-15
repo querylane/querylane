@@ -126,6 +126,22 @@ const orderConstraints = [
       "instances/production/databases/appdb/schemas/public/tables/customers",
     type: "CONSTRAINT_TYPE_FOREIGN_KEY",
   },
+  {
+    columnNames: ["email"],
+    constraintName: "orders_email_check",
+    definition: "CHECK (strpos(email, '@') > 1)",
+    isEnforced: false,
+    isValidated: false,
+    type: "CONSTRAINT_TYPE_CHECK",
+  },
+  {
+    columnNames: ["email"],
+    constraintName: "orders_legacy_email_check",
+    definition: "CHECK (email <> '') NOT VALID",
+    isEnforced: true,
+    isValidated: false,
+    type: "CONSTRAINT_TYPE_CHECK",
+  },
 ];
 
 const orderTriggers = [

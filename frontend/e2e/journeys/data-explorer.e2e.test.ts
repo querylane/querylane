@@ -144,9 +144,9 @@ test("data explorer: projecting visible columns keeps the sort but resets the ro
     page.getByRole("button", { name: SORT_WITH_ONE_COLUMN_RE })
   ).toBeVisible();
 
-  expect(await sorted).toMatchObject({
-    orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
-  });
+  const orderBy = [{ column: "email", direction: "DIRECTION_ASC" }];
+
+  expect(await sorted).toMatchObject({ orderBy });
 
   const next = waitForRpc(page, "TableDataService/ReadRows");
 
@@ -168,12 +168,19 @@ test("data explorer: projecting visible columns keeps the sort but resets the ro
 
   const request = await projection;
 
-  expect(request).toMatchObject({
-    orderBy: [{ column: "email", direction: "DIRECTION_ASC" }],
-    selectedColumns: ["email", "id"],
-  });
+  const projected = { orderBy, selectedColumns: ["email", "id"] };
+
+  expect(request).toMatchObject(projected);
 
   expect(request.pageToken ?? "").toBe("");
+
+  await expect(page.getByText("ada@example.com")).toBeVisible();
+
+  const restored = waitForRpc(page, "TableDataService/ReadRows");
+
+  await page.reload();
+
+  expect(await restored).toMatchObject(projected);
 
   await expect(page.getByText("ada@example.com")).toBeVisible();
 });
@@ -305,33 +312,12 @@ test("constraints show enforcement and validation separately without fetching or
     );
   });
 
-  await mockRpc(page, "TableService/ListTableConstraints", {
-    constraints: [
-      {
-        columnNames: ["status"],
-        constraintName: "orders_status_check",
-        definition: "CHECK (status IN ('open', 'closed'))",
-        isEnforced: false,
-        isValidated: false,
-        type: "CONSTRAINT_TYPE_CHECK",
-      },
-      {
-        columnNames: ["status"],
-        constraintName: "orders_legacy_status_check",
-        definition: "CHECK (status <> 'deleted') NOT VALID",
-        isEnforced: true,
-        isValidated: false,
-        type: "CONSTRAINT_TYPE_CHECK",
-      },
-    ],
-  });
-
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders&tab=constraints"
   );
 
   const unenforced = page.getByRole("row").filter({
-    has: page.getByText("orders_status_check", { exact: true }),
+    has: page.getByText("orders_email_check", { exact: true }),
   });
 
   await expect(
@@ -343,7 +329,7 @@ test("constraints show enforcement and validation separately without fetching or
   ).toBeVisible();
 
   const legacy = page.getByRole("row").filter({
-    has: page.getByText("orders_legacy_status_check", { exact: true }),
+    has: page.getByText("orders_legacy_email_check", { exact: true }),
   });
 
   await expect(legacy.getByText("Not valid", { exact: true })).toBeVisible();
@@ -351,6 +337,14 @@ test("constraints show enforcement and validation separately without fetching or
   await expect(legacy.getByText("Not enforced", { exact: true })).toHaveCount(
     0
   );
+
+  const summary = page.getByRole("paragraph").filter({ hasText: "3 columns" });
+
+  await expect(summary).toBeVisible();
+
+  await expect(summary).toContainText("Last fetched");
+
+  const metadataSummary = (await summary.textContent()) ?? "";
 
   await page.clock.fastForward(60_001);
 
@@ -366,6 +360,8 @@ test("constraints show enforcement and validation separately without fetching or
 
   expect(rowReads).toBe(1);
 
+  await expect(summary).not.toHaveText(metadataSummary);
+
   const refresh = waitForRpc(page, "TableDataService/ReadRows");
 
   await page.clock.fastForward(60_001);
@@ -375,6 +371,20 @@ test("constraints show enforcement and validation separately without fetching or
   await page.getByRole("tab", { name: CONSTRAINTS_TAB_NAME }).click();
 
   await expect(legacy).toBeVisible();
+
+  await expect(summary).toHaveText(metadataSummary);
+
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+
+  await expect(summary).not.toHaveText(metadataSummary);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+
+  await expect(summary).toContainText("Last fetched");
+
+  expect(
+    await summary.evaluate((node) => node.scrollWidth <= node.clientWidth)
+  ).toBe(true);
 
   await page.clock.fastForward(60_001);
 

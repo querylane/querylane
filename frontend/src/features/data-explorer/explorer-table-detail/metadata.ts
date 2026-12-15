@@ -13,23 +13,23 @@ interface MetadataToolbar {
   lastFetchedLabel: string;
 }
 
-const deriveMetadataToolbar = (queries: RefreshableMetadataQuery[]) => {
-  const updatedTimes = queries.map((query) => query.dataUpdatedAt || 0);
+const metadataLastFetchedLabel = (queries: RefreshableMetadataQuery[]) =>
+  formatLastFetchedLabel(
+    queries.length === 0
+      ? 0
+      : Math.min(...queries.map((query) => query.dataUpdatedAt))
+  );
 
-  const dataUpdatedAt = updatedTimes.includes(0)
-    ? 0
-    : Math.min(...updatedTimes);
-
-  return {
+const deriveMetadataToolbar = (queries: RefreshableMetadataQuery[]) =>
+  ({
     handleRefresh: async () =>
       await Promise.all(queries.map(async (query) => await query.refetch())),
     handleRetry: async () =>
       await Promise.all(queries.map(async (query) => await query.refetch())),
     isRefreshing: queries.some((query) => query.isFetching),
-    lastFetchedLabel: formatLastFetchedLabel(dataUpdatedAt),
-  } satisfies MetadataToolbar;
-};
+    lastFetchedLabel: metadataLastFetchedLabel(queries),
+  }) satisfies MetadataToolbar;
 
 export type { MetadataToolbar };
 
-export { deriveMetadataToolbar };
+export { deriveMetadataToolbar, metadataLastFetchedLabel };
