@@ -1,18 +1,20 @@
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  formatProtoformMessage,
-  type ProtoformMessageFormatter,
-} from "../core/messages.js";
+import type { ProtoformMessageFormatter } from "../core/messages.js";
+import { formatProtoformMessage } from "../core/messages.js";
 
 const REGEX_ERROR_PATTERN = /regex pattern\s*`(?<capture1>[^`]+)`/u;
 const MIN_LEN_PATTERN = /^(?:value length )?must be at least (?<capture1>\d+)/u;
 const MAX_LEN_PATTERN = /^value length must be at most (?<capture1>\d+)/u;
+
 const MIN_ITEMS_PATTERN =
   /^(?:value )?must contain at least (?<capture1>\d+)(?: item(?:\(s\)|s)?)?/u;
+
 const MAX_ITEMS_PATTERN =
   /^(?:value )?must contain at most (?<capture1>\d+)(?: item(?:\(s\)|s)?)?/u;
+
 const GTE_PATTERN =
   /^value must be greater than or equal to (?<capture1>[\d.]+)/u;
+
 const LTE_PATTERN = /^value must be less than or equal to (?<capture1>[\d.]+)/u;
 const GT_PATTERN = /^value must be greater than (?<capture1>[\d.]+)/u;
 const LT_PATTERN = /^value must be less than (?<capture1>[\d.]+)/u;
@@ -22,7 +24,7 @@ interface PatternDescription {
   example: string;
 }
 
-const KNOWN_PATTERNS: Record<string, PatternDescription> = {
+const KNOWN_PATTERNS: Partial<Record<string, PatternDescription>> = {
   "^[A-Z][A-Z0-9_]*$": {
     description:
       "Must be UPPER_SNAKE_CASE (start with a letter, then uppercase letters, digits, and underscores)",
@@ -58,16 +60,19 @@ const GENERIC_MESSAGES = new Set([
   "exactly one field is required in oneof",
 ]);
 
-function isGenericValidationMessage(message: string): boolean {
+const isGenericValidationMessage = (message: string) => {
   if (GENERIC_MESSAGES.has(message)) {
     return true;
   }
+
   if (MIN_LEN_PATTERN.test(message) || MAX_LEN_PATTERN.test(message)) {
     return true;
   }
+
   if (REGEX_ERROR_PATTERN.test(message)) {
     return true;
   }
+
   if (
     MIN_ITEMS_PATTERN.test(message) ||
     MAX_ITEMS_PATTERN.test(message) ||
@@ -78,16 +83,19 @@ function isGenericValidationMessage(message: string): boolean {
   ) {
     return true;
   }
-  return false;
-}
 
-function humanizeLengthConstraint(
+  return false;
+};
+
+const humanizeLengthConstraint = (
   message: string,
   formatter?: ProtoformMessageFormatter
-): string | undefined {
+) => {
   const minLenMatch = MIN_LEN_PATTERN.exec(message);
+
   if (isNonEmptyString(minLenMatch?.[1])) {
     const limit = Number(minLenMatch[1]);
+
     return limit === 1
       ? formatProtoformMessage({
           formatter,
@@ -102,9 +110,12 @@ function humanizeLengthConstraint(
           fallback: `Must be at least ${limit} characters.`,
         });
   }
+
   const maxLenMatch = MAX_LEN_PATTERN.exec(message);
+
   if (isNonEmptyString(maxLenMatch?.[1])) {
     const limit = Number(maxLenMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.max_length",
@@ -112,16 +123,19 @@ function humanizeLengthConstraint(
       fallback: `Must be at most ${limit} characters.`,
     });
   }
-  return undefined;
-}
 
-function humanizeItemConstraint(
+  return null;
+};
+
+const humanizeItemConstraint = (
   message: string,
   formatter?: ProtoformMessageFormatter
-): string | undefined {
+) => {
   const minItemsMatch = MIN_ITEMS_PATTERN.exec(message);
+
   if (isNonEmptyString(minItemsMatch?.[1])) {
     const limit = Number(minItemsMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.min_items",
@@ -130,9 +144,12 @@ function humanizeItemConstraint(
         limit === 1 ? "Add at least one item." : `Add at least ${limit} items.`,
     });
   }
+
   const maxItemsMatch = MAX_ITEMS_PATTERN.exec(message);
+
   if (isNonEmptyString(maxItemsMatch?.[1])) {
     const limit = Number(maxItemsMatch[1]);
+
     return formatProtoformMessage({
       formatter,
       code: "validation.max_items",
@@ -143,14 +160,16 @@ function humanizeItemConstraint(
           : `At most ${limit} items are allowed.`,
     });
   }
-  return undefined;
-}
 
-function humanizeNumericBound(
+  return null;
+};
+
+const humanizeNumericBound = (
   message: string,
   formatter?: ProtoformMessageFormatter
-): string | undefined {
+) => {
   const gteMatch = GTE_PATTERN.exec(message);
+
   if (isNonEmptyString(gteMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -159,7 +178,9 @@ function humanizeNumericBound(
       fallback: `Must be ${gteMatch[1]} or greater.`,
     });
   }
+
   const lteMatch = LTE_PATTERN.exec(message);
+
   if (isNonEmptyString(lteMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -168,7 +189,9 @@ function humanizeNumericBound(
       fallback: `Must be ${lteMatch[1]} or less.`,
     });
   }
+
   const gtMatch = GT_PATTERN.exec(message);
+
   if (isNonEmptyString(gtMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -177,7 +200,9 @@ function humanizeNumericBound(
       fallback: `Must be greater than ${gtMatch[1]}.`,
     });
   }
+
   const ltMatch = LT_PATTERN.exec(message);
+
   if (isNonEmptyString(ltMatch?.[1])) {
     return formatProtoformMessage({
       formatter,
@@ -186,33 +211,38 @@ function humanizeNumericBound(
       fallback: `Must be less than ${ltMatch[1]}.`,
     });
   }
-  return undefined;
-}
 
-function humanizeRegexError(
+  return null;
+};
+
+const humanizeRegexError = (
   message: string,
   formatter?: ProtoformMessageFormatter
-): string | undefined {
+) => {
   const regexMatch = REGEX_ERROR_PATTERN.exec(message);
+
   if (!isNonEmptyString(regexMatch?.[1])) {
-    return undefined;
+    return null;
   }
+
   const known = KNOWN_PATTERNS[regexMatch[1]];
+
   const fallback = known
     ? `${known.description}. Example: ${known.example}`
     : message;
+
   return formatProtoformMessage({
     formatter,
     code: "validation.pattern",
     params: { example: known?.example ?? "", pattern: regexMatch[1] },
     fallback,
   });
-}
+};
 
-function humanizeValidationError(
+const humanizeValidationError = (
   message: string,
   formatter?: ProtoformMessageFormatter
-): string {
+) => {
   if (message === "value is required") {
     return formatProtoformMessage({
       formatter,
@@ -221,6 +251,7 @@ function humanizeValidationError(
       fallback: "Enter a value.",
     });
   }
+
   if (message === "exactly one field is required in oneof") {
     return formatProtoformMessage({
       formatter,
@@ -237,15 +268,16 @@ function humanizeValidationError(
     humanizeRegexError(message, formatter) ??
     message
   );
-}
+};
 
 const SERVER_FIELD_ERROR_FALLBACK = "Review this value and try again.";
 
-function humanizeServerFieldError(
+const humanizeServerFieldError = (
   description: string,
   formatter?: ProtoformMessageFormatter
-): string {
+) => {
   const message = description.trim();
+
   return message
     ? humanizeValidationError(message, formatter)
     : formatProtoformMessage({
@@ -254,7 +286,7 @@ function humanizeServerFieldError(
         params: {},
         fallback: SERVER_FIELD_ERROR_FALLBACK,
       });
-}
+};
 
 export {
   humanizeServerFieldError,

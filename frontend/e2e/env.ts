@@ -4,20 +4,17 @@ import { z } from "zod";
 
 const MAX_PORT = 65_535;
 
-const optionalPort = z.preprocess((value): number | undefined => {
-  if (value === undefined || value === "") {
-    return undefined;
-  }
-  return Number(value);
-}, z.number().int().min(1).max(MAX_PORT).optional());
+const optionalPort = z.preprocess(
+  (value) => (value === undefined || value === "" ? undefined : Number(value)),
+  z.number().int().min(1).max(MAX_PORT).optional()
+);
+
 const booleanFlag = z.preprocess(
   (value) => value === "true" || value === "1",
   z.boolean()
 );
 
 export const e2eEnv = createEnv({
-  // Playwright config always runs in Node, even when a DOM-environment unit
-  // test imports it to check config invariants.
   isServer: true,
   runtimeEnv: processEnv,
   server: {
@@ -27,7 +24,12 @@ export const e2eEnv = createEnv({
     PLAYWRIGHT_BASE_URL: z.url().optional(),
     PLAYWRIGHT_PORT: optionalPort,
     PORT: optionalPort,
+    PUBLIC_API_BASE_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.url().optional()
+    ),
     QUERYLANE_API_URL: z.url().optional(),
     QUERYLANE_E2E_SKIP_BUILD: booleanFlag,
+    QUERYLANE_REQUIRE_EXPLORER_BUDGET: booleanFlag,
   },
 });

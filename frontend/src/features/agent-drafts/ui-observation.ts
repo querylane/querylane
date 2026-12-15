@@ -6,7 +6,8 @@ const MAX_ACTIVITY = 100;
 const MAX_ACTIVITY_LABEL_LENGTH = 120;
 let nextActivityId = 0;
 let stop: (() => void) | undefined;
-function initializeUiObservation() {
+
+const initializeUiObservation = () => {
   stop ??= observe((change) => {
     if (
       !useAgentAccessStore.getState().enabled ||
@@ -15,7 +16,9 @@ function initializeUiObservation() {
     ) {
       return;
     }
+
     const element = elementOf(change.ref);
+
     if (
       !element?.isConnected ||
       element.closest(
@@ -24,8 +27,9 @@ function initializeUiObservation() {
     ) {
       return;
     }
-    // Activity stores provenance only. Field values, row text, SQL, and credentials never enter this log.
+
     nextActivityId += 1;
+
     useAgentDraftStore.setState((state) => ({
       activity: [
         ...state.activity,
@@ -43,10 +47,12 @@ function initializeUiObservation() {
       ].slice(-MAX_ACTIVITY),
     }));
   });
+
   return () => {
     stop?.();
+
     stop = undefined;
   };
-}
+};
 
 export { initializeUiObservation };

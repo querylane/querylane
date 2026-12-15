@@ -5,34 +5,40 @@ import {
   retainSearchParams,
   useMatches,
 } from "@tanstack/react-router";
-import { AdminPageRenderer } from "@/components/admin-page-renderer";
-import { DatabaseLayout } from "@/components/database-layout";
-import { NotFoundState } from "@/components/not-found-state";
-import { resolveLegacyAdminPageRedirect } from "@/lib/admin-navigation";
+import { NotFoundState } from "@/components/section-feedback/not-found-state";
+import { AdminPageRenderer } from "@/components/shell/admin/page-renderer";
+import { DatabaseLayout } from "@/components/shell/database-layout";
+import { resolveLegacyAdminPageRedirect } from "@/lib/admin/navigation";
+import { resolveImplicitAdminPageFromRouteId } from "@/lib/admin/page";
+import { resolveRequestedAdminPageForScope } from "@/lib/admin/scope";
+import { resolveScopeLevel } from "@/lib/admin/scope-level";
 import {
   instanceLayoutSearchSchema,
   PAGE_SEARCH_KEYS,
-  resolveImplicitAdminPageFromRouteId,
-  resolveRequestedAdminPageForScope,
-} from "@/lib/admin-page";
-import { resolveScopeLevel } from "@/lib/admin-scope-level";
-import { parseRouteIdsFromPathname, useCurrentRouteIds } from "@/lib/route-ids";
+} from "@/lib/admin/search";
+import {
+  parseRouteIdsFromPathname,
+  useCurrentRouteIds,
+} from "@/lib/routes/ids";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { InstanceLayoutErrorComponent } from "@/routes/instances/$instanceId/instance-layout-error";
 
-function InstanceLayoutRoute() {
+const InstanceLayoutRoute = () => {
   const search = Route.useSearch();
   const routeIds = useCurrentRouteIds();
+
   const requestedPage = isNonEmptyString(search.page)
     ? resolveRequestedAdminPageForScope(
         search.page,
         resolveScopeLevel(routeIds)
       )
     : undefined;
+
   const matchedPage = useMatches({
     select: (matches) =>
       resolveImplicitAdminPageFromRouteId(matches.at(-1)?.routeId),
   });
+
   const layoutPage = requestedPage ?? matchedPage;
 
   return (
@@ -48,19 +54,21 @@ function InstanceLayoutRoute() {
       )}
     </DatabaseLayout>
   );
-}
+};
 
-function InstanceNotFoundComponent() {
-  return <NotFoundState containerClassName="min-h-[60vh]" />;
-}
+const InstanceNotFoundComponent = () => (
+  <NotFoundState containerClassName="min-h-[60vh]" />
+);
 
 export const Route = createFileRoute("/instances/$instanceId")({
   beforeLoad: ({ location, search }) => {
     const routeIds = parseRouteIdsFromPathname(location.pathname);
+
     const page = resolveRequestedAdminPageForScope(
       search.page,
       resolveScopeLevel(routeIds)
     );
+
     const legacyRedirect = resolveLegacyAdminPageRedirect({
       currentPage: page,
       ids: routeIds,
@@ -68,8 +76,9 @@ export const Route = createFileRoute("/instances/$instanceId")({
     });
 
     if (legacyRedirect) {
-      throw redirect({
+      redirect({
         ...legacyRedirect,
+        throw: true,
         replace: true,
       });
     }
@@ -78,8 +87,9 @@ export const Route = createFileRoute("/instances/$instanceId")({
   errorComponent: InstanceLayoutErrorComponent,
   loader: async ({ context, params }) => {
     const { instanceRouteDataQueries, prefetchRouteData } = await import(
-      "@/lib/route-data-prefetch"
+      "@/lib/routes/data-prefetch"
     );
+
     prefetchRouteData(
       context,
       instanceRouteDataQueries({

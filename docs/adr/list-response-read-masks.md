@@ -22,6 +22,10 @@ precedent for unrelated Google-style APIs.
 
 ## Client behavior
 
+The column-picker behavior below describes the original design. Standard tables
+now ignore legacy column-visibility bookmarks; this did not remove the API mask
+contract.
+
 The URL owns visible column IDs, keyed by stable list identity, not mount order.
 Column IDs are presentation identifiers, not protobuf paths. Each query must map
 its composite cells to resource fields and retain dependencies needed for hidden
@@ -58,18 +62,9 @@ while its local projection preference is unchanged.
 
 ## Tabular view coverage
 
-`frontend/e2e/tests/list-column-selection.spec.ts` drives the real routes through
-selection, URL persistence, reload and reset. It covers:
-
-- Instance databases, application connections, live sessions, and roles.
-- Schema objects; table columns, keys, indexes, constraints and partitions.
-- Table data and materialized-view data.
-- Role object grants and owned objects.
-- Extensions (including explicit Description visibility on narrow screens).
-- Query insights (reopen the inspector after reload; dialog state is not shared).
-- Admin replicas, job queue, catalog synchronization and storage.
-- SQL and SQL workbench results. Reload restores a draft and column preferences,
-  never execution; the test explicitly runs the query again.
+The Playwright journey in `frontend/e2e/journeys/instance-detail.e2e.test.ts`
+checks that a legacy column-visibility bookmark still shows every roles column.
+The old picker and its URL-persistence tests no longer apply to standard tables.
 
 SQL result visibility is presentation-only. It preserves the original statement,
 complete backing result, copy/export data and server work. Duplicate column names

@@ -1,31 +1,32 @@
-import { useEffect, useState } from "react";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { PaginationFooter } from "@/components/querylane-ui/pagination-footer";
-import { RefreshControl } from "@/components/querylane-ui/refresh-control";
-import { SqlSyntaxHighlight } from "@/components/querylane-ui/sql-code-block";
-import { SearchEmptyState } from "@/components/search-empty-state";
-import { DataTableFilter } from "@/components/ui/data-table";
-import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
+import { cn } from "cn";
+import { useState } from "react";
+import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { RefreshControl } from "@/components/ui/querylane/buttons/refresh-control";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { SqlSyntaxHighlight } from "@/components/ui/querylane/syntax/sql-code-block";
+import { PaginationFooter } from "@/components/ui/querylane/tables/pagination-footer";
+import { DataTableFilter } from "@/components/ui/tables/data-table/filter";
+import { filterTableTriggers } from "@/features/data-explorer/explorer-table-detail/inventory-filters";
 import {
   isTriggerStateFilter,
-  PILL_TONE_CLASSES,
   presentTriggerStateOptions,
-} from "@/features/data-explorer/explorer-table-detail/options";
+} from "@/features/data-explorer/explorer-table-detail/inventory-options";
+import { PILL_TONE_CLASSES } from "@/features/data-explorer/explorer-table-detail/labels";
+import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
 import {
   FacetFilterBar,
   TabError,
   TableResourceEmptyState,
   TabSkeleton,
 } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import { filterTableTriggers } from "@/features/data-explorer/explorer-table-detail-filters";
-import type { useListTableTriggersQuery } from "@/hooks/api/table";
+import type { useListTableTriggersQuery } from "@/hooks/api/table/behavior";
+import { useClipboardFeedback } from "@/hooks/use-clipboard-feedback";
 import {
   PAGE_SIZE_OPTIONS,
   pageIndexForPageSizeChange,
 } from "@/lib/pagination";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableTrigger } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
@@ -33,49 +34,57 @@ const TRIGGER_PAGE_SIZE_OPTIONS = PAGE_SIZE_OPTIONS;
 const [DEFAULT_TRIGGER_PAGE_SIZE] = TRIGGER_PAGE_SIZE_OPTIONS;
 const SIMPLE_SQL_IDENTIFIER_RE = /^[a-z_][a-z0-9_]*$/u;
 const CREATE_TRIGGER_RE = /^CREATE\s+(?:CONSTRAINT\s+)?TRIGGER\b/iu;
+
 const EXECUTE_FUNCTION_RE =
   /EXECUTE\s+(?:FUNCTION|PROCEDURE)\s+(?<capture1>[^;]+);?$/iu;
+
 const EXECUTE_FUNCTION_PREFIX_RE = /^EXECUTE\s+(?:FUNCTION|PROCEDURE)\b/iu;
 const TRIGGER_SQL_FOR_EACH_RE = /\s+FOR\s+EACH\s+/iu;
 const TRIGGER_SCOPE_RE = /FOR\s+EACH\s+(?<capture1>ROW|STATEMENT)\b/iu;
+
 const TRIGGER_WHEN_RE =
   /\bWHEN\s*\((?<capture1>[\s\S]+)\)\s+EXECUTE\s+(?:FUNCTION|PROCEDURE)\b/iu;
+
 const TRIGGER_SQL_COPY_FEEDBACK_MS = 1500;
 
-/** Leaves simple names bare to mirror pg_get_triggerdef output. */
-function formatTriggerSqlIdentifier(identifier: string) {
+const formatTriggerSqlIdentifier = (identifier: string) => {
   if (SIMPLE_SQL_IDENTIFIER_RE.test(identifier)) {
     return identifier;
   }
-  return `"${identifier.replaceAll('"', '""')}"`;
-}
 
-function formatTriggerTableName(schemaName: string, tableName: string) {
-  return `${formatTriggerSqlIdentifier(schemaName)}.${formatTriggerSqlIdentifier(
+  return `"${identifier.replaceAll('"', '""')}"`;
+};
+
+const formatTriggerTableName = (schemaName: string, tableName: string) =>
+  `${formatTriggerSqlIdentifier(schemaName)}.${formatTriggerSqlIdentifier(
     tableName
   )}`;
-}
 
-function ensureSqlTerminator(sql: string) {
+const ensureSqlTerminator = (sql: string) => {
   const trimmed = sql.trim();
-  return trimmed.endsWith(";") ? trimmed : `${trimmed};`;
-}
 
-function formatTriggerFunctionCall(trigger: TableTrigger) {
+  return trimmed.endsWith(";") ? trimmed : `${trimmed};`;
+};
+
+const formatTriggerFunctionCall = (trigger: TableTrigger) => {
   const definition = trigger.definition.trim();
+
   if (EXECUTE_FUNCTION_PREFIX_RE.test(definition)) {
     return ensureSqlTerminator(definition).slice(0, -1);
   }
+
   if (!trigger.functionName) {
     return "EXECUTE FUNCTION unknown_trigger_function()";
   }
+
   const functionName = trigger.functionName.includes("(")
     ? trigger.functionName
     : `${trigger.functionName}()`;
-  return `EXECUTE FUNCTION ${functionName}`;
-}
 
-function formatTriggerSql({
+  return `EXECUTE FUNCTION ${functionName}`;
+};
+
+const formatTriggerSql = ({
   schemaName,
   tableName,
   trigger,
@@ -83,14 +92,17 @@ function formatTriggerSql({
   schemaName: string;
   tableName: string;
   trigger: TableTrigger;
-}) {
+}) => {
   if (CREATE_TRIGGER_RE.test(trigger.definition.trim())) {
     return ensureSqlTerminator(trigger.definition);
   }
+
   const events =
     trigger.events.length > 0 ? trigger.events.join(" OR ") : "UPDATE";
+
   const timing = trigger.timing || "AFTER";
   const tableLabel = formatTriggerTableName(schemaName, tableName);
+
   return ensureSqlTerminator(
     `CREATE TRIGGER ${formatTriggerSqlIdentifier(
       trigger.triggerName
@@ -98,93 +110,73 @@ function formatTriggerSql({
       trigger
     )}`
   );
-}
+};
 
-function formatTriggerSqlForDisplay(sql: string) {
-  return ensureSqlTerminator(sql).replace(
-    TRIGGER_SQL_FOR_EACH_RE,
-    "\n  FOR EACH "
-  );
-}
+const formatTriggerSqlForDisplay = (sql: string) =>
+  ensureSqlTerminator(sql).replace(TRIGGER_SQL_FOR_EACH_RE, "\n  FOR EACH ");
 
-function triggerFunctionLabel(trigger: TableTrigger) {
+const triggerFunctionLabel = (trigger: TableTrigger) => {
   const match = EXECUTE_FUNCTION_RE.exec(trigger.definition.trim());
+
   if (isNonEmptyString(match?.[1])) {
     return `→ ${match[1].trim()}`;
   }
+
   if (!trigger.functionName) {
     return "→ unknown_trigger_function()";
   }
+
   const functionName = trigger.functionName.includes("(")
     ? trigger.functionName
     : `${trigger.functionName}()`;
+
   return `→ ${functionName}`;
-}
+};
 
-function triggerEventsLabel(trigger: TableTrigger) {
+const triggerEventsLabel = (trigger: TableTrigger) => {
   const events = trigger.events.filter(Boolean);
-  return events.length > 0 ? events.join(" OR ") : "UPDATE";
-}
 
-function triggerLevelLabel(trigger: TableTrigger) {
+  return events.length > 0 ? events.join(" OR ") : "UPDATE";
+};
+
+const triggerLevelLabel = (trigger: TableTrigger) => {
   const match = TRIGGER_SCOPE_RE.exec(trigger.definition);
+
   if (!isNonEmptyString(match?.[1])) {
     return "ROW";
   }
+
   return match[1].toUpperCase();
-}
+};
 
-function triggerWhenExpression(trigger: TableTrigger) {
+const triggerWhenExpression = (trigger: TableTrigger) => {
   const match = TRIGGER_WHEN_RE.exec(trigger.definition);
-  return match?.[1]?.trim() ?? "";
-}
 
-function TriggerSqlCopyButton({
+  return match?.[1]?.trim() ?? "";
+};
+
+const TriggerSqlCopyButton = ({
   sql,
   triggerName,
 }: {
   sql: string;
   triggerName: string;
-}) {
-  const [copyState, setCopyState] = useState<"copied" | "error" | "idle">(
-    "idle"
+}) => {
+  const { copy, state: copyState } = useClipboardFeedback(
+    sql,
+    TRIGGER_SQL_COPY_FEEDBACK_MS
   );
 
-  useEffect((): (() => void) | undefined => {
-    if (copyState === "idle") {
-      return undefined;
-    }
-    const timeout = globalThis.setTimeout(function resetTriggerSqlCopyState() {
-      setCopyState("idle");
-    }, TRIGGER_SQL_COPY_FEEDBACK_MS);
-    return () => {
-      globalThis.clearTimeout(timeout);
-    };
-  }, [copyState]);
-
-  async function handleCopyTriggerSql() {
-    if (
-      typeof navigator === "undefined" ||
-      typeof navigator.clipboard?.writeText !== "function"
-    ) {
-      setCopyState("error");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(sql);
-      setCopyState("copied");
-    } catch {
-      setCopyState("error");
-    }
-  }
-
   let buttonLabel = "Copy";
+
   if (copyState === "copied") {
     buttonLabel = "Copied";
   } else if (copyState === "error") {
     buttonLabel = "Copy failed";
   }
+
   let statusMessage = "";
+
   if (copyState === "copied") {
     statusMessage = `SQL for ${triggerName} copied.`;
   } else if (copyState === "error") {
@@ -196,7 +188,7 @@ function TriggerSqlCopyButton({
       <Button
         aria-label={`Copy SQL for ${triggerName}`}
         className="h-6"
-        onClick={handleAsyncAction(handleCopyTriggerSql)}
+        onClick={handleAsyncAction(copy)}
         presentation="compact"
         size="xs"
         type="button"
@@ -204,14 +196,14 @@ function TriggerSqlCopyButton({
       >
         {buttonLabel}
       </Button>
-      <span aria-live="polite" className="sr-only" role="status">
+      <output aria-live="polite" className="sr-only">
         {statusMessage}
-      </span>
+      </output>
     </>
   );
-}
+};
 
-function TriggerCard({
+const TriggerCard = ({
   schemaName,
   tableName,
   trigger,
@@ -219,9 +211,10 @@ function TriggerCard({
   schemaName: string;
   tableName: string;
   trigger: TableTrigger;
-}) {
+}) => {
   const sql = formatTriggerSql({ schemaName, tableName, trigger });
   const whenExpression = triggerWhenExpression(trigger);
+
   return (
     <div
       className="flex-none rounded-lg border bg-card px-3.5 py-2.75 shadow-xs"
@@ -283,9 +276,9 @@ function TriggerCard({
       </div>
     </div>
   );
-}
+};
 
-function TriggersTab({
+const TriggersTab = ({
   query,
   schemaName,
   tableName,
@@ -293,12 +286,13 @@ function TriggersTab({
   query: ReturnType<typeof useListTableTriggersQuery>;
   schemaName: string;
   tableName: string;
-}) {
+}) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TRIGGER_PAGE_SIZE);
   const [search, setSearch] = useState("");
   const [stateFilters, setStateFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([query]);
+
   if (query.error) {
     return (
       <TabError
@@ -314,36 +308,44 @@ function TriggersTab({
       />
     );
   }
+
   if (!query.data || query.isLoading) {
     return <TabSkeleton />;
   }
+
   const { triggers } = query.data;
+
   if (triggers.length === 0) {
     return <TableResourceEmptyState category="triggers" toolbar={toolbar} />;
   }
+
   const filteredTriggers = filterTableTriggers(triggers, {
     search,
     states: stateFilters.filter((value) => isTriggerStateFilter(value)),
   });
+
   const pageCount = Math.max(1, Math.ceil(filteredTriggers.length / pageSize));
   const currentPageIndex = Math.min(pageIndex, pageCount - 1);
   const pageStart = currentPageIndex * pageSize;
+
   const paginatedTriggers = filteredTriggers.slice(
     pageStart,
     pageStart + pageSize
   );
 
-  function handleSearchChange(nextSearch: string) {
+  const handleSearchChange = (nextSearch: string) => {
     setSearch(nextSearch);
-    setPageIndex(0);
-  }
 
-  function handleStateFiltersChange(nextStateFilters: string[]) {
+    setPageIndex(0);
+  };
+
+  const handleStateFiltersChange = (nextStateFilters: string[]) => {
     setStateFilters(nextStateFilters);
-    setPageIndex(0);
-  }
 
-  function handlePageSizeChange(nextPageSize: number) {
+    setPageIndex(0);
+  };
+
+  const handlePageSizeChange = (nextPageSize: number) => {
     setPageIndex(
       pageIndexForPageSizeChange({
         nextPageSize,
@@ -351,8 +353,17 @@ function TriggersTab({
         pageSize,
       })
     );
+
     setPageSize(nextPageSize);
-  }
+  };
+
+  const nextTriggerPage = () => {
+    setPageIndex(Math.min(currentPageIndex + 1, pageCount - 1));
+  };
+
+  const previousTriggerPage = () => {
+    setPageIndex(Math.max(currentPageIndex - 1, 0));
+  };
 
   return (
     <div
@@ -407,13 +418,9 @@ function TriggersTab({
       <PaginationFooter
         hasNext={currentPageIndex < pageCount - 1}
         hasPrev={currentPageIndex > 0}
-        onNext={() => {
-          setPageIndex(Math.min(currentPageIndex + 1, pageCount - 1));
-        }}
+        onNext={nextTriggerPage}
         onPageSizeChange={handlePageSizeChange}
-        onPrev={() => {
-          setPageIndex(Math.max(currentPageIndex - 1, 0));
-        }}
+        onPrev={previousTriggerPage}
         pageLabel={`Page ${currentPageIndex + 1} of ${pageCount}`}
         pageSize={pageSize}
         pageSizeLabel="Triggers per page"
@@ -421,6 +428,6 @@ function TriggersTab({
       />
     </div>
   );
-}
+};
 
 export { TriggersTab };

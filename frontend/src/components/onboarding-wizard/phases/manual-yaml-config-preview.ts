@@ -1,5 +1,4 @@
-export function buildConfigPreview(configPath: string) {
-  return `database:
+export const buildConfigPreview = (configPath: string) => `database:
   host: localhost
   port: 5432
   database: querylane
@@ -10,4 +9,3 @@ export function buildConfigPreview(configPath: string) {
 # Querylane watches this file for changes:
 # ${configPath}
 `;
-}

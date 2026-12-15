@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BackendDatabaseExtensionsPage } from "@/components/console-pages/database-extensions-page";
+import { BackendDatabaseExtensionsPage } from "@/components/console-pages/database/extensions/database-extensions-page";
 
-function DatabaseExtensionsPage() {
+const DatabaseExtensionsPage = () => {
   const { databaseId, instanceId } = Route.useParams();
+
   return (
     <BackendDatabaseExtensionsPage
       databaseId={databaseId}
@@ -10,7 +11,7 @@ function DatabaseExtensionsPage() {
       searchRoute={Route.fullPath}
     />
   );
-}
+};
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/extensions"
@@ -18,8 +19,9 @@ export const Route = createFileRoute(
   component: DatabaseExtensionsPage,
   loader: async ({ context, params }) => {
     const { extensionRouteDataQueries, prefetchRouteData } = await import(
-      "@/lib/route-data-prefetch"
+      "@/lib/routes/data-prefetch"
     );
+
     prefetchRouteData(
       context,
       extensionRouteDataQueries({

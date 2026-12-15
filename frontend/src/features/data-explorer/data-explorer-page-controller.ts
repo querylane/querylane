@@ -1,43 +1,38 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { buildNameContainsFilter } from "@/features/data-explorer/data-explorer-catalog-filter";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { buildNameContainsFilter } from "@/features/data-explorer/catalog/filter";
+import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
 import {
   itemsByCategory,
   useExplorerResourceState,
   useExplorerSchemaState,
   useSchemaOverviewState,
   viewListItems,
-} from "@/features/data-explorer/data-explorer-catalog-queries";
-import type { SchemaSummary } from "@/features/data-explorer/data-explorer-model";
+} from "@/features/data-explorer/catalog/queries";
+import { latestCatalogSyncMetadata } from "@/features/data-explorer/catalog/query-pages";
+import { selectedResourceQueryError } from "@/features/data-explorer/catalog/selected-resource";
+import type { TableListSort } from "@/features/data-explorer/catalog/table-list-sort";
+import { DEFAULT_TABLE_LIST_SORT } from "@/features/data-explorer/catalog/table-list-sort";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
-import { selectedResourceQueryError } from "@/features/data-explorer/data-explorer-selected-resource";
-import {
-  DEFAULT_TABLE_LIST_SORT,
-  type TableListSort,
-} from "@/features/data-explorer/data-explorer-table-list-sort";
-import type { CategoryKey } from "@/features/data-explorer/data-explorer-types";
-import {
-  isSchemaDetailTab,
-  type SchemaDetailTab,
-} from "@/features/data-explorer/schema-detail-tab";
-import {
-  isTableDetailTab,
-  type TableDetailTab,
-} from "@/features/data-explorer/table-detail-tab";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import type { SchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
+import { isSchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import {
   buildExplorerSearch,
   catalogSyncNotice,
   selectionFromSearch,
 } from "@/features/data-explorer/use-data-explorer-state";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useDb } from "@/lib/db-context-state";
-import { handleNavigationResult } from "@/lib/navigation-errors";
-import { runQueryAction } from "@/lib/query-action-errors";
-import { createResourceLoader } from "@/lib/resource-loader";
+import { useDb } from "@/lib/database/context-state";
+import { runQueryAction } from "@/lib/query/action-errors";
+import { createResourceLoader } from "@/lib/resources/loader";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 
 const EXPLORER_SEARCH_DEBOUNCE_MS = 200;
 
-function useDataExplorerPageController({
+const useDataExplorerPageController = ({
   databaseId,
   instanceId,
   search,
@@ -45,30 +40,35 @@ function useDataExplorerPageController({
   databaseId: string;
   instanceId: string;
   search: DataExplorerSearch;
-}) {
+}) => {
   const navigate = useNavigate({
     from: "/instances/$instanceId/databases/$databaseId/explorer",
   });
+
   const { selectedDatabase } = useDb();
+
   const [queryState, setQueryState] = useState(() => ({
     source: search.q,
     value: search.q ?? "",
   }));
+
   if (queryState.source !== search.q) {
     setQueryState({ source: search.q, value: search.q ?? "" });
   }
+
   const query =
     queryState.source === search.q ? queryState.value : (search.q ?? "");
+
   const setQuery = (value: string) => {
     setQueryState({ source: search.q, value });
   };
+
   const [tableListSort, setTableListSort] = useState<TableListSort>(
     DEFAULT_TABLE_LIST_SORT
   );
-  // Category expansion and infinite-page cursors are transient object-browser
-  // mechanics. The URL carries stable resource identity + simple `q`, not a
-  // full replay log of sidebar expansion or paging state.
+
   const debouncedQuery = useDebouncedValue(query, EXPLORER_SEARCH_DEBOUNCE_MS);
+
   const [expandedCategories, setExpandedCategories] = useState<
     Set<CategoryKey>
   >(() => new Set<CategoryKey>(["tables", "views"]));
@@ -80,10 +80,12 @@ function useDataExplorerPageController({
     schemasQuery,
     selectedSchemaError,
   } = useExplorerSchemaState({ databaseId, instanceId, search });
+
   const activeSchemaName = activeSchema?.name;
 
   const selection = selectionFromSearch(search);
   const listFilter = buildNameContainsFilter(debouncedQuery);
+
   const resourceState = useExplorerResourceState({
     activeSchema,
     databaseId,
@@ -93,12 +95,14 @@ function useDataExplorerPageController({
     selection,
     tableListSort,
   });
+
   const overviewState = useSchemaOverviewState({
     activeSchema,
     databaseId,
     instanceId,
     selection,
   });
+
   const {
     rawTables,
     rawViews,
@@ -109,6 +113,7 @@ function useDataExplorerPageController({
     views,
     viewsQuery,
   } = resourceState;
+
   const updateSearch = (
     patch: ExplorerSearchPatch,
     options?: { replace?: boolean }
@@ -116,8 +121,6 @@ function useDataExplorerPageController({
     handleNavigationResult(
       navigate({
         params: { databaseId, instanceId },
-        // Filter tweaks replace the current entry so Back leaves the table
-        // instead of stepping through every keystroke's search state.
         replace: options?.replace === true,
         search: (previous) => buildExplorerSearch(previous, patch),
         to: "/instances/$instanceId/databases/$databaseId/explorer",
@@ -126,65 +129,79 @@ function useDataExplorerPageController({
     );
   };
 
-  useEffect(
-    function flushSidebarSearchToUrl() {
-      const nextQuery = debouncedQuery.trim() ? debouncedQuery : undefined;
-      if (nextQuery === search.q) {
-        return;
-      }
-      handleNavigationResult(
-        navigate({
-          params: { databaseId, instanceId },
-          replace: true,
-          search: (previous) =>
-            buildExplorerSearch(previous, {
-              q: nextQuery,
-            }),
-          to: "/instances/$instanceId/databases/$databaseId/explorer",
-        }),
-        { area: "data-explorer.sidebar-search" }
-      );
-    },
-    [databaseId, debouncedQuery, instanceId, navigate, search.q]
-  );
+  const flushSidebarSearchToUrl = function flushSidebarSearchToUrl() {
+    const nextQuery = debouncedQuery.trim() ? debouncedQuery : undefined;
 
-  useEffect(
-    function replaceStaleSchemaSearch() {
-      if (
-        !(
-          schemaSearchNeedsReset &&
-          typeof activeSchemaName === "string" &&
-          activeSchemaName.length > 0
-        )
-      ) {
-        return;
-      }
-      handleNavigationResult(
-        navigate({
-          params: { databaseId, instanceId },
-          replace: true,
-          search: (previous) =>
-            buildExplorerSearch(previous, {
-              category: undefined,
-              name: undefined,
-              schema: activeSchemaName,
-              tab: undefined,
-            }),
-          to: "/instances/$instanceId/databases/$databaseId/explorer",
-        }),
-        { area: "data-explorer.schema-search" }
-      );
-    },
-    [activeSchemaName, databaseId, instanceId, navigate, schemaSearchNeedsReset]
-  );
+    if (nextQuery === search.q) {
+      return;
+    }
 
-  const onRetryTables = () =>
-    runQueryAction(tablesQuery.refetch(), {
+    handleNavigationResult(
+      navigate({
+        params: { databaseId, instanceId },
+        replace: true,
+        search: (previous) =>
+          buildExplorerSearch(previous, {
+            q: nextQuery,
+          }),
+        to: "/instances/$instanceId/databases/$databaseId/explorer",
+      }),
+      { area: "data-explorer.sidebar-search" }
+    );
+  };
+
+  useEffect(flushSidebarSearchToUrl, [
+    databaseId,
+    debouncedQuery,
+    instanceId,
+    navigate,
+    search.q,
+  ]);
+
+  const replaceStaleSchemaSearch = function replaceStaleSchemaSearch() {
+    if (
+      !(
+        schemaSearchNeedsReset &&
+        typeof activeSchemaName === "string" &&
+        activeSchemaName.length > 0
+      )
+    ) {
+      return;
+    }
+
+    handleNavigationResult(
+      navigate({
+        params: { databaseId, instanceId },
+        replace: true,
+        search: (previous) =>
+          buildExplorerSearch(previous, {
+            category: undefined,
+            name: undefined,
+            schema: activeSchemaName,
+            tab: undefined,
+          }),
+        to: "/instances/$instanceId/databases/$databaseId/explorer",
+      }),
+      { area: "data-explorer.schema-search" }
+    );
+  };
+
+  useEffect(replaceStaleSchemaSearch, [
+    activeSchemaName,
+    databaseId,
+    instanceId,
+    navigate,
+    schemaSearchNeedsReset,
+  ]);
+
+  const onRetryTables = async () =>
+    await runQueryAction(tablesQuery.refetch, {
       action: "retry",
       area: "data-explorer.tables",
     });
-  const onRetryViews = () =>
-    runQueryAction(viewsQuery.refetch(), {
+
+  const onRetryViews = async () =>
+    await runQueryAction(viewsQuery.refetch, {
       action: "retry",
       area: "data-explorer.views",
     });
@@ -196,20 +213,18 @@ function useDataExplorerPageController({
     expandedCategories,
     instanceId,
     itemsByCategory: itemsByCategory(activeSchema, tables, views),
-    onLoadMoreCategory: (category: CategoryKey) => {
-      if (category === "tables") {
-        return runQueryAction(tablesQuery.fetchNextPage(), {
-          action: "load-more",
-          area: "data-explorer.tables",
-        });
-      }
-      return runQueryAction(viewsQuery.fetchNextPage(), {
+    onLoadMoreCategory: async (category: CategoryKey) => {
+      const context = {
         action: "load-more",
-        area: "data-explorer.views",
-      });
+        area: `data-explorer.${category}`,
+      } satisfies Parameters<typeof runQueryAction>[1];
+
+      return category === "tables"
+        ? await runQueryAction(tablesQuery.fetchNextPage, context)
+        : await runQueryAction(viewsQuery.fetchNextPage, context);
     },
-    onLoadMoreSchemas: () =>
-      runQueryAction(schemasQuery.fetchNextPage(), {
+    onLoadMoreSchemas: async () =>
+      await runQueryAction(schemasQuery.fetchNextPage, {
         action: "load-more",
         area: "data-explorer.schemas",
       }),
@@ -269,7 +284,7 @@ function useDataExplorerPageController({
       tablesError: overviewState.tablesQuery.error,
       tablesLoading: overviewState.tablesQuery.isLoading,
       tablesSyncNotice: catalogSyncNotice(
-        overviewState.tablesQuery.data?.pages.at(-1)?.syncMetadata
+        latestCatalogSyncMetadata(overviewState.tablesQuery.data)
       ),
       views: viewListItems(overviewState.views),
       viewsError: overviewState.viewsQuery.error,
@@ -289,7 +304,7 @@ function useDataExplorerPageController({
       isFetchingNextPage: schemasQuery.isFetchingNextPage,
     },
     schemasSyncNotice: catalogSyncNotice(
-      schemasQuery.data?.pages.at(-1)?.syncMetadata
+      latestCatalogSyncMetadata(schemasQuery.data)
     ),
     schemaTab: isSchemaDetailTab(search.tab) ? search.tab : "objects",
     selectedResourceError:
@@ -310,7 +325,7 @@ function useDataExplorerPageController({
       isLoading: tablesQuery.isLoading,
     },
     tablesSyncNotice: catalogSyncNotice(
-      tablesQuery.data?.pages.at(-1)?.syncMetadata
+      latestCatalogSyncMetadata(tablesQuery.data)
     ),
     tableTab: search.tab,
     viewsError: viewsQuery.error,
@@ -320,7 +335,7 @@ function useDataExplorerPageController({
       isLoading: viewsQuery.isLoading,
     },
   };
-}
+};
 
 interface ExplorerSearchPatch {
   category?: CategoryKey | undefined;

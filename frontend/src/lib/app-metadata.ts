@@ -3,13 +3,15 @@ import { isNonEmptyString } from "@/lib/value-guards";
 import type { BuildInfo } from "@/protogen/querylane/console/v1alpha1/console_pb";
 
 const UNKNOWN_METADATA_VALUE = "unknown";
+
 const defaultBuiltAtFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
-function normalizeMetadataValue(value: string | undefined): string {
+const normalizeMetadataValue = (value: string | undefined) => {
   const trimmed = value?.trim();
+
   if (!isNonEmptyString(trimmed)) {
     return UNKNOWN_METADATA_VALUE;
   }
@@ -17,15 +19,15 @@ function normalizeMetadataValue(value: string | undefined): string {
   return trimmed.toLowerCase() === UNKNOWN_METADATA_VALUE
     ? UNKNOWN_METADATA_VALUE
     : trimmed;
-}
+};
 
-function normalizeVersion(value: string): string {
+const normalizeVersion = (value: string) => {
   if (value === UNKNOWN_METADATA_VALUE) {
     return value;
   }
 
   return value.startsWith("v") ? value : `v${value}`;
-}
+};
 
 export interface QuerylaneAboutMetadata {
   builtAt: string;
@@ -34,20 +36,22 @@ export interface QuerylaneAboutMetadata {
   version: string;
 }
 
-export function resolveQuerylaneAboutMetadata(
+export const resolveQuerylaneAboutMetadata = (
   buildInfo: BuildInfo | undefined,
   fallbackVersion: string,
   formatBuiltAt: (date: Date) => string = (date) =>
     defaultBuiltAtFormatter.format(date)
-): QuerylaneAboutMetadata {
+) => {
   const versionFromBuildInfo = normalizeMetadataValue(buildInfo?.version);
   const fallback = normalizeMetadataValue(fallbackVersion);
+
   const resolvedVersion =
     versionFromBuildInfo === UNKNOWN_METADATA_VALUE
       ? fallback
       : versionFromBuildInfo;
 
   let builtAt = UNKNOWN_METADATA_VALUE;
+
   if (buildInfo?.builtAt) {
     try {
       builtAt = formatBuiltAt(timestampDate(buildInfo.builtAt));
@@ -61,5 +65,5 @@ export function resolveQuerylaneAboutMetadata(
     gitBranch: normalizeMetadataValue(buildInfo?.gitBranch),
     gitCommit: normalizeMetadataValue(buildInfo?.gitCommit),
     version: normalizeVersion(resolvedVersion),
-  };
-}
+  } satisfies QuerylaneAboutMetadata;
+};

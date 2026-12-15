@@ -1,14 +1,12 @@
-import { Button } from "@/components/querylane-ui/button";
-import {
-  type PlanNode,
-  planNodeInsights,
-} from "@/features/query-plan/explain-plan-model";
+import { cn } from "cn";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   formatCount,
   formatPlanMs,
-} from "@/features/sql-workbench/sql-workbench-format";
-import { cn } from "@/lib/utils";
+} from "@/features/sql-workbench/display-format";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { PlanNode } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
 
 const DESCRIPTIONS: Record<string, string> = {
   Aggregate: "Combines input rows into aggregate results.",
@@ -35,6 +33,7 @@ const DESCRIPTIONS: Record<string, string> = {
 };
 
 const PERCENT = 100;
+
 const PREDICATE_LABELS = new Set([
   "Filter",
   "Index Cond",
@@ -45,7 +44,7 @@ const PREDICATE_LABELS = new Set([
   "Recheck Cond",
 ]);
 
-function PlanNodeInspector({
+const PlanNodeInspector = ({
   node,
   parallel,
   onViewJson,
@@ -53,19 +52,23 @@ function PlanNodeInspector({
   node: PlanNode;
   parallel: boolean;
   onViewJson: () => void;
-}) {
+}) => {
   const insights = planNodeInsights(node);
+
   const predicates = node.details.filter((detail) =>
     PREDICATE_LABELS.has(detail.label)
   );
+
   const otherDetails = node.details.filter(
     (detail) => !PREDICATE_LABELS.has(detail.label)
   );
+
   const metrics = [
     { label: "Time × loops", value: node.inclusiveMs, format: formatPlanMs },
     { label: "Loops", value: node.actualLoops, format: formatCount },
     { label: "Estimated cost", value: node.totalCost, format: formatCount },
   ];
+
   return (
     <aside
       aria-label="Plan node details"
@@ -194,10 +197,11 @@ function PlanNodeInspector({
       </dl>
     </aside>
   );
-}
+};
 
-function RowComparison({ node }: { node: PlanNode }) {
+const RowComparison = ({ node }: { node: PlanNode }) => {
   const rowMaximum = Math.max(node.actualRows ?? 0, node.planRows ?? 0);
+
   return (
     <>
       {" "}
@@ -239,6 +243,6 @@ function RowComparison({ node }: { node: PlanNode }) {
       ) : null}
     </>
   );
-}
+};
 
 export { PlanNodeInspector };

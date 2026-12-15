@@ -1,4 +1,5 @@
 import type { RstestConfig } from "@rstest/core";
+import { unitTests } from "./quality/testing/test-patterns";
 import {
   createQuerylaneRstestDomConfig,
   RSTEST_PROJECT_NAMES,
@@ -9,10 +10,7 @@ import {
 export default {
   ...createQuerylaneRstestDomConfig(),
   clearMocks: true,
-  include: [
-    "scripts/**/*.unit.{test,spec}.{ts,tsx}",
-    "src/**/*.unit.{test,spec}.{ts,tsx}",
-  ],
+  include: unitTests,
   name: RSTEST_PROJECT_NAMES.unit,
   passWithNoTests: false,
   slowTestThreshold: RSTEST_SLOW_TEST_THRESHOLDS.unit,

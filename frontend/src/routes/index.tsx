@@ -2,19 +2,19 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { en } from "zod/locales";
 import { z } from "zod/mini";
-import { AppErrorView } from "@/components/app-error-view";
-import { AppShellFrame } from "@/components/app-shell-frame";
-import { BrandedLoadingState } from "@/components/branded-loading-state";
-import { ConfigManagedEmptyState } from "@/components/config-managed-empty-state";
-import { InternalStorageRecoveryAction } from "@/components/internal-storage-recovery";
-import { AccessDenied } from "@/components/permission-gate";
+import { AccessDenied } from "@/components/access/permission-gate";
+import { ConfigManagedEmptyState } from "@/components/instance-connection/config-managed/empty-state";
+import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
+import { AppErrorView } from "@/components/shell/errors/error-view";
+import { InternalStorageRecoveryAction } from "@/components/shell/errors/internal-storage-recovery";
+import { AppShellFrame } from "@/components/shell/frame";
 import { useConsoleConfigStatus, usePermissions } from "@/hooks/api/console";
-import { useDb } from "@/lib/db-context-state";
-import { handleNavigationResult } from "@/lib/navigation-errors";
-import { normalizeAppUiError } from "@/lib/ui-error";
+import { useDb } from "@/lib/database/context-state";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 z.config(en());
 
@@ -22,13 +22,13 @@ const homeSearchSchema = z.object({
   instanceId: z.optional(z.string().check(z.minLength(1))),
 });
 
-function resolveHomeInstanceId({
+const resolveHomeInstanceId = ({
   instances,
   requestedInstanceId,
 }: {
   instances: ReturnType<typeof useDb>["instances"];
   requestedInstanceId?: string | undefined;
-}): string | null {
+}) => {
   if (instances.length === 0) {
     return null;
   }
@@ -37,6 +37,7 @@ function resolveHomeInstanceId({
     const requestedInstance = instances.find(
       (instance) => instance.id === requestedInstanceId
     );
+
     if (requestedInstance) {
       return requestedInstance.id;
     }
@@ -47,53 +48,54 @@ function resolveHomeInstanceId({
     instances[0]?.id ??
     null
   );
-}
+};
 
-function useRegistrationAccess(
+const useRegistrationAccess = (
   noInstances: boolean,
   managed: boolean,
   ready: boolean
-) {
-  const { can, isLoaded } = usePermissions();
-  const canCreate = can(Permission.INSTANCES_CREATE);
+) => {
+  const { registrationDenied, isLoaded } = usePermissions();
   const canRegister = noInstances && ready && !managed;
-  return {
-    redirect: canRegister && canCreate,
-    denied: canRegister && isLoaded && !canCreate,
-  };
-}
 
-function HomeRedirectPage() {
+  return {
+    redirect: canRegister && !registrationDenied,
+    denied: canRegister && isLoaded ? registrationDenied : undefined,
+  };
+};
+
+const HomeRedirectPage = () => {
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
   const { instances, queryStates, retryInstanceCatalog } = useDb();
   const instancesState = queryStates.instances;
+  const hasInstanceError = Boolean(instancesState.error);
+
   const showDegradedRecovery = useSetupStore(
     (state) => state.showDegradedBanner
   );
+
   const {
     configFilePath,
     isConfigManaged,
     isLoaded: isModeLoaded,
   } = useConsoleConfigStatus();
+
   const targetInstanceId = resolveHomeInstanceId({
     instances,
     requestedInstanceId: search.instanceId,
   });
+
   const targetInstance = instances.find(
     (instance) => instance.id === targetInstanceId
   );
+
   const noInstances =
-    instancesState.hasResolved &&
-    !Boolean(instancesState.error) &&
-    instances.length === 0;
-  // Only redirect to /new-instance once we know the management mode.
-  // Without this gate, a config-managed empty deployment would redirect
-  // before GetConsoleConfig resolves.
+    instancesState.status === "success" && instances.length === 0;
+
   const { redirect: shouldRedirectToNewInstance, denied } =
     useRegistrationAccess(noInstances, isConfigManaged, isModeLoaded);
 
-  // redirect to default instance
   useEffect(() => {
     if (!isNonEmptyString(targetInstanceId)) {
       if (!shouldRedirectToNewInstance) {
@@ -115,6 +117,7 @@ function HomeRedirectPage() {
       targetInstance?.credentialsUnreadable === true
         ? "/instances/$instanceId/configuration"
         : "/instances/$instanceId";
+
     handleNavigationResult(
       navigate({
         params: { instanceId: targetInstanceId },
@@ -140,6 +143,15 @@ function HomeRedirectPage() {
     );
   }
 
+  if (instancesState.isSuppressed) {
+    return (
+      <AccessDenied
+        feature="Viewing instances"
+        permission={Permission.INSTANCES_READ}
+      />
+    );
+  }
+
   if (noInstances && isConfigManaged) {
     return (
       <ConfigManagedEmptyState
@@ -150,13 +162,9 @@ function HomeRedirectPage() {
   }
 
   if (denied) {
-    return (
-      <AccessDenied
-        feature="Adding instances"
-        permission={Permission.INSTANCES_CREATE}
-      />
-    );
+    return <AccessDenied {...denied} />;
   }
+
   if (shouldRedirectToNewInstance) {
     return (
       <BrandedLoadingState
@@ -167,7 +175,7 @@ function HomeRedirectPage() {
     );
   }
 
-  if (Boolean(instancesState.error)) {
+  if (hasInstanceError) {
     return (
       <AppShellFrame>
         <AppErrorView
@@ -196,7 +204,7 @@ function HomeRedirectPage() {
       variant="fullscreen"
     />
   );
-}
+};
 
 const Route = createFileRoute("/")({
   component: HomeRedirectPage,

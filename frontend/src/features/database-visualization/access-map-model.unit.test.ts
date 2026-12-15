@@ -70,9 +70,11 @@ describe("buildAccessMapModel", () => {
         "public:schema:public",
       ])
     );
+
     const publicNode = model.nodes.find(
       (node) => node.id === "public:schema:public"
     );
+
     expect(publicNode).toEqual(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -82,6 +84,7 @@ describe("buildAccessMapModel", () => {
         }) as unknown,
       })
     );
+
     expect(model.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -114,6 +117,7 @@ describe("buildAccessMapModel", () => {
         }),
       ])
     );
+
     expect(model.summary).toMatchObject({
       bypassesRls: true,
       directGrantCount: 1,
@@ -156,17 +160,20 @@ describe("buildAccessMapModel", () => {
     const defaultNodes = model.nodes.filter((node) =>
       node.id.startsWith("defaults:app_owner:tables:public:SELECT")
     );
+
     const defaultEdges = model.edges.filter((edge) =>
       edge.id.startsWith("defaults:app_owner:tables:public:SELECT->role:")
     );
 
     expect(defaultNodes).toHaveLength(1);
+
     expect(defaultNodes[0]?.data.lines).toEqual([
       "app_owner future tables",
       "Schema public",
       "Without grant option",
       "With grant option",
     ]);
+
     expect(defaultEdges).toHaveLength(1);
   });
 });

@@ -2,20 +2,20 @@
 
 import { Navigate } from "@tanstack/react-router";
 import { Database } from "lucide-react";
-import { CreateInstanceConnectionFields } from "@/components/new-instance-connection-fields";
-import { AccessDenied, Can } from "@/components/permission-gate";
+import { AccessDenied } from "@/components/access/permission-gate";
+import { CreateInstanceConnectionFields } from "@/components/instance-connection/new-instance-connection-fields";
+import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
-  Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/card";
-import { SetupFlowExplainer } from "@/components/setup-flow-explainer";
-import type { CreateInstanceWorkflowState } from "@/features/new-instance-workflow";
-import { useIsConfigManagedInstances } from "@/hooks/api/console";
+} from "@/components/ui/querylane/content/card/heading";
+import {
+  useIsConfigManagedInstances,
+  usePermissions,
+} from "@/hooks/api/console";
 import { useCreateInstancePageController } from "@/hooks/use-create-instance-page-controller";
-import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import {
   CreateInstanceActions,
   CreateInstanceAdvancedSection,
@@ -23,30 +23,26 @@ import {
   CreateInstancePageHeader,
 } from "@/routes/new-instance-page-ui";
 
-export function CreateInstancePage() {
+const CreateInstancePage = () => {
   const isConfigManaged = useIsConfigManagedInstances();
+  const { isLoaded, registrationDenied } = usePermissions();
+
   if (isConfigManaged) {
     return <Navigate replace={true} to="/" />;
   }
-  return (
-    <Can
-      fallback={
-        <AccessDenied
-          feature="Adding instances"
-          permission={Permission.INSTANCES_CREATE}
-        />
-      }
-      permission={Permission.INSTANCES_CREATE}
-    >
-      <CreateInstancePageInner />
-    </Can>
+
+  if (!isLoaded) {
+    return null;
+  }
+
+  return registrationDenied ? (
+    <AccessDenied {...registrationDenied} />
+  ) : (
+    <CreateInstancePageInner />
   );
-}
-export function CreateInstancePageInner({
-  initialState,
-}: {
-  initialState?: Partial<CreateInstanceWorkflowState> | undefined;
-} = {}) {
+};
+
+const CreateInstancePageInner = () => {
   const {
     canCreate,
     formErrors,
@@ -62,7 +58,8 @@ export function CreateInstancePageInner({
     testResult,
     toggleAdvanced,
     updateField,
-  } = useCreateInstancePageController(initialState);
+  } = useCreateInstancePageController();
+
   return (
     <div className="flex min-h-dvh items-start justify-center p-6 lg:p-8">
       <div
@@ -111,6 +108,6 @@ export function CreateInstancePageInner({
       </div>
     </div>
   );
-}
+};
 
-export type { CreateInstanceWorkflowState as CreateInstancePageState } from "@/features/new-instance-workflow";
+export { CreateInstancePage };

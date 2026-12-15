@@ -1,15 +1,11 @@
+import type { ChangeDetails, PropSchema } from "@ui-sdk/core";
+import { createChange, definePrimitive } from "@ui-sdk/core";
+import type { InstanceLabelEntry } from "@/components/console-pages/instance/configuration/instance-config-model";
+import { getSslModeOption } from "@/lib/postgres/ssl/modes";
 import {
-  type ChangeDetails,
-  createChange,
-  definePrimitive,
-  type PropSchema,
-} from "@ui-sdk/core";
-import type { InstanceLabelEntry } from "@/components/console-pages/instance-config-model";
-import {
-  getSslModeOption,
   getSslNegotiationOption,
   isDirectSslNegotiationMode,
-} from "@/lib/ssl-modes";
+} from "@/lib/postgres/ssl/negotiation";
 import { isRecord, isUnknownArray } from "@/lib/value-guards";
 
 interface InstanceDraftValue {
@@ -20,6 +16,7 @@ interface InstanceDraftValue {
 }
 
 type InstanceDraftReason = "imperative" | "input-change" | "item-press";
+
 interface InstanceDraftOptions extends InstanceDraftValue {
   disabled?: boolean;
   onDisplayNameChange?: (
@@ -40,36 +37,47 @@ interface InstanceDraftOptions extends InstanceDraftValue {
   ) => void;
   pending?: boolean;
 }
+
 const DRAFT_KEYS = [
   "displayName",
   "labels",
   "sslMode",
   "sslNegotiation",
 ] as const;
+
 type DraftKey = (typeof DRAFT_KEYS)[number];
 
-function isDraftLabel(value: unknown): value is InstanceLabelEntry {
-  return (
-    isRecord(value) &&
-    typeof value["id"] === "string" &&
-    value["id"].length > 0 &&
-    typeof value["key"] === "string" &&
-    typeof value["value"] === "string"
-  );
-}
+const isDraftLabel = (candidate: unknown): candidate is InstanceLabelEntry => {
+  if (!isRecord(candidate)) {
+    return false;
+  }
 
-function isInstanceDraftValue(value: unknown): value is InstanceDraftValue {
+  const { id, key, value } = candidate;
+
   return (
-    isRecord(value) &&
-    typeof value["displayName"] === "string" &&
-    typeof value["sslMode"] === "string" &&
-    typeof value["sslNegotiation"] === "string" &&
-    isUnknownArray(value["labels"]) &&
-    value["labels"].every((label) => isDraftLabel(label)) &&
-    new Set(value["labels"].map((label) => label.id)).size ===
-      value["labels"].length
+    typeof id === "string" &&
+    id.length > 0 &&
+    typeof key === "string" &&
+    typeof value === "string"
   );
-}
+};
+
+const isInstanceDraftValue = (value: unknown): value is InstanceDraftValue => {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  const { displayName, sslMode, sslNegotiation, labels } = value;
+
+  return (
+    typeof displayName === "string" &&
+    typeof sslMode === "string" &&
+    typeof sslNegotiation === "string" &&
+    isUnknownArray(labels) &&
+    labels.every((label) => isDraftLabel(label)) &&
+    new Set(labels.map((label) => label.id)).size === labels.length
+  );
+};
 
 const optionsSchema = {
   displayName: "string",
@@ -84,7 +92,14 @@ const optionsSchema = {
   onSslNegotiationChange: "callback",
 } satisfies PropSchema<InstanceDraftOptions>;
 
-// Keep the SDK’s concrete schema in public metadata for exact optional-property typing.
+const draftText = (value: unknown) => {
+  if (typeof value !== "string") {
+    throw new TypeError("Draft text values must be strings.");
+  }
+
+  return value;
+};
+
 const instanceDraft = Object.assign(
   definePrimitive({
     name: "instance-draft",
@@ -106,18 +121,16 @@ const instanceDraft = Object.assign(
     }),
     api: (context) => {
       const change = createChange(context);
-      function text(value: unknown) {
-        if (typeof value !== "string") {
-          throw new TypeError("Draft text values must be strings.");
-        }
-        return value;
-      }
+
       return {
         setDisplayName(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
-          return change("displayName", text(value), { reason: "input-change" });
+
+          return change("displayName", draftText(value), {
+            reason: "input-change",
+          });
         },
         setLabels(value: unknown) {
           if (
@@ -131,9 +144,11 @@ const instanceDraft = Object.assign(
               "Labels need unique ids and text key/value fields."
             );
           }
+
           if (context.options().disabled === true) {
             return false;
           }
+
           return change(
             "labels",
             value.map(({ id, key, value: labelValue }) => ({
@@ -148,13 +163,15 @@ const instanceDraft = Object.assign(
           if (context.options().disabled === true) {
             return false;
           }
-          return change("sslMode", text(value), { reason: "item-press" });
+
+          return change("sslMode", draftText(value), { reason: "item-press" });
         },
         setSslNegotiation(value: unknown) {
           if (context.options().disabled === true) {
             return false;
           }
-          return change("sslNegotiation", text(value), {
+
+          return change("sslNegotiation", draftText(value), {
             reason: "item-press",
           });
         },
@@ -181,28 +198,33 @@ const instanceDraft = Object.assign(
   { options: optionsSchema }
 );
 
-function agentDraftChangeError(
+const agentDraftChangeError = (
   current: InstanceDraftValue,
   key: DraftKey,
   next: unknown
-): string | null {
+) => {
   const proposed = { ...current, [key]: next };
+
   if (!isInstanceDraftValue(proposed)) {
     return "The proposed draft field has an invalid shape.";
   }
+
   if (key === "displayName" && !proposed.displayName.trim()) {
     return "The instance display name cannot be empty.";
   }
+
   if (key === "labels" && proposed.labels.some((label) => !label.key.trim())) {
     return "Agent label edits need non-empty label keys.";
   }
+
   if (key === "sslMode" || key === "sslNegotiation") {
     return invalidDraftTls(proposed);
   }
-  return null;
-}
 
-function invalidDraftTls(proposed: InstanceDraftValue) {
+  return null;
+};
+
+const invalidDraftTls = (proposed: InstanceDraftValue) => {
   if (
     !(
       getSslModeOption(proposed.sslMode) &&
@@ -211,14 +233,17 @@ function invalidDraftTls(proposed: InstanceDraftValue) {
   ) {
     return "Choose a supported TLS setting.";
   }
+
   if (
     proposed.sslNegotiation === "direct" &&
     !isDirectSslNegotiationMode(proposed.sslMode)
   ) {
     return "Direct SSL negotiation requires SSL mode require or stronger.";
   }
+
   return null;
-}
+};
 
 export type { DraftKey, InstanceDraftOptions, InstanceDraftValue };
+
 export { agentDraftChangeError, DRAFT_KEYS, instanceDraft };

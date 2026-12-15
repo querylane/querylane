@@ -3,40 +3,40 @@ import type { FieldMask } from "@bufbuild/protobuf/wkt";
 import { toNestErrors, validateFieldsNatively } from "@hookform/resolvers";
 import type { Resolver } from "react-hook-form";
 import type { FormValues } from "@/lib/core/field-model";
-import {
-  type NormalizedProtoIssue,
-  PROTO_FORM_ROOT_ERROR_KEY,
-  type ProtoFormOptions,
-  validateFormValuesAgainstProtoSchema,
-} from "../../lib/protobuf-provider/hook-runtime.js";
+import type { ProtoFormOptions } from "../../lib/protobuf-provider/conversion/options.js";
 import {
   humanizeValidationError,
   isGenericValidationMessage,
 } from "../../lib/protobuf-provider/humanize-validation-error.js";
-import {
-  type FormErrorMessage,
-  formErrorTarget,
-} from "../../lib/protobuf-provider/map-error-target.js";
+import type { FormErrorMessage } from "../../lib/protobuf-provider/map-error-target.js";
+import { formErrorTarget } from "../../lib/protobuf-provider/map-error-target.js";
+import type { NormalizedProtoIssue } from "../../lib/protobuf-provider/validation/issue.js";
+import { PROTO_FORM_ROOT_ERROR_KEY } from "../../lib/protobuf-provider/validation/issue.js";
+import { validateFormValuesAgainstProtoSchema } from "../../lib/protobuf-provider/validation/validate.js";
 import { createDescriptorAwareStandardSchema } from "../../lib/protobuf-provider/validation-schema.js";
 
-function formatFieldIssues(
+const formatFieldIssues = (
   desc: DescMessage,
   issues: readonly NormalizedProtoIssue[],
   options: ProtoFormOptions
-) {
+) => {
   const rawErrors: Record<
     string,
     { message: string; isGeneric: boolean; messages: FormErrorMessage[] }
   > = {};
+
   for (const issue of issues) {
     if (issue.path.length === 0) {
       continue;
     }
+
     const { path, criterion } = formErrorTarget(desc, issue.path);
     const generic = isGenericValidationMessage(issue.message);
     const existing = rawErrors[path];
+
     if (existing) {
       existing.messages.push({ message: issue.message, criterion });
+
       if (existing.isGeneric && !generic) {
         existing.isGeneric = false;
         existing.message = issue.message;
@@ -51,19 +51,20 @@ function formatFieldIssues(
   }
 
   return humanizeFieldIssues(rawErrors, options);
-}
+};
 
-function humanizeFieldIssues(
+const humanizeFieldIssues = (
   rawErrors: Record<
     string,
     { message: string; isGeneric: boolean; messages: FormErrorMessage[] }
   >,
   options: ProtoFormOptions
-) {
+) => {
   const flatErrors: Record<
     string,
     { message: string; type: string; types: Record<string, string> }
   > = {};
+
   for (const [path, entry] of Object.entries(rawErrors)) {
     flatErrors[path] = {
       message: humanizeValidationError(entry.message, options.formatMessage),
@@ -76,21 +77,21 @@ function humanizeFieldIssues(
       ),
     };
   }
-  return flatErrors;
-}
 
-function rootIssueMessages(
+  return flatErrors;
+};
+
+const rootIssueMessages = (
   issues: readonly NormalizedProtoIssue[],
   options: ProtoFormOptions
-): string[] {
-  return issues.flatMap((issue) =>
+) =>
+  issues.flatMap((issue) =>
     issue.path.length === 0
       ? [humanizeValidationError(issue.message, options.formatMessage)]
       : []
   );
-}
 
-export function createProtoResolver<
+export const createProtoResolver = <
   Desc extends DescMessage,
   Values extends FormValues = FormValues,
 >({
@@ -103,10 +104,10 @@ export function createProtoResolver<
   options?: ProtoFormOptions;
   source?: MessageShape<Desc> | undefined;
   validationMask?: FieldMask | undefined;
-}): Resolver<Values, unknown, MessageShape<Desc>> {
+}) => {
   const standardSchema = createDescriptorAwareStandardSchema(desc, options);
 
-  return async (values, _context, resolverOptions) => {
+  return (async (values, _context, resolverOptions) => {
     const validationResult = await validateFormValuesAgainstProtoSchema({
       desc,
       values,
@@ -122,6 +123,7 @@ export function createProtoResolver<
       if (resolverOptions.shouldUseNativeValidation === true) {
         validateFieldsNatively({}, resolverOptions);
       }
+
       return {
         errors: {},
         values: validationResult.value,
@@ -138,6 +140,7 @@ export function createProtoResolver<
     const rootMessages = rootIssueMessages(validationResult.issues, options);
 
     const [rootMessage] = rootMessages;
+
     if (rootMessage !== undefined && rootMessage !== "") {
       const errors = Object.assign(nestedErrors, {
         root: {
@@ -149,6 +152,7 @@ export function createProtoResolver<
           type: "validation",
         },
       });
+
       return {
         errors,
         values: {},
@@ -159,5 +163,5 @@ export function createProtoResolver<
       errors: nestedErrors,
       values: {},
     };
-  };
-}
+  }) satisfies Resolver<Values, unknown, MessageShape<Desc>>;
+};

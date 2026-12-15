@@ -1,0 +1,196 @@
+#!/usr/bin/env bun
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import nodePath from "node:path";
+import process from "node:process";
+import { z } from "zod";
+import { isNonEmptyString } from "../../../src/lib/value-guards";
+
+interface LighthouseAudit {
+  displayValue?: unknown;
+  numericValue?: unknown;
+}
+
+interface LighthouseCategory {
+  score?: unknown;
+}
+
+interface LighthouseReportLike {
+  audits?: unknown;
+  categories?: unknown;
+  fetchTime?: unknown;
+  finalDisplayedUrl?: unknown;
+  finalUrl?: unknown;
+  requestedUrl?: unknown;
+}
+
+interface LighthouseSummaryRow {
+  accessibility: string;
+  bestPractices: string;
+  cumulativeLayoutShift: string;
+  fetchedAt: string;
+  firstContentfulPaint: string;
+  interactive: string;
+  largestContentfulPaint: string;
+  performance: string;
+  seo: string;
+  speedIndex: string;
+  totalBlockingTime: string;
+  url: string;
+}
+
+const DEFAULT_REPORT_DIR = "node_modules/.cache/lighthouse";
+const SCORE_SCALE = 100;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const getString = (value: unknown) =>
+  typeof value === "string" && value.trim().length > 0 ? value : undefined;
+
+const getNumericScore = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+const readAudit: (
+  report: LighthouseReportLike,
+  auditId: string
+) => LighthouseAudit | undefined = (report, auditId) => {
+  const audit = isRecord(report.audits) ? report.audits[auditId] : undefined;
+
+  return isRecord(audit) ? audit : undefined;
+};
+
+const readCategory: (
+  report: LighthouseReportLike,
+  categoryId: string
+) => LighthouseCategory | undefined = (report, categoryId) => {
+  const category = isRecord(report.categories)
+    ? report.categories[categoryId]
+    : undefined;
+
+  return isRecord(category) ? category : undefined;
+};
+
+const formatCategoryScore = (
+  report: LighthouseReportLike,
+  categoryId: string
+) => {
+  const score = getNumericScore(readCategory(report, categoryId)?.score);
+
+  if (score === undefined) {
+    return "-";
+  }
+
+  return String(Math.round(score * SCORE_SCALE));
+};
+
+const formatAuditValue = (report: LighthouseReportLike, auditId: string) => {
+  const audit = readAudit(report, auditId);
+  const displayValue = getString(audit?.displayValue);
+
+  if (isNonEmptyString(displayValue)) {
+    return displayValue;
+  }
+
+  const numericValue = getNumericScore(audit?.numericValue);
+
+  if (numericValue === undefined) {
+    return "-";
+  }
+
+  return String(numericValue);
+};
+
+const getReportUrl = (report: LighthouseReportLike) =>
+  getString(report.finalDisplayedUrl) ??
+  getString(report.finalUrl) ??
+  getString(report.requestedUrl) ??
+  "unknown URL";
+
+const toSummaryRow = (report: LighthouseReportLike) =>
+  ({
+    accessibility: formatCategoryScore(report, "accessibility"),
+    bestPractices: formatCategoryScore(report, "best-practices"),
+    cumulativeLayoutShift: formatAuditValue(report, "cumulative-layout-shift"),
+    fetchedAt: getString(report.fetchTime) ?? "-",
+    firstContentfulPaint: formatAuditValue(report, "first-contentful-paint"),
+    interactive: formatAuditValue(report, "interactive"),
+    largestContentfulPaint: formatAuditValue(
+      report,
+      "largest-contentful-paint"
+    ),
+    performance: formatCategoryScore(report, "performance"),
+    seo: formatCategoryScore(report, "seo"),
+    speedIndex: formatAuditValue(report, "speed-index"),
+    totalBlockingTime: formatAuditValue(report, "total-blocking-time"),
+    url: getReportUrl(report),
+  }) satisfies LighthouseSummaryRow;
+
+const summarizeLighthouseReports = (reports: readonly unknown[]) => {
+  const rows = reports.flatMap((report) =>
+    isRecord(report) ? [toSummaryRow(report)] : []
+  );
+
+  if (rows.length === 0) {
+    return [
+      "## Lighthouse Performance",
+      "",
+      "No Lighthouse report JSON files were found.",
+    ].join("\n");
+  }
+
+  const markdown = [
+    "## Lighthouse Performance",
+    "",
+    "Local Lighthouse snapshot using actual local Chrome timings, not throttled simulation. Bundle budgets remain the deterministic size guardrail.",
+    "",
+    "| URL | Perf | A11y | Best practices | SEO | FCP | LCP | Speed index | TBT | TTI | CLS |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+  ];
+
+  for (const row of rows) {
+    markdown.push(
+      `| ${row.url} | ${row.performance} | ${row.accessibility} | ${row.bestPractices} | ${row.seo} | ${row.firstContentfulPaint} | ${row.largestContentfulPaint} | ${row.speedIndex} | ${row.totalBlockingTime} | ${row.interactive} | ${row.cumulativeLayoutShift} |`
+    );
+  }
+
+  markdown.push(
+    "",
+    "Targets: scored Lighthouse categories must be 100/100; FCP ≤ 0.5 s; LCP ≤ 1.2 s; Speed index ≤ 0.7 s; TBT ≤ 50 ms; TTI ≤ 1.0 s; CLS ≤ 0.01."
+  );
+
+  return markdown.join("\n");
+};
+
+const reportFiles = (reportDir: string) => {
+  const manifest = nodePath.join(reportDir, "manifest.json");
+
+  if (existsSync(manifest)) {
+    const reports = z
+      .array(z.object({ jsonPath: z.string().endsWith(".report.json") }))
+      .min(1)
+      .parse(JSON.parse(readFileSync(manifest, "utf-8")));
+
+    return reports.map(({ jsonPath }) => nodePath.basename(jsonPath));
+  }
+
+  return readdirSync(reportDir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isFile() && entry.name.endsWith(".report.json") ? [entry.name] : []
+  );
+};
+
+if (import.meta.main) {
+  const directory = process.argv[2] ?? DEFAULT_REPORT_DIR;
+
+  const reports = reportFiles(directory)
+    .toSorted()
+    .map((file) => {
+      const report: unknown = JSON.parse(
+        readFileSync(nodePath.join(directory, file), "utf-8")
+      );
+
+      return report;
+    });
+
+  console.log(summarizeLighthouseReports(reports));
+}

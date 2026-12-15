@@ -1,13 +1,13 @@
+import { cn } from "cn";
 import { Check } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
+import { useId } from "react";
 import type { ChartSeries } from "@/components/charts/chart-context";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/buttons/button";
 
-/** A legend is the dependable identity channel for two or more series. */
 const MIN_SERIES_FOR_LEGEND = 2;
 
-function ChartLegend({
+const ChartLegend = ({
   series,
   emphasizedSeriesKey,
   onSeriesEmphasisChange,
@@ -17,55 +17,55 @@ function ChartLegend({
   emphasizedSeriesKey: string | null;
   onSeriesEmphasisChange?: ((key: string | null) => void) | undefined;
   descriptionId: string;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2">
-      {series.map((item) =>
-        onSeriesEmphasisChange ? (
-          <Button
-            aria-describedby={descriptionId}
-            aria-pressed={emphasizedSeriesKey === item.key}
-            className="min-h-11 min-w-11"
-            key={item.key}
-            onClick={() => {
-              onSeriesEmphasisChange(
-                emphasizedSeriesKey === item.key ? null : item.key
-              );
-            }}
-            variant={emphasizedSeriesKey === item.key ? "outline" : "ghost"}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "h-1 w-3.5 rounded-full",
-                item.dotClassName,
-                item.dashed === true && "opacity-50"
-              )}
-            />
-            {item.label}
-            <span aria-hidden="true" className="size-3.5">
-              {emphasizedSeriesKey === item.key ? (
-                <Check className="size-3.5" />
-              ) : null}
-            </span>
-          </Button>
-        ) : (
-          <div className="flex items-center gap-1.5" key={item.key}>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "h-1 w-3.5 rounded-full",
-                item.dotClassName,
-                item.dashed === true && "opacity-50"
-              )}
-            />
-            <span className="text-xs text-muted-foreground">{item.label}</span>
-          </div>
-        )
-      )}
-    </div>
-  );
-}
+}) => (
+  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2">
+    {series.map((item) => {
+      const toggleEmphasis = () => {
+        onSeriesEmphasisChange?.(
+          emphasizedSeriesKey === item.key ? null : item.key
+        );
+      };
+
+      return onSeriesEmphasisChange ? (
+        <Button
+          aria-describedby={descriptionId}
+          aria-pressed={emphasizedSeriesKey === item.key}
+          className="min-h-11 min-w-11"
+          key={item.key}
+          onClick={toggleEmphasis}
+          variant={emphasizedSeriesKey === item.key ? "outline" : "ghost"}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-1 w-3.5 rounded-full",
+              item.dotClassName,
+              item.dashed === true && "opacity-50"
+            )}
+          />
+          {item.label}
+          <span aria-hidden="true" className="size-3.5">
+            {emphasizedSeriesKey === item.key ? (
+              <Check className="size-3.5" />
+            ) : null}
+          </span>
+        </Button>
+      ) : (
+        <div className="flex items-center gap-1.5" key={item.key}>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-1 w-3.5 rounded-full",
+              item.dotClassName,
+              item.dashed === true && "opacity-50"
+            )}
+          />
+          <span className="text-xs text-muted-foreground">{item.label}</span>
+        </div>
+      );
+    })}
+  </div>
+);
 
 interface ChartContainerProps {
   children: ReactNode;
@@ -86,23 +86,24 @@ interface ChartContainerProps {
  * The chart kit's parent-sized mounting frame. The fixed parent height includes
  * the guide bands and app-owned legend, never just the plot.
  */
-function ChartContainer({
+const ChartContainer = ({
   children,
   className,
   isRefreshing = false,
   emphasizedSeriesKey = null,
   onSeriesEmphasisChange,
   series,
-  showLegend = series.length >= MIN_SERIES_FOR_LEGEND,
-}: ChartContainerProps) {
+  showLegend = true,
+}: ChartContainerProps) => {
   const descriptionId = useId();
-  const emphasisEnabled =
-    showLegend &&
-    series.length >= MIN_SERIES_FOR_LEGEND &&
-    onSeriesEmphasisChange !== undefined;
+
+  const hasLegend = showLegend && series.length >= MIN_SERIES_FOR_LEGEND;
+  const emphasisEnabled = hasLegend && onSeriesEmphasisChange !== undefined;
+
   const emphasizedSeries = series.find(
     (item) => item.key === emphasizedSeriesKey
   );
+
   return (
     <fieldset
       aria-label={emphasisEnabled ? "Metric chart" : undefined}
@@ -123,7 +124,7 @@ function ChartContainer({
       }
     >
       <div className="min-h-0 flex-1">{children}</div>
-      {showLegend && series.length >= MIN_SERIES_FOR_LEGEND ? (
+      {hasLegend ? (
         <ChartLegend
           descriptionId={descriptionId}
           emphasizedSeriesKey={emphasizedSeriesKey}
@@ -139,15 +140,15 @@ function ChartContainer({
           <p className="text-center text-xs text-muted-foreground">
             All values remain shown.
           </p>
-          <p className="sr-only" role="status">
+          <output className="sr-only">
             {emphasizedSeries
               ? `${emphasizedSeries.label} emphasized. All values remain shown.`
               : "No series emphasized."}
-          </p>
+          </output>
         </>
       ) : null}
     </fieldset>
   );
-}
+};
 
 export { ChartContainer };

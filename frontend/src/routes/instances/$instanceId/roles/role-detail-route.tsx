@@ -1,13 +1,15 @@
 import { useParams, useSearch } from "@tanstack/react-router";
-import { RoleDetailPage } from "@/components/console-pages/role-detail-page";
+import { RoleDetailPage } from "@/components/console-pages/role/detail/role-detail-page";
 
-export function RoleDetailRoute() {
+export const RoleDetailRoute = () => {
   const { instanceId, roleId } = useParams({
     from: "/instances/$instanceId/roles/$roleId",
   });
+
   const { grantsReach, grantsSchema, grantsType, tab } = useSearch({
     from: "/instances/$instanceId/roles/$roleId",
   });
+
   return (
     <RoleDetailPage
       grantsReach={grantsReach}
@@ -18,4 +20,4 @@ export function RoleDetailRoute() {
       tab={tab}
     />
   );
-}
+};

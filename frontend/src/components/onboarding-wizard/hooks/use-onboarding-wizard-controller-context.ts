@@ -2,8 +2,9 @@ import { useContext } from "react";
 
 import { OnboardingWizardControllerContext } from "@/components/onboarding-wizard/controller-context";
 
-function useOnboardingWizardControllerContext() {
+const useOnboardingWizardControllerContext = () => {
   const context = useContext(OnboardingWizardControllerContext);
+
   if (!context) {
     throw new Error(
       "useOnboardingWizardControllerContext must be used within OnboardingWizardControllerProvider"
@@ -11,6 +12,6 @@ function useOnboardingWizardControllerContext() {
   }
 
   return context;
-}
+};
 
 export { useOnboardingWizardControllerContext };

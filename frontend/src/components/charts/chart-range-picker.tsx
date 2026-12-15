@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/buttons/button";
 
 /** A selectable trailing window; structurally satisfied by lib MetricRange. */
 interface ChartRangeOption {
@@ -21,32 +21,33 @@ interface ChartRangePickerProps {
  * and stat below re-renders against the same window; never embed a range
  * control inside an individual chart.
  */
-export function ChartRangePicker({
+export const ChartRangePicker = ({
   onRangeChange,
   options,
   range,
-}: ChartRangePickerProps) {
-  return (
-    <div
-      className="inline-flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5"
-      data-querylane-slot="button-group"
-    >
-      {options.map((option) => {
-        const isActive = option.hours === range.hours;
-        return (
-          <Button
-            aria-pressed={isActive}
-            key={option.key}
-            onClick={() => {
-              onRangeChange(option.hours);
-            }}
-            size="sm"
-            variant={isActive ? "secondary" : "ghost"}
-          >
-            {option.shortLabel}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
+}: ChartRangePickerProps) => (
+  <div
+    className="inline-flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5"
+    data-querylane-slot="button-group"
+  >
+    {options.map((option) => {
+      const isActive = option.hours === range.hours;
+
+      const selectRange = () => {
+        onRangeChange(option.hours);
+      };
+
+      return (
+        <Button
+          aria-pressed={isActive}
+          key={option.key}
+          onClick={selectRange}
+          size="sm"
+          variant={isActive ? "secondary" : "ghost"}
+        >
+          {option.shortLabel}
+        </Button>
+      );
+    })}
+  </div>
+);

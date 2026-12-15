@@ -1,35 +1,35 @@
+import { cn } from "cn";
 import { ArrowLeft, LoaderCircle, Plus, Unplug } from "lucide-react";
 import { useId } from "react";
-import { InstanceLabelRow } from "@/components/instance-label-row";
+import { InstanceLabelRow } from "@/components/resource-controls/instance-label-row";
+import { Button } from "@/components/ui/buttons/button";
+import { Input } from "@/components/ui/forms/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/overlays/tooltip";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/querylane-ui/accordion";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { unassignedLabelMessages } from "@/features/instance-label-errors";
-import {
-  type CreateInstanceFormState,
-  type CreateInstanceLabel,
-  createInstanceLabel,
-  type InlineNotice,
-} from "@/features/new-instance-workflow";
+} from "@/components/ui/querylane/layout/accordion";
+import { unassignedLabelMessages } from "@/features/new-instance/label-errors";
+import type {
+  CreateInstanceFormState,
+  CreateInstanceLabel,
+  InlineNotice,
+} from "@/features/new-instance/workflow";
+import { createInstanceLabel } from "@/features/new-instance/workflow";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type {
   CreateInstanceFieldName,
   CreateInstanceFormErrors,
 } from "@/routes/new-instance-validation";
 
-function LabelsEditor({
+const LabelsEditor = ({
   error,
   rowErrors = EMPTY_LABEL_ERRORS,
   labels,
@@ -39,46 +39,48 @@ function LabelsEditor({
   rowErrors?: Record<string, string[]> | undefined;
   labels: CreateInstanceLabel[];
   onChange: (labels: CreateInstanceLabel[]) => void;
-}) {
+}) => {
   const errorId = useId();
   const generalMessages = unassignedLabelMessages(error, rowErrors);
+
+  const addLabel = () => {
+    onChange([...labels, createInstanceLabel()]);
+  };
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-sm">Labels</span>
-        <Button
-          onClick={() => {
-            onChange([...labels, createInstanceLabel()]);
-          }}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
+        <Button onClick={addLabel} size="sm" type="button" variant="outline">
           <Plus className="size-3" />
           Add label
         </Button>
       </div>
       {labels.length > 0 ? (
         <div className="space-y-2">
-          {labels.map((label, index) => (
-            <InstanceLabelRow
-              errorId={`${errorId}-${label.id}`}
-              index={index}
-              key={label.id}
-              label={label}
-              messages={rowErrors[label.id]}
-              onChange={(updated) => {
-                onChange(
-                  labels.map((entry) =>
-                    entry.id === label.id ? updated : entry
-                  )
-                );
-              }}
-              onRemove={() => {
-                onChange(labels.filter((entry) => entry.id !== label.id));
-              }}
-            />
-          ))}
+          {labels.map((label, index) => {
+            const updateLabel = (updated: CreateInstanceLabel) => {
+              onChange(
+                labels.map((entry) => (entry.id === label.id ? updated : entry))
+              );
+            };
+
+            const removeLabel = () => {
+              onChange(labels.filter((entry) => entry.id !== label.id));
+            };
+
+            return (
+              <InstanceLabelRow
+                errorId={`${errorId}-${label.id}`}
+                index={index}
+                key={label.id}
+                label={label}
+                messages={rowErrors[label.id]}
+                onChange={updateLabel}
+                onRemove={removeLabel}
+              />
+            );
+          })}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -96,30 +98,33 @@ function LabelsEditor({
       ) : null}
     </div>
   );
-}
+};
+
 const EMPTY_LABEL_ERRORS: Record<string, string[]> = {};
 
-export function CreateInstancePageHeader({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="flex items-center gap-3">
-      <Button aria-label="Back" onClick={onBack} size="icon" variant="ghost">
-        <ArrowLeft className="size-4" />
-        <span className="sr-only">Back</span>
-      </Button>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Postgres server to manage
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Step 2: connect an application, production, or analytics PostgreSQL
-          server for Querylane to administer.
-        </p>
-      </div>
+export const CreateInstancePageHeader = ({
+  onBack,
+}: {
+  onBack: () => void;
+}) => (
+  <div className="flex items-center gap-3">
+    <Button aria-label="Back" onClick={onBack} size="icon" variant="ghost">
+      <ArrowLeft className="size-4" />
+      <span className="sr-only">Back</span>
+    </Button>
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Postgres server to manage
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        Step 2: connect an application, production, or analytics PostgreSQL
+        server for Querylane to administer.
+      </p>
     </div>
-  );
-}
+  </div>
+);
 
-export function CreateInstanceAdvancedSection({
+export const CreateInstanceAdvancedSection = ({
   formErrors,
   formState,
   onToggleAdvanced,
@@ -133,18 +138,25 @@ export function CreateInstanceAdvancedSection({
   setLabels: (labels: CreateInstanceLabel[]) => void;
   showAdvanced: boolean;
   updateField: (field: CreateInstanceFieldName, value: string) => void;
-}) {
+}) => {
   const instanceIdInputId = useId();
+
+  const toggleAdvanced = (values: readonly unknown[]) => {
+    const expanded = values.includes("advanced-options");
+
+    if (expanded !== showAdvanced) {
+      onToggleAdvanced();
+    }
+  };
+
+  const changeInstanceId = (value: string) => {
+    updateField("instanceId", value);
+  };
+
   return (
     <Accordion
       multiple={true}
-      onValueChange={(value) => {
-        const values = Array.isArray(value) ? value : [value].filter(Boolean);
-        const nextShowAdvanced = values.includes("advanced-options");
-        if (nextShowAdvanced !== showAdvanced) {
-          onToggleAdvanced();
-        }
-      }}
+      onValueChange={toggleAdvanced}
       presentation="separated"
       value={showAdvanced ? ["advanced-options"] : []}
     >
@@ -167,9 +179,7 @@ export function CreateInstanceAdvancedSection({
                 isNonEmptyString(formErrors.instanceId) ? true : undefined
               }
               id={instanceIdInputId}
-              onValueChange={(value) => {
-                updateField("instanceId", value);
-              }}
+              onValueChange={changeInstanceId}
               placeholder="Auto-generated if left blank"
               value={formState.instanceId}
             />
@@ -200,15 +210,17 @@ export function CreateInstanceAdvancedSection({
       </AccordionItem>
     </Accordion>
   );
-}
-export function CreateInstanceInlineNotice({
+};
+
+export const CreateInstanceInlineNotice = ({
   notice,
 }: {
   notice: InlineNotice | null;
-}) {
+}) => {
   if (!notice) {
     return null;
   }
+
   return (
     <div
       aria-live={notice.variant === "success" ? "polite" : "assertive"}
@@ -223,8 +235,9 @@ export function CreateInstanceInlineNotice({
       {notice.message}
     </div>
   );
-}
-export function CreateInstanceActions({
+};
+
+export const CreateInstanceActions = ({
   canCreate,
   handleCreate,
   handleTestConnection,
@@ -236,9 +249,10 @@ export function CreateInstanceActions({
   handleTestConnection: () => Promise<void>;
   isPending: boolean;
   isTesting: boolean;
-}) {
+}) => {
   const createInstanceTestHintId = useId();
   const showCreateDisabledReason = !(canCreate || isPending || isTesting);
+
   const createButton = (
     <Button
       aria-describedby={canCreate ? undefined : createInstanceTestHintId}
@@ -255,6 +269,7 @@ export function CreateInstanceActions({
       Create instance
     </Button>
   );
+
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
       <Button
@@ -286,4 +301,4 @@ export function CreateInstanceActions({
       )}
     </div>
   );
-}
+};

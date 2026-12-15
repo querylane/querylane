@@ -1,62 +1,44 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
-import { useDeferredValue, useState } from "react";
-import { Tabs, TabsContent } from "@/components/querylane-ui/tabs";
-import { buttonVariants } from "@/components/ui/button-variants";
-import { AuthorizedTableGrid } from "@/features/data-explorer/authorized-table-grid";
-
-import { HeaderStat } from "@/features/data-explorer/explorer-shared-ui";
-import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/columns-tab";
-import { ConstraintsTab } from "@/features/data-explorer/explorer-table-detail/constraints-tab";
-import { DefinitionTab } from "@/features/data-explorer/explorer-table-detail/definition-tab";
-import { IndexesTab } from "@/features/data-explorer/explorer-table-detail/indexes-tab";
-import {
-  deriveForeignKeyReferences,
-  deriveTableKeyRows,
-} from "@/features/data-explorer/explorer-table-detail/keys-model";
-import { KeysTab } from "@/features/data-explorer/explorer-table-detail/keys-tab";
-import {
-  TABLE_DETAIL_TABS,
-  TABLE_TYPE_LABELS,
-} from "@/features/data-explorer/explorer-table-detail/options";
-import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partitions-tab";
-import { PoliciesTab } from "@/features/data-explorer/explorer-table-detail/policies-tab";
+import { Suspense, useDeferredValue, useState } from "react";
+import { buttonVariants } from "@/components/ui/buttons/variants";
+import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
+import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
+import { deriveForeignKeyReferences } from "@/features/data-explorer/explorer-table-detail/foreign-key-references";
+import { deriveTableKeyRows } from "@/features/data-explorer/explorer-table-detail/keys-model";
+import { TABLE_TYPE_LABELS } from "@/features/data-explorer/explorer-table-detail/labels";
+import { metadataLastFetchedLabel } from "@/features/data-explorer/explorer-table-detail/metadata";
+import { TABLE_DETAIL_TABS } from "@/features/data-explorer/explorer-table-detail/options";
+import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-detail/partition/model";
 import { TabSkeleton } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import { TriggersTab } from "@/features/data-explorer/explorer-table-detail/triggers-tab";
-import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-partitions";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import {
+  isTableDetailTab,
+  resolveTableTab,
+} from "@/features/data-explorer/explorer-table-detail/tab";
 import { formatRows } from "@/features/data-explorer/format-rows";
 import {
   ObjectDetailHeader,
   ObjectDetailTabsBar,
   ObjectDetailTabTrigger,
-} from "@/features/data-explorer/object-detail-chrome";
+} from "@/features/data-explorer/objects/detail-chrome";
 import {
-  isTableDetailTab,
-  type TableDetailTab,
-} from "@/features/data-explorer/table-detail-tab";
+  preloadTablePanel,
+  TableMetadataPanel,
+} from "@/features/data-explorer/objects/table-panels";
+import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
+import { AuthorizedTableGrid } from "@/features/data-explorer/table-data/authorized-table-grid";
+import { useTableMetadata } from "@/features/data-explorer/table-metadata/queries";
 import {
-  useGetTablePartitionMetadataQuery,
-  useListTableColumnsQuery,
-  useListTableConstraintsQuery,
-  useListTableIndexesQuery,
-  useListTablePoliciesQuery,
-  useListTableTriggersQuery,
-} from "@/hooks/api/table";
-import {
-  buildTableName,
   formatBytes,
   normalizeEstimatedRowCount,
-  tryParseTableQualifiedName,
-} from "@/lib/console-resources";
-import { QUERY_STALE_TIME } from "@/lib/query-policy";
+} from "@/lib/resources/format";
+import { buildTableName } from "@/lib/resources/names";
+import { tryParseTableQualifiedName } from "@/lib/resources/parse";
+import { canPreloadRouteCode } from "@/lib/routes/router-options";
 import type { Table as TableProto } from "@/protogen/querylane/console/v1alpha1/table_pb";
-import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-const TABLE_METADATA_QUERY_OPTIONS = {
-  staleTime: QUERY_STALE_TIME.static,
-} as const;
-
-function TableDetailHeader({
+const TableDetailHeader = ({
   columnCount,
   lastFetchedLabel,
   schemaName,
@@ -68,20 +50,24 @@ function TableDetailHeader({
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
-}) {
+}) => {
   const typeLabel = table ? TABLE_TYPE_LABELS[table.tableType] : "";
+
   const rowsLabel = table
     ? `≈${formatRows(normalizeEstimatedRowCount(table.rowCount))}`
     : "—";
+
   const sizeLabel = formatBytes(table?.sizeBytes);
-  // The old uppercase "Table" eyebrow lives on as the kind in the subtitle.
   const headerDetails: string[] = [typeLabel || "table"];
+
   if (columnCount !== undefined) {
     headerDetails.push(`${columnCount.toLocaleString()} columns`);
   }
+
   if (lastFetchedLabel) {
     headerDetails.push(lastFetchedLabel);
   }
+
   return (
     <ObjectDetailHeader
       icon={Table2}
@@ -92,15 +78,19 @@ function TableDetailHeader({
           <HeaderStat label="Size" value={sizeLabel} />
         </>
       }
-      subtitle={headerDetails.join(" · ")}
+      subtitle={
+        <span className="block text-balance whitespace-normal max-sm:font-sans">
+          {headerDetails.join(" · ")}
+        </span>
+      }
       title={tableName}
       titleAriaLabel={`${schemaName}.${tableName}`}
       titlePrefix={`${schemaName}.`}
     />
   );
-}
+};
 
-function TableDetail({
+const TableDetail = ({
   databaseId,
   initialTab = "data",
   instanceId,
@@ -116,28 +106,29 @@ function TableDetail({
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
-}) {
-  const resolvedUrlTab = isTableDetailTab(initialTab) ? initialTab : "data";
-  // The tab selection is owned locally so a click re-renders the tab bar
-  // immediately; the URL write and the heavy panel mount follow. deferredTab
-  // gates the data grid so the active-tab indicator paints before
-  // react-data-grid mounts instead of blocking on it.
+}) => {
+  const resolvedUrlTab = resolveTableTab(initialTab);
   const [activeTab, setActiveTab] = useState<TableDetailTab>(resolvedUrlTab);
   const deferredTab = useDeferredValue(activeTab);
 
   const [previousUrlTab, setPreviousUrlTab] = useState(resolvedUrlTab);
+
   if (previousUrlTab !== resolvedUrlTab) {
     setPreviousUrlTab(resolvedUrlTab);
+
     setActiveTab(resolvedUrlTab);
   }
 
-  function handleTabChange(next: string | null) {
+  const handleTabChange = (next: string | null) => {
     if (next === null || !isTableDetailTab(next)) {
       return;
     }
+
     setActiveTab(next);
+
     onTabChange?.(next);
-  }
+  };
+
   const tableResourceName = buildTableName({
     instanceId,
     databaseId,
@@ -145,34 +136,24 @@ function TableDetail({
     tableId: tableName,
   });
 
-  // Fetch table metadata up front so tabs can show stable resource counts.
-  // The same queries back the tab panels, so counts cannot drift from content.
-  const tableResourceInput = { parent: tableResourceName };
-  const columnsQuery = useListTableColumnsQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-  const constraintsQuery = useListTableConstraintsQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-  const indexesQuery = useListTableIndexesQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-  const policiesQuery = useListTablePoliciesQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-  const triggersQuery = useListTableTriggersQuery(
-    tableResourceInput,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
-  const partitionMetadataQuery = useGetTablePartitionMetadataQuery(
-    tableResourceName,
-    TABLE_METADATA_QUERY_OPTIONS
-  );
+  const metadata = useTableMetadata(tableResourceName);
+
+  const {
+    columnsQuery,
+    constraintsQuery,
+    indexesQuery,
+    policiesQuery,
+    triggersQuery,
+    partitionMetadataQuery,
+  } = metadata.definition;
+
+  const metadataLabel =
+    activeTab === "data"
+      ? undefined
+      : metadataLastFetchedLabel(Object.values(metadata[activeTab]));
+
   const columnCount = columnsQuery.data?.columns.length;
+
   const keyRows =
     constraintsQuery.data && indexesQuery.data
       ? deriveTableKeyRows(
@@ -180,35 +161,42 @@ function TableDetail({
           indexesQuery.data.indexes
         )
       : undefined;
+
   const foreignKeyReferences = deriveForeignKeyReferences(
     constraintsQuery.data?.constraints
   );
-  function renderOpenReferencedTableLink(
+
+  const renderOpenReferencedTableLink = (
     targetTableName: string,
     onNavigate: () => void
-  ) {
+  ) => {
     const target = tryParseTableQualifiedName(targetTableName);
+
     if (!target) {
       return null;
     }
+
+    const searchForReferencedTable = (previous: DataExplorerSearch) => ({
+      ...previous,
+      category: "tables",
+      name: target.table,
+      schema: target.schema,
+      tab: undefined,
+    });
+
     return (
       <Link
         className={buttonVariants({ variant: "outline" })}
         onClick={onNavigate}
         params={{ databaseId, instanceId }}
-        search={(previous) => ({
-          ...previous,
-          category: "tables",
-          name: target.table,
-          schema: target.schema,
-          tab: undefined,
-        })}
+        search={searchForReferencedTable}
         to="/instances/$instanceId/databases/$databaseId/explorer"
       >
         Open table
       </Link>
     );
-  }
+  };
+
   const tabCounts: Record<TableDetailTab, number | undefined> = {
     columns: columnCount,
     constraints: constraintsQuery.data?.constraints.length,
@@ -222,8 +210,10 @@ function TableDetail({
     policies: policiesQuery.data?.policies.length,
     triggers: triggersQuery.data?.triggers.length,
   };
+
   return (
     <AuthorizedTableGrid
+      active={activeTab === "data"}
       foreignKeyReferences={foreignKeyReferences}
       key={tableResourceName}
       name={tableResourceName}
@@ -233,7 +223,7 @@ function TableDetail({
         <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
           <TableDetailHeader
             columnCount={columnCount}
-            lastFetchedLabel={lastFetchedLabel}
+            lastFetchedLabel={metadataLabel ?? lastFetchedLabel}
             schemaName={schemaName}
             table={table}
             tableName={tableName}
@@ -246,26 +236,26 @@ function TableDetail({
             value={activeTab}
           >
             <ObjectDetailTabsBar>
-              {TABLE_DETAIL_TABS.map((tabDefinition) => (
-                <ObjectDetailTabTrigger
-                  count={tabCounts[tabDefinition.value]}
-                  key={tabDefinition.value}
-                  label={tabDefinition.label}
-                  value={tabDefinition.value}
-                />
-              ))}
+              {TABLE_DETAIL_TABS.map(({ label, value }) => {
+                const prepareTab = () => {
+                  if (value !== activeTab && canPreloadRouteCode()) {
+                    preloadTablePanel(value);
+                  }
+                };
+
+                return (
+                  <ObjectDetailTabTrigger
+                    count={tabCounts[value]}
+                    key={value}
+                    label={label}
+                    onIntent={prepareTab}
+                    value={value}
+                  />
+                );
+              })}
             </ObjectDetailTabsBar>
 
             <TabsContent presentation="object-fill" value="data">
-              {/*
-                Key on the table identity so switching tables remounts the grid:
-                a fresh query observer drops the previous table's placeholder rows
-                and shows the loading skeleton, instead of lingering on stale data.
-                Same-table paging/sort/filter keeps the observer, so placeholderData
-                still holds the prior page while the next loads.
-                deferredTab briefly shows a skeleton so the tab switch paints
-                before the grid mounts.
-              */}
               {deferredTab === "data" ? (
                 grid
               ) : (
@@ -274,68 +264,37 @@ function TableDetail({
                 </div>
               )}
             </TabsContent>
-            <TabsContent presentation="object-padded" value="columns">
-              <ColumnsTab
-                columnsQuery={columnsQuery}
-                constraintsQuery={constraintsQuery}
-                indexesQuery={indexesQuery}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="keys">
-              <KeysTab
-                constraintsQuery={constraintsQuery}
-                indexesQuery={indexesQuery}
-                rows={keyRows}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="partitions">
-              <PartitionsTab query={partitionMetadataQuery} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="indexes">
-              <IndexesTab
-                query={indexesQuery}
-                schemaName={schemaName}
-                table={table}
-                tableName={tableName}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="constraints">
-              <ConstraintsTab
-                databaseId={databaseId}
-                instanceId={instanceId}
-                query={constraintsQuery}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="policies">
-              <PoliciesTab query={policiesQuery} />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="triggers">
-              <TriggersTab
-                query={triggersQuery}
-                schemaName={schemaName}
-                tableName={tableName}
-              />
-            </TabsContent>
-            <TabsContent presentation="object-padded" value="definition">
-              <DefinitionTab
-                columnsQuery={columnsQuery}
-                constraintsQuery={constraintsQuery}
-                databaseId={databaseId}
-                indexesQuery={indexesQuery}
-                partitionMetadataQuery={partitionMetadataQuery}
-                policiesQuery={policiesQuery}
-                schemaName={schemaName}
-                tableComment={table?.comment ?? ""}
-                tableName={tableName}
-                tableType={table?.tableType ?? Table_TableType.UNSPECIFIED}
-                triggersQuery={triggersQuery}
-              />
-            </TabsContent>
+            <Suspense fallback={<TabSkeleton />}>
+              {TABLE_DETAIL_TABS.map(({ value }) =>
+                value === "data" ? null : (
+                  <TabsContent
+                    key={value}
+                    presentation="object-padded"
+                    value={value}
+                  >
+                    {value === deferredTab ? (
+                      <TableMetadataPanel
+                        databaseId={databaseId}
+                        instanceId={instanceId}
+                        keyRows={keyRows}
+                        metadata={metadata}
+                        schemaName={schemaName}
+                        tab={value}
+                        table={table}
+                        tableName={tableName}
+                      />
+                    ) : (
+                      <TabSkeleton />
+                    )}
+                  </TabsContent>
+                )
+              )}
+            </Suspense>
           </Tabs>
         </div>
       )}
     </AuthorizedTableGrid>
   );
-}
+};
 
 export { TableDetail };

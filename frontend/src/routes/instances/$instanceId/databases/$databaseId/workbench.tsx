@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SqlWorkbenchPage } from "@/features/sql-workbench/sql-workbench-page";
+import { SqlWorkbenchPage } from "@/features/sql-workbench/page";
 import {
   databaseRouteDataQueries,
   prefetchRouteData,
-} from "@/lib/route-data-prefetch";
+} from "@/lib/routes/data-prefetch";
 
-function SqlWorkbenchRoute() {
+const SqlWorkbenchRoute = () => {
   const { databaseId, instanceId } = Route.useParams();
+
   return <SqlWorkbenchPage databaseId={databaseId} instanceId={instanceId} />;
-}
+};
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/workbench"

@@ -1,19 +1,18 @@
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/querylane-ui/button";
-import {
-  flattenPlan,
-  type PlanMetric,
-  type PlanNode,
-  planMetricValue,
-  planNodeInsights,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   formatCount,
   formatPlanMs,
-} from "@/features/sql-workbench/sql-workbench-format";
-import { cn } from "@/lib/utils";
+} from "@/features/sql-workbench/display-format";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { PlanNode } from "./explain-plan-model";
+import { flattenPlan, planNodeTitle } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
+import type { MapPosition } from "./map-layout";
+import { layoutPlan, NODE_HEIGHT, NODE_WIDTH } from "./map-layout";
+import type { PlanMetric } from "./metrics";
+import { planMetricValue } from "./metrics";
 
 const PERCENT = 100;
 const MIN_FIT = 0.65;
@@ -24,58 +23,20 @@ const ZOOM_STEP = 0.15;
 const HOT_SHARE = 0.5;
 const CURVE = 28;
 const ACTIVE_STROKE = 3;
-const NODE_WIDTH = 176;
-const NODE_HEIGHT = 100;
-const COLUMN = 232;
-const ROW = 142;
-const PADDING = 32;
 
-/** Leaves occupy distinct rows; parents sit between their inputs. X is depth, never time. */
-function layoutPlan(root: PlanNode) {
-  const positions: {
-    node: PlanNode;
-    depth: number;
-    x: number;
-    y: number;
-  }[] = [];
-  let leaves = 0;
-  let maxDepth = 0;
-  function visit(node: PlanNode, depth: number): number {
-    maxDepth = Math.max(maxDepth, depth);
-    const childRows = node.children.map((child) => visit(child, depth + 1));
-    const y =
-      childRows.length > 0
-        ? ((childRows[0] ?? 0) + (childRows.at(-1) ?? 0)) / 2
-        : PADDING + leaves * ROW;
-    if (childRows.length === 0) {
-      leaves += 1;
-    }
-    positions.push({ node, depth, x: 0, y });
-    return y;
-  }
-  visit(root, 0);
-  for (const position of positions) {
-    position.x = PADDING + (maxDepth - position.depth) * COLUMN;
-  }
-  return {
-    positions,
-    width: PADDING * 2 + maxDepth * COLUMN + NODE_WIDTH,
-    height: PADDING * 2 + Math.max(0, leaves - 1) * ROW + NODE_HEIGHT,
-  };
-}
-
-function metricLabel(node: PlanNode, metric: PlanMetric) {
+const metricLabel = (node: PlanNode, metric: PlanMetric) => {
   const value = planMetricValue(node, metric);
+
   if (value === undefined) {
     return "—";
   }
+
   return metric === "self" || metric === "time"
     ? formatPlanMs(value)
     : formatCount(value);
-}
+};
 
-type MapPosition = ReturnType<typeof layoutPlan>["positions"][number];
-function PlanEdge({
+const PlanEdge = ({
   parent,
   source,
   selectedId,
@@ -83,14 +44,16 @@ function PlanEdge({
   parent: MapPosition;
   source: MapPosition;
   selectedId: string;
-}) {
+}) => {
   const startX = source.x + NODE_WIDTH;
   const startY = source.y + NODE_HEIGHT / 2;
   const endY = parent.y + NODE_HEIGHT / 2;
+
   const selected =
     selectedId === source.node.id ||
     selectedId.startsWith(`${source.node.id}.`) ||
     selectedId === parent.node.id;
+
   return (
     <g>
       <path
@@ -107,23 +70,29 @@ function PlanEdge({
       />
     </g>
   );
-}
-function nodeCaption(node: PlanNode) {
+};
+
+const nodeCaption = (node: PlanNode) => {
   if (isNonEmptyString(node.relationName)) {
     return node.nodeType;
   }
+
   return node.children.length === 1
     ? "1 input"
     : `${node.children.length} inputs`;
-}
-function nodeAnnotation(node: PlanNode) {
+};
+
+const nodeAnnotation = (node: PlanNode) => {
   if (node.actualLoops !== undefined && node.actualLoops > 1) {
     return `× ${formatCount(node.actualLoops)}`;
   }
+
   const rows = node.actualRows ?? node.planRows;
+
   return rows === undefined ? "— rows" : `${formatCount(rows)} rows`;
-}
-function MapNode({
+};
+
+const MapNode = ({
   position: { node, x, y },
   metric,
   maximum,
@@ -135,22 +104,25 @@ function MapNode({
   maximum: number;
   selectedId: string;
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const value = planMetricValue(node, metric);
   const share = maximum > 0 ? (value ?? 0) / maximum : 0;
   const selected = node.id === selectedId;
   const findings = planNodeInsights(node);
   const annotation = nodeAnnotation(node);
   const caption = nodeCaption(node);
+
+  const selectNode = () => {
+    onSelect(node);
+  };
+
   return (
     <Button
       aria-description={`Inspect ${planNodeTitle(node)}`}
       aria-pressed={selected}
       className="absolute top-(--plan-y) left-(--plan-x) h-(--plan-height) w-(--plan-width)"
       data-plan-node={node.id}
-      onClick={() => {
-        onSelect(node);
-      }}
+      onClick={selectNode}
       presentation="plan-map-node"
       style={{
         "--plan-x": `${x}px`,
@@ -201,9 +173,28 @@ function MapNode({
       </span>
     </Button>
   );
-}
+};
 
-function PlanMap({
+const observeMapBounds = (
+  element: HTMLElement,
+  update: (bounds: { width: number; height: number }) => void
+) => {
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry) {
+      const { width, height } = entry.contentRect;
+
+      update({ width, height });
+    }
+  });
+
+  observer.observe(element);
+
+  return () => {
+    observer.disconnect();
+  };
+};
+
+const PlanMap = ({
   root,
   metric,
   selection,
@@ -213,49 +204,58 @@ function PlanMap({
   metric: PlanMetric;
   selection: { id: string; inspect: boolean };
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const selectedId = selection.id;
   const layout = layoutPlan(root);
   const viewportRef = useRef<HTMLElement>(null);
   const [bounds, setBounds] = useState({ width: 800, height: 400 });
   const [zoom, setZoom] = useState<number | null>(null);
-  useEffect(function measureMap(): (() => void) | undefined {
+
+  const measureMap = function measureMap() {
     const element = viewportRef.current;
-    if (!element || typeof ResizeObserver === "undefined") {
-      return undefined;
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setBounds({
-          width: entry.contentRect.width,
-          height: entry.contentRect.height,
-        });
-      }
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
+
+    return element && typeof ResizeObserver !== "undefined"
+      ? observeMapBounds(element, setBounds)
+      : undefined;
+  };
+
+  useEffect(measureMap, []);
+
   const fittedScale = Math.min(
     1,
     Math.max(1, bounds.width - VIEW_PADDING) / layout.width,
     Math.max(1, bounds.height - VIEW_PADDING) / layout.height
   );
+
   const scale = zoom ?? Math.max(MIN_FIT, fittedScale);
-  useEffect(
-    function revealMapSelection() {
-      viewportRef.current
-        ?.querySelector(`[data-plan-node="${selection.id}"]`)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    },
-    [selection]
-  );
+
+  const revealMapSelection = function revealMapSelection() {
+    viewportRef.current
+      ?.querySelector(`[data-plan-node="${selection.id}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  useEffect(revealMapSelection, [selection]);
+
   const nodes = flattenPlan(root);
+
   const maximum = Math.max(
     0,
     ...nodes.map((node) => planMetricValue(node, metric) ?? 0)
   );
+
+  const zoomOut = () => {
+    setZoom(Math.max(MIN_ZOOM, scale - ZOOM_STEP));
+  };
+
+  const zoomIn = () => {
+    setZoom(Math.min(MAX_ZOOM, scale + ZOOM_STEP));
+  };
+
+  const fitPlan = () => {
+    setZoom(fittedScale);
+  };
+
   return (
     <div className="relative flex min-h-64 min-w-0 flex-1 flex-col bg-muted/15">
       <section
@@ -290,6 +290,7 @@ function PlanMap({
                     const source = layout.positions.find(
                       (position) => position.node.id === child.id
                     );
+
                     return source ? (
                       <PlanEdge
                         key={child.id}
@@ -324,9 +325,7 @@ function PlanMap({
           <Button
             aria-label="Zoom out"
             disabled={scale <= MIN_ZOOM}
-            onClick={() => {
-              setZoom(Math.max(MIN_ZOOM, scale - ZOOM_STEP));
-            }}
+            onClick={zoomOut}
             size="icon-xs"
             type="button"
             variant="ghost"
@@ -339,9 +338,7 @@ function PlanMap({
           <Button
             aria-label="Zoom in"
             disabled={scale >= MAX_ZOOM}
-            onClick={() => {
-              setZoom(Math.min(MAX_ZOOM, scale + ZOOM_STEP));
-            }}
+            onClick={zoomIn}
             size="icon-xs"
             type="button"
             variant="ghost"
@@ -349,9 +346,7 @@ function PlanMap({
             <span aria-hidden="true">+</span>
           </Button>
           <Button
-            onClick={() => {
-              setZoom(fittedScale);
-            }}
+            onClick={fitPlan}
             presentation="compact"
             size="xs"
             type="button"
@@ -363,6 +358,6 @@ function PlanMap({
       </div>
     </div>
   );
-}
+};
 
 export { PlanMap };

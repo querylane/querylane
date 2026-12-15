@@ -3,14 +3,27 @@ import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import react from "ultracite/oxlint/react";
 import shadcn from "ultracite/oxlint/shadcn";
-// Keep an explicit import: Oxlint loads this package from jsPlugins, which
-// React Doctor cannot trace through a string specifier.
 import "@shadcn/lint";
-import "./scripts/querylane-lint.config.ts";
+import "@interfere/landmines";
+import "./quality/lint/querylane-lint.config.ts";
 
 const MAX_BLOCK_DEPTH = 4;
 
-// Biome owns formatting; Oxlint adds native, type-aware, React and design-system checks.
+const LOOPBACK_ONLY = {
+  group: ["msw", "msw/**", "@mswjs/**"],
+  message: "Use a real client with Querylane's loopback HTTP fixture.",
+};
+
+const IMPLICIT_GLOBALS = [
+  "event",
+  "fit",
+  "xit",
+  "ftest",
+  "xtest",
+  "fdescribe",
+  "xdescribe",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -28,38 +41,70 @@ export default defineConfig({
     respectEslintDisableDirectives: false,
     reportUnusedDisableDirectives: "error",
   },
-  plugins: [...(core.plugins ?? []), ...(react.plugins ?? []), "jest"],
-  // Expose the plugin dependency without requiring preset evaluation.
+  plugins: [...core.plugins, ...react.plugins, "jest"],
   jsPlugins: [
     ...(cloudflare.jsPlugins ?? []).filter(
       (plugin) => typeof plugin !== "string" && plugin.name === "quality"
     ),
     { name: "shadcn", specifier: "@shadcn/lint" },
-    { name: "querylane", specifier: "./scripts/querylane-lint.config.ts" },
+    { name: "landmines", specifier: "@interfere/landmines" },
+    { name: "querylane", specifier: "./quality/lint/querylane-lint.config.ts" },
   ],
   rules: {
-    // Copy rules, not preset overrides: tests and declarations get the same checks.
     ...core.rules,
     ...react.rules,
     ...shadcn.rules,
-    // Adopt the reviewed anti-slop checks without importing preset-wide policy.
+    "landmines/colocated-tests": "error",
+    "landmines/declared-test-inputs": "error",
+    "landmines/max-exports-per-module": "error",
+    "landmines/max-file-lines": "error",
+    "landmines/max-files-per-directory": "error",
+    "landmines/no-clipboard-read-text": "error",
+    "landmines/no-cold-import-in-test": "error",
+    "landmines/no-cold-start-in-test": "error",
+    "landmines/no-comments": "error",
+    "landmines/no-conditional-expect": "error",
+    "landmines/no-elapsed-time-bound": "error",
+    "landmines/no-explicit-return-types": "error",
+    "landmines/no-fixed-sleep": "error",
+    "landmines/no-flake-masking": "error",
+    "landmines/no-github-scripts": "error",
+    "landmines/no-imported-mutation": "error",
+    "landmines/no-inline-hex-encoding": "error",
+    "landmines/no-parameter-branch": "error",
+    "landmines/no-prefix-cluster": "error",
+    "landmines/no-project-max-workers": "error",
+    "landmines/no-scripts-directory": "error",
+    "landmines/no-self-container-query": "error",
+    "landmines/no-shared-signal": "error",
+    "landmines/no-silent-catch": "error",
+    "landmines/no-stale-render-assertion": "error",
+    "landmines/no-styling-class-assertion": "error",
+    "landmines/no-test-doubles": "error",
+    "landmines/no-unsignaled-poll": "error",
+    "landmines/package-exports": "error",
+    "landmines/package-scripts": "error",
+    "landmines/padding-between-statements": "error",
+    "landmines/strict-msw": "error",
+    "landmines/test-dir-only-cross-functional": "error",
+    "landmines/test-file-names": "error",
     "quality/no-chained-type-assertions": "error",
     "quality/no-reduce-accumulator-copy": "error",
     "quality/no-unknown-type-aliases": "error",
     "quality/no-widen-then-assert": "error",
-    // Newly recommended in 1.94; retain fatal enforcement independently of presets.
-    "oxc/misrefactored-assign-op": "error",
-    "oxc/no-this-in-exported-function": "error",
-    // Preserve the reviewed defaults instead of inheriting new preset exceptions.
     "no-unused-vars": "error",
     "no-negated-condition": "error",
     "typescript/consistent-type-imports": "error",
-    "typescript/no-unsafe-class-instance-assignment": "error",
-    "no-warning-comments": "error",
     "jsx-a11y/aria-role": "error",
     "querylane/no-manual-memoization": "error",
-    "no-restricted-imports": "off",
-    "no-restricted-globals": "off",
+    "querylane/no-rstest-doubles": "error",
+    "querylane/no-runner-overrides": "error",
+    "querylane/test-boundaries": "error",
+    "no-restricted-imports": ["error", { patterns: [LOOPBACK_ONLY] }],
+    "no-restricted-globals": [
+      "error",
+      { globals: IMPLICIT_GLOBALS, checkGlobalObject: true },
+    ],
     "jest/consistent-test-it": "off",
     "jest/expect-expect": "off",
     "jest/max-expects": "off",
@@ -130,6 +175,10 @@ export default defineConfig({
     "unicorn/no-array-callback-reference": "error",
 
     "typescript/require-await": "error",
+    "typescript/only-throw-error": [
+      "error",
+      { allowThrowingAny: false, allowThrowingUnknown: false },
+    ],
     "typescript/no-floating-promises": [
       "error",
       { ignoreVoid: false, checkThenables: true },
@@ -170,166 +219,23 @@ export default defineConfig({
     "import/no-dynamic-require": "error",
     "unicorn/explicit-length-check": "error",
     "unicorn/no-nested-ternary": "error",
-    // Biome owns numeric formatting, including fractional separator grouping.
-    "unicorn/numeric-separators-style": "off",
-    // Declaration merging needs an empty marker interface over a mapped record.
-    "typescript/no-empty-interface": ["error", { allowSingleExtends: true }],
-    "typescript/no-empty-object-type": [
-      "error",
-      { allowInterfaces: "with-single-extends" },
-    ],
-    // Compiler-aware analysis complements conventional exhaustive dependency checks.
-    // The pinned implementation permits omitted stable useRef objects.
-    "react/exhaustive-effect-dependencies": "error",
-    // Oxc 1.89 rejects valid Promise.withResolvers<void>() / useMutation<void>()
-    // even with allowInGenericTypeArguments. Biome noConfusingVoidType owns this.
-    "typescript/no-invalid-void-type": "off",
-    // Router redirects are documented control-flow sentinels, not error objects.
-    "typescript/only-throw-error": [
-      "error",
-      {
-        allowThrowingAny: false,
-        allowThrowingUnknown: false,
-        allowRethrowing: true,
-        allow: [
-          {
-            from: "package",
-            name: "Redirect",
-            package: "@tanstack/router-core",
-          },
-        ],
-      },
-    ],
-    "func-style": ["error", "declaration", { allowArrowFunctions: true }],
     "react/function-component-definition": [
       "error",
       {
-        namedComponents: "function-declaration",
+        namedComponents: "arrow-function",
         unnamedComponents: "arrow-function",
       },
     ],
-    "import/consistent-type-specifier-style": [
-      "error",
-      "prefer-top-level-if-only-type-imports",
-    ],
-    "no-use-before-define": "off",
-    // Named Node builtins follow the same direct-import convention as browser modules.
-    "unicorn/import-style": [
-      "error",
-      { styles: { "node:path": { named: true } } },
-    ],
-    // Non-null assertions are forbidden, not preferred over another unsafe cast.
-    "typescript/non-nullable-type-assertion-style": "off",
-    // TanStack file-route dynamic segments are framework-owned filename grammar.
-    "unicorn/filename-case": ["error", { case: "kebabCase", ignore: ["^\\$"] }],
-    // Intentional public composition exports are not improved by another barrel.
-    "unicorn/prefer-export-from": "off",
-    // Strict boolean expressions require explicit conversion of unknown/ReactNode.
-    "no-extra-boolean-cast": "off",
-    // Explicit fallback cases preserve exhaustiveness checks even with an open-wire default.
-    "unicorn/no-useless-switch-case": "off",
-    // DOM declarations assume every API exists; runtime feature detection must survive.
-    // JSON.stringify is also declared string although unknown inputs can yield undefined.
     "typescript/no-unnecessary-condition": "off",
-    // Module-scoped mock factories are stable; actual render-time identity is checked
-    // by the React Compiler static-components rule and production compilation.
-    "react/no-unstable-nested-components": "off",
-    // Value-only lazy state gives editors/stores a stable per-mount lifetime.
-    "react/hook-use-state": "off",
-    // Playwright serializes evaluate callbacks: their helpers must stay inside.
-    // React Compiler checks render-time function identity where it matters.
-    "unicorn/consistent-function-scoping": "off",
-    "shadcn/no-restyle": [
-      "error",
-      {
-        allow: ["layout"],
-        contracts: [
-          {
-            pattern: "^TooltipTrigger$",
-            allow: [
-              "layout",
-              "typography",
-              "color",
-              "spacing",
-              "shape",
-              "effects",
-              "motion",
-            ],
-          },
-        ],
-      },
-    ],
-    // TypeScript requires brackets for index signatures and explicit undefined returns.
-    "typescript/dot-notation": [
-      "error",
-      { allowIndexSignaturePropertyAccess: true },
-    ],
-    "unicorn/no-useless-undefined": "off",
-    // Property sorting can change insertion-order semantics; Biome sorts declarations.
     "sort-keys": "off",
-    // Compiler implementation gaps are not actionable source defects.
-    "react/todo": "off",
-    // React Compiler owns closure and context-value memoization.
-    "react/jsx-no-constructed-context-values": "off",
-    // Runtime assertions and strict TypeScript own declared globals.
     "no-undef": "off",
-    // Biome owns the same syntax/style checks, avoiding incompatible fixes.
-    "unicorn/switch-case-braces": ["error", "avoid"],
-    "typescript/array-type": ["error", { default: "array" }],
-    "typescript/consistent-return": "error",
-    // Void intentionally discards synchronous results; no-misused-promises guards async loss.
-    "typescript/strict-void-return": "off",
-    // Promise bridges/chains and reducers are valid APIs, not correctness defects.
     "promise/prefer-await-to-then": "off",
-    "promise/prefer-await-to-callbacks": "off",
-    "promise/avoid-new": "off",
-    "unicorn/no-array-reduce": "off",
-    // ARIA status/region semantics are not interchangeable with native output/section.
-    "jsx-a11y/prefer-tag-over-role": "off",
-    // Async functions may deliberately implement a Promise-returning contract.
-    "require-await": "off",
-    // async changes promise identity and rejection timing; an existing Promise is valid.
-    "typescript/promise-function-async": "off",
-    // Syntactic DOM method matching also rewrites Playwright Locators incorrectly.
-    "unicorn/prefer-dom-node-dataset": "off",
-    // PostgreSQL UTF8 identifiers are not Node/TextDecoder encoding aliases.
-    "unicorn/text-encoding-identifier-case": "off",
-    // CSS computed lengths include units ("1px"); Number and parseFloat differ.
-    "unicorn/prefer-number-coercion": "off",
-    "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
-
-    // Exact external/selector contracts, not Tailwind utility exemptions.
-    "shadcn/no-unknown-classes": [
-      "error",
-      {
-        allow: [
-          // react-data-grid stylesheet and local data-grid-theme.css.
-          "rdg",
-          "rdg-light",
-          "rdg-cell",
-          "rdg-row",
-          "rdg-header-row",
-          "rdg-expand-button",
-          // React Flow interaction hooks.
-          "nodrag",
-          "nopan",
-          // Public code/toast markers retained for downstream selectors.
-          "language-sql",
-          "language-bash",
-          "toaster",
-          // Browser-only fixture stylesheet.
-          "selected-header-edge-fixture",
-        ],
-      },
-    ],
   },
   settings: {
-    shadcn: { ui: ["@/components/ui", "@/components/querylane-ui"] },
+    shadcn: { ui: ["@/components/ui", "@/components/ui/querylane"] },
   },
   overrides: [
     {
-      // Pure value transformations have immutable inputs and stable exported contracts.
-      // Platform adapters retain real capability checks and mutable resource handles.
       files: ["src/lib/domain/**/*.ts", "src/lib/pagination.ts"],
       rules: {
         "typescript/prefer-readonly-parameter-types": "error",
@@ -339,6 +245,7 @@ export default defineConfig({
           "error",
           {
             patterns: [
+              LOOPBACK_ONLY,
               {
                 group: ["@/**", "!@/lib/domain/**", "!@/lib/value-guards"],
                 allowTypeImports: true,
@@ -368,6 +275,7 @@ export default defineConfig({
           "error",
           {
             globals: [
+              ...IMPLICIT_GLOBALS,
               "globalThis",
               "global",
               "window",
@@ -395,9 +303,7 @@ export default defineConfig({
       },
     },
     {
-      // Both primitive layers are authored UI; consumers cannot redefine appearance.
-      // Consumers still get every rule; authors may define appearance here.
-      files: ["src/components/querylane-ui/**", "src/components/ui/**"],
+      files: ["src/components/ui/**"],
       rules: {
         "shadcn/no-restyle": "off",
         "shadcn/require-static-classes": "off",

@@ -2,6 +2,7 @@
   "versions": {
     "@biomejs/biome": "2.6.11",
     "ultracite": "8.3.2",
+    "@interfere/landmines": "0.4.0",
     "oxlint": "1.96.0",
     "@shadcn/lint": "0.2.5",
     "react-doctor": "0.9.23",
@@ -307,8 +308,8 @@
     },
     {
       "rule": "complexity/noExtraBooleanCast",
-      "decision": "inapplicable",
-      "reason": "Strict boolean conversions must remain explicit for unknown and ReactNode values.",
+      "decision": "error",
+      "reason": "Use precise predicates for conditions; do not convert a boolean twice.",
       "docs": "https://biomejs.dev/linter/rules/no-extra-boolean-cast/"
     },
     {
@@ -445,8 +446,8 @@
     },
     {
       "rule": "complexity/noUselessSwitchCase",
-      "decision": "inapplicable",
-      "reason": "Typed switch-exhaustiveness-check requires explicit known enum/union cases even when they share a default fallback for unknown values. Biome removes those required labels and causes known-member exhaustiveness failures.",
+      "decision": "error",
+      "reason": "Keep distinct enum behavior explicit and use one fallback for unrecognized wire values.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-switch-case/"
     },
     {
@@ -469,8 +470,8 @@
     },
     {
       "rule": "complexity/noUselessUndefined",
-      "decision": "inapplicable",
-      "reason": "No return-context option exists: this rule removes explicit undefined from promise callbacks that promise/always-return requires. Preserve the undefined return type and settlement timing instead of widening annotations or adding Promise hops. Useless initialization is independently forbidden.",
+      "decision": "error",
+      "reason": "Return a value only when there is one. Preserve the distinction between absent fields and explicit sentinels.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-undefined/"
     },
     {
@@ -523,8 +524,8 @@
     },
     {
       "rule": "complexity/useLiteralKeys",
-      "decision": "inapplicable",
-      "reason": "TypeScript noPropertyAccessFromIndexSignature requires bracket access.",
+      "decision": "error",
+      "reason": "Use declared fields and typed key lookups rather than stringly typed member access.",
       "docs": "https://biomejs.dev/linter/rules/use-literal-keys/"
     },
     {
@@ -2600,8 +2601,8 @@
     },
     {
       "rule": "performance/noJsxPropsBind",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render identity; async event adapters must capture the intended callback.",
+      "decision": "error",
+      "reason": "Pass named handlers to JSX; React Compiler can optimize their identity.",
       "docs": "https://biomejs.dev/linter/rules/no-jsx-props-bind/"
     },
     {
@@ -3824,8 +3825,8 @@
     },
     {
       "rule": "suspicious/noLeakedRender",
-      "decision": "inapplicable",
-      "reason": "Biome 2.6.7 reports safe string-valued ternary children in SelectValue and button labels. Typed strict-boolean checks still reject unsafe render conditions.",
+      "decision": "error",
+      "reason": "Use explicit render conditions to avoid leaking falsy values into JSX.",
       "docs": "https://biomejs.dev/linter/rules/no-leaked-render/"
     },
     {
@@ -4058,8 +4059,8 @@
     },
     {
       "rule": "suspicious/noUnnecessaryConditions",
-      "decision": "inapplicable",
-      "reason": "Ambient DOM declarations and shared mutable React/RPC handles do not prove runtime availability. Pure domain modules separately enforce typed no-unnecessary-condition.",
+      "decision": "error",
+      "reason": "Model missing data in the source contract before testing availability.",
       "docs": "https://biomejs.dev/linter/rules/no-unnecessary-conditions/"
     },
     {
@@ -4134,8 +4135,8 @@
     },
     {
       "rule": "suspicious/useAwait",
-      "decision": "inapplicable",
-      "reason": "Async functions can implement Promise contracts without changing identity or adding settlement hops.",
+      "decision": "error",
+      "reason": "Require a real await in async code; return existing promises directly from synchronous adapters.",
       "docs": "https://biomejs.dev/linter/rules/use-await/"
     },
     {
@@ -5842,8 +5843,8 @@
     },
     {
       "rule": "eslint/no-extra-boolean-cast",
-      "decision": "inapplicable",
-      "reason": "Strict boolean expressions require deliberate Boolean conversion for unknown values and ReactNode.",
+      "decision": "error",
+      "reason": "Narrow the value explicitly instead of using redundant Boolean conversion.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-extra-boolean-cast.html"
     },
     {
@@ -6096,17 +6097,15 @@
     },
     {
       "rule": "eslint/no-restricted-globals",
-      "decision": "scoped-error",
-      "reason": "The configured dependency and ambient-global bans are pure-domain contracts, not optionless global restrictions.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-globals.html",
-      "scope": ["src/lib/domain/**/*.ts", "src/lib/pagination.ts"]
+      "decision": "error",
+      "reason": "Reject implicit browser events and global test-selection shortcuts. Pure values retain additional ambient API restrictions.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-globals.html"
     },
     {
       "rule": "eslint/no-restricted-imports",
-      "decision": "scoped-error",
-      "reason": "The configured dependency and ambient-global bans are pure-domain contracts, not optionless global restrictions.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-imports.html",
-      "scope": ["src/lib/domain/**/*.ts", "src/lib/pagination.ts"]
+      "decision": "error",
+      "reason": "Use real clients and loopback HTTP instead of MSW. Pure value modules retain their stricter dependency boundary.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-restricted-imports.html"
     },
     {
       "rule": "eslint/no-restricted-properties",
@@ -6290,8 +6289,8 @@
     },
     {
       "rule": "eslint/no-use-before-define",
-      "decision": "inapplicable",
-      "reason": "Function declarations are safely hoisted. Runtime use-before-initialization is still rejected by Biome and TypeScript.",
+      "decision": "error",
+      "reason": "Check class and immediate variable access before initialization. Allow hoisted functions and deferred references such as TanStack route callbacks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-use-before-define.html"
     },
     {
@@ -6488,8 +6487,8 @@
     },
     {
       "rule": "eslint/require-await",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Reject gratuitous async wrappers alongside the typed promise checks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/require-await.html"
     },
     {
@@ -7512,8 +7511,8 @@
     },
     {
       "rule": "jsx_a11y/prefer-tag-over-role",
-      "decision": "inapplicable",
-      "reason": "Native ARIA region/status semantics are not interchangeable with output/section elements.",
+      "decision": "error",
+      "reason": "Use native semantics for status, navigation and controls.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/jsx_a11y/prefer-tag-over-role.html"
     },
     {
@@ -7906,8 +7905,8 @@
     },
     {
       "rule": "promise/avoid-new",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Use native promises for asynchronous operations and Promise.withResolvers for external completion signals. Keep timer and listener cleanup adjacent to setup.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/promise/avoid-new.html"
     },
     {
@@ -7966,8 +7965,8 @@
     },
     {
       "rule": "promise/prefer-await-to-callbacks",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Prefer await for asynchronous work and keep event listeners distinct from completion callbacks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/promise/prefer-await-to-callbacks.html"
     },
     {
@@ -8074,8 +8073,8 @@
     },
     {
       "rule": "react/hook-use-state",
-      "decision": "inapplicable",
-      "reason": "Value-only lazy state establishes stable per-mount resource lifetime without inventing an unused setter.",
+      "decision": "error",
+      "reason": "Destructure state as a value and setter. Give per-mount resources their own lifecycle.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/hook-use-state.html"
     },
     {
@@ -8166,8 +8165,8 @@
     },
     {
       "rule": "react/jsx-no-constructed-context-values",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render memoization and static component identity; allocations and JSX props are valid composition, not automatic performance defects.",
+      "decision": "error",
+      "reason": "Separate context construction from provider rendering without manual memoization.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/jsx-no-constructed-context-values.html"
     },
     {
@@ -8374,8 +8373,8 @@
     },
     {
       "rule": "react/no-unstable-nested-components",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render memoization and static component identity; allocations and JSX props are valid composition, not automatic performance defects.",
+      "decision": "error",
+      "reason": "Keep component types stable across parent renders so child state is not reset.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/no-unstable-nested-components.html"
     },
     {
@@ -8492,8 +8491,8 @@
     },
     {
       "rule": "react/todo",
-      "decision": "inapplicable",
-      "reason": "Compiler implementation-gap diagnostics are not actionable source defects; concrete compiler correctness rules remain errors.",
+      "decision": "error",
+      "reason": "Keep compiler bailouts visible. Move unsupported control flow into ordinary helpers outside render.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/todo.html"
     },
     {
@@ -8775,13 +8774,9 @@
     },
     {
       "rule": "typescript/no-invalid-void-type",
-      "decision": "delegated",
-      "reason": "Oxlint 1.91 still rejects valid void generic call arguments; Biome checks invalid void aliases without that false positive.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-invalid-void-type.html",
-      "owner": {
-        "tool": "biome",
-        "rule": "suspicious/noConfusingVoidType"
-      }
+      "decision": "error",
+      "reason": "Keep void in supported return and generic type positions, not as an arbitrary value type.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-invalid-void-type.html"
     },
     {
       "rule": "typescript/no-meaningless-void-operator",
@@ -9022,8 +9017,8 @@
     },
     {
       "rule": "typescript/non-nullable-type-assertion-style",
-      "decision": "inapplicable",
-      "reason": "Non-null assertions are forbidden. Recommending ! over an unsafe assertion contradicts that policy.",
+      "decision": "error",
+      "reason": "Reject assertions that disguise null removal. Narrow the value; non-null assertions are also forbidden.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/non-nullable-type-assertion-style.html"
     },
     {
@@ -9149,8 +9144,8 @@
     },
     {
       "rule": "typescript/promise-function-async",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Make promise-returning functions explicit; retain shared operation identity at the source.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/promise-function-async.html"
     },
     {
@@ -9197,8 +9192,8 @@
     },
     {
       "rule": "typescript/strict-void-return",
-      "decision": "inapplicable",
-      "reason": "Deliberately permits discarding synchronous callback results under TypeScript void contracts. Promise floating/misuse/rejection checks remain errors; requiring every synchronous result to be consumed would reject supported adapters.",
+      "decision": "error",
+      "reason": "Make discarded results explicit at event, store, and component callback boundaries.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/strict-void-return.html"
     },
     {
@@ -9263,8 +9258,8 @@
     },
     {
       "rule": "unicorn/consistent-function-scoping",
-      "decision": "inapplicable",
-      "reason": "Serialized Playwright evaluate callbacks must contain their helpers. React Compiler checks render-time identity.",
+      "decision": "error",
+      "reason": "Hoist capture-free helpers out of render and per-call paths. Keep closures next to the state they actually capture.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/consistent-function-scoping.html"
     },
     {
@@ -9377,8 +9372,8 @@
     },
     {
       "rule": "unicorn/no-array-reduce",
-      "decision": "inapplicable",
-      "reason": "These are supported language/API composition features. More restrictive alternatives change semantics or add ceremony without a safety invariant.",
+      "decision": "error",
+      "reason": "Use a single pass for grouped totals and explicit sequencing for ordered actions. Simple arithmetic reductions remain valid under the preset.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-array-reduce.html"
     },
     {
@@ -9645,14 +9640,14 @@
     },
     {
       "rule": "unicorn/no-useless-switch-case",
-      "decision": "inapplicable",
-      "reason": "Explicit fallback cases retain exhaustive union checking while preserving open protobuf-wire compatibility.",
+      "decision": "error",
+      "reason": "Keep one default for equivalent enum cases; handle unknown wire values deliberately.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-useless-switch-case.html"
     },
     {
       "rule": "unicorn/no-useless-undefined",
-      "decision": "inapplicable",
-      "reason": "TypeScript requires explicit undefined in index-signature and exact-optional return contracts.",
+      "decision": "error",
+      "reason": "Remove redundant undefined values without weakening optional-field contracts.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-useless-undefined.html"
     },
     {
@@ -9673,13 +9668,9 @@
     },
     {
       "rule": "unicorn/numeric-separators-style",
-      "decision": "delegated",
-      "reason": "Biome owns numeric formatting; Oxc and Biome disagree on fractional separator grouping.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/numeric-separators-style.html",
-      "owner": {
-        "tool": "biome",
-        "rule": "formatter"
-      }
+      "decision": "error",
+      "reason": "Group large numeric literals so row counts and bigint precision boundaries are legible.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/numeric-separators-style.html"
     },
     {
       "rule": "unicorn/prefer-add-event-listener",
@@ -9773,8 +9764,8 @@
     },
     {
       "rule": "unicorn/prefer-dom-node-dataset",
-      "decision": "inapplicable",
-      "reason": "This syntactic fixer also rewrites Playwright Locators as DOM elements, changing behavior.",
+      "decision": "error",
+      "reason": "Read DOM metadata from typed datasets. Check presence explicitly for boolean markers.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-dom-node-dataset.html"
     },
     {
@@ -9797,8 +9788,8 @@
     },
     {
       "rule": "unicorn/prefer-export-from",
-      "decision": "inapplicable",
-      "reason": "Direct-source imports are required; introducing an export barrel is not an improvement.",
+      "decision": "error",
+      "reason": "Import the owning module directly rather than assigning imported aliases.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-export-from.html"
     },
     {
@@ -9885,8 +9876,8 @@
     },
     {
       "rule": "unicorn/prefer-number-coercion",
-      "decision": "inapplicable",
-      "reason": "CSS computed lengths include units; Number(\"1px\") and parseFloat(\"1px\") have different semantics.",
+      "decision": "error",
+      "reason": "Parse whole validated numbers; reject partial input instead of accepting a numeric prefix.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-number-coercion.html"
     },
     {
@@ -10065,8 +10056,8 @@
     },
     {
       "rule": "unicorn/text-encoding-identifier-case",
-      "decision": "inapplicable",
-      "reason": "PostgreSQL UTF8 identifiers are not Node/TextDecoder encoding aliases.",
+      "decision": "error",
+      "reason": "Use the standard utf-8 identifier for text codecs. Preserve PostgreSQL server encoding names at the wire.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/text-encoding-identifier-case.html"
     },
     {
@@ -15408,7 +15399,7 @@
   "overrideExceptions": {
     "biome": [
       {
-        "scope": ["scripts/**/*"],
+        "scope": ["quality/**/*"],
         "rules": [
           "correctness/noNodejsModules",
           "suspicious/noConsole",
@@ -15416,7 +15407,7 @@
         ]
       },
       {
-        "scope": ["e2e/**/*", "lighthouserc.*", "rstest.shared.ts"],
+        "scope": ["e2e/**/*", "rstest.shared.ts"],
         "rules": ["correctness/noNodejsModules"]
       },
       {
@@ -15453,7 +15444,7 @@
     ],
     "oxlint": [
       {
-        "scope": ["src/components/querylane-ui/**", "src/components/ui/**"],
+        "scope": ["src/components/ui/**"],
         "rules": ["shadcn/no-restyle", "shadcn/require-static-classes"]
       }
     ]
@@ -15462,7 +15453,194 @@
     {
       "rule": "querylane/no-manual-memoization",
       "decision": "error",
-      "reason": "React Compiler owns memoization. Reject named imports, namespace/default member aliases and destructuring; preserve unrelated namespaces, type-only imports, and passthrough mocks."
+      "reason": "React Compiler owns memoization. Reject named imports, namespace/default member aliases and destructuring; preserve unrelated namespaces and type-only imports."
+    },
+    {
+      "rule": "querylane/no-rstest-doubles",
+      "decision": "error",
+      "reason": "Landmines recognizes other runners' module replacements but not Rstest controls. Keep the real dependency and exercise RPCs over loopback."
+    },
+    {
+      "rule": "querylane/no-runner-overrides",
+      "decision": "error",
+      "reason": "Prevent suite-local Playwright retries and test timeout overrides from masking failures."
+    },
+    {
+      "rule": "querylane/test-boundaries",
+      "decision": "error",
+      "reason": "Require tests to match a real runner and prevent production imports of test-only modules."
+    }
+  ],
+  "landmines": [
+    {
+      "rule": "landmines/colocated-tests",
+      "decision": "error",
+      "reason": "Keep tests beside the code they exercise and move their fixtures with them."
+    },
+    {
+      "rule": "landmines/declared-test-inputs",
+      "decision": "error",
+      "reason": "Keep package tests within the input tree their runner tracks; verify repository wiring at the CI boundary."
+    },
+    {
+      "rule": "landmines/max-exports-per-module",
+      "decision": "error",
+      "reason": "Keep each owned API small enough to import directly and review independently."
+    },
+    {
+      "rule": "landmines/max-file-lines",
+      "decision": "error",
+      "reason": "Split production modules by responsibility before they exceed 500 lines."
+    },
+    {
+      "rule": "landmines/max-files-per-directory",
+      "decision": "error",
+      "reason": "Keep directories navigable by grouping related components, models and adapters."
+    },
+    {
+      "rule": "landmines/no-clipboard-read-text",
+      "decision": "error",
+      "reason": "Reserve clipboard reads for isolated end-to-end contexts, not the shared browser-mode clipboard."
+    },
+    {
+      "rule": "landmines/no-cold-import-in-test",
+      "decision": "error",
+      "reason": "Load modules outside assertion deadlines so a cold cache cannot make a correct test fail."
+    },
+    {
+      "rule": "landmines/no-cold-start-in-test",
+      "decision": "error",
+      "reason": "Start tooling and shared runtimes once in setup rather than on the assertion clock."
+    },
+    {
+      "rule": "landmines/no-comments",
+      "decision": "error",
+      "reason": "Express intent with names and code; reserve comments for functional directives, public API docs, and recurring hazards."
+    },
+    {
+      "rule": "landmines/no-conditional-expect",
+      "decision": "error",
+      "reason": "Exercise the same assertions on every run, including empty and error cases."
+    },
+    {
+      "rule": "landmines/no-elapsed-time-bound",
+      "decision": "error",
+      "reason": "Assert visible completion in tests; assess elapsed performance in the benchmark reporter."
+    },
+    {
+      "rule": "landmines/no-explicit-return-types",
+      "decision": "error",
+      "reason": "Infer function implementation returns; keep boundary contracts on function types and typed values."
+    },
+    {
+      "rule": "landmines/no-fixed-sleep",
+      "decision": "error",
+      "reason": "Wait for observable completion rather than elapsed time."
+    },
+    {
+      "rule": "landmines/no-flake-masking",
+      "decision": "error",
+      "reason": "Fail on unstable behavior rather than hiding it with retries, skips, or increased timeouts."
+    },
+    {
+      "rule": "landmines/no-github-scripts",
+      "decision": "error",
+      "reason": "Keep executable release logic with its packaging owner, not hidden under .github."
+    },
+    {
+      "rule": "landmines/no-imported-mutation",
+      "decision": "error",
+      "reason": "Pass inputs explicitly so tests cannot leak state through imported objects."
+    },
+    {
+      "rule": "landmines/no-inline-hex-encoding",
+      "decision": "error",
+      "reason": "Use native bulk conversion instead of per-byte string work."
+    },
+    {
+      "rule": "landmines/no-parameter-branch",
+      "decision": "error",
+      "reason": "Declare expected outcomes in each case rather than branching inside parameterized tests."
+    },
+    {
+      "rule": "landmines/no-prefix-cluster",
+      "decision": "error",
+      "reason": "Group related modules in their owning domain instead of extending flat filename families."
+    },
+    {
+      "rule": "landmines/no-project-max-workers",
+      "decision": "error",
+      "reason": "Reject worker limits ignored by a named runner project."
+    },
+    {
+      "rule": "landmines/no-scripts-directory",
+      "decision": "error",
+      "reason": "Put maintained policy, budget, and testing code beside its owning tools."
+    },
+    {
+      "rule": "landmines/no-self-container-query",
+      "decision": "error",
+      "reason": "Apply container variants to descendants, not the element establishing the container."
+    },
+    {
+      "rule": "landmines/no-shared-signal",
+      "decision": "error",
+      "reason": "Each operation owns its own abort deadline; no test inherits an expired signal."
+    },
+    {
+      "rule": "landmines/no-silent-catch",
+      "decision": "error",
+      "reason": "Report rejected background work instead of discarding the failure."
+    },
+    {
+      "rule": "landmines/no-stale-render-assertion",
+      "decision": "error",
+      "reason": "Wait for the rendered hook state being checked, not a separate event that may precede it."
+    },
+    {
+      "rule": "landmines/no-styling-class-assertion",
+      "decision": "error",
+      "reason": "Verify accessible outcomes and use visual baselines for presentation."
+    },
+    {
+      "rule": "landmines/no-test-doubles",
+      "decision": "error",
+      "reason": "Exercise real SDKs and production logic with loopback HTTP fixtures instead of substituting modules."
+    },
+    {
+      "rule": "landmines/no-unsignaled-poll",
+      "decision": "error",
+      "reason": "Poll only for an observable completion signal."
+    },
+    {
+      "rule": "landmines/package-exports",
+      "decision": "error",
+      "reason": "Expose intentional package entrypoints rather than wildcard access to implementation files."
+    },
+    {
+      "rule": "landmines/package-scripts",
+      "decision": "error",
+      "reason": "Use standard package entry points and the repository Task runner for workflows."
+    },
+    {
+      "rule": "landmines/padding-between-statements",
+      "decision": "error",
+      "reason": "Separate statements consistently while keeping related declarations and assertions together."
+    },
+    {
+      "rule": "landmines/strict-msw",
+      "decision": "error",
+      "reason": "Reject permissive network handlers if introduced. Querylane uses strict loopback HTTP, not MSW."
+    },
+    {
+      "rule": "landmines/test-dir-only-cross-functional",
+      "decision": "error",
+      "reason": "Reserve shared test directories for integration or cross-cutting behavior."
+    },
+    {
+      "rule": "landmines/test-file-names",
+      "decision": "error",
+      "reason": "Use the supported test, fixture, and test-helper filenames for predictable discovery."
     }
   ]
 }

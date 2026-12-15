@@ -1,35 +1,37 @@
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/button";
-import { Input } from "@/components/querylane-ui/input";
-import {
-  type PlanNode,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { PlanFindings } from "@/features/query-plan/plan-findings";
+import type { PlanNode } from "./explain-plan-model";
+import { planNodeTitle } from "./explain-plan-model";
 
-function PlanSearch({
+const PlanSearch = ({
   nodes,
   onSelect,
 }: {
   nodes: PlanNode[];
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase();
+
   const matches = term
     ? nodes.filter((node) =>
         planNodeTitle(node).toLocaleLowerCase().includes(term)
       )
     : [];
+
+  const changeQuery = (value: string) => {
+    setQuery(value);
+  };
+
   return (
     <div className="border-b px-4 py-2">
       <div className="flex items-center gap-2">
         <Input
           aria-label="Search plan operators"
           className="h-7"
-          onValueChange={(value) => {
-            setQuery(value);
-          }}
+          onValueChange={changeQuery}
           placeholder="Search operators, relations or indexes"
           presentation="compact"
           type="search"
@@ -42,31 +44,35 @@ function PlanSearch({
           aria-label="Matching operators"
           className="mt-2 max-h-40 overflow-auto"
         >
-          {matches.map((node) => (
-            <li key={node.id}>
-              <Button
-                aria-label={`Inspect ${planNodeTitle(node)}`}
-                className="h-auto max-w-full"
-                onClick={() => {
-                  onSelect(node);
-                }}
-                presentation="sql-plan-node"
-                type="button"
-                variant="ghost"
-              >
-                <span className="truncate">{planNodeTitle(node)}</span>
-              </Button>
-            </li>
-          ))}
+          {matches.map((node) => {
+            const selectMatch = () => {
+              onSelect(node);
+            };
+
+            return (
+              <li key={node.id}>
+                <Button
+                  aria-label={`Inspect ${planNodeTitle(node)}`}
+                  className="h-auto max-w-full"
+                  onClick={selectMatch}
+                  presentation="sql-plan-node"
+                  type="button"
+                  variant="ghost"
+                >
+                  <span className="truncate">{planNodeTitle(node)}</span>
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {term && matches.length === 0 ? (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
+        <output className="mt-2 block text-xs text-muted-foreground">
           No matching operators.
-        </p>
+        </output>
       ) : null}
     </div>
   );
-}
+};
 
 export { PlanSearch };

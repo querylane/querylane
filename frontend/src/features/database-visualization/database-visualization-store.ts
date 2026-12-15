@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 type VisualizationDetailScope = "all" | "selected-schema";
+
 type VisualizationDirection = "LR" | "TB";
 
 interface DatabaseVisualizationState {
@@ -36,4 +37,5 @@ const useDatabaseVisualizationStore = create<DatabaseVisualizationState>()(
 );
 
 export type { VisualizationDetailScope, VisualizationDirection };
+
 export { useDatabaseVisualizationStore };

@@ -1,22 +1,20 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import {
   useQuery as useConnectQuery,
   useTransport,
 } from "@connectrpc/connect-query";
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { SCHEMA_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
-import { buildDatabaseName } from "@/lib/console-resources";
-import { RESOURCE_QUERY_OPTIONS } from "@/lib/query-policy";
+import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
+import { buildDatabaseName } from "@/lib/resources/names";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  type ListSchemasResponse,
-  SchemaService,
-} from "@/protogen/querylane/console/v1alpha1/schema_pb";
-import {
-  getSchema,
-  type listSchemas,
-} from "@/protogen/querylane/console/v1alpha1/schema-SchemaService_connectquery";
+import type { ListSchemasResponse } from "@/protogen/querylane/console/v1alpha1/schema_pb";
+import { SchemaService } from "@/protogen/querylane/console/v1alpha1/schema_pb";
+import type { listSchemas } from "@/protogen/querylane/console/v1alpha1/schema-SchemaService_connectquery";
+import { getSchema } from "@/protogen/querylane/console/v1alpha1/schema-SchemaService_connectquery";
 
 interface ListAllQueryOptions {
   enabled?: boolean;
@@ -25,33 +23,29 @@ interface ListAllQueryOptions {
 
 const EXPLORER_CATALOG_PAGE_SIZE = 100;
 
-function fetchSchemasPage(
+const fetchSchemasPage = async (
   transport: Transport,
   input?: MessageInitShape<(typeof listSchemas)["input"]>,
   pageToken = ""
-) {
+) => {
   const client = createClient(SchemaService, transport);
-  return client.listSchemas({
+
+  return await client.listSchemas({
     ...input,
     pageToken,
   });
-}
+};
 
-export function useGetSchemaQuery(name: string | undefined) {
-  return useConnectQuery(
-    getSchema,
-    isNonEmptyString(name) ? { name } : undefined,
-    {
-      ...RESOURCE_QUERY_OPTIONS.schemaList,
-      enabled: Boolean(name),
-    }
-  );
-}
+export const useGetSchemaQuery = (name: string | undefined) =>
+  useConnectQuery(getSchema, isNonEmptyString(name) ? { name } : undefined, {
+    ...RESOURCE_QUERY_OPTIONS.schemaList,
+    enabled: Boolean(name),
+  });
 
-export function useListSchemasInfiniteQuery(
+export const useListSchemasInfiniteQuery = (
   input?: MessageInitShape<(typeof listSchemas)["input"]>,
   options?: ListAllQueryOptions
-) {
+) => {
   const transport = useTransport();
 
   return useInfiniteQuery<
@@ -62,16 +56,17 @@ export function useListSchemasInfiniteQuery(
     string
   >({
     enabled: options?.enabled ?? true,
-    queryFn: ({ pageParam }) => fetchSchemasPage(transport, input, pageParam),
+    queryFn: async ({ pageParam }) =>
+      await fetchSchemasPage(transport, input, pageParam),
     initialPageParam: "",
     getNextPageParam: (lastPage: ListSchemasResponse) =>
       lastPage.nextPageToken || undefined,
     queryKey: ["console", "schemas", "list-pages", input ?? null] as const,
     ...RESOURCE_QUERY_OPTIONS.schemaList,
   });
-}
+};
 
-export function schemasForDatabaseQueryInput({
+export const schemasForDatabaseQueryInput = ({
   databaseId,
   instanceId,
   filter,
@@ -79,12 +74,11 @@ export function schemasForDatabaseQueryInput({
   databaseId: string;
   filter?: string | undefined;
   instanceId: string;
-}) {
-  return {
+}) =>
+  ({
     readMask: SCHEMA_LIST_READ_MASK,
     ...(isNonEmptyString(filter) ? { filter } : {}),
     orderBy: "name asc",
     pageSize: EXPLORER_CATALOG_PAGE_SIZE,
     parent: buildDatabaseName(instanceId, databaseId),
-  } as const satisfies MessageInitShape<(typeof listSchemas)["input"]>;
-}
+  }) as const satisfies MessageInitShape<(typeof listSchemas)["input"]>;

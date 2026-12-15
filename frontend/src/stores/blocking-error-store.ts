@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { AppUiError } from "@/lib/ui-error-types";
+import type { AppUiError } from "@/lib/errors/types";
 
 interface BlockingErrorStoreState {
   blockingError: AppUiError | null;
@@ -27,10 +27,12 @@ export const useBlockingErrorStore = create<BlockingErrorStoreState>()(
         error: get().blockingError,
         returnTo: get().returnTo,
       };
+
       set({
         blockingError: null,
         returnTo: null,
       });
+
       return current;
     },
     returnTo: null,

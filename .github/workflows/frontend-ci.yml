@@ -41,11 +41,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
-        run: |
-          set -euo pipefail
-          paths="$RUNNER_TEMP/frontend-paths"
-          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$paths"
-          bash frontend/scripts/frontend-changes.sh < "$paths" >> "$GITHUB_OUTPUT"
+        run: bash frontend/quality/ci/detect-changes.sh
 
   static:
     needs: changes
@@ -71,20 +67,24 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: &bun_cache_key ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock', 'frontend/patches/**') }}
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: "3.54.0"
+          checksum: "680859dbb4d881a9c72d4d9a8f510825450849af8567deacd7302c01124416fb" # task_linux_amd64.tar.gz
       - name: Run full frontend lint and policy checks
         env:
           QUALITY_BASE_REF: origin/${{ github.base_ref }}
         run: bun run lint
       - name: Run React Doctor dead-code analysis
-        run: bun run doctor:dead-code
+        run: task doctor:dead-code
       - name: Type check
-        run: bun run type:check
+        run: bun run typecheck
       - name: Verify UI SDK migration
-        run: bun run scripts/check-ui-sdk-migration.ts
+        run: bun run quality/ci/check-ui-sdk-migration.ts
 
   unit:
     needs: changes
@@ -111,12 +111,12 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
       - name: Run unit tests
-        run: bun run test:unit:ci
+        run: bun run rstest --config rstest.unit.config.ts --bail=1
 
   integration:
     needs: changes
@@ -142,12 +142,12 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
       - name: Run integration tests
-        run: bun run test:integration:ci
+        run: bun run rstest --config rstest.integration.config.ts --bail=1
 
   browser:
     needs: changes
@@ -176,7 +176,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -192,7 +192,9 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bunx playwright install chromium
       - name: Run browser tests
-        run: bun run test:browser:ci
+        run: |
+          NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.config.ts --bail=1
+          NODE_OPTIONS=--disable-warning=DEP0205 TZ=GMT bun run rstest --config rstest.browser.dark.config.ts --bail=1
 
   e2e:
     needs: changes
@@ -223,7 +225,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
@@ -237,7 +239,7 @@ jobs:
             *) echo "::error::PLAYWRIGHT_IMAGE ($PLAYWRIGHT_IMAGE) does not match playwright ${installed}"; exit 1 ;;
           esac
       - name: Run all E2E and accessibility tests
-        run: bun run test:e2e:ci
+        run: env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 QUERYLANE_REQUIRE_EXPLORER_BUDGET=1 bun run playwright test --config=e2e/playwright.config.ts --project=chromium --workers=2
       - name: Upload E2E failure reports
         if: failure()
         uses: *action_upload_artifact
@@ -261,7 +263,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    # Same image as `bun run test:visual:update`, so baselines match pixel for pixel.
+    # Same image as `task test:visual:update`, so baselines match pixel for pixel.
     container:
       image: *playwright_image
       options: --ipc=host
@@ -275,7 +277,7 @@ jobs:
       - uses: *action_setup_node
         with:
           node-version: *node_version
-      # Installed through npm, as in scripts/playwright-container.sh: the
+      # Installed through npm, as in quality/testing/playwright-container.sh: the
       # Playwright image ships Node but not the unzip that setup-bun relies on.
       - name: Install Bun
         run: npm install --global bun@${{ env.BUN_VERSION }}
@@ -283,7 +285,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
@@ -297,7 +299,7 @@ jobs:
             *) echo "::error::PLAYWRIGHT_IMAGE ($PLAYWRIGHT_IMAGE) does not match playwright ${installed}"; exit 1 ;;
           esac
       - name: Run visual regression tests
-        run: bun run test:visual --shard=${{ matrix.shard }}/3
+        run: env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run playwright test --config=e2e/playwright.config.ts --project=visual-light --project=visual-dark --shard=${{ matrix.shard }}/3
       - name: Upload Playwright visual report
         if: failure()
         uses: *action_upload_artifact
@@ -343,7 +345,7 @@ jobs:
         uses: *action_cache
         with:
           path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('frontend/bun.lock') }}
+          key: *bun_cache_key
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
@@ -351,7 +353,7 @@ jobs:
         uses: *action_cache
         with:
           path: frontend/node_modules/.cache/rsbuild
-          key: ${{ runner.os }}-rsbuild-${{ hashFiles('frontend/bun.lock', 'frontend/package.json', 'frontend/rsbuild.config.ts', 'frontend/tsconfig.json') }}
+          key: ${{ runner.os }}-rsbuild-${{ hashFiles('frontend/bun.lock', 'frontend/patches/**', 'frontend/package.json', 'frontend/rsbuild.config.ts', 'frontend/tsconfig.json') }}
           restore-keys: |
             ${{ runner.os }}-rsbuild-
       - name: Build frontend and verify emitted bundle contracts
@@ -364,7 +366,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           QUALITY_BASE_REF: origin/${{ github.base_ref }}
-        run: bun run scripts/run-react-doctor-ci.ts
+        run: bun run quality/ci/run-react-doctor-ci.ts
 
   gate:
     name: Frontend Quality Gate
@@ -382,4 +384,4 @@ jobs:
       - name: Require complete frontend results
         env:
           FRONTEND_CI_NEEDS: ${{ toJSON(needs) }}
-        run: bun frontend/scripts/check-ci-gate.ts "$FRONTEND_CI_NEEDS"
+        run: bun frontend/quality/ci/check-ci-gate.ts "$FRONTEND_CI_NEEDS"

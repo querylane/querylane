@@ -1,18 +1,13 @@
-import { OverflowTooltip } from "@/components/querylane-ui/overflow-tooltip";
-import { Spinner } from "@/components/ui/spinner";
-import { StatusIndicator } from "@/components/ui/status-indicator";
-import {
-  formatRelativeTimestamp,
-  type JobExecutionStatus,
-  shortReplicaId,
-} from "@/lib/admin-ops";
+import { Spinner } from "@/components/ui/feedback/spinner";
+import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
+import { OverflowTooltip } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import type { JobExecutionStatus } from "@/lib/admin/ops";
+import { formatRelativeTimestamp, shortReplicaId } from "@/lib/admin/ops";
 import type { AdminRunnerExecution } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 
-// Placeholder shown for empty cells; held in a constant so the em-dash is a
-// value rather than JSX prose (matches how the explorer tables render blanks).
 const EMPTY_CELL = "—";
 
-export function JobStatusCell({ status }: { status: JobExecutionStatus }) {
+export const JobStatusCell = ({ status }: { status: JobExecutionStatus }) => {
   if (status === "running") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm">
@@ -21,20 +16,29 @@ export function JobStatusCell({ status }: { status: JobExecutionStatus }) {
       </span>
     );
   }
+
   if (status === "error") {
     return <StatusIndicator label="Error" status="error" />;
   }
+
   if (status === "ok") {
     return <StatusIndicator label="OK" status="connected" />;
   }
-  return <StatusIndicator label="Pending" status="disconnected" />;
-}
 
-export function LeaseCell({ execution }: { execution: AdminRunnerExecution }) {
+  return <StatusIndicator label="Pending" status="disconnected" />;
+};
+
+export const LeaseCell = ({
+  execution,
+}: {
+  execution: AdminRunnerExecution;
+}) => {
   const owner = execution.leaseOwner;
+
   if (!(execution.leaseHeld && owner)) {
     return <span className="text-muted-foreground">{EMPTY_CELL}</span>;
   }
+
   return (
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-sm">
@@ -46,27 +50,26 @@ export function LeaseCell({ execution }: { execution: AdminRunnerExecution }) {
       </span>
     </span>
   );
-}
+};
 
-export function LastErrorCell({ lastError }: { lastError: string }) {
+export const LastErrorCell = ({ lastError }: { lastError: string }) => {
   if (!lastError) {
     return <span className="text-muted-foreground">{EMPTY_CELL}</span>;
   }
+
   return (
     <OverflowTooltip className="block max-w-72" presentation="error">
       {lastError}
     </OverflowTooltip>
   );
-}
+};
 
-export function RunnerNameCell({ runnerName }: { runnerName: string }) {
-  return <span className="font-mono text-xs">{runnerName}</span>;
-}
+export const RunnerNameCell = ({ runnerName }: { runnerName: string }) => (
+  <span className="font-mono text-xs">{runnerName}</span>
+);
 
-export function TargetCell({ target }: { target: string }) {
-  return (
-    <OverflowTooltip className="block max-w-64" presentation="identifier">
-      {target}
-    </OverflowTooltip>
-  );
-}
+export const TargetCell = ({ target }: { target: string }) => (
+  <OverflowTooltip className="block max-w-64" presentation="identifier">
+    {target}
+  </OverflowTooltip>
+);

@@ -5,59 +5,53 @@ interface DelayedFlagOptions {
   minDurationMs?: number | undefined;
 }
 
-function useDelayedFlag(
-  active: boolean,
-  options: DelayedFlagOptions = {}
-): boolean {
+const remainingDuration = (startedAt: number | undefined, minimum: number) => {
+  const now = Date.now();
+
+  return (startedAt ?? now) + minimum - now;
+};
+
+const useDelayedFlag = (active: boolean, options: DelayedFlagOptions = {}) => {
   const { delayMs = 200, minDurationMs = 400 } = options;
   const [visible, setVisible] = useState(false);
   const shownAtRef = useRef<number | undefined>(undefined);
 
-  // sync visible state to an intentionally delayed flag
-  useEffect(
-    function syncDelayedFlagVisibility(): (() => void) | undefined {
-      if (active) {
-        if (visible) {
-          return undefined;
-        }
+  const syncDelayedFlagVisibility = function syncDelayedFlagVisibility() {
+    let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
 
-        const showTimer = globalThis.setTimeout(() => {
-          shownAtRef.current = Date.now();
-          setVisible(true);
-        }, delayMs);
+    const commitVisibility = () => {
+      shownAtRef.current = active ? Date.now() : undefined;
 
-        return () => {
-          globalThis.clearTimeout(showTimer);
-        };
-      }
+      setVisible(active);
+    };
 
-      if (!visible) {
-        return undefined;
-      }
-
-      const elapsed = Date.now() - (shownAtRef.current ?? Date.now());
-      const remaining = minDurationMs - elapsed;
+    if (active && !visible) {
+      timer = globalThis.setTimeout(commitVisibility, delayMs);
+    } else if (visible && !active) {
+      const remaining = remainingDuration(shownAtRef.current, minDurationMs);
 
       if (remaining <= 0) {
-        shownAtRef.current = undefined;
-        setVisible(false);
-        return undefined;
+        commitVisibility();
+      } else {
+        timer = globalThis.setTimeout(commitVisibility, remaining);
       }
+    }
 
-      const hideTimer = globalThis.setTimeout(() => {
-        shownAtRef.current = undefined;
-        setVisible(false);
-      }, remaining);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  };
 
-      return () => {
-        globalThis.clearTimeout(hideTimer);
-      };
-    },
-    [active, delayMs, minDurationMs, visible]
-  );
+  useEffect(syncDelayedFlagVisibility, [
+    active,
+    delayMs,
+    minDurationMs,
+    visible,
+  ]);
 
   return visible;
-}
+};
 
 export type { DelayedFlagOptions };
+
 export { useDelayedFlag };

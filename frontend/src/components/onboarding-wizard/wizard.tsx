@@ -5,11 +5,11 @@ import { useOnboardingWizardController } from "@/components/onboarding-wizard/ho
 import type { OnboardingWizardProps } from "@/components/onboarding-wizard/types";
 import { OnboardingWizardContent } from "@/components/onboarding-wizard/wizard-content";
 
-function OnboardingWizard({
+const OnboardingWizard = ({
   initialMethod,
   onFinish,
   open = true,
-}: OnboardingWizardProps) {
+}: OnboardingWizardProps) => {
   if (!open) {
     return null;
   }
@@ -20,12 +20,12 @@ function OnboardingWizard({
       onFinish={onFinish}
     />
   );
-}
+};
 
-function OnboardingWizardMounted({
+const OnboardingWizardMounted = ({
   initialMethod,
   onFinish,
-}: Pick<OnboardingWizardProps, "initialMethod" | "onFinish">) {
+}: Pick<OnboardingWizardProps, "initialMethod" | "onFinish">) => {
   const controller = useOnboardingWizardController({ initialMethod, onFinish });
 
   return (
@@ -33,6 +33,6 @@ function OnboardingWizardMounted({
       <OnboardingWizardContent />
     </OnboardingWizardControllerProvider>
   );
-}
+};
 
 export { OnboardingWizard };

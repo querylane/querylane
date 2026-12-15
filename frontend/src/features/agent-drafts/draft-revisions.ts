@@ -1,10 +1,5 @@
-import {
-  type ChangeDetails,
-  createChange,
-  createRovingFocus,
-  definePrimitive,
-  type PropSchema,
-} from "@ui-sdk/core";
+import type { ChangeDetails, PropSchema } from "@ui-sdk/core";
+import { createChange, createRovingFocus, definePrimitive } from "@ui-sdk/core";
 
 interface DraftRevisionsOptions {
   defaultValue?: string;
@@ -15,6 +10,7 @@ interface DraftRevisionsOptions {
   ) => void;
   value?: string;
 }
+
 interface DraftRevisionsState {
   focused: string | null;
   value: string;
@@ -31,14 +27,16 @@ const draftRevisions = Object.assign(
   definePrimitive({
     name: "draft-revisions",
     options: optionsSchema,
-    state: (options: DraftRevisionsOptions): DraftRevisionsState => ({
-      value: options.value ?? options.defaultValue ?? options.first ?? "0",
-      focused: null,
-    }),
+    state: (options: DraftRevisionsOptions) =>
+      ({
+        value: options.value ?? options.defaultValue ?? options.first ?? "0",
+        focused: null,
+      }) satisfies DraftRevisionsState,
     sync: (options) =>
       options.value === undefined ? {} : { value: options.value },
     api: (context) => {
       const change = createChange(context);
+
       const roving = createRovingFocus(context, {
         slot: "revision",
         key: "focused",
@@ -48,6 +46,7 @@ const draftRevisions = Object.assign(
         orientation: () => "both",
         loop: () => true,
       });
+
       return {
         roving,
         setValue(value: unknown) {
@@ -57,6 +56,7 @@ const draftRevisions = Object.assign(
           ) {
             throw new Error("Choose an available draft revision.");
           }
+
           return change("value", value, { reason: "imperative" });
         },
         choose(value: string, event?: Event) {
@@ -67,6 +67,7 @@ const draftRevisions = Object.assign(
         },
         keydown(event: KeyboardEvent, el: HTMLElement) {
           const moved = roving.keydown(event, el);
+
           if (moved) {
             change("value", moved.key, { reason: "list-navigation", event });
           }
@@ -97,7 +98,9 @@ const draftRevisions = Object.assign(
           tabindex: part.api.roving.tabIndex(state, part),
           "data-value": part.key,
         }),
-        press: ({ api, key }, event) => api.choose(key, event),
+        press: ({ api, key }, event) => {
+          api.choose(key, event);
+        },
         on: {
           keydown: (event, { el, api }) => {
             if (el) {

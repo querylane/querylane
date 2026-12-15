@@ -1,22 +1,24 @@
+import { cn } from "cn";
 import { ArrowLeft, Check, ClipboardCopy, FileCog } from "lucide-react";
 import { useState } from "react";
 import { useOnboardingWizardControllerContext } from "@/components/onboarding-wizard/hooks/use-onboarding-wizard-controller-context";
-import { ProgressStepList } from "@/components/onboarding-wizard/shared/progress-step-list";
-import { getProgressSummary } from "@/components/onboarding-wizard/shared/progress-step-summary";
+import { ProgressStepList } from "@/components/onboarding-wizard/shared/progress/step-list";
+import { getProgressSummary } from "@/components/onboarding-wizard/shared/progress/step-summary";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { observeTask } from "@/lib/background-task";
+import { Spinner } from "@/components/ui/feedback/spinner";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { captureException } from "@/lib/diagnostics";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 import styles from "./progress-phase.module.css";
 
+const { waitingIndicator: waitingIndicatorClass } = styles;
+
 const COPY_RESET_MS = 1500;
-function WaitingForConfigBody({
+
+const WaitingForConfigBody = ({
   configFilePath,
   onRetryWatch,
   retryPending,
@@ -26,26 +28,38 @@ function WaitingForConfigBody({
   onRetryWatch: () => Promise<void>;
   retryPending: boolean;
   watchNotice: string | null;
-}) {
+}) => {
   const [pathCopied, setPathCopied] = useState(false);
+
   const copyPath = async () => {
     try {
       await navigator.clipboard.writeText(configFilePath);
-      setPathCopied(true);
-      globalThis.window.setTimeout(() => {
-        setPathCopied(false);
-      }, COPY_RESET_MS);
     } catch {
-      /* noop */
+      return;
+    }
+
+    setPathCopied(true);
+
+    globalThis.window.setTimeout(() => {
+      setPathCopied(false);
+    }, COPY_RESET_MS);
+  };
+
+  const retryWatch = async () => {
+    try {
+      await onRetryWatch();
+    } catch (error) {
+      captureException(error);
     }
   };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center gap-4 text-center">
         <div
           className={cn(
             "relative flex size-24 items-center justify-center rounded-full border border-white/8",
-            styles["waitingIndicator"]
+            waitingIndicatorClass
           )}
         >
           <div className="absolute inset-3 rounded-full border border-white/7" />
@@ -68,16 +82,11 @@ function WaitingForConfigBody({
             <ClipboardCopy className="size-4 shrink-0 text-white/50" />
           )}
         </Button>
-        {/* No explanatory copy here: the page description above this body
-            already says Querylane is watching the path shown. */}
+
         <Button
           className="h-9"
           disabled={retryPending}
-          onClick={() => {
-            observeTask(onRetryWatch(), (error: unknown) => {
-              captureException(error);
-            });
-          }}
+          onClick={retryWatch}
           presentation="onboarding-action"
           variant="ghost"
         >
@@ -96,37 +105,41 @@ function WaitingForConfigBody({
       ) : null}
     </div>
   );
-}
-function SuccessCallout() {
-  return (
-    <div className="rounded-xl border border-positive-400/32 bg-positive-500/10 p-4">
-      <div className="flex items-start gap-4">
-        <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full border border-positive-400/35 bg-positive-500/16 text-positive-100">
-          <Check aria-hidden="true" className="size-5" />
-        </span>
-        <div className="min-w-0 space-y-1.5">
-          <div className="text-base font-medium text-positive-100">
-            Ready to go!
-          </div>
-          <p className="max-w-4xl text-sm leading-6 text-positive-50/90">
-            Querylane is now configured and ready to manage your PostgreSQL
-            instances. Click finish to start exploring.
-          </p>
+};
+
+const SuccessCallout = () => (
+  <div className="rounded-xl border border-positive-400/32 bg-positive-500/10 p-4">
+    <div className="flex items-start gap-4">
+      <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full border border-positive-400/35 bg-positive-500/16 text-positive-100">
+        <Check aria-hidden="true" className="size-5" />
+      </span>
+      <div className="min-w-0 space-y-1.5">
+        <div className="text-base font-medium text-positive-100">
+          Ready to go!
         </div>
+        <p className="max-w-4xl text-sm leading-6 text-positive-50/90">
+          Querylane is now configured and ready to manage your PostgreSQL
+          instances. Click finish to start exploring.
+        </p>
       </div>
     </div>
-  );
-}
-export function ProgressPhase() {
+  </div>
+);
+
+export const ProgressPhase = () => {
   const phase = useOnboardingWizardStore((state) => state.phase);
+
   const progressEvents = useOnboardingWizardStore(
     (state) => state.progressEvents
   );
+
   const selectedMethod = useOnboardingWizardStore(
     (state) => state.selectedMethod
   );
+
   const watchNotice = useOnboardingWizardStore((state) => state.watchNotice);
   const onboardingState = useSetupStore((state) => state.onboardingState);
+
   const {
     finishWizard,
     goBackToConfigure,
@@ -134,26 +147,35 @@ export function ProgressPhase() {
     setupRunning,
     watchRetryPending,
   } = useOnboardingWizardControllerContext();
+
   const isWaiting = phase === "progress_waiting_for_config";
   const isSuccess = phase === "progress_success";
   const summary = getProgressSummary(progressEvents);
+
   const runningDescription =
     selectedMethod === "embedded"
       ? "Starting the embedded PostgreSQL instance, initializing metadata, and writing your final configuration."
       : "Connecting to your database and running the initial metadata setup.";
+
   const configFilePath =
     onboardingState?.configFilePath ?? "~/.querylane/config.yaml";
+
   let pageDescription =
     "Your meta database has been configured and initialized successfully.";
+
   let pageTitle = "You're all set!";
+
   if (isWaiting) {
     pageDescription =
       "Querylane is watching the config path below. Save your file and setup will continue automatically.";
+
     pageTitle = "Waiting for configuration";
   } else if (!isSuccess) {
     pageDescription = runningDescription;
+
     pageTitle = "Setting up Querylane";
   }
+
   const progressHeader =
     isWaiting || isSuccess ? null : (
       <div aria-live="polite" className="space-y-5">
@@ -172,6 +194,7 @@ export function ProgressPhase() {
         />
       </div>
     );
+
   return (
     <WizardPage
       description={pageDescription}
@@ -217,4 +240,4 @@ export function ProgressPhase() {
       </div>
     </WizardPage>
   );
-}
+};

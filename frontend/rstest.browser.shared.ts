@@ -1,5 +1,7 @@
 import { pluginTailwindcss } from "@rsbuild/plugin-tailwindcss";
 import type { RstestConfig } from "@rstest/core";
+import { browserTests } from "./quality/testing/test-patterns";
+import { RSTEST_BROWSER_POOL } from "./quality/testing/worker-pools";
 import {
   createQuerylaneRstestBuildConfig,
   RSTEST_PROJECT_NAMES,
@@ -9,7 +11,7 @@ import {
 
 type BrowserTheme = "dark" | "light";
 
-export function createRstestBrowserConfig(browserTheme: BrowserTheme) {
+export const createRstestBrowserConfig = (browserTheme: BrowserTheme) => {
   const buildConfig = createQuerylaneRstestBuildConfig();
 
   return {
@@ -29,12 +31,13 @@ export function createRstestBrowserConfig(browserTheme: BrowserTheme) {
     },
     clearMocks: true,
     env: { PUBLIC_TEST_BROWSER_THEME: browserTheme },
-    include: ["src/**/*.browser.{test,spec}.{ts,tsx}"],
+    include: browserTests,
     name: `${RSTEST_PROJECT_NAMES.browser}-${browserTheme}`,
     passWithNoTests: false,
     plugins: [...buildConfig.plugins, pluginTailwindcss()],
+    pool: RSTEST_BROWSER_POOL,
     setupFiles: ["./rstest.browser.setup.ts"],
     slowTestThreshold: RSTEST_SLOW_TEST_THRESHOLDS.browser,
     testTimeout: RSTEST_TIMEOUTS.browser,
   } satisfies RstestConfig;
-}
+};
