@@ -1,19 +1,16 @@
 import type { TableIndex } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function isConcurrentRefreshReady(
+const isConcurrentRefreshReady = (
   isPopulated: boolean,
   indexes: readonly TableIndex[]
-) {
-  return (
-    isPopulated &&
-    indexes.some(
-      (index) =>
-        index.isUnique &&
-        index.isValid &&
-        !index.hasExpression &&
-        index.predicate.trim() === ""
-    )
+) =>
+  isPopulated &&
+  indexes.some(
+    (index) =>
+      index.isUnique &&
+      index.isValid &&
+      !index.hasExpression &&
+      index.predicate.trim() === ""
   );
-}
 
 export { isConcurrentRefreshReady };

@@ -1,4 +1,5 @@
-import { isMessage, type MessageShape } from "@bufbuild/protobuf";
+import type { MessageShape } from "@bufbuild/protobuf";
+import { isMessage } from "@bufbuild/protobuf";
 import {
   TimestampSchema,
   timestampDate,
@@ -16,24 +17,7 @@ const MILLISECOND_DIGITS = 3;
 const TRAILING_FRACTION_ZEROES = /0+$/u;
 const TIMESTAMP_FRACTION = /\.(?<capture1>\d{1,9})/u;
 
-function toDateTimeLocalValue(
-  timestamp: MessageShape<typeof TimestampSchema> | undefined
-) {
-  if (!timestamp) {
-    return undefined;
-  }
-
-  const date = timestampDate({
-    ...timestamp,
-    nanos:
-      Math.floor(timestamp.nanos / NANOSECONDS_PER_MILLISECOND) *
-      NANOSECONDS_PER_MILLISECOND,
-  });
-
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
+const formatDateTimeLocal = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -50,13 +34,26 @@ function toDateTimeLocalValue(
     date.getSeconds() || fraction ? `:${seconds}${fraction}` : "";
 
   return `${year}-${month}-${day}T${hours}:${minutes}${secondsSuffix}`;
-}
+};
 
-function timestampFromFormValue(value: unknown) {
-  if (!isNonEmptyString(value)) {
-    return undefined;
-  }
+const toDateTimeLocalValue = (
+  timestamp: MessageShape<typeof TimestampSchema> | undefined
+) => {
+  const date = timestamp
+    ? timestampDate({
+        ...timestamp,
+        nanos:
+          Math.floor(timestamp.nanos / NANOSECONDS_PER_MILLISECOND) *
+          NANOSECONDS_PER_MILLISECOND,
+      })
+    : null;
 
+  return date && !Number.isNaN(date.getTime())
+    ? formatDateTimeLocal(date)
+    : undefined;
+};
+
+const parseDateTimeLocal = (value: string) => {
   const timestamp = timestampFromDate(new Date(value));
   const fraction = TIMESTAMP_FRACTION.exec(value)?.[1];
 
@@ -65,12 +62,15 @@ function timestampFromFormValue(value: unknown) {
   }
 
   return timestamp;
-}
+};
 
-function preserveTimestampSourcePrecision(
+const timestampFromFormValue = (value: unknown) =>
+  isNonEmptyString(value) ? parseDateTimeLocal(value) : undefined;
+
+const preserveTimestampSourcePrecision = (
   target: FormValues,
   source: FormValues
-) {
+) => {
   if (
     isMessage(target, TimestampSchema) &&
     isMessage(source, TimestampSchema) &&
@@ -87,7 +87,7 @@ function preserveTimestampSourcePrecision(
       target.nanos = source.nanos;
     }
   }
-}
+};
 
 export {
   preserveTimestampSourcePrecision,

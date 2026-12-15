@@ -11,16 +11,19 @@ const APP_UI_ERROR_SURFACED = Symbol.for("querylane.app-ui-error-surfaced");
 
 const UNEXPECTED_RESPONSE_TOAST_ID = "unexpected-server-response";
 
-function isExpectedAppUiError(error: AppUiError) {
-  return (
-    error.code === Code.Canceled ||
-    error.blockingReason === "setup_required" ||
-    (isRecord(error.originalError) &&
-      error.originalError["name"] === "AbortError")
-  );
-}
+const isExpectedAppUiError = (error: AppUiError) => {
+  const { originalError, code, blockingReason } = error;
 
-function shouldReportAppUiError(error: AppUiError, expected: boolean) {
+  if (code === Code.Canceled || blockingReason === "setup_required") {
+    return true;
+  }
+
+  const { name } = isRecord(originalError) ? originalError : {};
+
+  return name === "AbortError";
+};
+
+const shouldReportAppUiError = (error: AppUiError, expected: boolean) => {
   if (!isRecord(error.originalError)) {
     return !(expected || isExpectedAppUiError(error));
   }
@@ -39,9 +42,9 @@ function shouldReportAppUiError(error: AppUiError, expected: boolean) {
   error.originalError[APP_UI_ERROR_REPORTED] = true;
 
   return true;
-}
+};
 
-function shouldSurfaceAppUiError(error: AppUiError, expected: boolean) {
+const shouldSurfaceAppUiError = (error: AppUiError, expected: boolean) => {
   if (
     error.context.surface !== "toast" ||
     expected ||
@@ -61,9 +64,9 @@ function shouldSurfaceAppUiError(error: AppUiError, expected: boolean) {
   error.originalError[APP_UI_ERROR_SURFACED] = true;
 
   return true;
-}
+};
 
-function buildSafePostgresContext(postgres: AppUiErrorPostgres | null) {
+const buildSafePostgresContext = (postgres: AppUiErrorPostgres | null) => {
   if (!postgres) {
     return null;
   }
@@ -76,9 +79,9 @@ function buildSafePostgresContext(postgres: AppUiErrorPostgres | null) {
     sqlstate: postgres.sqlstate,
     sqlstateClass: postgres.sqlstateClass,
   };
-}
+};
 
-function reportCaptureTarget(error: AppUiError) {
+const reportCaptureTarget = (error: AppUiError) => {
   if (error.postgres) {
     return new Error(error.title);
   }
@@ -86,17 +89,16 @@ function reportCaptureTarget(error: AppUiError) {
   return error.originalError instanceof Error
     ? error.originalError
     : new Error(error.message);
-}
+};
 
-function reportMessage(error: AppUiError) {
-  return error.postgres ? error.title : error.message;
-}
+const reportMessage = (error: AppUiError) =>
+  error.postgres ? error.title : error.message;
 
-function buildReportTags(
+const buildReportTags = (
   error: AppUiError,
   extraTags: Record<string, string> | undefined
-) {
-  return {
+) =>
+  ({
     area: error.context.area ?? error.source,
     blocking_reason: error.blockingReason ?? "none",
     connect_code: error.codeLabel ?? "none",
@@ -106,10 +108,9 @@ function buildReportTags(
     source: error.source,
     unexpected_response_kind: error.unexpectedResponse?.kind ?? "none",
     ...extraTags,
-  } satisfies Record<string, string>;
-}
+  }) satisfies Record<string, string>;
 
-function buildToastOptions(error: AppUiError) {
+const buildToastOptions = (error: AppUiError) => {
   const options = {
     action: {
       label: "Report bug",
@@ -135,15 +136,15 @@ function buildToastOptions(error: AppUiError) {
   }
 
   return options;
-}
+};
 
-function reportAppUiError(
+const reportAppUiError = (
   error: AppUiError,
   context?: {
     expected?: boolean | undefined;
     tags?: Record<string, string> | undefined;
   }
-) {
+) => {
   const expected = context?.expected ?? false;
   const shouldReport = shouldReportAppUiError(error, expected);
   const shouldSurface = shouldSurfaceAppUiError(error, expected);
@@ -172,6 +173,6 @@ function reportAppUiError(
   if (shouldSurface) {
     toast.error(error.title, buildToastOptions(error));
   }
-}
+};
 
 export { reportAppUiError };

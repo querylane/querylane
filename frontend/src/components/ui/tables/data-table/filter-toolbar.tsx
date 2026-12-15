@@ -1,19 +1,18 @@
+import { cn } from "cn";
 import { Search, X } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/buttons/button";
 import { Input } from "@/components/ui/forms/input";
 import { DataTableFacetedFilter } from "@/components/ui/tables/data-table/facet-filter";
-import { cn } from "@/lib/utils";
 import type {
   DataTableFilterFacet,
   DataTableFilterToolbarProps,
 } from "./filter-types";
 
-function hasMultipleMeaningfulOptions(facet: DataTableFilterFacet) {
-  return new Set(facet.options.map((option) => option.value)).size >= 2;
-}
+const hasMultipleMeaningfulOptions = (facet: DataTableFilterFacet) =>
+  new Set(facet.options.map((option) => option.value)).size >= 2;
 
-function DataTableFilterToolbar({
+const DataTableFilterToolbar = ({
   className,
   dataSlot = "data-table-filter-toolbar",
   facets,
@@ -21,7 +20,7 @@ function DataTableFilterToolbar({
   onSearchChange,
   searchPlaceholder = "Filter...",
   searchValue,
-}: DataTableFilterToolbarProps) {
+}: DataTableFilterToolbarProps) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const visibleFacets = facets.filter(
@@ -31,19 +30,19 @@ function DataTableFilterToolbar({
   const hasActiveFilters =
     Boolean(searchValue) || facets.some((facet) => facet.selected.length > 0);
 
-  function handleClearAll() {
+  const handleClearAll = () => {
     onClearAll();
 
     searchInputRef.current?.focus();
-  }
+  };
 
-  function handleFacetChange(facet: DataTableFilterFacet, values: string[]) {
+  const handleFacetChange = (facet: DataTableFilterFacet, values: string[]) => {
     if (values.length === 0 && !hasMultipleMeaningfulOptions(facet)) {
       searchInputRef.current?.focus();
     }
 
     facet.onChange(values);
-  }
+  };
 
   return (
     <div
@@ -62,26 +61,28 @@ function DataTableFilterToolbar({
           aria-label={searchPlaceholder}
           className="h-8 pl-8 text-sm"
           name="table-filter"
-          onValueChange={(value) => {
-            onSearchChange(value);
-          }}
+          onValueChange={onSearchChange}
           placeholder={searchPlaceholder}
           ref={searchInputRef}
           value={searchValue}
         />
       </div>
-      {visibleFacets.map((facet) => (
-        <DataTableFacetedFilter
-          key={facet.label}
-          onSelectedValuesChange={(values) => {
-            handleFacetChange(facet, values);
-          }}
-          options={facet.options}
-          selectedValues={facet.selected}
-          singleSelect={facet.singleSelect}
-          title={facet.label}
-        />
-      ))}
+      {visibleFacets.map((facet) => {
+        const changeSelection = (values: string[]) => {
+          handleFacetChange(facet, values);
+        };
+
+        return (
+          <DataTableFacetedFilter
+            key={facet.label}
+            onSelectedValuesChange={changeSelection}
+            options={facet.options}
+            selectedValues={facet.selected}
+            singleSelect={facet.singleSelect}
+            title={facet.label}
+          />
+        );
+      })}
       {hasActiveFilters ? (
         <Button
           className="h-8 px-2 text-xs"
@@ -96,6 +97,6 @@ function DataTableFilterToolbar({
       ) : null}
     </div>
   );
-}
+};
 
 export { DataTableFilterToolbar };

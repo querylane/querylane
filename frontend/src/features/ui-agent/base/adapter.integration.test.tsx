@@ -1,5 +1,6 @@
 import { expect, test } from "@rstest/core";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ChangeDetails } from "@ui-sdk/core";
 import { observe } from "@ui-sdk/core/observe";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
@@ -20,23 +21,25 @@ import { baseUiState } from "./dom";
 
 const agent = createAgent({ allow: () => true });
 
-function ControlledInput({ refuse = false }: { refuse?: boolean }) {
+const ControlledInput = ({ refuse = false }: { refuse?: boolean }) => {
   const [value, setValue] = useState("Human draft");
+
+  const changeName = (next: string, details: ChangeDetails<"input-change">) => {
+    if (refuse) {
+      details.cancel();
+    } else {
+      setValue(next);
+    }
+  };
 
   return (
     <Input
       aria-label="Adapter display name"
-      onValueChange={(next, details) => {
-        if (refuse) {
-          details.cancel();
-        } else {
-          setValue(next);
-        }
-      }}
+      onValueChange={changeName}
       value={value}
     />
   );
-}
+};
 
 test("base UI inputs remain discoverable and agent edits use their real callbacks", async () => {
   render(<ControlledInput />);
@@ -96,6 +99,10 @@ test("a canceled Base UI callback never reports a successful value edit", async 
   ).toBe("Human draft");
 });
 
+const revealPrivateResult = () => {
+  throw new Error("An agent must not activate a hidden control");
+};
+
 test("secret and hidden Base UI controls retain their SDK visibility boundary", async () => {
   render(
     <>
@@ -106,7 +113,9 @@ test("secret and hidden Base UI controls retain their SDK visibility boundary", 
         type="password"
       />
       <div data-agent-hidden={true}>
-        <Button onClick={() => undefined}>Private result</Button>
+        <Button onClick={revealPrivateResult} type="button">
+          Private result
+        </Button>
       </div>
     </>
   );
@@ -115,6 +124,8 @@ test("secret and hidden Base UI controls retain their SDK visibility boundary", 
 
   expect(JSON.stringify(snapshot)).not.toContain("never-in-sdk-state");
   expect(JSON.stringify(snapshot)).not.toContain("Private result");
+
+  expect(await agent.query({ text: "Private result" })).toHaveLength(0);
 
   expect(await agent.query({ text: "Adapter credential" })).toEqual(
     expect.arrayContaining([expect.objectContaining({ value: "[redacted]" })])
@@ -153,18 +164,17 @@ test("the adapter changes a real Base UI checkbox and advertises no read-only in
   );
 });
 
-function ChoiceControl() {
+const ChoiceControl = () => {
   const [value, setValue] = useState("first");
 
+  const changeChoice = (next: string | null) => {
+    if (next !== null) {
+      setValue(next);
+    }
+  };
+
   return (
-    <Select
-      onValueChange={(next) => {
-        if (next !== null) {
-          setValue(next);
-        }
-      }}
-      value={value}
-    >
+    <Select onValueChange={changeChoice} value={value}>
       <SelectTrigger aria-label="Adapter schema">
         <SelectValue />
       </SelectTrigger>
@@ -177,7 +187,7 @@ function ChoiceControl() {
       </SelectContent>
     </Select>
   );
-}
+};
 
 test("agent selection uses the real Base UI popup and refuses an unknown value", async () => {
   render(<ChoiceControl />);
@@ -224,9 +234,9 @@ test("hidden root markers survive Base UI portals", async () => {
     </Dialog>
   );
 
-  expect(screen.getByRole("dialog").getAttribute("data-agent-hidden")).toBe(
-    "true"
-  );
+  expect(screen.getByRole("dialog").dataset).toMatchObject({
+    agentHidden: "true",
+  });
 
   expect(JSON.stringify(agent.snapshot())).not.toContain("never-discovered");
 
@@ -250,15 +260,20 @@ test("secret state never reads the credential value getter", () => {
 test("uncontrolled canceled input edits preserve the last accepted native value", async () => {
   const sources: string[] = [];
 
+  const refuseChange = (
+    _value: string,
+    details: ChangeDetails<"input-change">
+  ) => {
+    sources.push(details.source);
+
+    details.cancel();
+  };
+
   render(
     <Input
       aria-label="Vetoed draft"
       defaultValue="Original"
-      onValueChange={(_value, details) => {
-        sources.push(details.source);
-
-        details.cancel();
-      }}
+      onValueChange={refuseChange}
     />
   );
 
@@ -296,21 +311,19 @@ test("invalid numeric values are refused before changing an uncontrolled draft",
   expect(input instanceof HTMLInputElement && input.value).toBe("5432");
 });
 
-function MultipleChoiceControl({ revoke = false }: { revoke?: boolean }) {
+const MultipleChoiceControl = ({ revoke = false }: { revoke?: boolean }) => {
   const [value, setValue] = useState(["first", "third"]);
 
-  return (
-    <Select
-      multiple={true}
-      onValueChange={(next) => {
-        setValue(next ?? []);
+  const changeSelection = (next: string[] | null) => {
+    setValue(next ?? []);
 
-        if (revoke) {
-          useAgentAccessStore.getState().setEnabled(false);
-        }
-      }}
-      value={value}
-    >
+    if (revoke) {
+      useAgentAccessStore.getState().setEnabled(false);
+    }
+  };
+
+  return (
+    <Select multiple={true} onValueChange={changeSelection} value={value}>
       <SelectTrigger aria-label="Adapter multiple schemas">
         <SelectValue />
       </SelectTrigger>
@@ -324,7 +337,7 @@ function MultipleChoiceControl({ revoke = false }: { revoke?: boolean }) {
       </SelectContent>
     </Select>
   );
-}
+};
 
 test("multiple selection applies an exact set without toggling retained items and preflights invalid items", async () => {
   render(<MultipleChoiceControl />);
@@ -400,9 +413,9 @@ test("an explicit false child marker cannot reveal a hidden portaled root", () =
     </Dialog>
   );
 
-  expect(screen.getByRole("dialog").getAttribute("data-agent-hidden")).toBe(
-    "true"
-  );
+  expect(screen.getByRole("dialog").dataset).toMatchObject({
+    agentHidden: "true",
+  });
 
   expect(JSON.stringify(agent.snapshot())).not.toContain("not-public");
 });
@@ -470,7 +483,7 @@ test("hidden trigger ancestry protects choices rendered into a separate portal",
 test("hidden controls never read values into SDK state", () => {
   const input = document.createElement("input");
 
-  input.setAttribute("data-agent-hidden", "true");
+  Object.assign(input.dataset, { agentHidden: "true" });
 
   Object.defineProperty(input, "value", {
     get() {
@@ -516,7 +529,7 @@ test("generic Base UI edits retain agent provenance in SDK observation", async (
   }
 });
 
-function MixedCheckbox() {
+const MixedCheckbox = () => {
   const [checked, setChecked] = useState(false);
 
   return (
@@ -527,7 +540,7 @@ function MixedCheckbox() {
       onCheckedChange={setChecked}
     />
   );
-}
+};
 
 test("a mixed checkbox is not mistaken for false or toggled to the opposite requested state", async () => {
   render(<MixedCheckbox />);

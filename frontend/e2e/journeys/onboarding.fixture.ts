@@ -19,7 +19,7 @@ const onboardingRequiredState = {
   isHomeWritable: true,
 };
 
-export async function mockOnboardingRequiredScenario(page: Page) {
+export const mockOnboardingRequiredScenario = async (page: Page) => {
   await mockRpc(
     page,
     "OnboardingService/GetOnboardingState",
@@ -29,4 +29,4 @@ export async function mockOnboardingRequiredScenario(page: Page) {
   await mockApiManagedConsoleConfig(page);
 
   await mockEmptyInstanceCatalog(page);
-}
+};

@@ -1,11 +1,9 @@
 import { EXAMPLE_LIMIT } from "@/components/console-pages/role/grants/model/group-options";
 import { getObjectTypeLabel } from "@/components/console-pages/role/grants/model/object-meta";
-import {
-  GrantObjectType,
-  type OwnedObject,
-} from "@/protogen/querylane/console/v1alpha1/role_pb";
+import type { OwnedObject } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function presentOwnedStat(type: GrantObjectType, names: string[]) {
+const presentOwnedStat = (type: GrantObjectType, names: string[]) => {
   const extra = names.length - EXAMPLE_LIMIT;
 
   const examples =
@@ -17,7 +15,7 @@ function presentOwnedStat(type: GrantObjectType, names: string[]) {
     label: `${getObjectTypeLabel(type).toLowerCase()}${names.length === 1 ? "" : "s"}`,
     type,
   } satisfies OwnedStat;
-}
+};
 
 const OWNED_TYPE_ORDER: GrantObjectType[] = [
   GrantObjectType.DATABASE,
@@ -31,7 +29,7 @@ const OWNED_TYPE_ORDER: GrantObjectType[] = [
   GrantObjectType.LARGE_OBJECT,
 ];
 
-function ownedObjectName(object: OwnedObject) {
+const ownedObjectName = (object: OwnedObject) => {
   if (
     object.objectType === GrantObjectType.SCHEMA ||
     object.objectType === GrantObjectType.DATABASE
@@ -40,7 +38,7 @@ function ownedObjectName(object: OwnedObject) {
   }
 
   return object.objectName;
-}
+};
 
 interface OwnedStat {
   count: number;
@@ -49,7 +47,7 @@ interface OwnedStat {
   type: GrantObjectType;
 }
 
-function ownedStats(objects: OwnedObject[]) {
+const ownedStats = (objects: OwnedObject[]) => {
   const byType = new Map<GrantObjectType, string[]>();
 
   for (const object of objects) {
@@ -74,7 +72,7 @@ function ownedStats(objects: OwnedObject[]) {
   }
 
   return stats;
-}
+};
 
 export type { OwnedStat };
 

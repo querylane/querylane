@@ -1,58 +1,86 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   ResourceCollectionQueryState,
   ResourceCollectionQueryStatus,
   ResourceCollectionSuppressedReason,
 } from "@/lib/database/collection-state";
+import { isNonEmptyString } from "@/lib/value-guards";
 
-function buildResourceCollectionQueryState({
-  enabled,
-  error,
-  isFetching,
-  isPending,
-  items,
-  suppressedReason,
+type QueryState = Pick<UseQueryResult, "error" | "isFetching" | "status">;
+
+const buildResourceCollectionQueryState = ({
+  hasData = false,
+  query,
+  suppressedReason = null,
 }: {
-  enabled: boolean;
-  error: unknown;
-  isFetching: boolean;
-  isPending: boolean;
-  items: readonly unknown[];
+  hasData?: boolean;
+  query?: QueryState;
   suppressedReason?: ResourceCollectionSuppressedReason | null;
-}) {
-  if (!enabled) {
-    const normalizedSuppressedReason = suppressedReason ?? null;
-
-    return {
-      error: null,
-      hasData: items.length > 0,
-      hasResolved: normalizedSuppressedReason !== null,
-      isFetching: false,
-      isPending: false,
-      isSuppressed: normalizedSuppressedReason !== null,
-      status: "idle",
-      suppressedReason: normalizedSuppressedReason,
-    } satisfies ResourceCollectionQueryState;
-  }
-
-  const normalizedError = error ?? null;
-  let status: ResourceCollectionQueryStatus = "success";
-
-  if (normalizedError) {
-    status = "error";
-  } else if (isPending) {
-    status = "pending";
-  }
+}) => {
+  const isSuppressed = suppressedReason !== null;
+  const activeQuery = isSuppressed ? undefined : query;
+  const status: ResourceCollectionQueryStatus = activeQuery?.status ?? "idle";
 
   return {
-    error: normalizedError,
-    hasData: items.length > 0,
-    hasResolved: status !== "pending",
-    isFetching,
-    isPending,
-    isSuppressed: false,
+    error: activeQuery?.error ?? null,
+    hasData: !isSuppressed && hasData,
+    hasResolved: isSuppressed || status === "success" || status === "error",
+    isFetching: activeQuery?.isFetching ?? false,
+    isPending: status === "pending",
+    isSuppressed,
     status,
-    suppressedReason: null,
+    suppressedReason,
   } satisfies ResourceCollectionQueryState;
-}
+};
 
-export { buildResourceCollectionQueryState };
+const resolveDatabaseCollectionState = ({
+  canReadCatalog,
+  databasesQuery,
+  databasesQueryEnabled,
+  hasData,
+  instanceId,
+  permissionsQuery,
+  selectedInstanceQuery,
+}: {
+  canReadCatalog: boolean;
+  databasesQuery: QueryState;
+  databasesQueryEnabled: boolean;
+  hasData: boolean;
+  instanceId: string | undefined;
+  permissionsQuery: QueryState;
+  selectedInstanceQuery: QueryState & { isEnabled: boolean };
+}) => {
+  if (permissionsQuery.status !== "success") {
+    return buildResourceCollectionQueryState({ query: permissionsQuery });
+  }
+
+  if (!canReadCatalog) {
+    return buildResourceCollectionQueryState({
+      suppressedReason: "permission-denied",
+    });
+  }
+
+  if (databasesQueryEnabled) {
+    return buildResourceCollectionQueryState({
+      hasData,
+      query: databasesQuery,
+    });
+  }
+
+  if (!isNonEmptyString(instanceId)) {
+    return buildResourceCollectionQueryState({});
+  }
+
+  if (
+    selectedInstanceQuery.isEnabled &&
+    selectedInstanceQuery.status === "pending"
+  ) {
+    return buildResourceCollectionQueryState({ query: selectedInstanceQuery });
+  }
+
+  return buildResourceCollectionQueryState({
+    suppressedReason: "instance-not-connected",
+  });
+};
+
+export { buildResourceCollectionQueryState, resolveDatabaseCollectionState };

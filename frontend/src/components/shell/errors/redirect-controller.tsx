@@ -6,15 +6,13 @@ import { decideBlockingAppRedirect } from "@/stores/blocking-app-state";
 import { useBlockingErrorStore } from "@/stores/blocking-error-store";
 import { useSetupStore } from "@/stores/setup/store";
 
-function buildCurrentHref(location: {
+const buildCurrentHref = (location: {
   hash: string;
   pathname: string;
   searchStr: string;
-}) {
-  return `${location.pathname}${location.searchStr}${location.hash}`;
-}
+}) => `${location.pathname}${location.searchStr}${location.hash}`;
 
-export function AppErrorRedirectController() {
+export const AppErrorRedirectController = () => {
   const location = useLocation();
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
   const returnTo = useBlockingErrorStore((state) => state.returnTo);
@@ -32,4 +30,4 @@ export function AppErrorRedirectController() {
   }
 
   return <Navigate {...redirectOptions} />;
-}
+};

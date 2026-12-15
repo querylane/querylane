@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { z } from "zod";
 import { isRecord, isUnknownArray } from "../../src/lib/value-guards";
 import {
@@ -58,53 +58,61 @@ const boundaryInventorySchema = z.object({
 
 type OverrideException = z.infer<typeof exceptionSchema>;
 
-function ruleSeverity(configured: unknown) {
+const ruleSeverity = (configured: unknown) => {
   const level = isUnknownArray(configured) ? configured[0] : configured;
 
-  return isRecord(level) ? level["level"] : level;
-}
+  if (!isRecord(level)) {
+    return level;
+  }
 
-function isErrorLevel(configured: unknown) {
+  const { level: severity } = level;
+
+  return severity;
+};
+
+const isErrorLevel = (configured: unknown) => {
   const level = ruleSeverity(configured);
 
   return level === "error" || level === "deny" || level === 2;
-}
+};
 
-function isOffLevel(configured: unknown) {
+const isOffLevel = (configured: unknown) => {
   const level = ruleSeverity(configured);
 
   return level === "off" || level === "allow" || level === 0;
-}
+};
 
-async function loadConfig(root: string, file: string) {
-  const module: unknown = await import(join(root, file));
+const loadConfig = async (root: string, file: string) => {
+  const module: unknown = await import(nodePath.join(root, file));
 
   return z.object({ default: recordSchema }).parse(module).default;
-}
+};
 
-function readConfig(root: string, file: string) {
-  const parsed: unknown = JSON.parse(readFileSync(join(root, file), "utf8"));
+const readConfig = (root: string, file: string) => {
+  const parsed: unknown = JSON.parse(
+    readFileSync(nodePath.join(root, file), "utf-8")
+  );
 
   return recordSchema.parse(parsed);
-}
+};
 
-function assertExclusions(
+const assertExclusions = (
   tool: string,
   values: readonly string[],
   approved: ReadonlySet<string>
-) {
+) => {
   for (const value of values) {
     if (!approved.has(value)) {
       throw new Error(`Unreviewed ${tool} exclusion: ${value}`);
     }
   }
-}
+};
 
-function assertEngineSwitches(
+const assertEngineSwitches = (
   config: Record<string, unknown>,
   prefix = "",
   generated = false
-) {
+) => {
   for (const engine of engines) {
     assertEngine(recordAt(config, engine), prefix + engine, generated);
   }
@@ -118,35 +126,33 @@ function assertEngineSwitches(
       );
     }
   }
-}
+};
 
-function assertEngine(
+const assertEngine = (
   settings: Record<string, unknown>,
   role: string,
   generated: boolean
-) {
-  if (
-    settings["enabled"] === false &&
-    !generated &&
-    !disabledEngineRoles.has(role)
-  ) {
+) => {
+  const { enabled, includes: patterns } = settings;
+
+  if (enabled === false && !generated && !disabledEngineRoles.has(role)) {
     throw new Error(`Quality engine cannot be disabled: ${role}`);
   }
 
-  if (settings["includes"] !== undefined) {
-    const includes = strings(settings["includes"]);
+  if (patterns !== undefined) {
+    const includes = strings(patterns);
 
     if (includes.length !== 1 || includes[0] !== "**") {
       throw new Error(`Quality engine cannot narrow coverage: ${role}`);
     }
   }
-}
+};
 
-function reviewedException(
+const reviewedException = (
   scope: readonly string[],
   rule: string,
   exceptions: readonly OverrideException[]
-) {
+) => {
   const key = JSON.stringify(scope.toSorted());
 
   return exceptions.some(
@@ -154,9 +160,9 @@ function reviewedException(
       JSON.stringify(exception.scope.toSorted()) === key &&
       exception.rules.includes(rule)
   );
-}
+};
 
-function assertOverrideLevel({
+const assertOverrideLevel = ({
   tool,
   scope,
   rule,
@@ -170,7 +176,7 @@ function assertOverrideLevel({
   value: unknown;
   policies: ReadonlyMap<string, string>;
   exceptions: readonly OverrideException[];
-}) {
+}) => {
   const decision = policies.get(rule);
   const errorExpected = decision === "error" || decision === "scoped-error";
 
@@ -188,29 +194,30 @@ function assertOverrideLevel({
   throw new Error(
     `Unreviewed ${tool} override: ${scope.join(", ")} -> ${rule}`
   );
-}
+};
 
-function biomeRuleEntries(groups: Record<string, unknown>) {
-  return Object.entries(groups).flatMap(([group, rules]) =>
+const biomeRuleEntries = (groups: Record<string, unknown>) =>
+  Object.entries(groups).flatMap(([group, rules]) =>
     Object.entries(recordSchema.parse(rules)).flatMap(([name, value]) =>
       name === "preset" || name === "recommended"
         ? []
         : [{ rule: `${group}/${name}`, value }]
     )
   );
-}
 
-function assertBiomeOverrides(
+const assertBiomeOverrides = (
   config: Record<string, unknown>,
   policies: ReadonlyMap<string, string>,
   exceptions: readonly OverrideException[]
-) {
-  const overrides = z.array(recordSchema).parse(config["overrides"] ?? []);
+) => {
+  const { overrides: roles } = config;
+  const overrides = z.array(recordSchema).parse(roles ?? []);
 
   for (const override of overrides) {
     assertBiomeScannerCoverage(recordAt(override, "files"));
 
-    const scope = strings(override["includes"]);
+    const { includes } = override;
+    const scope = strings(includes);
 
     const generated =
       scope.length > 0 && scope.every((path) => generatedScopes.has(path));
@@ -232,14 +239,15 @@ function assertBiomeOverrides(
       });
     }
   }
-}
+};
 
-function assertBiome(
+const assertBiome = (
   config: Record<string, unknown>,
   policies: ReadonlyMap<string, string>,
   exceptions: readonly OverrideException[]
-) {
-  const presets = strings(config["extends"]);
+) => {
+  const { extends: inherited } = config;
+  const presets = strings(inherited);
 
   if (presets.length !== 1 || presets[0] !== "ultracite/biome/playwright") {
     throw new Error("Unreviewed Biome preset inheritance");
@@ -249,7 +257,8 @@ function assertBiome(
 
   assertBiomeScannerCoverage(files);
 
-  const includes = strings(files["includes"]);
+  const { includes: patterns } = files;
+  const includes = strings(patterns);
 
   if (!includes.includes("**")) {
     throw new Error("Biome must cover all authored file roles");
@@ -261,21 +270,23 @@ function assertBiome(
     biomeExclusions
   );
 
-  if (recordAt(config, "vcs")["useIgnoreFile"] !== false) {
+  const { useIgnoreFile } = recordAt(config, "vcs");
+
+  if (useIgnoreFile !== false) {
     throw new Error("Biome must not inherit source exclusions from gitignore");
   }
 
   assertEngineSwitches(config);
 
   assertBiomeOverrides(config, policies, exceptions);
-}
+};
 
-function assertBiomeScannerCoverage(files: Record<string, unknown>) {
-  if (strings(files["experimentalScannerIgnores"]).length > 0) {
+const assertBiomeScannerCoverage = (files: Record<string, unknown>) => {
+  const { experimentalScannerIgnores, maxSize } = files;
+
+  if (strings(experimentalScannerIgnores).length > 0) {
     throw new Error("Biome scanner exclusions are not permitted");
   }
-
-  const { maxSize } = files;
 
   if (
     maxSize !== undefined &&
@@ -284,53 +295,64 @@ function assertBiomeScannerCoverage(files: Record<string, unknown>) {
   ) {
     throw new Error("Biome file-size coverage cannot be narrowed");
   }
-}
+};
 
-function assertOxlint(
+const assertOxlint = (
   config: Record<string, unknown>,
   policies: ReadonlyMap<string, string>,
   exceptions: readonly OverrideException[]
-) {
-  if (strings(config["extends"]).length > 0) {
+) => {
+  const { extends: inherited, ignorePatterns } = config;
+
+  if (strings(inherited).length > 0) {
     throw new Error(
       "Oxlint presets must remain materialized without inherited overrides"
     );
   }
 
-  const options = recordAt(config, "options");
+  const { typeAware, maxWarnings, respectEslintDisableDirectives } = recordAt(
+    config,
+    "options"
+  );
 
   if (
-    options["typeAware"] !== true ||
-    options["maxWarnings"] !== 0 ||
-    options["respectEslintDisableDirectives"] !== false
+    typeAware !== true ||
+    maxWarnings !== 0 ||
+    respectEslintDisableDirectives !== false
   ) {
     throw new Error("Oxlint must retain type-aware fatal checks");
   }
 
-  assertExclusions("Oxlint", strings(config["ignorePatterns"]), toolExclusions);
+  assertExclusions("Oxlint", strings(ignorePatterns), toolExclusions);
 
-  const overrides = z.array(recordSchema).parse(config["overrides"] ?? []);
+  const { overrides: roles } = config;
+  const overrides = z.array(recordSchema).parse(roles ?? []);
 
   for (const override of overrides) {
     assertOxlintOverride(override, policies, exceptions);
   }
-}
+};
 
-function assertOxlintOverride(
+const assertOxlintOverride = (
   override: Record<string, unknown>,
   policies: ReadonlyMap<string, string>,
   exceptions: readonly OverrideException[]
-) {
+) => {
   if (Object.keys(override).some((key) => key !== "files" && key !== "rules")) {
     throw new Error(
       "Oxlint overrides cannot alter engine or coverage settings"
     );
   }
 
-  const scope = strings(override["files"]);
+  const { files } = override;
+  const scope = strings(files);
   const rules = Object.entries(recordAt(override, "rules"));
 
   for (const [name, value] of rules) {
+    if (name.startsWith("landmines/")) {
+      throw new Error(`Landmines rules cannot be overridden: ${name}`);
+    }
+
     const rule = name.includes("/") ? name : `eslint/${name}`;
 
     assertOverrideLevel({
@@ -342,39 +364,43 @@ function assertOxlintOverride(
       exceptions,
     });
   }
-}
+};
 
-function assertDoctor(config: Record<string, unknown>) {
+const assertDoctor = (config: Record<string, unknown>) => {
+  const { lint, warnings, scope, blocking, respectInlineDisables } = config;
+
   if (
-    config["lint"] !== true ||
-    config["warnings"] !== true ||
-    config["scope"] !== "full" ||
-    config["blocking"] !== "warning" ||
-    config["respectInlineDisables"] !== false
+    lint !== true ||
+    warnings !== true ||
+    scope !== "full" ||
+    blocking !== "warning" ||
+    respectInlineDisables !== false
   ) {
     throw new Error("Doctor must retain full fatal analysis");
   }
 
   const approved = new Set([...toolExclusions, ".rstest/**"]);
 
-  assertExclusions(
-    "Doctor",
-    strings(recordAt(config, "ignore")["files"]),
-    approved
+  const { files } = recordAt(config, "ignore");
+
+  assertExclusions("Doctor", strings(files), approved);
+
+  const { includeFileContexts, excludeFileContexts } = recordAt(
+    recordAt(config, "surfaces"),
+    "ciFailure"
   );
 
-  const surface = recordAt(recordAt(config, "surfaces"), "ciFailure");
-  const contexts = strings(surface["includeFileContexts"]);
+  const contexts = strings(includeFileContexts);
 
   if (
     ["test", "story"].some((context) => !contexts.includes(context)) ||
-    strings(surface["excludeFileContexts"]).length > 0
+    strings(excludeFileContexts).length > 0
   ) {
     throw new Error("Doctor test and story findings must block CI");
   }
-}
+};
 
-async function assertLintBoundaries(root: string) {
+const assertLintBoundaries = async (root: string) => {
   const inventory = boundaryInventorySchema.parse(
     readConfig(root, "quality/rule-inventory.json")
   );
@@ -403,6 +429,6 @@ async function assertLintBoundaries(root: string) {
   );
 
   assertDoctor(doctor);
-}
+};
 
 export { assertLintBoundaries, isErrorLevel, ruleSeverity };

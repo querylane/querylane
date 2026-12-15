@@ -68,10 +68,10 @@ const OPERATOR_SET_CACHE = new Map<
   ReadonlySet<FilterOperator>
 >();
 
-function isOperatorAllowedForColumn(
+const isOperatorAllowedForColumn = (
   column: FilterColumnMeta | undefined,
   operator: FilterOperator
-) {
+) => {
   const operators = getOperatorsForColumn(column);
   let operatorSet = OPERATOR_SET_CACHE.get(operators);
 
@@ -82,20 +82,22 @@ function isOperatorAllowedForColumn(
   }
 
   return operatorSet.has(operator);
-}
+};
 
-function getOperatorsForColumn(column: FilterColumnMeta | undefined) {
+const getOperatorsForColumn = (column: FilterColumnMeta | undefined) => {
   if (!column) {
     return FILTER_OPERATORS;
   }
 
   switch (column.dataType) {
-    case DataType.JSON:
+    case DataType.JSON: {
       return column.rawType?.trim().toLowerCase() === "jsonb"
         ? JSON_OPERATORS
         : LEGACY_JSON_OPERATORS;
-    case DataType.BOOLEAN:
+    }
+    case DataType.BOOLEAN: {
       return BOOLEAN_OPERATORS;
+    }
     case DataType.INTEGER:
     case DataType.FLOAT:
     case DataType.DATE:
@@ -103,19 +105,27 @@ function getOperatorsForColumn(column: FilterColumnMeta | undefined) {
     case DataType.TIMESTAMP:
     case DataType.UUID:
     case DataType.BINARY:
-    case DataType.GEOMETRY:
+    case DataType.GEOMETRY: {
       return ORDERABLE_OPERATORS;
-    case DataType.ARRAY:
+    }
+    case DataType.ARRAY: {
       return column.rawType?.trim().toLowerCase().startsWith("json[") === true
         ? LEGACY_JSON_ARRAY_OPERATORS
         : ORDERABLE_OPERATORS;
+    }
+
     case DataType.UNSPECIFIED:
     case DataType.STRING:
-    case DataType.UNKNOWN:
-    default:
-      return TEXT_OPERATORS;
+    case DataType.UNKNOWN: {
+      break;
+    }
+    default: {
+      break;
+    }
   }
-}
+
+  return TEXT_OPERATORS;
+};
 
 export type { FilterColumnMeta };
 

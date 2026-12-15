@@ -30,11 +30,10 @@ const tableFilterSearchSchema = z.object({
   r: z._default(z.array(compactRuleSearchSchema), []),
 });
 
-function emptyFilterState() {
-  return { logic: DEFAULT_FILTER_LOGIC, rules: [] } satisfies TableFilterState;
-}
+const emptyFilterState = () =>
+  ({ logic: DEFAULT_FILTER_LOGIC, rules: [] }) satisfies TableFilterState;
 
-function parseTableFilterSearchResult(value: string | undefined) {
+const parseTableFilterSearchResult = (value: string | undefined) => {
   if (!isNonEmptyString(value)) {
     return {
       error: null,
@@ -77,30 +76,26 @@ function parseTableFilterSearchResult(value: string | undefined) {
       state: emptyFilterState(),
     } satisfies TableFilterSearchParseResult;
   }
-}
+};
 
-function parseTableFilterSearch(value: string | undefined) {
-  return parseTableFilterSearchResult(value).state;
-}
+const parseTableFilterSearch = (value: string | undefined) =>
+  parseTableFilterSearchResult(value).state;
 
-function serializeTableFilterSearch(state: Readonly<TableFilterState>) {
-  if (state.rules.length === 0 && state.logic === DEFAULT_FILTER_LOGIC) {
-    return undefined;
-  }
-
-  return JSON.stringify({
-    l: state.logic,
-    r: state.rules.slice(0, MAX_FILTER_RULES).map((rule) => ({
-      c: rule.column,
-      i: rule.id,
-      ...(rule.logic === undefined ? {} : { l: rule.logic }),
-      ...(rule.negated === true ? { n: true } : {}),
-      o: rule.operator,
-      v: rule.value,
-      ...(rule.value2 === undefined ? {} : { v2: rule.value2 }),
-    })),
-  });
-}
+const serializeTableFilterSearch = (state: Readonly<TableFilterState>) =>
+  state.rules.length === 0 && state.logic === DEFAULT_FILTER_LOGIC
+    ? undefined
+    : JSON.stringify({
+        l: state.logic,
+        r: state.rules.slice(0, MAX_FILTER_RULES).map((rule) => ({
+          c: rule.column,
+          i: rule.id,
+          ...(rule.logic === undefined ? {} : { l: rule.logic }),
+          ...(rule.negated === true ? { n: true } : {}),
+          o: rule.operator,
+          v: rule.value,
+          ...(rule.value2 === undefined ? {} : { v2: rule.value2 }),
+        })),
+      });
 
 export type { TableFilterSearchParseResult };
 

@@ -1,8 +1,7 @@
 import { isRecord, isUnknownArray } from "@/lib/value-guards";
 
-function isEmptyFormValue(value: unknown): value is undefined | null | "" {
-  return value === undefined || value === null || value === "";
-}
+const isEmptyFormValue = (value: unknown): value is undefined | null | "" =>
+  value === undefined || value === null || value === "";
 
 const objectHasValues: (value: Record<string, unknown>) => boolean = (value) =>
   Object.values(value).some((item) => hasFormValue(item));

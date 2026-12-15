@@ -2,9 +2,9 @@
 
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import type { MembershipOptionBadge } from "@/lib/roles/members";
+import type { PredefinedRoleInfo } from "@/lib/roles/predefined";
 import {
   isPredefinedRoleName,
-  type PredefinedRoleInfo,
   predefinedRoleInfo,
 } from "@/lib/roles/predefined";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
@@ -22,10 +22,10 @@ interface BuiltinParent {
   summary: string | null;
 }
 
-function builtinDetailText(
+const builtinDetailText = (
   builtinInfo: PredefinedRoleInfo | null,
   builtinParents: string[]
-) {
+) => {
   if (builtinInfo) {
     return builtinInfo.summary;
   }
@@ -35,9 +35,9 @@ function builtinDetailText(
   }
 
   return "Not a built-in role and not a member of one.";
-}
+};
 
-function deriveBuiltinParents(role: Role) {
+const deriveBuiltinParents = (role: Role) => {
   const names: string[] = [];
   const details: BuiltinParent[] = [];
 
@@ -57,7 +57,7 @@ function deriveBuiltinParents(role: Role) {
     details: BuiltinParent[];
     names: string[];
   };
-}
+};
 
 export type { BuiltinParent, RelatedRole };
 

@@ -1,9 +1,5 @@
-import {
-  type ChangeDetails,
-  createChange,
-  definePrimitive,
-  type PropSchema,
-} from "@ui-sdk/core";
+import type { ChangeDetails, PropSchema } from "@ui-sdk/core";
+import { createChange, definePrimitive } from "@ui-sdk/core";
 import type { InstanceLabelEntry } from "@/components/console-pages/instance/configuration/instance-config-model";
 import { getSslModeOption } from "@/lib/postgres/ssl/modes";
 import {
@@ -51,28 +47,37 @@ const DRAFT_KEYS = [
 
 type DraftKey = (typeof DRAFT_KEYS)[number];
 
-function isDraftLabel(value: unknown): value is InstanceLabelEntry {
-  return (
-    isRecord(value) &&
-    typeof value["id"] === "string" &&
-    value["id"].length > 0 &&
-    typeof value["key"] === "string" &&
-    typeof value["value"] === "string"
-  );
-}
+const isDraftLabel = (candidate: unknown): candidate is InstanceLabelEntry => {
+  if (!isRecord(candidate)) {
+    return false;
+  }
 
-function isInstanceDraftValue(value: unknown): value is InstanceDraftValue {
+  const { id, key, value } = candidate;
+
   return (
-    isRecord(value) &&
-    typeof value["displayName"] === "string" &&
-    typeof value["sslMode"] === "string" &&
-    typeof value["sslNegotiation"] === "string" &&
-    isUnknownArray(value["labels"]) &&
-    value["labels"].every((label) => isDraftLabel(label)) &&
-    new Set(value["labels"].map((label) => label.id)).size ===
-      value["labels"].length
+    typeof id === "string" &&
+    id.length > 0 &&
+    typeof key === "string" &&
+    typeof value === "string"
   );
-}
+};
+
+const isInstanceDraftValue = (value: unknown): value is InstanceDraftValue => {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  const { displayName, sslMode, sslNegotiation, labels } = value;
+
+  return (
+    typeof displayName === "string" &&
+    typeof sslMode === "string" &&
+    typeof sslNegotiation === "string" &&
+    isUnknownArray(labels) &&
+    labels.every((label) => isDraftLabel(label)) &&
+    new Set(labels.map((label) => label.id)).size === labels.length
+  );
+};
 
 const optionsSchema = {
   displayName: "string",
@@ -87,13 +92,13 @@ const optionsSchema = {
   onSslNegotiationChange: "callback",
 } satisfies PropSchema<InstanceDraftOptions>;
 
-function draftText(value: unknown) {
+const draftText = (value: unknown) => {
   if (typeof value !== "string") {
     throw new TypeError("Draft text values must be strings.");
   }
 
   return value;
-}
+};
 
 const instanceDraft = Object.assign(
   definePrimitive({
@@ -193,11 +198,11 @@ const instanceDraft = Object.assign(
   { options: optionsSchema }
 );
 
-function agentDraftChangeError(
+const agentDraftChangeError = (
   current: InstanceDraftValue,
   key: DraftKey,
   next: unknown
-) {
+) => {
   const proposed = { ...current, [key]: next };
 
   if (!isInstanceDraftValue(proposed)) {
@@ -217,9 +222,9 @@ function agentDraftChangeError(
   }
 
   return null;
-}
+};
 
-function invalidDraftTls(proposed: InstanceDraftValue) {
+const invalidDraftTls = (proposed: InstanceDraftValue) => {
   if (
     !(
       getSslModeOption(proposed.sslMode) &&
@@ -237,7 +242,7 @@ function invalidDraftTls(proposed: InstanceDraftValue) {
   }
 
   return null;
-}
+};
 
 export type { DraftKey, InstanceDraftOptions, InstanceDraftValue };
 

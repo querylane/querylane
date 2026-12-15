@@ -1,10 +1,6 @@
 import { Eye } from "lucide-react";
 import { useState } from "react";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/querylane-ui/feedback/alert";
+import { Can } from "@/components/access/permission-gate";
 import { EmptyStatePanel } from "@/components/section-feedback/empty-state-panel";
 import { SqlNotices } from "@/components/sql/sql-notices";
 import { Button } from "@/components/ui/buttons/button";
@@ -16,6 +12,11 @@ import {
   CardTitle,
 } from "@/components/ui/content/card/heading";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/querylane/feedback/alert";
+import {
   databaseResourceNameFromView,
   formatViewSqlIdentifier,
   queryShapeFromDefinition,
@@ -25,37 +26,36 @@ import {
 import { OBJECT_DETAIL_PANEL_PADDED_CLASS } from "@/features/data-explorer/objects/detail-panel-classes";
 import { useExplainQuery } from "@/hooks/api/sql";
 import { handleAsyncAction } from "@/lib/ui-action";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import { ExplainQueryRequest_Format } from "@/protogen/querylane/console/v1alpha1/sql_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { DefinitionCard } from "./definition-card";
 
-function PurposeCard({ view }: { view: View }) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle aria-level={2} role="heading">
-          Purpose
-        </CardTitle>
-        <CardDescription>Catalog comment for this view.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm">
-          {view.comment ||
-            "No comment is saved for this view. Use the SQL definition below to understand its intent."}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
+const PurposeCard = ({ view }: { view: View }) => (
+  <Card size="sm">
+    <CardHeader>
+      <CardTitle>
+        <h2>Purpose</h2>
+      </CardTitle>
+      <CardDescription>Catalog comment for this view.</CardDescription>
+    </CardHeader>
+    <CardContent>
+      <p className="text-sm">
+        {view.comment ||
+          "No comment is saved for this view. Use the SQL definition below to understand its intent."}
+      </p>
+    </CardContent>
+  </Card>
+);
 
-function SourceRelationsCard({ definition }: { definition: string }) {
+const SourceRelationsCard = ({ definition }: { definition: string }) => {
   const sources = sourceRelationsFromDefinition(definition);
 
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle aria-level={2} role="heading">
-          Source relations
+        <CardTitle>
+          <h2>Source relations</h2>
         </CardTitle>
         <CardDescription>
           Relations referenced by FROM and JOIN.
@@ -82,35 +82,38 @@ function SourceRelationsCard({ definition }: { definition: string }) {
       </CardContent>
     </Card>
   );
-}
+};
 
-function QueryShapeCard({ definition }: { definition: string }) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle aria-level={2} role="heading">
-          Query shape
-        </CardTitle>
-        <CardDescription>What this view does to matching rows.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-wrap gap-2">
-          {queryShapeFromDefinition(definition).map((label) => (
-            <Badge key={label} variant="outline">
-              {label}
-            </Badge>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const QueryShapeCard = ({ definition }: { definition: string }) => (
+  <Card size="sm">
+    <CardHeader>
+      <CardTitle>
+        <h2>Query shape</h2>
+      </CardTitle>
+      <CardDescription>What this view does to matching rows.</CardDescription>
+    </CardHeader>
+    <CardContent>
+      <div className="flex flex-wrap gap-2">
+        {queryShapeFromDefinition(definition).map((label) => (
+          <Badge key={label} variant="outline">
+            {label}
+          </Badge>
+        ))}
+      </div>
+    </CardContent>
+  </Card>
+);
 
-function hasVisibleSqlNotice(notices: readonly string[]) {
-  return notices.some((notice) => notice.trim().length > 0);
-}
+const hasVisibleSqlNotice = (notices: readonly string[]) =>
+  notices.some((notice) => notice.trim().length > 0);
 
-function ViewNoticeCheck({ view, viewName }: { view: View; viewName: string }) {
+const ViewNoticeCheck = ({
+  view,
+  viewName,
+}: {
+  view: View;
+  viewName: string;
+}) => {
   const [enabled, setEnabled] = useState(false);
   const parent = databaseResourceNameFromView(view);
   const statement = `SELECT * FROM ${formatViewSqlIdentifier(view, viewName)}`;
@@ -135,6 +138,16 @@ function ViewNoticeCheck({ view, viewName }: { view: View; viewName: string }) {
     return null;
   }
 
+  const checkForNotices = () => {
+    if (enabled) {
+      handleAsyncAction(async () => await noticesQuery.refetch())();
+
+      return;
+    }
+
+    setEnabled(true);
+  };
+
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -147,15 +160,7 @@ function ViewNoticeCheck({ view, viewName }: { view: View; viewName: string }) {
         </div>
         <Button
           disabled={noticesQuery.isFetching}
-          onClick={() => {
-            if (enabled) {
-              handleAsyncAction(() => noticesQuery.refetch())();
-
-              return;
-            }
-
-            setEnabled(true);
-          }}
+          onClick={checkForNotices}
           type="button"
           variant="outline"
         >
@@ -181,15 +186,15 @@ function ViewNoticeCheck({ view, viewName }: { view: View; viewName: string }) {
       ) : null}
     </div>
   );
-}
+};
 
-function StandardViewContent({
+const StandardViewContent = ({
   view,
   viewName,
 }: {
   view: View;
   viewName: string;
-}) {
+}) => {
   const definition = view.definition.trim();
 
   const copyableDefinition = runnableViewDefinition({
@@ -207,10 +212,12 @@ function StandardViewContent({
           <QueryShapeCard definition={definition} />
         </div>
         <DefinitionCard definition={copyableDefinition} />
-        <ViewNoticeCheck view={view} viewName={viewName} />
+        <Can permission={Permission.SQL_EXPLAIN}>
+          <ViewNoticeCheck view={view} viewName={viewName} />
+        </Can>
       </div>
     </div>
   );
-}
+};
 
 export { StandardViewContent };

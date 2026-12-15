@@ -1,63 +1,61 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight, Folder } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { Skeleton } from "@/components/ui/feedback/skeleton";
-import {
-  CATEGORY_META,
-  type CategoryKey,
-} from "@/features/data-explorer/catalog/categories";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { CATEGORY_META } from "@/features/data-explorer/catalog/categories";
 import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
 import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
 import { highlightMatch } from "@/features/data-explorer/catalog/search-match";
 import { ExplorerResourceButton } from "@/features/data-explorer/sidebar/resource-button";
-import { cn } from "@/lib/utils";
 import { CategoryInfiniteScrollSentinel } from "./infinite-scroll";
 import type { VirtualResourceListItem } from "./items";
 import { assertNeverVirtualResourceListItem } from "./items";
 
-function NestedTreeRow({
+const NestedTreeRow = ({
   children,
   indented,
 }: {
   children: ReactNode;
   indented?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "ml-4 h-full border-l border-border",
-        indented === true ? "pl-5" : "pl-1"
-      )}
-    >
-      {children}
-    </div>
-  );
-}
+}) => (
+  <div
+    className={cn(
+      "ml-4 h-full border-l border-border",
+      indented === true ? "pl-5" : "pl-1"
+    )}
+  >
+    {children}
+  </div>
+);
 
-function SchemaTreeButton({
+const SchemaTreeButton = ({
   controls,
   schema,
 }: {
   controls: ResourceListItemControls;
   schema: SchemaSummary;
-}) {
+}) => {
   const isActive = controls.activeSchemaId === schema.id;
   const isExpanded = isActive && controls.isActiveSchemaExpanded;
+
+  const activateSchema = () => {
+    if (isActive) {
+      controls.onToggleActiveSchema();
+    } else {
+      controls.onSelectSchema(schema);
+    }
+  };
 
   return (
     <Button
       aria-expanded={isExpanded}
       className="h-7 w-full justify-start"
       data-active={isActive}
-      onClick={() => {
-        if (isActive) {
-          controls.onToggleActiveSchema();
-        } else {
-          controls.onSelectSchema(schema);
-        }
-      }}
+      onClick={activateSchema}
       presentation="tree-row"
       title={schema.name}
       variant="ghost"
@@ -79,7 +77,7 @@ function SchemaTreeButton({
       </span>
     </Button>
   );
-}
+};
 
 const SCHEMA_SKELETON_ROWS = [
   { id: "first", width: "calc(100% * 2 / 3)" },
@@ -89,54 +87,50 @@ const SCHEMA_SKELETON_ROWS = [
   { id: "fifth", width: "50%" },
 ];
 
-function SchemaLoadingRows() {
-  return (
-    <div
-      className="animate-in space-y-1 py-1 animation-duration-200 fade-in motion-reduce:animate-none"
-      data-testid="schema-list-loading"
-      role="status"
-    >
-      {SCHEMA_SKELETON_ROWS.map((row) => (
-        <div className="flex h-7 items-center gap-2 px-2" key={row.id}>
-          <Skeleton className="size-3.5 shrink-0" />
-          <Skeleton className="size-4 shrink-0" />
-          <Skeleton
-            className="h-3.5 w-(--skeleton-width)"
-            style={{ "--skeleton-width": row.width }}
-          />
-        </div>
-      ))}
-      <span className="sr-only">Loading schemas</span>
-    </div>
-  );
-}
+const SchemaLoadingRows = () => (
+  <div
+    className="animate-in space-y-1 py-1 animation-duration-200 fade-in motion-reduce:animate-none"
+    data-testid="schema-list-loading"
+  >
+    {SCHEMA_SKELETON_ROWS.map((row) => (
+      <div className="flex h-7 items-center gap-2 px-2" key={row.id}>
+        <Skeleton className="size-3.5 shrink-0" />
+        <Skeleton className="size-4 shrink-0" />
+        <Skeleton
+          className="h-3.5 w-(--skeleton-width)"
+          style={{ "--skeleton-width": row.width }}
+        />
+      </div>
+    ))}
+    <output className="sr-only">Loading schemas</output>
+  </div>
+);
 
-function NestedLoadingRows() {
-  return (
-    <div
-      className="animate-in space-y-1 py-1 animation-duration-200 fade-in motion-reduce:animate-none"
-      data-testid="resource-list-loading"
-    >
-      {["first", "second", "third"].map((rowId) => (
-        <div className="flex h-[26px] items-center gap-2 px-3" key={rowId}>
-          <Skeleton className="size-4 shrink-0" />
-          <Skeleton className="h-4 flex-1" />
-        </div>
-      ))}
-    </div>
-  );
-}
+const NestedLoadingRows = () => (
+  <div
+    className="animate-in space-y-1 py-1 animation-duration-200 fade-in motion-reduce:animate-none"
+    data-testid="resource-list-loading"
+  >
+    {["first", "second", "third"].map((rowId) => (
+      <div className="flex h-[26px] items-center gap-2 px-3" key={rowId}>
+        <Skeleton className="size-4 shrink-0" />
+        <Skeleton className="h-4 flex-1" />
+      </div>
+    ))}
+  </div>
+);
 
-function ResourceListItem({
+const ResourceListItem = ({
   controls,
   item,
 }: {
   controls: ResourceListItemControls;
   item: VirtualResourceListItem;
-}) {
+}) => {
   switch (item.kind) {
-    case "schema":
+    case "schema": {
       return <SchemaTreeButton controls={controls} schema={item.schema} />;
+    }
     case "schemas-sentinel": {
       const handleLoadMore = controls.onLoadMoreSchemas;
 
@@ -149,31 +143,37 @@ function ResourceListItem({
         />
       );
     }
-    case "loading":
+    case "loading": {
       return (
         <NestedTreeRow>
           <NestedLoadingRows />
         </NestedTreeRow>
       );
-    case "empty":
+    }
+    case "empty": {
       return (
         <NestedTreeRow>
           <p className="px-3 py-1 text-xs text-muted-foreground">No objects</p>
         </NestedTreeRow>
       );
+    }
+
     case "category":
     case "resource":
-    case "sentinel":
-    default:
+    case "sentinel": {
       return (
         <NestedTreeRow indented={item.kind !== "category"}>
           <CategoryListItem controls={controls} item={item} />
         </NestedTreeRow>
       );
+    }
+    default: {
+      return null;
+    }
   }
-}
+};
 
-function CategoryListItem({
+const CategoryListItem = ({
   controls,
   item,
 }: {
@@ -182,20 +182,22 @@ function CategoryListItem({
     VirtualResourceListItem,
     { kind: "category" | "resource" | "sentinel" }
   >;
-}) {
+}) => {
   const meta = CATEGORY_META[item.category];
 
   switch (item.kind) {
     case "category": {
       const isOpen = controls.isCategoryOpen(item.category);
 
+      const toggleCategory = () => {
+        controls.toggleCategory(item.category);
+      };
+
       return (
         <Button
           aria-expanded={isOpen}
           className="h-6 w-full justify-start"
-          onClick={() => {
-            controls.toggleCategory(item.category);
-          }}
+          onClick={toggleCategory}
           presentation="tree-disclosure"
           variant="ghost"
         >
@@ -225,21 +227,25 @@ function CategoryListItem({
         />
       );
     }
-    case "sentinel":
+    case "sentinel": {
+      const loadMoreResources = () => {
+        controls.onLoadMoreCategory(item.category);
+      };
+
       return (
         <CategoryInfiniteScrollSentinel
           hasNextPage={item.hasNextPage}
           isFetchingNextPage={item.isFetchingNextPage}
-          onLoadMore={() => {
-            controls.onLoadMoreCategory(item.category);
-          }}
+          onLoadMore={loadMoreResources}
           scrollRoot={controls.scrollRoot}
         />
       );
-    default:
+    }
+    default: {
       return assertNeverVirtualResourceListItem(item);
+    }
   }
-}
+};
 
 export interface ResourceListItemControls {
   activeSchemaId: string | null;

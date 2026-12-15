@@ -14,13 +14,10 @@ const SELECT_COLUMN_WIDTH = 30;
  * Leading columns that carry grid affordances rather than result values:
  * they are frozen first, never join a cell selection, and never export.
  */
-function isGridActionColumnKey(columnKey: string) {
-  return (
-    columnKey === SELECT_COLUMN_KEY ||
-    columnKey === EXPAND_COLUMN_KEY ||
-    columnKey === ROW_NUMBER_KEY
-  );
-}
+const isGridActionColumnKey = (columnKey: string) =>
+  columnKey === SELECT_COLUMN_KEY ||
+  columnKey === EXPAND_COLUMN_KEY ||
+  columnKey === ROW_NUMBER_KEY;
 
 export {
   EXPAND_COLUMN_KEY,

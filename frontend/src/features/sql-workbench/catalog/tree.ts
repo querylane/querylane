@@ -1,7 +1,5 @@
-import {
-  type SqlRelation,
-  toSqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { toSqlRelation } from "@/features/sql-workbench/catalog/relation";
 import type {
   CatalogObject,
   CatalogSchema,
@@ -13,27 +11,27 @@ interface CatalogSchemaNode {
   relations: SqlRelation[];
 }
 
-function compareRelations(a: SqlRelation, b: SqlRelation) {
+const compareRelations = (a: SqlRelation, b: SqlRelation) => {
   if (a.kind !== b.kind) {
     return a.kind === "table" ? -1 : 1;
   }
 
   return a.name.localeCompare(b.name);
-}
+};
 
-function compareSchemas(a: CatalogSchemaNode, b: CatalogSchemaNode) {
+const compareSchemas = (a: CatalogSchemaNode, b: CatalogSchemaNode) => {
   if (a.isSystem !== b.isSystem) {
     return a.isSystem ? 1 : -1;
   }
 
   return a.id.localeCompare(b.id);
-}
+};
 
 /** Groups catalog objects under their schemas: user schemas first, tables before views. */
-function buildCatalogTree(
+const buildCatalogTree = (
   schemas: readonly CatalogSchema[],
   objects: readonly CatalogObject[]
-) {
+) => {
   const nodes = new Map<string, CatalogSchemaNode>();
 
   for (const schema of schemas) {
@@ -63,17 +61,19 @@ function buildCatalogTree(
   }
 
   return tree.toSorted(compareSchemas);
-}
+};
 
-function matches(value: string, query: string) {
-  return value.toLowerCase().includes(query);
-}
+const matches = (value: string, query: string) =>
+  value.toLowerCase().includes(query);
 
 /**
  * Keeps schemas whose name matches (with all their relations) and relations
  * whose bare or qualified name matches. An empty query returns the tree as is.
  */
-function filterCatalogTree(tree: readonly CatalogSchemaNode[], query: string) {
+const filterCatalogTree = (
+  tree: readonly CatalogSchemaNode[],
+  query: string
+) => {
   const normalized = query.trim().toLowerCase();
 
   if (normalized === "") {
@@ -101,7 +101,7 @@ function filterCatalogTree(tree: readonly CatalogSchemaNode[], query: string) {
   }
 
   return filtered;
-}
+};
 
 export type { CatalogSchemaNode };
 

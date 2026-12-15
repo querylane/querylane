@@ -18,10 +18,10 @@ interface KeyboardShortcutRegistration {
 const KeyboardShortcutRegistrationContext =
   createContext<KeyboardShortcutRegistration | null>(null);
 
-function useKeyboardShortcut(
+const useKeyboardShortcut = (
   id: HandledKeyboardShortcutId,
   handler: () => void
-) {
+) => {
   const registration = use(KeyboardShortcutRegistrationContext);
 
   if (!registration) {
@@ -40,12 +40,11 @@ function useKeyboardShortcut(
     when: () => prefix === "" || registration.isChordPending(prefix),
   });
 
-  useEffect(
-    function registerChordPrefix() {
-      return prefix ? registration.registerPrefix(prefix) : undefined;
-    },
-    [prefix, registration]
-  );
-}
+  const registerChordPrefix = function registerChordPrefix() {
+    return prefix ? registration.registerPrefix(prefix) : undefined;
+  };
+
+  useEffect(registerChordPrefix, [prefix, registration]);
+};
 
 export { KeyboardShortcutRegistrationContext, useKeyboardShortcut };

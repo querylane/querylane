@@ -37,11 +37,10 @@ const TIMEOUT_ERROR_PATTERNS = [
   /postgresql connection timed out/iu,
 ];
 
-function matchesAny(value: string, patterns: RegExp[]) {
-  return patterns.some((pattern) => pattern.test(value));
-}
+const matchesAny = (value: string, patterns: RegExp[]) =>
+  patterns.some((pattern) => pattern.test(value));
 
-function describeInstanceConnectionError(rawError: string) {
+const describeInstanceConnectionError = (rawError: string) => {
   if (matchesAny(rawError, AUTHENTICATION_ERROR_PATTERNS)) {
     return {
       kind: "authentication",
@@ -78,9 +77,9 @@ function describeInstanceConnectionError(rawError: string) {
     summary: "Querylane could not connect to the PostgreSQL instance.",
     title: "PostgreSQL connection failed",
   } satisfies InstanceConnectionErrorPresentation;
-}
+};
 
-function createInstanceConnectionUiError(rawError: string) {
+const createInstanceConnectionUiError = (rawError: string) => {
   const normalized = normalizeAppUiError(new Error(rawError), {
     area: "console.instance.connection",
     source: "query",
@@ -95,7 +94,7 @@ function createInstanceConnectionUiError(rawError: string) {
     summary: presentation.summary,
     title: presentation.title,
   } satisfies AppUiError;
-}
+};
 
 export type {
   InstanceConnectionErrorKind,

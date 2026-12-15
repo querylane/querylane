@@ -1,4 +1,4 @@
-import { Badge } from "@/components/querylane-ui/content/badge";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import {
   deriveRoleKind,
   ROLE_KIND_LABEL,
@@ -6,7 +6,7 @@ import {
 } from "@/lib/roles/kinds";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-export function RoleKindBadge({ role }: { role: Role }) {
+export const RoleKindBadge = ({ role }: { role: Role }) => {
   const kind = deriveRoleKind(role);
 
   return (
@@ -14,4 +14,4 @@ export function RoleKindBadge({ role }: { role: Role }) {
       {ROLE_KIND_LABEL[kind]}
     </Badge>
   );
-}
+};

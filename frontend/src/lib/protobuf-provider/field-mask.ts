@@ -1,10 +1,5 @@
-import {
-  create,
-  type DescField,
-  type DescMessage,
-  type DescOneof,
-  getExtension,
-} from "@bufbuild/protobuf";
+import type { DescField, DescMessage, DescOneof } from "@bufbuild/protobuf";
+import { create, getExtension } from "@bufbuild/protobuf";
 import { FieldMaskSchema, FieldOptionsSchema } from "@bufbuild/protobuf/wkt";
 import {
   FieldBehavior,
@@ -19,9 +14,8 @@ const NON_UPDATABLE_BEHAVIORS = new Set([
   FieldBehavior.OUTPUT_ONLY,
 ]);
 
-function isRecord(value: unknown): value is FormRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const isRecord = (value: unknown): value is FormRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const valuesEqual: (left: unknown, right: unknown) => boolean = (
   left,
@@ -53,12 +47,9 @@ const valuesEqual: (left: unknown, right: unknown) => boolean = (
   return recordValuesEqual(left, right);
 };
 
-function byteArraysEqual(left: Uint8Array, right: Uint8Array) {
-  return (
-    left.length === right.length &&
-    left.every((value, index) => value === right[index])
-  );
-}
+const byteArraysEqual = (left: Uint8Array, right: Uint8Array) =>
+  left.length === right.length &&
+  left.every((value, index) => value === right[index]);
 
 const recordValuesEqual: (left: FormRecord, right: FormRecord) => boolean = (
   left,
@@ -75,7 +66,7 @@ const recordValuesEqual: (left: FormRecord, right: FormRecord) => boolean = (
   );
 };
 
-function dirtyFieldsFromValues(current: unknown, initial: unknown) {
+const dirtyFieldsFromValues = (current: unknown, initial: unknown) => {
   if (valuesEqual(current, initial)) {
     return {} satisfies FormRecord;
   }
@@ -102,7 +93,7 @@ function dirtyFieldsFromValues(current: unknown, initial: unknown) {
   }
 
   return dirtyFields;
-}
+};
 
 const hasDirtyValue: (value: unknown) => boolean = (value) => {
   if (value === true) {
@@ -120,29 +111,27 @@ const hasDirtyValue: (value: unknown) => boolean = (value) => {
   return false;
 };
 
-function fieldPath(prefix: string, field: DescField) {
-  return prefix ? `${prefix}.${field.name}` : field.name;
-}
+const fieldPath = (prefix: string, field: DescField) =>
+  prefix ? `${prefix}.${field.name}` : field.name;
 
-function isUpdatableField(field: DescField) {
+const isUpdatableField = (field: DescField) => {
   const behaviors = getExtension(
     field.proto.options ?? create(FieldOptionsSchema),
     fieldBehaviorExtension
   );
 
   return behaviors.every((behavior) => !NON_UPDATABLE_BEHAVIORS.has(behavior));
-}
+};
 
-function findField(schema: DescMessage, segment: string) {
-  return schema.fields.find(
+const findField = (schema: DescMessage, segment: string) =>
+  schema.fields.find(
     (field) =>
       field.localName === segment ||
       field.name === segment ||
       field.jsonName === segment
   );
-}
 
-function normalizeFieldPath(schema: DescMessage, path: string) {
+const normalizeFieldPath = (schema: DescMessage, path: string) => {
   if (path === "*") {
     return path;
   }
@@ -181,9 +170,9 @@ function normalizeFieldPath(schema: DescMessage, path: string) {
   }
 
   return normalized.join(".");
-}
+};
 
-function fieldOrder(schema: DescMessage, path: string) {
+const fieldOrder = (schema: DescMessage, path: string) => {
   if (path === "*") {
     return [-1] satisfies number[];
   }
@@ -208,9 +197,13 @@ function fieldOrder(schema: DescMessage, path: string) {
   }
 
   return order;
-}
+};
 
-function compareFieldOrder(schema: DescMessage, left: string, right: string) {
+const compareFieldOrder = (
+  schema: DescMessage,
+  left: string,
+  right: string
+) => {
   const leftOrder = fieldOrder(schema, left);
   const rightOrder = fieldOrder(schema, right);
   const length = Math.max(leftOrder.length, rightOrder.length);
@@ -224,9 +217,9 @@ function compareFieldOrder(schema: DescMessage, left: string, right: string) {
   }
 
   return left.localeCompare(right);
-}
+};
 
-function createFieldMask(schema: DescMessage, paths: readonly string[]) {
+const createFieldMask = (schema: DescMessage, paths: readonly string[]) => {
   const normalizedPaths = [
     ...new Set(paths.map((path) => normalizeFieldPath(schema, path))),
   ];
@@ -244,7 +237,7 @@ function createFieldMask(schema: DescMessage, paths: readonly string[]) {
   minimizedPaths.sort((left, right) => compareFieldOrder(schema, left, right));
 
   return create(FieldMaskSchema, { paths: minimizedPaths });
-}
+};
 
 const collectFieldPaths: ({
   field,
@@ -317,16 +310,14 @@ const collectOneofPaths: ({
     return [];
   }
 
+  const currentOneof = isRecord(currentValue) ? currentValue : {};
+  const initialOneof = isRecord(initialValue) ? initialValue : {};
+  const { case: currentCase } = currentOneof;
+
   const selectedOneof =
-    isRecord(currentValue) && typeof currentValue["case"] === "string"
-      ? currentValue
-      : initialValue;
+    typeof currentCase === "string" ? currentOneof : initialOneof;
 
-  if (!isRecord(selectedOneof)) {
-    return [];
-  }
-
-  const selectedCase = selectedOneof["case"];
+  const { case: selectedCase } = selectedOneof;
 
   if (typeof selectedCase !== "string") {
     return [];
@@ -340,21 +331,20 @@ const collectOneofPaths: ({
     return [];
   }
 
-  const nestedDirtyValue =
-    isRecord(dirtyValue) &&
-    dirtyValue["case"] !== true &&
-    hasDirtyValue(dirtyValue["value"])
-      ? dirtyValue["value"]
-      : true;
+  const { case: dirtyCase, value: dirtyBranch } = isRecord(dirtyValue)
+    ? dirtyValue
+    : {};
 
-  const initialOneofValue = isRecord(initialValue)
-    ? initialValue["value"]
-    : undefined;
+  const nestedDirtyValue =
+    dirtyCase !== true && hasDirtyValue(dirtyBranch) ? dirtyBranch : true;
+
+  const { value: selectedOneofValue } = selectedOneof;
+  const { value: initialOneofValue } = initialOneof;
 
   return collectFieldPaths({
     field: selectedField,
     dirtyValue: nestedDirtyValue,
-    currentValue: selectedOneof["value"],
+    currentValue: selectedOneofValue,
     initialValue: initialOneofValue,
     prefix,
   });
@@ -399,7 +389,7 @@ const collectMessagePaths: ({
     });
   });
 
-function createUpdateMask({
+const createUpdateMask = ({
   schema,
   dirtyFields,
   currentValues,
@@ -409,7 +399,7 @@ function createUpdateMask({
   dirtyFields: unknown;
   currentValues: unknown;
   initialValues?: unknown;
-}) {
+}) => {
   const paths = collectMessagePaths({
     schema,
     dirtyFields: isRecord(dirtyFields) ? dirtyFields : {},
@@ -418,6 +408,6 @@ function createUpdateMask({
   });
 
   return createFieldMask(schema, paths);
-}
+};
 
 export { createFieldMask, createUpdateMask, dirtyFieldsFromValues };

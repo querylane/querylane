@@ -21,11 +21,10 @@ const DATABASE_KIND_FILTER_OPTIONS = [
   { label: "System", value: "system" },
 ] satisfies FacetedFilterOption[];
 
-function databaseKindFilterValue(database: DatabaseFacetRow) {
-  return database.isSystemDatabase ? "system" : "user";
-}
+const databaseKindFilterValue = (database: DatabaseFacetRow) =>
+  database.isSystemDatabase ? "system" : "user";
 
-function databaseEncodingFilterValue(database: DatabaseFacetRow) {
+const databaseEncodingFilterValue = (database: DatabaseFacetRow) => {
   const characterSet = database.characterSet.trim();
   const collation = database.collation.trim();
 
@@ -34,9 +33,9 @@ function databaseEncodingFilterValue(database: DatabaseFacetRow) {
   }
 
   return `${characterSet}\u0000${collation}`;
-}
+};
 
-function databaseEncodingFilterLabel(value: string) {
+const databaseEncodingFilterLabel = (value: string) => {
   if (value === EMPTY_DATABASE_ENCODING_FILTER_VALUE) {
     return "No encoding";
   }
@@ -48,26 +47,23 @@ function databaseEncodingFilterLabel(value: string) {
   }
 
   return characterSet || collation || "No encoding";
-}
+};
 
-function databaseOwnerFilterValue(database: DatabaseFacetRow) {
-  return database.owner.trim() || EMPTY_DATABASE_OWNER_FILTER_VALUE;
-}
+const databaseOwnerFilterValue = (database: DatabaseFacetRow) =>
+  database.owner.trim() || EMPTY_DATABASE_OWNER_FILTER_VALUE;
 
-function databaseOwnerFilterLabel(value: string) {
-  return value === EMPTY_DATABASE_OWNER_FILTER_VALUE ? "No owner" : value;
-}
+const databaseOwnerFilterLabel = (value: string) =>
+  value === EMPTY_DATABASE_OWNER_FILTER_VALUE ? "No owner" : value;
 
-function uniqueSortedFilterOptions(
+const uniqueSortedFilterOptions = (
   values: string[],
   getLabel: (value: string) => string = (value) => value
-) {
-  return [...new Set(values)]
+) =>
+  [...new Set(values)]
     .toSorted((left, right) => getLabel(left).localeCompare(getLabel(right)))
     .map((value) => ({ label: getLabel(value), value }));
-}
 
-function presentDatabaseKindOptions(databases: DatabaseFacetRow[]) {
+const presentDatabaseKindOptions = (databases: DatabaseFacetRow[]) => {
   const presentKinds = new Set<string>(
     databases.map((value) => databaseKindFilterValue(value))
   );
@@ -75,28 +71,26 @@ function presentDatabaseKindOptions(databases: DatabaseFacetRow[]) {
   return DATABASE_KIND_FILTER_OPTIONS.filter((option) =>
     presentKinds.has(option.value)
   );
-}
+};
 
-function presentDatabaseEncodingOptions(databases: DatabaseFacetRow[]) {
-  return uniqueSortedFilterOptions(
+const presentDatabaseEncodingOptions = (databases: DatabaseFacetRow[]) =>
+  uniqueSortedFilterOptions(
     databases.map((value) => databaseEncodingFilterValue(value)),
     databaseEncodingFilterLabel
   );
-}
 
-function presentDatabaseOwnerOptions(databases: DatabaseFacetRow[]) {
-  return uniqueSortedFilterOptions(
+const presentDatabaseOwnerOptions = (databases: DatabaseFacetRow[]) =>
+  uniqueSortedFilterOptions(
     databases.map((value) => databaseOwnerFilterValue(value)),
     databaseOwnerFilterLabel
   );
-}
 
-function filterDatabasesByFacets<RowType extends DatabaseFacetRow>({
+const filterDatabasesByFacets = <RowType extends DatabaseFacetRow>({
   databases,
   encodingFilters,
   kindFilters,
   ownerFilters,
-}: DatabaseFacetFilters & { databases: RowType[] }) {
+}: DatabaseFacetFilters & { databases: RowType[] }) => {
   const encodingFilterSet = new Set(encodingFilters);
   const kindFilterSet = new Set(kindFilters);
   const ownerFilterSet = new Set(ownerFilters);
@@ -125,7 +119,7 @@ function filterDatabasesByFacets<RowType extends DatabaseFacetRow>({
 
     return true;
   });
-}
+};
 
 export type { DatabaseFacetRow };
 

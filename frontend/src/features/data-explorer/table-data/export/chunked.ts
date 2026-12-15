@@ -28,26 +28,25 @@ interface ChunkedExportBuilder {
   finish: () => ChunkedExportResult;
 }
 
-function indentJsonChunk(json: string) {
-  return json
+const indentJsonChunk = (json: string) =>
+  json
     .split("\n")
     .map((line) => `  ${line}`)
     .join("\n");
-}
 
-function appendCsvRows(
+const appendCsvRows = (
   chunks: string[],
   rows: SelectedRow[],
   keys: readonly string[]
-) {
+) => {
   for (const row of rows) {
     chunks.push(formatCsvRow(row, keys), "\n");
   }
 
   return rows.length;
-}
+};
 
-function appendJsonRows({
+const appendJsonRows = ({
   chunks,
   rows,
   columns,
@@ -59,7 +58,7 @@ function appendJsonRows({
   columns: TableResultColumn[];
   keys: readonly string[];
   initialRowCount: number;
-}) {
+}) => {
   let appended = 0;
 
   for (const row of rows) {
@@ -74,7 +73,7 @@ function appendJsonRows({
   }
 
   return appended;
-}
+};
 
 interface AppendSqlRowsArgs {
   chunks: string[];
@@ -86,7 +85,7 @@ interface AppendSqlRowsArgs {
   table: string;
 }
 
-function appendSqlRows({
+const appendSqlRows = ({
   chunks,
   columns,
   keys,
@@ -94,7 +93,7 @@ function appendSqlRows({
   rows,
   schema,
   table,
-}: AppendSqlRowsArgs) {
+}: AppendSqlRowsArgs) => {
   if (columns.length === 0) {
     return 0;
   }
@@ -120,17 +119,16 @@ function appendSqlRows({
   }
 
   return appended;
-}
+};
 
-function hasNoSqlRows(rowCount: number, columnCount: number) {
-  return rowCount === 0 || columnCount === 0;
-}
+const hasNoSqlRows = (rowCount: number, columnCount: number) =>
+  rowCount === 0 || columnCount === 0;
 
-function createChunkedExportBuilder(
+const createChunkedExportBuilder = (
   exportFormat: ExportFormat,
   columns: TableResultColumn[],
   resourceName: string
-) {
+) => {
   const { schema, table } = parseTableQualifiedName(resourceName);
   const keys = resultColumnKeys(columns);
 
@@ -208,7 +206,7 @@ function createChunkedExportBuilder(
     }
 
     switch (normalizedFormat) {
-      case "csv":
+      case "csv": {
         return {
           ok: true,
           payload: {
@@ -217,7 +215,8 @@ function createChunkedExportBuilder(
             mimeType: "text/csv;charset=utf-8",
           },
         } satisfies ChunkedExportResult;
-      case "json":
+      }
+      case "json": {
         chunks.push(rowCount === 0 ? "]\n" : "\n]\n");
 
         return {
@@ -228,7 +227,8 @@ function createChunkedExportBuilder(
             mimeType: "application/json",
           },
         } satisfies ChunkedExportResult;
-      case "sql":
+      }
+      case "sql": {
         if (hasNoSqlRows(rowCount, columns.length)) {
           return {
             ok: true,
@@ -250,7 +250,8 @@ function createChunkedExportBuilder(
             mimeType: "application/sql",
           },
         } satisfies ChunkedExportResult;
-      default:
+      }
+      default: {
         return {
           ok: true,
           payload: {
@@ -259,11 +260,12 @@ function createChunkedExportBuilder(
             mimeType: "text/csv;charset=utf-8",
           },
         } satisfies ChunkedExportResult;
+      }
     }
   };
 
   return { addRows, drainChunks, finish } satisfies ChunkedExportBuilder;
-}
+};
 
 export type { ChunkedExportPayload, ChunkedExportResult };
 

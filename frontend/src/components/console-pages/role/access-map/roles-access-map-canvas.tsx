@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { Maximize2, Minimize2, Minus, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import {
@@ -22,17 +23,16 @@ import {
 } from "@/components/console-pages/role/access-map/node-columns";
 import type { RolesAccessMapModel } from "@/components/console-pages/role/access-map/roles-access-map-model";
 import { RolesAccessMapNotice } from "@/components/console-pages/role/access-map/roles-access-map-notice";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/overlays/dialog/layout";
 
 const DEFAULT_ZOOM = 1;
 
@@ -44,7 +44,7 @@ const ZOOM_STEP = 0.15;
 
 const ZOOM_PERCENT_FACTOR = 100;
 
-function RolesAccessMapCanvas({
+const RolesAccessMapCanvas = ({
   builtInRoleCount,
   failedRequestCount,
   isLoading,
@@ -64,7 +64,7 @@ function RolesAccessMapCanvas({
   partial: boolean;
   selectedNodeId: string | null;
   showBuiltInRoles: boolean;
-}) {
+}) => {
   const nodeCount = model.roles.length + model.objects.length;
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -97,15 +97,15 @@ function RolesAccessMapCanvas({
         )
   );
 
-  function zoomOut() {
+  const zoomOut = () => {
     setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
-  }
+  };
 
-  function zoomIn() {
+  const zoomIn = () => {
     setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP));
-  }
+  };
 
-  function fitZoom() {
+  const fitZoom = () => {
     const viewportWidth = viewportRef.current?.clientWidth ?? 0;
     const viewportHeight = viewportRef.current?.clientHeight ?? 0;
 
@@ -119,19 +119,20 @@ function RolesAccessMapCanvas({
     const heightZoom = viewportHeight > 0 ? viewportHeight / height : MAX_ZOOM;
 
     setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, widthZoom, heightZoom)));
-  }
+  };
 
-  function selectNode(nodeId: string) {
+  const selectNode = (nodeId: string) => {
     onSelectNode(selectedNodeId === nodeId ? null : nodeId);
-  }
+  };
 
-  function nodeIsDimmed(nodeId: string) {
-    return (
-      selectedNodeId !== null &&
-      selectedNodeId !== nodeId &&
-      !adjacentNodeIds.has(nodeId)
-    );
-  }
+  const nodeIsDimmed = (nodeId: string) =>
+    selectedNodeId !== null &&
+    selectedNodeId !== nodeId &&
+    !adjacentNodeIds.has(nodeId);
+
+  const handleToggleMap = () => {
+    setIsExpanded((current) => !current);
+  };
 
   const mapSurface = (
     <div
@@ -183,9 +184,7 @@ function RolesAccessMapCanvas({
                 ? "Collapse role access map"
                 : "Maximize role access map"
             }
-            onClick={() => {
-              setIsExpanded((current) => !current);
-            }}
+            onClick={handleToggleMap}
             size="icon-sm"
             type="button"
             variant="ghost"
@@ -304,6 +303,6 @@ function RolesAccessMapCanvas({
       </Dialog>
     </section>
   );
-}
+};
 
 export { RolesAccessMapCanvas };

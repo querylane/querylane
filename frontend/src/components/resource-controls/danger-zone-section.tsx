@@ -1,8 +1,9 @@
 import { Trash } from "lucide-react";
 import type { ReactNode } from "react";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
-import { CardHeader } from "@/components/querylane-ui/content/card/heading";
 import { DisabledReasonButton } from "@/components/ui/buttons/disabled-reason-button";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
+import { CardHeader } from "@/components/ui/querylane/content/card/heading";
+import { isNonEmptyString } from "@/lib/value-guards";
 
 interface DangerZoneAction {
   actionLabel: string;
@@ -15,15 +16,15 @@ interface DangerZoneAction {
 
 interface DangerZoneSectionProps {
   actions: DangerZoneAction[];
-  description?: ReactNode;
+  description?: string;
   testId?: string;
 }
 
-function DangerZoneSection({
+const DangerZoneSection = ({
   actions,
   description,
   testId,
-}: DangerZoneSectionProps) {
+}: DangerZoneSectionProps) => {
   if (actions.length === 0) {
     return null;
   }
@@ -35,7 +36,7 @@ function DangerZoneSection({
           <h2 className="text-base font-medium text-destructive">
             Danger zone
           </h2>
-          {Boolean(description) ? (
+          {isNonEmptyString(description) ? (
             <p className="max-w-3xl text-sm text-muted-foreground">
               {description}
             </p>
@@ -73,6 +74,6 @@ function DangerZoneSection({
       </CardContent>
     </Card>
   );
-}
+};
 
 export { DangerZoneSection };

@@ -5,11 +5,11 @@ import {
   prefetchRouteData,
 } from "@/lib/routes/data-prefetch";
 
-function SqlWorkbenchRoute() {
+const SqlWorkbenchRoute = () => {
   const { databaseId, instanceId } = Route.useParams();
 
   return <SqlWorkbenchPage databaseId={databaseId} instanceId={instanceId} />;
-}
+};
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/workbench"

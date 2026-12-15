@@ -1,12 +1,11 @@
 import type { ClipboardEvent } from "react";
 
-function isNodeInside(parent: Node, child: Node | null) {
-  return child !== null && parent.contains(child);
-}
+const isNodeInside = (parent: Node, child: Node | null) =>
+  child !== null && parent.contains(child);
 
-function hasActiveTextSelectionInsideGrid(
+const hasActiveTextSelectionInsideGrid = (
   event: ClipboardEvent<HTMLDivElement> | undefined
-) {
+) => {
   if (!event) {
     return false;
   }
@@ -25,6 +24,6 @@ function hasActiveTextSelectionInsideGrid(
     isNodeInside(event.currentTarget, selection.anchorNode) ||
     isNodeInside(event.currentTarget, selection.focusNode)
   );
-}
+};
 
 export { hasActiveTextSelectionInsideGrid };

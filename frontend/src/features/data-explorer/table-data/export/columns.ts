@@ -17,7 +17,7 @@ interface SelectedRow {
  * keys cells by column needs a unique key per position, so repeated names are
  * suffixed with their occurrence; the first occurrence keeps the bare name.
  */
-function resultColumnKeys(columns: readonly TableResultColumn[]) {
+const resultColumnKeys = (columns: readonly TableResultColumn[]) => {
   const seen = new Map<string, number>();
 
   return columns.map((column) => {
@@ -27,12 +27,12 @@ function resultColumnKeys(columns: readonly TableResultColumn[]) {
 
     return count === 0 ? column.columnName : `${column.columnName}#${count}`;
   });
-}
+};
 
-function countRowsWithTruncatedCells(
+const countRowsWithTruncatedCells = (
   rows: SelectedRow[],
   keys: readonly string[]
-) {
+) => {
   let count = 0;
 
   for (const row of rows) {
@@ -46,7 +46,7 @@ function countRowsWithTruncatedCells(
   }
 
   return count;
-}
+};
 
 export type { SelectedRow };
 

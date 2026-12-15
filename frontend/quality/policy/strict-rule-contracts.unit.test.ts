@@ -8,30 +8,30 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import { beforeAll, expect, test } from "@rstest/core";
 import { z } from "zod";
 
-const frontend = resolve(import.meta.dirname, "../..");
+const frontend = nodePath.resolve(import.meta.dirname, "../..");
 
 const diagnosticSchema = z.object({
   diagnostics: z.array(z.object({ code: z.string() })),
 });
 
-function probeRules() {
+const probeRules = () => {
   const directory = realpathSync(
-    mkdtempSync(join(tmpdir(), "querylane-rule-contracts-"))
+    mkdtempSync(nodePath.join(tmpdir(), "querylane-rule-contracts-"))
   );
 
-  function lint(name: string, source: string) {
-    const file = join(directory, "src", name);
+  const lint = (name: string, source: string) => {
+    const file = nodePath.join(directory, "src", name);
 
     writeFileSync(file, source);
 
     writeFileSync(
-      join(directory, "tsconfig.json"),
+      nodePath.join(directory, "tsconfig.json"),
       JSON.stringify({
-        extends: join(frontend, "tsconfig.json"),
+        extends: nodePath.join(frontend, "tsconfig.json"),
         files: [file],
         include: [],
         references: [],
@@ -39,10 +39,10 @@ function probeRules() {
     );
 
     return spawnSync(
-      join(frontend, "node_modules/.bin/oxlint"),
+      nodePath.join(frontend, "node_modules/.bin/oxlint"),
       [
         "--config",
-        join(frontend, "oxlint.config.ts"),
+        nodePath.join(frontend, "oxlint.config.ts"),
         "--type-aware",
         "--deny-warnings",
         "--disable-nested-config",
@@ -50,16 +50,16 @@ function probeRules() {
         "json",
         file,
       ],
-      { cwd: directory, encoding: "utf8" }
+      { cwd: directory, encoding: "utf-8" }
     );
-  }
+  };
 
   try {
-    mkdirSync(join(directory, "src"));
+    mkdirSync(nodePath.join(directory, "src"));
 
     symlinkSync(
-      join(frontend, "node_modules"),
-      join(directory, "node_modules"),
+      nodePath.join(frontend, "node_modules"),
+      nodePath.join(directory, "node_modules"),
       "dir"
     );
 
@@ -82,7 +82,7 @@ test("waits for work", async () => {
 
     const valid = lint(
       "probe.unit.test.ts",
-      `export async function run(ready: Promise<void>) {
+      `export const run = async (ready: Promise<void>) => {
   await ready;
 
   return 1;
@@ -93,7 +93,7 @@ test("waits for work", async () => {
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
 let probes: ReturnType<typeof probeRules>;
 
@@ -110,6 +110,7 @@ test("the installed plugin rejects structural, style, test and type violations a
 
   expect(report.diagnostics.map(({ code }) => code)).toEqual(
     expect.arrayContaining([
+      "eslint(func-style)",
       "landmines(test-file-names)",
       "landmines(no-comments)",
       "landmines(no-fixed-sleep)",

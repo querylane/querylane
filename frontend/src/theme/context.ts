@@ -13,7 +13,7 @@ const ThemeProviderContext = createContext<ThemeProviderState | undefined>(
   undefined
 );
 
-function useTheme() {
+const useTheme = () => {
   const context = use(ThemeProviderContext);
 
   if (context === undefined) {
@@ -21,7 +21,7 @@ function useTheme() {
   }
 
   return context;
-}
+};
 
 export type { ThemeProviderState };
 

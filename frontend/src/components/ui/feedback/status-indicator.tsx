@@ -1,6 +1,6 @@
+import { cn } from "cn";
 import type * as React from "react";
 import type { DbConnectionStatus } from "@/lib/resources/connection-status";
-import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<DbConnectionStatus, string> = {
   connected: "bg-success",
@@ -20,13 +20,13 @@ interface StatusIndicatorProps extends React.ComponentProps<"span"> {
   status: DbConnectionStatus;
 }
 
-function StatusIndicator({
+const StatusIndicator = ({
   className,
   label,
   showLabel = true,
   status,
   ...props
-}: StatusIndicatorProps) {
+}: StatusIndicatorProps) => {
   const resolvedLabel = label ?? STATUS_LABELS[status];
 
   return (
@@ -46,6 +46,6 @@ function StatusIndicator({
       )}
     </span>
   );
-}
+};
 
 export { StatusIndicator };

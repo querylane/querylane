@@ -1,34 +1,26 @@
 "use client";
 
-import {
-  type ReactNode,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useMountResource } from "@/hooks/use-mount-resource";
 import type { ResultDataGridChromeProps } from "./chrome/result-chrome";
 import { ResultDataGridContent } from "./chrome/result-content";
 import "react-data-grid/lib/styles.css";
 import type { Column, SortColumn } from "react-data-grid";
 import { setGridCell } from "@/components/data-grid/table-data-grid/cell/access";
-import {
-  buildCellInteractionHandlers,
-  type ContextMenuState,
-} from "@/components/data-grid/table-data-grid/cell/interaction-handlers";
+import type { ContextMenuState } from "@/components/data-grid/table-data-grid/cell/interaction-handlers";
+import { buildCellInteractionHandlers } from "@/components/data-grid/table-data-grid/cell/interaction-handlers";
 import type {
   RenderOpenReferencedTableLink,
   TableForeignKeyReference,
 } from "@/components/data-grid/table-data-grid/cell/reference-state";
 import { isGridActionColumnKey } from "@/components/data-grid/table-data-grid/columns/action-columns";
 import { useGridColumns } from "@/components/data-grid/table-data-grid/columns/use-grid-columns";
-import {
-  staticColumnLayout,
-  type TableColumnLayoutController,
-} from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
+import type { TableColumnLayoutController } from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
+import { staticColumnLayout } from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
+import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
 import {
   fallbackRowKey,
-  type GridRow,
   ROW_KEY_FIELD,
 } from "@/components/data-grid/table-data-grid/grid-row-model";
 import type {
@@ -121,17 +113,13 @@ const NO_STATUS_ITEMS: GridStatusItem[] = [];
 
 const NO_SORT_COLUMNS: SortColumn[] = [];
 
-function ignoreSortChange() {
-  return undefined;
-}
-
-function useCellSelectionStore() {
-  const [store] = useState(createCellSelectionStore);
+const useCellSelectionStore = () => {
+  const store = useMountResource(createCellSelectionStore);
 
   return store;
-}
+};
 
-function useOpenRowState(rows: GridRow[]) {
+const useOpenRowState = (rows: GridRow[]) => {
   const [openRowKey, setOpenRowKey] = useState<string | null>(null);
 
   const openRowIndex =
@@ -142,21 +130,21 @@ function useOpenRowState(rows: GridRow[]) {
   const resolvedOpenRowIndex =
     openRowIndex !== null && openRowIndex >= 0 ? openRowIndex : null;
 
-  function setOpenRowIndex(next: number | null) {
+  const setOpenRowIndex = (next: number | null) => {
     setOpenRowKey(next === null ? null : (rows[next]?.[ROW_KEY_FIELD] ?? null));
-  }
+  };
 
   return {
     openRowIndex: resolvedOpenRowIndex,
     setOpenRowIndex,
   };
-}
+};
 
-function buildGridRows(
+const buildGridRows = (
   resultRows: readonly ResultRow[],
   resultColumns: TableResultColumn[]
-) {
-  return resultRows.map((row, rowIndex) => {
+) =>
+  resultRows.map((row, rowIndex) => {
     const grouped: GridRow = {
       [ROW_KEY_FIELD]: row.rowKey || fallbackRowKey(rowIndex),
       cells: new Map(),
@@ -168,35 +156,29 @@ function buildGridRows(
 
     return grouped;
   });
-}
 
-function optionalHandler(enabled: boolean, handler: () => void) {
-  return enabled ? handler : undefined;
-}
+const optionalHandler = (enabled: boolean, handler: () => void) =>
+  enabled ? handler : undefined;
 
-function useOnKeyChange(key: string, onChange: () => void) {
+const useOnKeyChange = (key: string, onChange: () => void) => {
   const handleChange = useEffectEvent(onChange);
   const previousKeyRef = useRef(key);
 
-  useEffect(
-    function runOnKeyChange() {
-      if (previousKeyRef.current === key) {
-        return;
-      }
+  useEffect(() => {
+    if (previousKeyRef.current === key) {
+      return;
+    }
 
-      previousKeyRef.current = key;
+    previousKeyRef.current = key;
 
-      handleChange();
-    },
-    [key]
-  );
-}
+    handleChange();
+  }, [key]);
+};
 
-function dataColumnStartIndex(columns: Column<GridRow>[]) {
-  return columns.filter((column) => isGridActionColumnKey(column.key)).length;
-}
+const dataColumnStartIndex = (columns: Column<GridRow>[]) =>
+  columns.filter((column) => isGridActionColumnKey(column.key)).length;
 
-function ResultDataGrid({
+const ResultDataGrid = ({
   alerts,
   allowSqlExport = true,
   ariaLabel,
@@ -210,7 +192,7 @@ function ResultDataGrid({
   foreignKeyReferences = NO_FOREIGN_KEY_REFERENCES,
   isLoading = false,
   isRefetchingRows = false,
-  onSortChange = ignoreSortChange,
+  onSortChange,
   pagination,
   queryErrorActive = false,
   recordTitle,
@@ -227,7 +209,7 @@ function ResultDataGrid({
   statusItems = NO_STATUS_ITEMS,
   suppressStatusAndPagination = false,
   toolbar = true,
-}: ResultDataGridProps) {
+}: ResultDataGridProps) => {
   const columnLayout =
     providedColumnLayout ?? staticColumnLayout(resultColumns);
 
@@ -259,6 +241,10 @@ function ResultDataGrid({
     () => new Set()
   );
 
+  const handleSortChange = (next: SortColumn[]) => {
+    onSortChange?.(next);
+  };
+
   const { columns, pkColumnSet } = useGridColumns({
     displayColumns: columnLayout.displayColumns,
     foreignKeyReferences,
@@ -274,7 +260,7 @@ function ResultDataGrid({
     resultColumns,
     rowIdentity,
     setOpenRowIndex,
-    setSortColumns: onSortChange,
+    setSortColumns: handleSortChange,
     columnMenu,
     rowSelection,
     showRowNumbers,
@@ -338,7 +324,7 @@ function ResultDataGrid({
     onCopySelection: selectionActions.handleCopySelection,
     onExportSelection: selectionActions.handleExportSelection,
     onSelectedRowsChange: setSelectedRows,
-    onSortChange,
+    onSortChange: handleSortChange,
     onToggleExpanded: () => {
       setIsDataGridExpanded(true);
     },
@@ -353,6 +339,10 @@ function ResultDataGrid({
     variant: "default",
   };
 
+  const closeContextMenu = () => {
+    setContextMenu(null);
+  };
+
   return (
     <DataValueDialogProvider>
       <ResultDataGridContent
@@ -361,9 +351,7 @@ function ResultDataGrid({
         fill={fill}
         isDataGridExpanded={isDataGridExpanded}
         name={resourceName}
-        onCloseContextMenu={() => {
-          setContextMenu(null);
-        }}
+        onCloseContextMenu={closeContextMenu}
         onContextMenuCopyCell={cellHandlers.handleContextMenuCopyCell}
         onContextMenuCopyRow={cellHandlers.handleContextMenuCopyRow}
         onContextMenuCopyRowAsSql={optionalHandler(
@@ -380,6 +368,6 @@ function ResultDataGrid({
       />
     </DataValueDialogProvider>
   );
-}
+};
 
 export { ResultDataGrid };

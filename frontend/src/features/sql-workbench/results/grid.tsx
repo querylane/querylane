@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { staticColumnLayout } from "@/components/data-grid/table-data-grid/columns/use-table-column-layout";
 import { ResultDataGrid } from "@/components/data-grid/table-data-grid/result-data-grid";
 import type { GridEmptyMessage } from "@/components/data-grid/table-data-grid/result-data-grid-types";
@@ -22,7 +23,7 @@ import type {
  * and sorting are presentation-only: the backing result and SQL remain unchanged.
  * Filtering and paging still belong to the statement that produced the result.
  */
-function SqlResultsGrid({
+const SqlResultsGrid = ({
   columnSelection: providedColumnSelection,
   columns,
   emptyState,
@@ -36,7 +37,7 @@ function SqlResultsGrid({
   /** Identifies one run: selections reset when it changes. */
   resultKey: string;
   rows: readonly TableResultRow[];
-}) {
+}) => {
   const resultColumns = uniqueColumns(columns);
   const options = sqlResultColumnOptions(columns);
 
@@ -80,6 +81,17 @@ function SqlResultsGrid({
     },
   };
 
+  const changeSort: NonNullable<
+    ComponentProps<typeof ResultDataGrid>["onSortChange"]
+  > = (sorts) => {
+    sortState.setSorting(
+      sorts.map((sort) => ({
+        id: sort.columnKey,
+        desc: sort.direction === "DESC",
+      }))
+    );
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ResultDataGrid
@@ -87,14 +99,7 @@ function SqlResultsGrid({
         columnLayout={columnLayout}
         emptyMessage={emptyState}
         fill={true}
-        onSortChange={(sorts) => {
-          sortState.setSorting(
-            sorts.map((sort) => ({
-              id: sort.columnKey,
-              desc: sort.direction === "DESC",
-            }))
-          );
-        }}
+        onSortChange={changeSort}
         recordTitle="Query result"
         resetKey={`${resultKey}:${JSON.stringify(sortState.sorting)}`}
         resourceName={QUERY_RESULT_RESOURCE_NAME}
@@ -110,6 +115,6 @@ function SqlResultsGrid({
       />
     </div>
   );
-}
+};
 
 export { SqlResultsGrid };

@@ -1,7 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
+import type { ErrorComponentProps } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
 import { ChunkLoadRecoveryPage } from "@/components/shell/errors/chunk-load-recovery-page";
 import { AppErrorView } from "@/components/shell/errors/error-view";
@@ -16,11 +17,11 @@ interface RouteErrorViewProps
   fillViewport?: boolean;
 }
 
-export function RouteErrorView({
+export const RouteErrorView = ({
   fillViewport = false,
   error,
   reset,
-}: RouteErrorViewProps) {
+}: RouteErrorViewProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -73,4 +74,4 @@ export function RouteErrorView({
       variant="page"
     />
   );
-}
+};

@@ -27,7 +27,7 @@ const TOKEN_PATTERN = new RegExp(
   "u"
 );
 
-function codePointOffsetToIndex(text: string, codePoints: number) {
+const codePointOffsetToIndex = (text: string, codePoints: number) => {
   let index = 0;
   let remaining = codePoints;
 
@@ -40,13 +40,13 @@ function codePointOffsetToIndex(text: string, codePoints: number) {
   }
 
   return index;
-}
+};
 
 /**
  * Maps a problem onto the document: the token PostgreSQL pointed at, or the
  * whole statement when it gave no position.
  */
-function problemRange(statement: SqlStatement, problem: SqlProblem) {
+const problemRange = (statement: SqlStatement, problem: SqlProblem) => {
   if (problem.position <= 0) {
     return { from: statement.from, to: statement.to } satisfies SqlProblemRange;
   }
@@ -64,7 +64,7 @@ function problemRange(statement: SqlStatement, problem: SqlProblem) {
     from: statement.from + offset,
     to: statement.from + offset + length,
   } satisfies SqlProblemRange;
-}
+};
 
 export type { SqlProblem, SqlProblemRange };
 

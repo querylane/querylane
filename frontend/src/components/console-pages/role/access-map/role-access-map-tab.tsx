@@ -1,12 +1,12 @@
 "use client";
 
 import { useNavigate } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
 import {
   CircleExclamationPoint,
   GitBranch,
   KeyRound,
   LoaderCircle,
-  type LucideIcon,
   ShieldCheck,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
@@ -18,68 +18,69 @@ import {
   publicGrantRows,
 } from "@/components/console-pages/role/access-map/access-row-projections";
 import { AccessMapCanvasActions } from "@/components/console-pages/role/access-map/facet-controls";
+import type {
+  AccessMapFacetVisibility,
+  AccessMapVisibleFacet,
+} from "@/components/console-pages/role/access-map/facet-visibility";
 import {
   ACCESS_MAP_FACET_FILTERS,
-  type AccessMapFacetVisibility,
-  type AccessMapVisibleFacet,
   DEFAULT_ACCESS_MAP_FACET_VISIBILITY,
   filterAccessMapModel,
 } from "@/components/console-pages/role/access-map/facet-visibility";
 import type { RoleDetailViewProps } from "@/components/console-pages/role/detail/role-detail-model";
 import { RolePartialAccessAlert } from "@/components/console-pages/role/detail/role-detail-shared";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
-import {
-  CardHeader,
-  CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
-import {
-  Dialog,
-  DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
-import {
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
 import { Badge } from "@/components/ui/content/badge";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@/components/ui/feedback/alert";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
+import {
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/querylane/content/card/heading";
+import {
+  Dialog,
+  DialogContent,
+} from "@/components/ui/querylane/overlays/dialog/dialog";
+import {
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/querylane/overlays/dialog/layout";
 import { buildAccessMapModel } from "@/features/database-visualization/access-map-model";
 import { useDatabaseVisualizationStore } from "@/features/database-visualization/database-visualization-store";
 import type { VisualizationNavigation } from "@/features/database-visualization/graph-model";
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { handleAsyncAction } from "@/lib/ui-action";
 
-const FlowCanvas = lazy(() =>
-  import("@/features/database-visualization/flow-canvas").then((module) => ({
-    default: module.FlowCanvas,
-  }))
+const FlowCanvas = lazy(async () => {
+  const { FlowCanvas: Component } = await import(
+    "@/features/database-visualization/flow-canvas"
+  );
+
+  return { default: Component };
+});
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "An unknown error occurred.";
+
+const AccessMapLoadingCard = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="flex items-center" presentation="section">
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
+        Loading access map
+      </CardTitle>
+    </CardHeader>
+    <CardContent presentation="description">
+      Preparing the role access canvas.
+    </CardContent>
+  </Card>
 );
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "An unknown error occurred.";
-}
-
-function AccessMapLoadingCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center" presentation="section">
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
-          Loading access map
-        </CardTitle>
-      </CardHeader>
-      <CardContent presentation="description">
-        Preparing the role access canvas.
-      </CardContent>
-    </Card>
-  );
-}
-
-function AccessMetric({
+const AccessMetric = ({
   count,
   icon: Icon,
   label,
@@ -89,37 +90,33 @@ function AccessMetric({
   icon: LucideIcon;
   label: string;
   partial?: boolean;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center" presentation="canvas">
-        <Icon className="size-5 text-primary" />
-        <div>
-          <p className="text-xs tracking-wider text-muted-foreground uppercase">
-            {label}
-          </p>
-          <p className="flex items-baseline gap-2 text-lg font-semibold tabular-nums">
-            {count}
-            {partial === true ? (
-              <span className="text-xs font-normal text-muted-foreground">
-                Partial
-              </span>
-            ) : null}
-          </p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+}) => (
+  <Card>
+    <CardContent className="flex items-center" presentation="canvas">
+      <Icon className="size-5 text-primary" />
+      <div>
+        <p className="text-xs tracking-wider text-muted-foreground uppercase">
+          {label}
+        </p>
+        <p className="flex items-baseline gap-2 text-lg font-semibold tabular-nums">
+          {count}
+          {partial === true ? (
+            <span className="text-xs font-normal text-muted-foreground">
+              Partial
+            </span>
+          ) : null}
+        </p>
+      </div>
+    </CardContent>
+  </Card>
+);
 
-function shouldShowPartialAccessAlert(
+const shouldShowPartialAccessAlert = (
   partialAccess: boolean,
   isMapExpanded: boolean
-) {
-  return partialAccess && !isMapExpanded;
-}
+) => partialAccess && !isMapExpanded;
 
-function RoleAccessMapTab(props: RoleDetailViewProps) {
+const RoleAccessMapTab = (props: RoleDetailViewProps) => {
   const navigate = useNavigate({
     from: "/instances/$instanceId/roles/$roleId",
   });
@@ -175,17 +172,42 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
     (filter) => !visibleFacets[filter.kind]
   ).length;
 
+  const setVisibleFacet = (facet: AccessMapVisibleFacet, visible: boolean) => {
+    setVisibleFacets((current) => ({
+      ...current,
+      [facet]: visible,
+    }));
+  };
+
+  const toggleDirection = () => {
+    setDirection(direction === "LR" ? "TB" : "LR");
+  };
+
+  const loadFullRolesMap = () => {
+    handleAsyncAction(async () => {
+      await navigate({
+        params: { instanceId: props.instanceId },
+        search: { tab: "map" },
+        to: "/instances/$instanceId/roles",
+      });
+    })();
+  };
+
+  const collapseMap = () => {
+    setIsMapExpanded(false);
+  };
+
+  const expandMap = () => {
+    setIsMapExpanded(true);
+  };
+
   const canvasActions = (
     <AccessMapCanvasActions
       direction={direction}
       hiddenFacetCount={hiddenFacetCount}
       isExpanded={false}
-      onCollapse={() => {
-        setIsMapExpanded(false);
-      }}
-      onExpand={() => {
-        setIsMapExpanded(true);
-      }}
+      onCollapse={collapseMap}
+      onExpand={expandMap}
       onLoadFullMap={loadFullRolesMap}
       onToggleDirection={toggleDirection}
       onToggleFacet={setVisibleFacet}
@@ -198,12 +220,8 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
       direction={direction}
       hiddenFacetCount={hiddenFacetCount}
       isExpanded={true}
-      onCollapse={() => {
-        setIsMapExpanded(false);
-      }}
-      onExpand={() => {
-        setIsMapExpanded(true);
-      }}
+      onCollapse={collapseMap}
+      onExpand={expandMap}
       onLoadFullMap={loadFullRolesMap}
       onToggleDirection={toggleDirection}
       onToggleFacet={setVisibleFacet}
@@ -211,28 +229,7 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
     />
   );
 
-  function setVisibleFacet(facet: AccessMapVisibleFacet, visible: boolean) {
-    setVisibleFacets((current) => ({
-      ...current,
-      [facet]: visible,
-    }));
-  }
-
-  function toggleDirection() {
-    setDirection(direction === "LR" ? "TB" : "LR");
-  }
-
-  function loadFullRolesMap() {
-    handleAsyncAction(() =>
-      navigate({
-        params: { instanceId: props.instanceId },
-        search: { tab: "map" },
-        to: "/instances/$instanceId/roles",
-      })
-    )();
-  }
-
-  function handleNavigate(navigation: VisualizationNavigation) {
+  const handleNavigate = (navigation: VisualizationNavigation) => {
     if (
       navigation.to === "role" &&
       typeof navigation.roleId === "string" &&
@@ -240,13 +237,13 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
     ) {
       const { roleId } = navigation;
 
-      handleAsyncAction(() =>
-        navigate({
+      handleAsyncAction(async () => {
+        await navigate({
           params: { instanceId: props.instanceId, roleId },
           search: { tab: "access-map" },
           to: "/instances/$instanceId/roles/$roleId",
-        })
-      )();
+        });
+      })();
 
       return;
     }
@@ -258,8 +255,8 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
     ) {
       const databaseId = props.effectiveDbId;
 
-      handleAsyncAction(() =>
-        navigate({
+      handleAsyncAction(async () => {
+        await navigate({
           params: {
             databaseId,
             instanceId: props.instanceId,
@@ -270,14 +267,16 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
             schema: navigation.schema,
           },
           to: "/instances/$instanceId/databases/$databaseId/explorer",
-        })
-      )();
+        });
+      })();
     }
-  }
+  };
 
   const loading =
     props.grantsPending ||
     Object.values(props.facetStates).some((state) => state === "loading");
+
+  const grantsFailed = Boolean(props.grantsError);
 
   return (
     <div className="flex flex-col gap-4">
@@ -328,7 +327,7 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
         />
       ) : null}
 
-      {Boolean(props.grantsError) ? (
+      {grantsFailed ? (
         <Alert variant="destructive">
           <CircleExclamationPoint className="size-4" />
           <AlertTitle>Access data failed to load</AlertTitle>
@@ -393,6 +392,6 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
       </Dialog>
     </div>
   );
-}
+};
 
 export { RoleAccessMapTab };

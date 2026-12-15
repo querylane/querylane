@@ -13,44 +13,40 @@ import { DialogTitle } from "@/components/ui/overlays/dialog/layout";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { render } from "@/test/render-ui.test-utils";
 
-function RegisteredCommands({ onRun }: { onRun: () => void }) {
+const RegisteredCommands = ({ onRun }: { onRun: () => void }) => {
   useKeyboardShortcut("palette.open", onRun);
 
   useKeyboardShortcut("navigation.data-explorer", onRun);
 
   return null;
-}
+};
 
-function ShortcutHarness() {
+const ShortcutHarness = () => {
   const [count, setCount] = useState(0);
   const [enabled, setEnabled] = useState(true);
   const [step, setStep] = useState(1);
 
+  const run = () => {
+    setCount(count + step);
+  };
+
+  const toggleCommands = () => {
+    setEnabled(!enabled);
+  };
+
+  const changeStep = () => {
+    setStep(10);
+  };
+
   return (
     <KeyboardShortcutsProvider>
-      {enabled ? (
-        <RegisteredCommands
-          onRun={() => {
-            setCount(count + step);
-          }}
-        />
-      ) : null}
+      {enabled ? <RegisteredCommands onRun={run} /> : null}
       <output aria-label="Commands run">{count}</output>
       <Input aria-label="Draft" />
-      <Button
-        onClick={() => {
-          setEnabled(!enabled);
-        }}
-        type="button"
-      >
+      <Button onClick={toggleCommands} type="button">
         Toggle commands
       </Button>
-      <Button
-        onClick={() => {
-          setStep(10);
-        }}
-        type="button"
-      >
+      <Button onClick={changeStep} type="button">
         Change handler
       </Button>
       <Dialog>
@@ -62,15 +58,12 @@ function ShortcutHarness() {
       </Dialog>
     </KeyboardShortcutsProvider>
   );
-}
+};
 
-function primaryShortcut() {
-  return navigator.platform.startsWith("Mac") ? "Meta+k" : "Control+k";
-}
+const primaryShortcut = () =>
+  navigator.platform.startsWith("Mac") ? "Meta+k" : "Control+k";
 
-function commandsRun() {
-  return page.getByRole("status", { name: "Commands run" });
-}
+const commandsRun = () => page.getByRole("status", { name: "Commands run" });
 
 test("sdk shortcuts preserve chords, discard interrupted chords, and leave typing alone", async () => {
   await render(<ShortcutHarness />);

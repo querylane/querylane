@@ -1,12 +1,10 @@
-import {
-  create,
-  type DescField,
-  type DescMessage,
-  type DescOneof,
-  isMessage,
-  type MessageShape,
-  ScalarType,
+import type {
+  DescField,
+  DescMessage,
+  DescOneof,
+  MessageShape,
 } from "@bufbuild/protobuf";
+import { create, isMessage, ScalarType } from "@bufbuild/protobuf";
 import { isWrapperDesc, TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { isNonEmptyString, isRecord, isUnknownArray } from "@/lib/value-guards";
 import type { ListField, MapField, MessageField } from "../descriptor-utils.js";
@@ -35,7 +33,7 @@ interface ProtoMapFormEntry {
   value: unknown;
 }
 
-function messageFieldToFormValue(field: MessageField, value: unknown) {
+const messageFieldToFormValue = (field: MessageField, value: unknown) => {
   if (isWrapperDesc(field.message)) {
     return scalarToFormValue(
       field.message.fields[0]?.scalar,
@@ -44,40 +42,50 @@ function messageFieldToFormValue(field: MessageField, value: unknown) {
   }
 
   switch (field.message.typeName) {
-    case TIMESTAMP_TYPE:
+    case TIMESTAMP_TYPE: {
       return toDateTimeLocalValue(
         isMessage(value, TimestampSchema) ? value : undefined
       );
-    case DURATION_TYPE:
+    }
+    case DURATION_TYPE: {
       return durationToFormValue(value);
-    case FIELD_MASK_TYPE:
+    }
+    case FIELD_MASK_TYPE: {
       return fieldMaskToFormValue(value);
+    }
     case STRUCT_TYPE:
     case VALUE_TYPE:
-    case LIST_VALUE_TYPE:
+    case LIST_VALUE_TYPE: {
       return jsonMessageToFormValue(field, value);
-    case ANY_TYPE:
+    }
+    case ANY_TYPE: {
       return anyToFormValue(value);
-    default:
+    }
+    default: {
       return isRecord(value)
         ? messageToFormValues(field.message, value)
         : undefined;
+    }
   }
-}
+};
 
-function fieldToFormValue(field: DescField, value: unknown) {
+const fieldToFormValue = (field: DescField, value: unknown) => {
   switch (field.fieldKind) {
-    case "scalar":
+    case "scalar": {
       return scalarToFormValue(field.scalar, value);
-    case "enum":
+    }
+    case "enum": {
       return value;
-    case "message":
+    }
+    case "message": {
       return messageFieldToFormValue(field, value);
-    case "list":
+    }
+    case "list": {
       return isUnknownArray(value)
         ? value.map((item) => listItemToFormValue(field, item))
         : [];
-    case "map":
+    }
+    case "map": {
       return isRecord(value)
         ? Object.entries(value).map(
             ([key, entryValue]) =>
@@ -87,12 +95,14 @@ function fieldToFormValue(field: DescField, value: unknown) {
               }) satisfies ProtoMapFormEntry
           )
         : [];
-    default:
+    }
+    default: {
       return field satisfies never;
+    }
   }
-}
+};
 
-function listItemToFormValue(field: ListField, value: unknown) {
+const listItemToFormValue = (field: ListField, value: unknown) => {
   if (value === null) {
     return null;
   }
@@ -110,9 +120,9 @@ function listItemToFormValue(field: ListField, value: unknown) {
   return field.listKind === "scalar"
     ? scalarToFormValue(field.scalar, value)
     : value;
-}
+};
 
-function mapValueToFormValue(field: MapField, value: unknown) {
+const mapValueToFormValue = (field: MapField, value: unknown) => {
   if (value === null) {
     return null;
   }
@@ -130,9 +140,9 @@ function mapValueToFormValue(field: MapField, value: unknown) {
   return field.mapKind === "scalar"
     ? scalarToFormValue(field.scalar, value)
     : value;
-}
+};
 
-function mapKeyToFormValue(field: MapField, key: string) {
+const mapKeyToFormValue = (field: MapField, key: string) => {
   if (field.mapKey === ScalarType.BOOL) {
     return key === "true";
   }
@@ -142,26 +152,31 @@ function mapKeyToFormValue(field: MapField, key: string) {
   }
 
   return Number(key);
-}
+};
 
-function oneofToFormValue(member: DescOneof, value: unknown) {
-  if (!(isRecord(value) && isNonEmptyString(value["case"]))) {
+const oneofToFormValue = (member: DescOneof, value: unknown) => {
+  const selection = isRecord(value) ? value : {};
+  const { case: selectedCase } = selection;
+
+  if (!isNonEmptyString(selectedCase)) {
     return { case: undefined, value: undefined };
   }
 
   const activeField = member.fields.find(
-    (field) => field.localName === value["case"]
+    (field) => field.localName === selectedCase
   );
 
-  return {
-    case: value["case"],
-    value: activeField
-      ? fieldToFormValue(activeField, value["value"])
-      : value["value"],
-  };
-}
+  const { value: selectedValue } = selection;
 
-function messageToFormValues(desc: DescMessage, value: unknown) {
+  return {
+    case: selectedCase,
+    value: activeField
+      ? fieldToFormValue(activeField, selectedValue)
+      : selectedValue,
+  };
+};
+
+const messageToFormValues = (desc: DescMessage, value: unknown) => {
   if (!isRecord(value)) {
     return {} satisfies Record<string, unknown>;
   }
@@ -185,7 +200,7 @@ function messageToFormValues(desc: DescMessage, value: unknown) {
   }
 
   return result;
-}
+};
 
 function protoToFormValues<Desc extends DescMessage>(
   desc: Desc,

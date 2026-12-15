@@ -1,5 +1,7 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import {
   queryOptions,
@@ -25,10 +27,10 @@ const DEFAULT_ALL_INSTANCES_QUERY_INPUT = {
   pageSize: 1000,
 } as const satisfies MessageInitShape<(typeof listInstances)["input"]>;
 
-async function fetchAllInstances(
+const fetchAllInstances = async (
   transport: Transport,
   input?: MessageInitShape<(typeof listInstances)["input"]>
-) {
+) => {
   const client = createClient(InstanceService, transport);
 
   const instances = await paginateAll(
@@ -44,17 +46,17 @@ async function fetchAllInstances(
     instances,
     nextPageToken: "",
   });
-}
+};
 
-function listAllInstancesQueryOptions({
+const listAllInstancesQueryOptions = ({
   input = DEFAULT_ALL_INSTANCES_QUERY_INPUT,
   transport,
 }: {
   input?: MessageInitShape<(typeof listInstances)["input"]>;
   transport: Transport;
-}) {
-  return queryOptions({
-    queryFn: () => fetchAllInstances(transport, input),
+}) =>
+  queryOptions({
+    queryFn: async () => await fetchAllInstances(transport, input),
     queryKey: createConnectListAllQueryKey({
       input,
       method: listInstances,
@@ -62,12 +64,11 @@ function listAllInstancesQueryOptions({
     }),
     ...RESOURCE_QUERY_OPTIONS.instanceList,
   });
-}
 
-function useListAllInstancesQuery(
+const useListAllInstancesQuery = (
   input?: MessageInitShape<(typeof listInstances)["input"]>,
   options?: ListAllQueryOptions
-) {
+) => {
   const transport = useTransport();
 
   return useTanStackQuery({
@@ -83,7 +84,7 @@ function useListAllInstancesQuery(
       ? {}
       : { refetchOnWindowFocus: options.refetchOnWindowFocus }),
   });
-}
+};
 
 export {
   DEFAULT_ALL_INSTANCES_QUERY_INPUT,

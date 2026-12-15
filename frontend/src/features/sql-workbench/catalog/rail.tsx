@@ -1,16 +1,17 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { type ComponentProps, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
+import type { ComponentProps } from "react";
+import { useState } from "react";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
 import { AppInlineError } from "@/components/shell/errors/error-view";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { LoadingRows } from "@/features/sql-workbench/catalog/loading-rows";
 import { SchemaSection } from "@/features/sql-workbench/catalog/schema-section";
+import type { CatalogSchemaNode } from "@/features/sql-workbench/catalog/tree";
 import {
   buildCatalogTree,
-  type CatalogSchemaNode,
   filterCatalogTree,
 } from "@/features/sql-workbench/catalog/tree";
 import { SQL_WORKBENCH_ERROR_CONTEXT } from "@/features/sql-workbench/execution/error";
@@ -27,7 +28,7 @@ const SKELETON_ROWS = [
 
 const NO_TREE: CatalogSchemaNode[] = [];
 
-function toggled(set: ReadonlySet<string>, key: string) {
+const toggled = (set: ReadonlySet<string>, key: string) => {
   const next = new Set(set);
 
   if (next.has(key)) {
@@ -37,7 +38,7 @@ function toggled(set: ReadonlySet<string>, key: string) {
   }
 
   return next;
-}
+};
 
 /**
  * Object browser for the SQL workbench, rendered into the shared sidebar rail.
@@ -45,9 +46,9 @@ function toggled(set: ReadonlySet<string>, key: string) {
  * the explicit insert action. Each relation also offers a bounded
  * sample query and a jump into the Data Explorer.
  */
-function SqlCatalogRail(
+const SqlCatalogRail = (
   actions: ComponentProps<typeof SchemaSection>["actions"]
-) {
+) => {
   const catalog = useDatabaseCatalogQuery({
     databaseId: actions.databaseId,
     instanceId: actions.instanceId,
@@ -73,6 +74,20 @@ function SqlCatalogRail(
   const showEmptyState =
     catalog.isSuccess && filtering && filtered.length === 0;
 
+  const toggleSchema = (schemaId: string) => {
+    setExpandedSchemas((current) => toggled(current, schemaId));
+  };
+
+  const toggleRelation = (key: string) => {
+    setExpandedRelations((current) => toggled(current, key));
+  };
+
+  const clearQuery = () => {
+    setQuery("");
+  };
+
+  const handleRetryCatalog = async () => await catalog.refetch();
+
   let body: React.ReactNode;
 
   if (catalog.isPending) {
@@ -85,7 +100,7 @@ function SqlCatalogRail(
             catalog.error,
             SQL_WORKBENCH_ERROR_CONTEXT
           )}
-          onRetry={() => catalog.refetch()}
+          onRetry={handleRetryCatalog}
         />
       </div>
     );
@@ -100,12 +115,8 @@ function SqlCatalogRail(
             expanded={filtering || expandedSchemas.has(schema.id)}
             expandedRelations={expandedRelations}
             key={schema.id}
-            onToggle={() => {
-              setExpandedSchemas((current) => toggled(current, schema.id));
-            }}
-            onToggleRelation={(key) => {
-              setExpandedRelations((current) => toggled(current, key));
-            }}
+            onToggle={toggleSchema}
+            onToggleRelation={toggleRelation}
             query={query}
             schema={schema}
           />
@@ -125,9 +136,7 @@ function SqlCatalogRail(
           <Input
             aria-label="Filter tables and views"
             className="h-7"
-            onValueChange={(value) => {
-              setQuery(value);
-            }}
+            onValueChange={setQuery}
             placeholder="Filter…"
             presentation="search-clearable"
             value={query}
@@ -136,9 +145,7 @@ function SqlCatalogRail(
             <Button
               aria-label="Clear filter"
               className="absolute top-1/2 right-1.5 size-5 -translate-y-1/2"
-              onClick={() => {
-                setQuery("");
-              }}
+              onClick={clearQuery}
               presentation="unpadded"
               size="icon"
               variant="ghost"
@@ -158,6 +165,6 @@ function SqlCatalogRail(
       </div>
     </aside>
   );
-}
+};
 
 export { SqlCatalogRail };

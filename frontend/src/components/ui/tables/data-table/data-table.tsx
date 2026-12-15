@@ -1,17 +1,18 @@
 import type { RowData } from "@tanstack/react-table";
-import { PaginationFooter } from "@/components/querylane-ui/tables/pagination-footer";
+import { cn } from "cn";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
+import { PaginationFooter } from "@/components/ui/querylane/tables/pagination-footer";
 import { TableCell, TableHead, TableRow } from "@/components/ui/tables/cells";
 import { Table, TableBody, TableHeader } from "@/components/ui/tables/table";
 import { listSortDirection } from "@/lib/lists/layout";
 import { PAGE_SIZE_OPTIONS } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
 import { DataTableControls } from "./filter";
 import type { DataTableProps } from "./props";
 import { SortableHeader } from "./sort-header";
-import { type DataTableInstance, useDataTableState } from "./state";
+import type { DataTableInstance } from "./state";
+import { useDataTableState } from "./state";
 
-function renderDataTableRow<Row extends RowData>({
+const renderDataTableRow = <Row extends RowData>({
   row,
   table,
   getRowProps,
@@ -21,25 +22,27 @@ function renderDataTableRow<Row extends RowData>({
   table: DataTableInstance<Row>;
   getRowProps: DataTableProps<Row>["getRowProps"];
   onRowClick: DataTableProps<Row>["onRowClick"];
-}) {
+}) => {
   const rowProps = getRowProps?.(row.original);
   const { onClick: rowPropsOnClick, ...restRowProps } = rowProps ?? {};
 
-  function handleRowClick(event: React.MouseEvent<HTMLTableRowElement>) {
+  const handleRowClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
     rowPropsOnClick?.(event);
 
     if (!event.defaultPrevented) {
       onRowClick?.(row.original);
     }
-  }
+  };
 
-  function handleRowKeyDown(event: React.KeyboardEvent<HTMLTableRowElement>) {
+  const handleRowKeyDown = (
+    event: React.KeyboardEvent<HTMLTableRowElement>
+  ) => {
     if (onRowClick && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
 
       onRowClick(row.original);
     }
-  }
+  };
 
   return (
     <TableRow
@@ -64,9 +67,9 @@ function renderDataTableRow<Row extends RowData>({
       ))}
     </TableRow>
   );
-}
+};
 
-function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
+const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const {
     emptyResourceName = "results",
     onRowClick,
@@ -86,9 +89,9 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
     end,
   } = useDataTableState(props);
 
-  function renderHeader(
+  const renderHeader = (
     header: ReturnType<typeof table.getHeaderGroups>[number]["headers"][number]
-  ) {
+  ) => {
     let content: React.ReactNode = null;
 
     if (!header.isPlaceholder) {
@@ -120,7 +123,19 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
         {content}
       </TableHead>
     );
-  }
+  };
+
+  const nextPage = () => {
+    table.nextPage();
+  };
+
+  const previousPage = () => {
+    table.previousPage();
+  };
+
+  const changePageSize = (size: number) => {
+    table.setPageSize(size);
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -175,15 +190,9 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
           <PaginationFooter
             hasNext={table.getCanNextPage()}
             hasPrev={table.getCanPreviousPage()}
-            onNext={() => {
-              table.nextPage();
-            }}
-            onPageSizeChange={(nextPageSize) => {
-              table.setPageSize(nextPageSize);
-            }}
-            onPrev={() => {
-              table.previousPage();
-            }}
+            onNext={nextPage}
+            onPageSizeChange={changePageSize}
+            onPrev={previousPage}
             pageLabel={`Page ${pageIndex + 1} of ${pageCount}`}
             pageSize={currentPageSize}
             pageSizeOptions={PAGE_SIZE_OPTIONS}
@@ -192,6 +201,6 @@ function DataTable<Row extends RowData>(props: DataTableProps<Row>) {
       </div>
     </div>
   );
-}
+};
 
 export { DataTable };

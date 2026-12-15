@@ -1,5 +1,4 @@
-import { anyUnpack } from "@bufbuild/protobuf/wkt";
-import { ErrorInfoSchema } from "@/protogen/google/rpc/error_details_pb";
+import { partialErrorMetadata } from "@/components/console-pages/layout/partial-error-metadata";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import { HealthCheckStatus } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
@@ -31,54 +30,35 @@ type HealthCheckKey = (typeof HEALTH_CHECK_KEYS)[number];
 
 type HealthCheckPartialReasons = Partial<Record<HealthCheckKey, string>>;
 
-function isHealthCheckKey(value: string | undefined): value is HealthCheckKey {
-  return HEALTH_CHECK_KEYS.some((key) => key === value);
-}
+const isHealthCheckKey = (value: string | undefined): value is HealthCheckKey =>
+  HEALTH_CHECK_KEYS.some((key) => key === value);
 
-function getHealthCheckKeyFromDetail(detail: Status["details"][number]) {
-  try {
-    const errorInfo = anyUnpack(detail, ErrorInfoSchema);
-    const check = errorInfo?.metadata["check"];
-
-    return isHealthCheckKey(check) ? check : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function getHealthCheckPartialReasons(partialErrors: Status[] | undefined) {
+const getHealthCheckPartialReasons = (partialErrors: Status[] | undefined) => {
   const reasons: HealthCheckPartialReasons = {};
 
   const errors = partialErrors ?? [];
 
   for (const partialError of errors) {
     for (const detail of partialError.details) {
-      const check = getHealthCheckKeyFromDetail(detail);
+      const { check } = partialErrorMetadata(detail);
 
-      if (check) {
+      if (isHealthCheckKey(check)) {
         reasons[check] = partialError.message || "Check unavailable";
       }
     }
   }
 
   return reasons;
-}
+};
 
-function toneFromHealthCheckStatus(status: HealthCheckStatus) {
-  switch (status) {
-    case HealthCheckStatus.OK:
-      return "ok";
-    case HealthCheckStatus.WARNING:
-      return "warning";
-    case HealthCheckStatus.ERROR:
-      return "error";
-    case HealthCheckStatus.UNSPECIFIED:
-    case HealthCheckStatus.UNKNOWN:
-    case HealthCheckStatus.NOT_APPLICABLE:
-    default:
-      return "muted";
-  }
-}
+const HEALTH_CHECK_TONES: Partial<Record<HealthCheckStatus, HealthRowTone>> = {
+  [HealthCheckStatus.OK]: "ok",
+  [HealthCheckStatus.WARNING]: "warning",
+  [HealthCheckStatus.ERROR]: "error",
+};
+
+const toneFromHealthCheckStatus = (status: HealthCheckStatus) =>
+  HEALTH_CHECK_TONES[status] ?? "muted";
 
 export type { HealthRowDetail, HealthRowModel, HealthRowTone };
 

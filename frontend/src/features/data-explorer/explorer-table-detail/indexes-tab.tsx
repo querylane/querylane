@@ -1,10 +1,10 @@
+import type { LucideIcon } from "lucide-react";
 import {
   Binary,
   Boxes,
   GitBranch,
   Hash,
   ListTree,
-  type LucideIcon,
   Network,
   RadioTower,
   Rows3,
@@ -13,14 +13,14 @@ import {
   Table2,
 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
 import { filterIndexesByMethod } from "@/features/data-explorer/explorer-table-detail/inventory-filters";
@@ -67,7 +67,7 @@ const CACHE_PERCENT_TENTHS_SCALE = 1000n;
 const CACHE_HIT_DESCRIPTION =
   "PostgreSQL shared-buffer hit ratio; operating-system cache reads count as reads.";
 
-function summarizeIndexes(indexes: TableIndex[]) {
+const summarizeIndexes = (indexes: TableIndex[]) => {
   let sizeBytes = 0n;
   let scans = 0n;
   let hasUsageStats = false;
@@ -97,13 +97,12 @@ function summarizeIndexes(indexes: TableIndex[]) {
   }
 
   return { sizeBytes, scans, hasUsageStats, unusedCount, invalidCount };
-}
+};
 
-function isIndexUnused(index: TableIndex) {
-  return index.hasUsageStats && index.scanCount === 0n;
-}
+const isIndexUnused = (index: TableIndex) =>
+  index.hasUsageStats && index.scanCount === 0n;
 
-function formatCompactInteger(value: bigint) {
+const formatCompactInteger = (value: bigint) => {
   if (value === 0n) {
     return "0";
   }
@@ -134,17 +133,17 @@ function formatCompactInteger(value: bigint) {
       : Math.round(compact * ONE_DECIMAL_SCALE) / ONE_DECIMAL_SCALE;
 
   return `${rounded.toLocaleString()}${unit.suffix}`;
-}
+};
 
-function formatMaybeStat(value: bigint, hasUsageStats: boolean) {
+const formatMaybeStat = (value: bigint, hasUsageStats: boolean) => {
   if (!hasUsageStats) {
     return "—";
   }
 
   return formatCompactInteger(value);
-}
+};
 
-function formatCacheHit(index: TableIndex) {
+const formatCacheHit = (index: TableIndex) => {
   if (!index.hasUsageStats) {
     return "—";
   }
@@ -160,15 +159,15 @@ function formatCacheHit(index: TableIndex) {
     totalBlocks;
 
   return `${(Number(tenths) / ONE_DECIMAL_SCALE).toLocaleString()}%`;
-}
+};
 
-function IndexSummaryStrip({
+const IndexSummaryStrip = ({
   heapSizeBytes,
   indexes,
 }: {
   heapSizeBytes: bigint | undefined;
   indexes: TableIndex[];
-}) {
+}) => {
   const { sizeBytes, scans, hasUsageStats, unusedCount, invalidCount } =
     summarizeIndexes(indexes);
 
@@ -200,48 +199,42 @@ function IndexSummaryStrip({
       ) : null}
     </p>
   );
-}
+};
 
-function IndexNameCell({ index }: { index: TableIndex }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <span className="truncate font-mono text-xs font-semibold text-foreground">
-        {index.indexName || "unnamed_index"}
-      </span>
-      {index.isUnique ? (
-        <Pill size="sm" tone="emerald">
-          Unique
-        </Pill>
-      ) : null}
-      {isIndexUnused(index) ? (
-        <Pill
-          size="sm"
-          title="No scans since the last statistics reset"
-          tone="amber"
-        >
-          Unused
-        </Pill>
-      ) : null}
-      {index.isValid ? null : (
-        <Pill
-          size="sm"
-          title="Index is marked INVALID in pg_index"
-          tone="amber"
-        >
-          Invalid
-        </Pill>
-      )}
-    </div>
-  );
-}
+const IndexNameCell = ({ index }: { index: TableIndex }) => (
+  <div className="flex min-w-0 items-center gap-1.5">
+    <span className="truncate font-mono text-xs font-semibold text-foreground">
+      {index.indexName || "unnamed_index"}
+    </span>
+    {index.isUnique ? (
+      <Pill size="sm" tone="emerald">
+        Unique
+      </Pill>
+    ) : null}
+    {isIndexUnused(index) ? (
+      <Pill
+        size="sm"
+        title="No scans since the last statistics reset"
+        tone="amber"
+      >
+        Unused
+      </Pill>
+    ) : null}
+    {index.isValid ? null : (
+      <Pill size="sm" title="Index is marked INVALID in pg_index" tone="amber">
+        Invalid
+      </Pill>
+    )}
+  </div>
+);
 
-function formatIndexColumnsLabel(index: TableIndex) {
+const formatIndexColumnsLabel = (index: TableIndex) => {
   const keyParts = getIndexKeyParts(index);
 
   return keyParts.length > 0 ? `(${keyParts.join(", ")})` : "—";
-}
+};
 
-function IndexColumnsCell({ index }: { index: TableIndex }) {
+const IndexColumnsCell = ({ index }: { index: TableIndex }) => {
   const columnsLabel = formatIndexColumnsLabel(index);
 
   const includeLabel =
@@ -265,38 +258,36 @@ function IndexColumnsCell({ index }: { index: TableIndex }) {
       ) : null}
     </span>
   );
-}
+};
 
-function CacheHitHeader() {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={`Cache hit. ${CACHE_HIT_DESCRIPTION}`}
-            className="h-auto cursor-help"
-            presentation="reference"
-            size="sm"
-            type="button"
-            variant="link"
-          />
-        }
-      >
-        Cache hit
-      </TooltipTrigger>
-      <TooltipContent>{CACHE_HIT_DESCRIPTION}</TooltipContent>
-    </Tooltip>
-  );
-}
+const CacheHitHeader = () => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          aria-label={`Cache hit. ${CACHE_HIT_DESCRIPTION}`}
+          className="h-auto cursor-help"
+          presentation="reference"
+          size="sm"
+          type="button"
+          variant="link"
+        />
+      }
+    >
+      Cache hit
+    </TooltipTrigger>
+    <TooltipContent>{CACHE_HIT_DESCRIPTION}</TooltipContent>
+  </Tooltip>
+);
 
-function buildIndexInventoryColumns({
+const buildIndexInventoryColumns = ({
   schemaName,
   tableName,
 }: {
   schemaName: string;
   tableName: string;
-}) {
-  return [
+}) =>
+  [
     {
       accessorFn: (row) => row.indexName,
       cell: ({ row }) => <IndexNameCell index={row.original} />,
@@ -372,9 +363,8 @@ function buildIndexInventoryColumns({
       },
     },
   ] satisfies DataTableColumnDef<TableIndex>[];
-}
 
-function IndexMethodBadge({ method }: { method: string }) {
+const IndexMethodBadge = ({ method }: { method: string }) => {
   const methodMeta = describePostgresIndexMethod(method);
   const Icon = INDEX_METHOD_ICONS[normalizeIndexMethod(method)] ?? Table2;
 
@@ -388,9 +378,9 @@ function IndexMethodBadge({ method }: { method: string }) {
       {normalizeIndexMethod(method)}
     </Badge>
   );
-}
+};
 
-function IndexesTab({
+const IndexesTab = ({
   heapSizeBytes,
   query,
   schemaName,
@@ -402,7 +392,7 @@ function IndexesTab({
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
-}) {
+}) => {
   const [methodFilters, setMethodFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([query]);
 
@@ -461,6 +451,6 @@ function IndexesTab({
       />
     </div>
   );
-}
+};
 
 export { IndexesTab };

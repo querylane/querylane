@@ -1,5 +1,5 @@
+import type { SetupProgressEvent } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import {
-  type SetupProgressEvent,
   SetupStep,
   StepState,
 } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
@@ -19,13 +19,12 @@ const STEP_WEIGHTS: Partial<Record<SetupStep, number>> = {
 
 const DEFAULT_STEP_WEIGHT = 10;
 
-function getStepWeight(stepId: SetupStep) {
-  return STEP_WEIGHTS[stepId] ?? DEFAULT_STEP_WEIGHT;
-}
+const getStepWeight = (stepId: SetupStep) =>
+  STEP_WEIGHTS[stepId] ?? DEFAULT_STEP_WEIGHT;
 
 const IN_PROGRESS_FRACTION = 0.35;
 
-export function getProgressSummary(events: SetupProgressEvent[]) {
+export const getProgressSummary = (events: SetupProgressEvent[]) => {
   const totalSteps = events.length;
 
   if (totalSteps === 0) {
@@ -77,4 +76,4 @@ export function getProgressSummary(events: SetupProgressEvent[]) {
     succeededSteps,
     totalSteps,
   };
-}
+};

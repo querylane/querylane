@@ -1,24 +1,20 @@
 "use client";
 
-import {
-  densityState,
-  type PillState,
-} from "@/components/console-pages/role/grants/model/privilege-density";
+import type { PillState } from "@/components/console-pages/role/grants/model/privilege-density";
+import { densityState } from "@/components/console-pages/role/grants/model/privilege-density";
 import {
   privAbbr,
   privTone,
   privTooltip,
 } from "@/components/console-pages/role/grants/model/privilege-labels";
-import {
-  dedupePrivileges,
-  type GrantedObject,
-} from "@/components/console-pages/role/grants/model/role-grants-shared";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { PrivilegePillTrigger } from "@/components/querylane-ui/tables/privilege-pill";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
+import { dedupePrivileges } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { Tooltip, TooltipContent } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { PrivilegePillTrigger } from "@/components/ui/querylane/tables/privilege-pill";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function AbbrPill({
+const AbbrPill = ({
   count,
   grantable,
   name,
@@ -28,7 +24,7 @@ function AbbrPill({
   grantable?: boolean | undefined;
   name: string;
   state: PillState;
-}) {
+}) => {
   const abbr = privAbbr(name);
 
   const tooltip =
@@ -56,9 +52,9 @@ function AbbrPill({
       <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
-function DensityStrip({
+const DensityStrip = ({
   columns,
   counts,
   total,
@@ -66,7 +62,7 @@ function DensityStrip({
   columns: string[];
   counts: Record<string, number>;
   total: number;
-}) {
+}) => {
   if (columns.length === 0) {
     return null;
   }
@@ -88,15 +84,15 @@ function DensityStrip({
       })}
     </span>
   );
-}
+};
 
-function HeldPillStrip({
+const HeldPillStrip = ({
   columns,
   object,
 }: {
   columns: string[];
   object: GrantedObject;
-}) {
+}) => {
   const held = new Map(
     dedupePrivileges(object.privileges).map((p) => [p.name, p.grantable])
   );
@@ -123,9 +119,9 @@ function HeldPillStrip({
       ))}
     </span>
   );
-}
+};
 
-function FilterChip({
+const FilterChip = ({
   active,
   label,
   onToggle,
@@ -133,23 +129,21 @@ function FilterChip({
   active: boolean;
   label: string;
   onToggle: () => void;
-}) {
-  return (
-    <Button
-      aria-pressed={active}
-      className="h-[22px]"
-      onClick={onToggle}
-      presentation="privilege"
-      size="xs"
-      type="button"
-      variant={active ? "secondary" : "outline"}
-    >
-      {label}
-    </Button>
-  );
-}
+}) => (
+  <Button
+    aria-pressed={active}
+    className="h-[22px]"
+    onClick={onToggle}
+    presentation="privilege"
+    size="xs"
+    type="button"
+    variant={active ? "secondary" : "outline"}
+  >
+    {label}
+  </Button>
+);
 
-function CountPill({
+const CountPill = ({
   partial = false,
   unit,
   value,
@@ -157,19 +151,17 @@ function CountPill({
   partial?: boolean;
   unit?: string | undefined;
   value: number;
-}) {
-  return (
-    <span className="inline-flex h-[18px] items-center gap-1 rounded-full border border-border bg-secondary px-1.75 font-mono text-xs font-medium tracking-label text-muted-foreground">
-      {value.toLocaleString()}
-      {isNonEmptyString(unit) ? (
-        <span className="font-normal">
-          {unit}
-          {value === 1 ? "" : "s"}
-        </span>
-      ) : null}
-      {partial ? <span className="font-sans">Partial</span> : null}
-    </span>
-  );
-}
+}) => (
+  <span className="inline-flex h-[18px] items-center gap-1 rounded-full border border-border bg-secondary px-1.75 font-mono text-xs font-medium tracking-label text-muted-foreground">
+    {value.toLocaleString()}
+    {isNonEmptyString(unit) ? (
+      <span className="font-normal">
+        {unit}
+        {value === 1 ? "" : "s"}
+      </span>
+    ) : null}
+    {partial ? <span className="font-sans">Partial</span> : null}
+  </span>
+);
 
 export { AbbrPill, CountPill, DensityStrip, FilterChip, HeldPillStrip };

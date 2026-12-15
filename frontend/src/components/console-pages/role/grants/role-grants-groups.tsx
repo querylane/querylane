@@ -1,7 +1,9 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
+import { useState } from "react";
 import { grantorSummary } from "@/components/console-pages/role/grants/model/grantors";
 import {
   AUTO_EXPAND_THRESHOLD,
@@ -15,21 +17,18 @@ import {
   columnsFor,
   densityCounts,
 } from "@/components/console-pages/role/grants/model/privilege-density";
-import {
-  type GrantedObject,
-  objectDisplayName,
-} from "@/components/console-pages/role/grants/model/role-grants-shared";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
+import { objectDisplayName } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { groupBySchema } from "@/components/console-pages/role/grants/model/schema-index";
 import {
   DensityStrip,
   HeldPillStrip,
 } from "@/components/console-pages/role/grants/role-grants-pills";
 import { SchemaSection } from "@/components/console-pages/role/grants/schema-group";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function GroupHeader({
+const GroupHeader = ({
   count,
   density,
   icon: Icon,
@@ -43,35 +42,33 @@ function GroupHeader({
   onToggle: () => void;
   open: boolean;
   title: string;
-}) {
-  return (
-    <Button
-      aria-expanded={open}
-      className="h-auto w-full items-center justify-start"
-      onClick={onToggle}
-      presentation="grant-object"
-      type="button"
-      variant="ghost"
-    >
-      <ChevronRight
-        className={cn(
-          "size-3.5 shrink-0 text-muted-foreground transition-transform",
-          open && "rotate-90"
-        )}
-      />
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground">
-        <Icon className="size-3.5" />
-      </span>
-      <span className="text-sm font-medium">{title}</span>
-      <span className="font-mono text-xs tracking-control text-muted-foreground">
-        {count.toLocaleString()}
-      </span>
-      <span className="ml-auto flex items-center">{density}</span>
-    </Button>
-  );
-}
+}) => (
+  <Button
+    aria-expanded={open}
+    className="h-auto w-full items-center justify-start"
+    onClick={onToggle}
+    presentation="grant-object"
+    type="button"
+    variant="ghost"
+  >
+    <ChevronRight
+      className={cn(
+        "size-3.5 shrink-0 text-muted-foreground transition-transform",
+        open && "rotate-90"
+      )}
+    />
+    <span className="flex size-[22px] shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground">
+      <Icon className="size-3.5" />
+    </span>
+    <span className="text-sm font-medium">{title}</span>
+    <span className="font-mono text-xs tracking-control text-muted-foreground">
+      {count.toLocaleString()}
+    </span>
+    <span className="ml-auto flex items-center">{density}</span>
+  </Button>
+);
 
-function SchemaGroupedGroup({
+const SchemaGroupedGroup = ({
   objects,
   title,
   type,
@@ -79,7 +76,7 @@ function SchemaGroupedGroup({
   objects: GrantedObject[];
   title: string;
   type: GrantObjectType;
-}) {
+}) => {
   const [open, setOpen] = useState(true);
 
   const meta =
@@ -88,6 +85,10 @@ function SchemaGroupedGroup({
   const columns = columnsFor(type, objects);
   const counts = densityCounts(objects, columns);
   const bySchema = groupBySchema(objects);
+
+  const handleToggleGroup = () => {
+    setOpen(!open);
+  };
 
   return (
     <div className="border-t border-border">
@@ -101,9 +102,7 @@ function SchemaGroupedGroup({
           />
         }
         icon={meta.icon}
-        onToggle={() => {
-          setOpen(!open);
-        }}
+        onToggle={handleToggleGroup}
         open={open}
         title={title}
       />
@@ -123,9 +122,9 @@ function SchemaGroupedGroup({
       ) : null}
     </div>
   );
-}
+};
 
-function FlatGroup({
+const FlatGroup = ({
   objects,
   title,
   type,
@@ -133,7 +132,7 @@ function FlatGroup({
   objects: GrantedObject[];
   title: string;
   type: GrantObjectType;
-}) {
+}) => {
   const [open, setOpen] = useState(true);
 
   const meta =
@@ -141,6 +140,10 @@ function FlatGroup({
 
   const columns = columnsFor(type, objects);
   const counts = densityCounts(objects, columns);
+
+  const handleToggleGroup = () => {
+    setOpen(!open);
+  };
 
   return (
     <div className="border-t border-border">
@@ -154,9 +157,7 @@ function FlatGroup({
           />
         }
         icon={meta.icon}
-        onToggle={() => {
-          setOpen(!open);
-        }}
+        onToggle={handleToggleGroup}
         open={open}
         title={title}
       />
@@ -194,9 +195,9 @@ function FlatGroup({
       ) : null}
     </div>
   );
-}
+};
 
-function GrantGroups({ objects }: { objects: GrantedObject[] }) {
+const GrantGroups = ({ objects }: { objects: GrantedObject[] }) => {
   const byType = new Map<GrantObjectType, GrantedObject[]>();
 
   for (const object of objects) {
@@ -242,6 +243,6 @@ function GrantGroups({ objects }: { objects: GrantedObject[] }) {
       )}
     </div>
   );
-}
+};
 
 export { GrantGroups };

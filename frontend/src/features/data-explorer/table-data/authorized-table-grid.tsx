@@ -1,12 +1,13 @@
 import type { ComponentProps } from "react";
+import { createElement, Fragment } from "react";
 import { UnavailableNotice } from "@/components/access/permission-gate";
 import { TableDataGrid } from "@/components/data-grid/table-data-grid/table-data-grid";
 import { usePermissions } from "@/hooks/api/console";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
-export function AuthorizedTableGrid(
+export const AuthorizedTableGrid = (
   props: ComponentProps<typeof TableDataGrid>
-) {
+) => {
   const reason = usePermissions().unavailableReason(
     Permission.DATA_READ,
     "Reading table rows"
@@ -22,5 +23,11 @@ export function AuthorizedTableGrid(
     </div>
   );
 
-  return props.children ? props.children({ grid, lastFetchedLabel: "" }) : grid;
-}
+  return props.children
+    ? createElement(
+        Fragment,
+        null,
+        props.children({ grid, lastFetchedLabel: "" })
+      )
+    : grid;
+};

@@ -43,17 +43,22 @@ Versions are pinned in [package.json](../package.json), its lockfile, and [the i
 
 Build-only Tailwind and the router plugin are devDependencies. Both TanStack devtools and the type-only Standard Schema re-export remain dependencies because the unchanged source-dependency rule requires their application-source imports there. This classification does not include devtools in production or add runtime code for erased types.
 
-Biome's formatting settings are materialized from Ultracite. Its configuration explicitly extends `ultracite/biome/playwright` and restores `noEmptyPattern` for tests instead of accepting the preset's fixture waiver. Oxlint copies preset rules, not preset overrides. Upstream test/declaration waivers and broad generated-file globs cannot silently weaken coverage.
+Biome's formatting settings are materialized from Ultracite. Its configuration explicitly extends `ultracite/biome/playwright` and restores `noEmptyPattern` for tests instead of accepting the preset's fixture waiver. Oxlint spreads the installed rule maps without importing their broad file exclusions. Upstream test/declaration waivers and broad generated-file globs cannot silently weaken coverage.
 
 ## Preset coverage
 
-Landmines 0.4.0 is a direct plugin: every installed rule must be an error, even if the inventory and config are edited together. The Playwright preset has the same requirement. The gate also compares the installed Ultracite 8.3.2 presets against project errors. The [reviewed differences](rule-options.json) are **11 of 587** Oxlint rules (core, React, shadcn) and **7 of 367** Biome rules (core, React). Counts are per engine and overlap. These are root severities, not claims that every rule option matches upstream.
+Every error in the installed Ultracite 8.3.2 presets is required. [The gate](policy/options.ts) compares the installed rules to the active configuration, not just the checked-in inventory.
 
-- TypeScript requires indexed access for dictionary keys. Typed boolean checks require explicit narrowing, and protobuf switches preserve explicit wire cases.
-- React Compiler owns memoization. State can hold a per-mount resource without a setter. Biome also flags valid text labels as leaked renders.
-- Async bridges preserve promise identity and callback contracts. DOM safety markers need exact attribute presence. PostgreSQL uses `UTF8` as a server encoding, and the shadcn alias must not become an export barrel.
+| Source | Required errors |
+| --- | ---: |
+| Oxlint core, React and shadcn | 587 of 587 |
+| Biome core and React | 367 of 367 |
+| Biome Playwright | 23 of 23 |
+| Landmines 0.4.0 | 34 of 34 |
 
-See [the inventory](rule-inventory.json) for each decision. Check the actual preset and compiler together before changing one. Importing MSW is forbidden; use the real client and a local HTTP server.
+Counts are distinct rule names within each row, not a sum of independent checks. [Reviewed options](rule-options.json) keep stricter project checks such as cognitive complexity 10 instead of 20, unhandled thenables and unused variables. TypeScript stays strict. React Compiler owns memoization.
+
+Upstream's shadcn implementation boundary applies only to `src/components/ui/**`. Primitives define their own classes there. Consumers, including the command palette and revision picker, use typed presentation variants. The gate rejects new preset waivers, including attempts to weaken a Landmines rule in a file override. Do not import MSW; run the real client against loopback HTTP.
 
 ## Reviewed rule policy
 
@@ -99,21 +104,12 @@ Load the full `@interfere/landmines` 0.4.0 plugin next to Ultracite 8.3.2. Its 3
 
 Querylane-specific checks close runner gaps for uncollected tests, Rstest mock controls, suite retries and timeouts, and production imports of test support. The [test ownership guide](../docs/testing/landmines.md) maps suffixes to runners. Negative controls invoke the actual formatter and typed linter; the inventory checks every rule on each lint run.
 
-Some deliberate decisions:
+### Applying the presets
 
-- React Compiler owns memoization. Do not introduce manual memoization solely to satisfy duplicate allocation heuristics.
-- Type-aware Oxlint owns unsafe assertions. Biome's duplicate has less compiler context.
-- Strict inference preserves generic/literal contracts. Redundant annotations are not a substitute for checked boundaries.
-- PostgreSQL `UTF8` identifiers are not Node encoding aliases. The generic encoding fixer changes valid values.
-- DOM capability probes remain valid even when ambient types declare an API as always present.
-- Router redirects are documented control-flow sentinels, not application errors.
-- The native void rule rejects valid generic calls. Biome still checks confusing void types.
-- Biome's leaked-render rule rejects safe string-valued ternaries. Typed boolean checks still reject unsafe conditions.
-- Biome 2.6.5 fixes the old shorthand `divide-y` regression; shorthand enforcement is enabled and protects valid `divide-y`.
-- Explicit undefined returns preserve typed optional-value and Promise callback contracts. The conflicting undefined-return style fixer remains off.
-- Secret patterns remain enabled. The global entropy threshold is 50 because long selectors and Tailwind variants are not credentials. Deliberate test credentials are fixture data, not shipped secrets. See [Biome's documented entropy tuning](https://biomejs.dev/linter/rules/no-secrets/javascript/#entropythreshold).
-
-The exact thresholds and options live in the configurations, not this document. Syntax bans that contradict supported JavaScript, React composition, or externally defined callback signatures are not enabled merely to increase the count.
+- Use inferred returns and contextual types for async callbacks. Keep resource construction per mount, subscribe only after commit and return a real cleanup.
+- Keep protocol data literal. PostgreSQL's `UTF8` is fixture data, not a JavaScript codec name. Narrow unknown inputs before using them.
+- Match explicit wire values and handle unknown enum values in the default branch. When two cases have the same behavior, share an implementation rather than an empty case falling through to `default`.
+- Secret patterns stay enabled. The global entropy threshold is 50 because long selectors and Tailwind variants are not credentials. See [Biome's entropy tuning](https://biomejs.dev/linter/rules/no-secrets/javascript/#entropythreshold).
 
 ### Pure value contracts
 
@@ -134,7 +130,7 @@ The lint gate checks the pure-role errors and scopes. A real formatter and typed
 - No app, protobuf-form implementation, test, script, or E2E directory has a blanket quality exclusion.
 - Generated protobuf/route files are generator-owned. Do not edit them manually.
 - shadcn/ui (`base-vega`) and Tailwind supply the design-system starting point. `components.json` configures the pinned development CLI and Protoform registry; use `task registry:preview -- <item>` before importing. Review and merge upstream changes instead of overwriting existing components. The app keeps its Tailwind tokens and UI SDK-compatible variants in `src/index.css`.
-- `src/components/ui` and `src/components/querylane-ui` are locally maintained. Base UI owns standard control interaction, and UI SDK adds agent adapters and specialized behaviors. Both directories receive full lint, Doctor, and compiler checks. CI checks the Base UI foundation and SDK pins without requiring byte-for-byte registry sync.
+- `src/components/ui` and `src/components/ui/querylane` are locally maintained. Base UI owns standard control interaction, and UI SDK adds agent adapters and specialized behaviors. Both directories receive full lint, Doctor, and compiler checks. CI checks the Base UI foundation and SDK pins without requiring byte-for-byte registry sync.
 - Owned primitives define appearance. Their consumers cannot restyle them. Primitives still get raw-color, utility, inline-style, type, and correctness checks.
 - Node tooling can use Node APIs and CLI output. Browser source cannot. Test fixtures can contain representative numeric values and test credentials. These are file-role contracts, not one-off file waivers.
 - Artifact/dependency directories are not source. The suppression guard rejects reserved artifact directories nested inside authored paths, source symlinks, nested quality configurations, ignore files, and generated-looking authored filenames.
@@ -184,7 +180,7 @@ E2E intercepts Connect traffic by protocol, URL and API origin, including same-o
 
 ## Required CI check
 
-`Frontend Quality Gate` always reports on pull requests, including drafts and stacked changes. Change detection uses the full NUL-delimited Git diff, not GitHub's path-filter file limit. UI, root-file, or shared quality-policy changes require every frontend job (including every visual shard) to succeed. Every UI run uses the full unit, integration, browser, and E2E suites. E2E uses the pinned Playwright image for canonical fonts; timing-sensitive cases take Playwright's exclusive lock so latency budgets do not measure worker contention; changed-only aliases are local feedback tools. Non-UI changes skip those jobs but must still pass change detection and the aggregate gate. Missing, cancelled, failed, or malformed results cannot pass.
+`Frontend Quality Gate` always reports on pull requests, including drafts and stacked changes. Change detection uses the full NUL-delimited Git diff, not GitHub's path-filter file limit. UI, root-file, shared quality-policy or GitHub script changes require every frontend job (including every visual shard) to succeed. Every UI run uses the full unit, integration, browser, and E2E suites. E2E uses the pinned Playwright image for canonical fonts; timing-sensitive cases take Playwright's exclusive lock so latency budgets do not measure worker contention; changed-only aliases are local feedback tools. Non-UI changes skip those jobs but must still pass change detection and the aggregate gate. Missing, cancelled, failed, or malformed results cannot pass.
 
 Keep the existing zero-approval policy; do not invent human reviewers. Enforce resolved conversations, no administrator bypass, no force pushes, and no branch deletion with repository rules. A draft is not approval or merge authorization.
 
@@ -212,7 +208,7 @@ Use these checks for authored code: `bun run lint` checks inventory, Biome, type
 
 The frontend is now the Biome project root. The former repository-level wrapper and nested `root: false` config prevented project/type rules from activating normally. Ordinary Biome now checks default imports and the rest of the applicable catalog in one pass—no `--only` import workaround. Root configuration and JavaScript import-validation scope are guarded against drift. Existing authored-file coverage, compiler flags, and bundle limits are unchanged.
 
-The review also enables the older `noUnreadableForOfExpression` rule; compound iterable expressions get descriptive locals. Explicit known switch cases remain because removing them conflicts with typed exhaustiveness enforcement, even when they share a default fallback for unknown protobuf values. Existing Tailwind class sorting is applied consistently now that its project scan runs.
+The review also enables the older `noUnreadableForOfExpression` rule; compound iterable expressions get descriptive locals. Existing Tailwind class sorting is applied consistently now that its project scan runs.
 
 Native disabled controls, nullable DOM/RPC values, external callback vocabulary, and independent post-await lifecycle writes remain valid. TypeScript Bundler resolution intentionally permits extensionless imports. Runtime CSS variables and generated/dynamic CSS classes are not constrained by a closed stylesheet-declaration graph. No new source exclusions, per-file waivers, or custom plugins accompany this Biome update.
 

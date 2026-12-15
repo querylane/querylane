@@ -32,7 +32,7 @@ interface DbContextType {
 
 const DbContext = createContext<DbContextType | null>(null);
 
-function useDb() {
+const useDb = () => {
   const context = use(DbContext);
 
   if (!context) {
@@ -40,7 +40,7 @@ function useDb() {
   }
 
   return context;
-}
+};
 
 export type { DbContextType };
 

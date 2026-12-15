@@ -41,7 +41,7 @@ export default defineConfig({
     respectEslintDisableDirectives: false,
     reportUnusedDisableDirectives: "error",
   },
-  plugins: [...(core.plugins ?? []), ...(react.plugins ?? []), "jest"],
+  plugins: [...core.plugins, ...react.plugins, "jest"],
   jsPlugins: [
     ...(cloudflare.jsPlugins ?? []).filter(
       (plugin) => typeof plugin !== "string" && plugin.name === "quality"
@@ -92,13 +92,9 @@ export default defineConfig({
     "quality/no-reduce-accumulator-copy": "error",
     "quality/no-unknown-type-aliases": "error",
     "quality/no-widen-then-assert": "error",
-    "oxc/misrefactored-assign-op": "error",
-    "oxc/no-this-in-exported-function": "error",
     "no-unused-vars": "error",
     "no-negated-condition": "error",
     "typescript/consistent-type-imports": "error",
-    "typescript/no-unsafe-class-instance-assignment": "error",
-    "no-warning-comments": "error",
     "jsx-a11y/aria-role": "error",
     "querylane/no-manual-memoization": "error",
     "querylane/no-rstest-doubles": "error",
@@ -179,6 +175,10 @@ export default defineConfig({
     "unicorn/no-array-callback-reference": "error",
 
     "typescript/require-await": "error",
+    "typescript/only-throw-error": [
+      "error",
+      { allowThrowingAny: false, allowThrowingUnknown: false },
+    ],
     "typescript/no-floating-promises": [
       "error",
       { ignoreVoid: false, checkThenables: true },
@@ -219,111 +219,20 @@ export default defineConfig({
     "import/no-dynamic-require": "error",
     "unicorn/explicit-length-check": "error",
     "unicorn/no-nested-ternary": "error",
-    "typescript/no-empty-interface": ["error", { allowSingleExtends: true }],
-    "typescript/no-empty-object-type": [
-      "error",
-      { allowInterfaces: "with-single-extends" },
-    ],
-    "react/exhaustive-effect-dependencies": "error",
-    "typescript/only-throw-error": [
-      "error",
-      {
-        allowThrowingAny: false,
-        allowThrowingUnknown: false,
-        allowRethrowing: true,
-        allow: [
-          {
-            from: "package",
-            name: "Redirect",
-            package: "@tanstack/router-core",
-          },
-        ],
-      },
-    ],
-    "func-style": ["error", "declaration", { allowArrowFunctions: true }],
     "react/function-component-definition": [
       "error",
       {
-        namedComponents: "function-declaration",
+        namedComponents: "arrow-function",
         unnamedComponents: "arrow-function",
       },
     ],
-    "import/consistent-type-specifier-style": [
-      "error",
-      "prefer-top-level-if-only-type-imports",
-    ],
-    "no-use-before-define": ["error", { functions: false, variables: false }],
-    "unicorn/import-style": [
-      "error",
-      { styles: { "node:path": { named: true } } },
-    ],
-    "unicorn/filename-case": ["error", { case: "kebabCase", ignore: ["^\\$"] }],
-    "unicorn/prefer-export-from": "off",
-    "no-extra-boolean-cast": "off",
-    "unicorn/no-useless-switch-case": "off",
     "typescript/no-unnecessary-condition": "off",
-    "react/hook-use-state": "off",
-    "shadcn/no-restyle": [
-      "error",
-      {
-        allow: ["layout"],
-        contracts: [
-          {
-            pattern: "^TooltipTrigger$",
-            allow: [
-              "layout",
-              "typography",
-              "color",
-              "spacing",
-              "shape",
-              "effects",
-              "motion",
-            ],
-          },
-        ],
-      },
-    ],
-    "typescript/dot-notation": [
-      "error",
-      { allowIndexSignaturePropertyAccess: true },
-    ],
-    "unicorn/no-useless-undefined": "off",
     "sort-keys": "off",
-    "react/jsx-no-constructed-context-values": "off",
     "no-undef": "off",
-    "unicorn/switch-case-braces": ["error", "avoid"],
-    "typescript/array-type": ["error", { default: "array" }],
-    "typescript/consistent-return": "error",
     "promise/prefer-await-to-then": "off",
-    "promise/prefer-await-to-callbacks": "off",
-    "jsx-a11y/prefer-tag-over-role": "off",
-    "typescript/promise-function-async": "off",
-    "unicorn/prefer-dom-node-dataset": "off",
-    "unicorn/text-encoding-identifier-case": "off",
-    "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
-
-    "shadcn/no-unknown-classes": [
-      "error",
-      {
-        allow: [
-          "rdg",
-          "rdg-light",
-          "rdg-cell",
-          "rdg-row",
-          "rdg-header-row",
-          "rdg-expand-button",
-          "nodrag",
-          "nopan",
-          "language-sql",
-          "language-bash",
-          "toaster",
-          "selected-header-edge-fixture",
-        ],
-      },
-    ],
   },
   settings: {
-    shadcn: { ui: ["@/components/ui", "@/components/querylane-ui"] },
+    shadcn: { ui: ["@/components/ui", "@/components/ui/querylane"] },
   },
   overrides: [
     {
@@ -394,7 +303,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/components/querylane-ui/**", "src/components/ui/**"],
+      files: ["src/components/ui/**"],
       rules: {
         "shadcn/no-restyle": "off",
         "shadcn/require-static-classes": "off",

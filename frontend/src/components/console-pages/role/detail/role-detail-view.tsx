@@ -8,20 +8,21 @@ import type { RoleDetailViewProps } from "@/components/console-pages/role/detail
 import { RolePartialAccessAlert } from "@/components/console-pages/role/detail/role-detail-shared";
 import { OrdinaryRoleTabs } from "@/components/console-pages/role/detail/role-detail-tabs";
 import { RoleAvatar } from "@/components/console-pages/role/role-avatar";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import {
-  type deriveRoleKind,
-  ROLE_KIND_LABEL,
-  ROLE_KIND_TOOLTIP,
-} from "@/lib/roles/kinds";
-import {
-  expiryPresentation,
-  type passwordExpiryStatus,
-} from "@/lib/roles/password-expiry";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import type { deriveRoleKind } from "@/lib/roles/kinds";
+import { ROLE_KIND_LABEL, ROLE_KIND_TOOLTIP } from "@/lib/roles/kinds";
+import type { passwordExpiryStatus } from "@/lib/roles/password-expiry";
+import { expiryPresentation } from "@/lib/roles/password-expiry";
 import type { PredefinedRoleInfo } from "@/lib/roles/predefined";
 import type { RoleAttributes } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function OwnerBadge({ count, partial }: { count: number; partial: boolean }) {
+const OwnerBadge = ({
+  count,
+  partial,
+}: {
+  count: number;
+  partial: boolean;
+}) => {
   if (count === 0) {
     return null;
   }
@@ -37,9 +38,9 @@ function OwnerBadge({ count, partial }: { count: number; partial: boolean }) {
       {partial ? " Partial" : null}
     </Badge>
   );
-}
+};
 
-function RoleHero({
+const RoleHero = ({
   attributes,
   builtinInfo,
   comment,
@@ -59,7 +60,7 @@ function RoleHero({
   ownedCount: number;
   ownedPartial: boolean;
   roleName: string;
-}) {
+}) => {
   const systemDescription =
     builtinInfo?.summary ?? "Built-in PostgreSQL role — ships in the cluster.";
 
@@ -106,9 +107,9 @@ function RoleHero({
       </div>
     </div>
   );
-}
+};
 
-function RoleDetailView(props: RoleDetailViewProps) {
+const RoleDetailView = (props: RoleDetailViewProps) => {
   const {
     builtinInfo,
     builtinParentDetails,
@@ -179,6 +180,6 @@ function RoleDetailView(props: RoleDetailViewProps) {
       )}
     </div>
   );
-}
+};
 
 export { RoleDetailView };

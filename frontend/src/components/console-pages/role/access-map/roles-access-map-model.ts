@@ -7,15 +7,15 @@ import {
 } from "@/components/console-pages/role/access-map/map-edges";
 import { addMembershipEdges } from "@/components/console-pages/role/access-map/membership-edges";
 import type { RolesAccessMapObjectNode } from "@/components/console-pages/role/access-map/object-nodes";
+import type { RolesAccessMapRoleNode } from "@/components/console-pages/role/access-map/role-nodes";
 import {
   buildVisibleRoleNodes,
   PUBLIC_ROLE_NODE,
-  type RolesAccessMapRoleNode,
   sortRoles,
 } from "@/components/console-pages/role/access-map/role-nodes";
+import type { RoleMapKindVisibility } from "@/components/console-pages/role/access-map/role-visibility";
 import {
   normalizeSearch,
-  type RoleMapKindVisibility,
   roleMatchesSearch,
 } from "@/components/console-pages/role/access-map/role-visibility";
 import type {
@@ -38,13 +38,13 @@ interface BuildRolesAccessMapModelInput {
   visibleKinds: RoleMapKindVisibility;
 }
 
-function buildRolesAccessMapModel({
+const buildRolesAccessMapModel = ({
   publicAccess,
   roleAccess,
   roles,
   search,
   visibleKinds,
-}: BuildRolesAccessMapModelInput) {
+}: BuildRolesAccessMapModelInput) => {
   const normalizedSearch = normalizeSearch(search);
 
   const visibleRoles = buildVisibleRoleNodes({
@@ -111,7 +111,7 @@ function buildRolesAccessMapModel({
     objects,
     roles: rolesWithPublic,
   } satisfies RolesAccessMapModel;
-}
+};
 
 export type { RolesAccessMapModel };
 

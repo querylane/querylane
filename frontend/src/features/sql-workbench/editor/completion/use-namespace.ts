@@ -3,15 +3,15 @@ import { useTransport } from "@connectrpc/connect-query";
 import { useQueries } from "@tanstack/react-query";
 import { useDeferredValue } from "react";
 import { relationColumnsQueryOptions } from "@/features/sql-workbench/catalog/columns-query";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
 import {
   DEFAULT_SCHEMA,
   relationKey,
-  type SqlRelation,
   toSqlRelation,
 } from "@/features/sql-workbench/catalog/relation";
+import type { CompletionColumn } from "@/features/sql-workbench/editor/completion/namespace";
 import {
   buildCompletionNamespace,
-  type CompletionColumn,
   extractReferencedRelations,
 } from "@/features/sql-workbench/editor/completion/namespace";
 import { splitSqlStatements } from "@/features/sql-workbench/editor/statements";
@@ -29,20 +29,19 @@ interface CompletionScope {
   relations: readonly SqlRelation[];
 }
 
-function hasSelectWithoutFrom(text: string) {
-  return splitSqlStatements(text).some(
+const hasSelectWithoutFrom = (text: string) =>
+  splitSqlStatements(text).some(
     (statement) =>
       SELECT_START_PATTERN.test(statement.text) &&
       !FROM_PATTERN.test(statement.text)
   );
-}
 
 /**
  * Produces the autocompletion namespace for the editor (all relations from
  * the catalog, plus columns for the relations the current text references)
  * and the scope the contextual source ranks columns from.
  */
-function useSqlCompletionNamespace({
+const useSqlCompletionNamespace = ({
   databaseId,
   defaultSchema,
   instanceId,
@@ -53,7 +52,7 @@ function useSqlCompletionNamespace({
   defaultSchema?: string | undefined;
   instanceId: string;
   text: string;
-}) {
+}) => {
   const transport = useTransport();
   const catalog = useDatabaseCatalogQuery({ databaseId, instanceId });
   const relations = catalog.data?.objects.map(toSqlRelation) ?? NO_RELATIONS;
@@ -120,7 +119,7 @@ function useSqlCompletionNamespace({
     namespace: buildCompletionNamespace({ columns, relations }),
     scope: { columnsByRelation: columns, defaultSchema: schema, relations },
   } satisfies { namespace: SQLNamespace; scope: CompletionScope };
-}
+};
 
 export type { CompletionScope };
 

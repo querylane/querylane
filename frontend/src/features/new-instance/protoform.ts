@@ -11,7 +11,8 @@ import type {
   CreateInstanceInvalidFieldName,
 } from "@/routes/new-instance-validation";
 import { validateCreateInstanceForm } from "@/routes/new-instance-validation";
-import { type CreateInstanceProtoForm, labelsToMap } from "./defaults";
+import type { CreateInstanceProtoForm } from "./defaults";
+import { labelsToMap } from "./defaults";
 
 const FOCUS_ORDER = [
   "displayName",
@@ -25,11 +26,11 @@ const FOCUS_ORDER = [
   "labels",
 ] as const satisfies readonly CreateInstanceInvalidFieldName[];
 
-function setCreateInstanceProtoField(
+const setCreateInstanceProtoField = (
   form: CreateInstanceProtoForm,
   field: CreateInstanceFieldName,
   value: string
-) {
+) => {
   const options = {
     shouldDirty: true,
     shouldTouch: true,
@@ -37,40 +38,49 @@ function setCreateInstanceProtoField(
   } as const;
 
   switch (field) {
-    case "displayName":
+    case "displayName": {
       form.setValue("displayName", value, options);
 
       break;
-    case "database":
+    }
+    case "database": {
       form.setValue("config.database", value, options);
 
       break;
-    case "host":
+    }
+    case "host": {
       form.setValue("config.host", value, options);
 
       break;
-    case "password":
+    }
+    case "password": {
       form.setValue("config.password", value, options);
 
       break;
-    case "sslMode":
+    }
+    case "sslMode": {
       form.setValue("config.sslMode", toSslMode(value), options);
 
       break;
-    case "sslNegotiation":
+    }
+    case "sslNegotiation": {
       form.setValue("config.sslNegotiation", toSslNegotiation(value), options);
 
       break;
-    case "username":
+    }
+    case "username": {
       form.setValue("config.username", value, options);
 
       break;
-    case "port":
+    }
+    case "port": {
       form.setValue("config.port", Number(value), options);
 
       break;
-    case "instanceId":
+    }
+    case "instanceId": {
       break;
+    }
     default: {
       const unsupportedField: never = field;
 
@@ -79,47 +89,56 @@ function setCreateInstanceProtoField(
       );
     }
   }
-}
+};
 
-function clearCreateInstanceProtoError(
+const clearCreateInstanceProtoError = (
   form: CreateInstanceProtoForm,
   field: CreateInstanceFieldName
-) {
+) => {
   switch (field) {
-    case "displayName":
+    case "displayName": {
       form.clearErrors("displayName");
 
       break;
-    case "database":
+    }
+    case "database": {
       form.clearErrors("config.database");
 
       break;
-    case "host":
+    }
+    case "host": {
       form.clearErrors("config.host");
 
       break;
-    case "password":
+    }
+    case "password": {
       form.clearErrors("config.password");
 
       break;
-    case "port":
+    }
+    case "port": {
       form.clearErrors("config.port");
 
       break;
-    case "sslMode":
+    }
+    case "sslMode": {
       form.clearErrors("config.sslMode");
 
       break;
-    case "sslNegotiation":
+    }
+    case "sslNegotiation": {
       form.clearErrors("config.sslNegotiation");
 
       break;
-    case "username":
+    }
+    case "username": {
       form.clearErrors("config.username");
 
       break;
-    case "instanceId":
+    }
+    case "instanceId": {
       break;
+    }
     default: {
       const unsupportedField: never = field;
 
@@ -128,11 +147,10 @@ function clearCreateInstanceProtoError(
       );
     }
   }
-}
+};
 
-function errorMessage(error: unknown) {
-  return formErrorMessages(error).join("\n") || undefined;
-}
+const errorMessage = (error: unknown) =>
+  formErrorMessages(error).join("\n") || undefined;
 
 const PROTO_FIELDS = [
   ["database", "config.database"],
@@ -146,10 +164,10 @@ const PROTO_FIELDS = [
   ["labels", "labels"],
 ] as const;
 
-function getCreateInstanceProtoErrors(
+const getCreateInstanceProtoErrors = (
   form: CreateInstanceProtoForm,
   supplementalErrors: CreateInstanceFormErrors
-) {
+) => {
   const protoErrors: CreateInstanceFormErrors = {};
 
   for (const [field, path] of PROTO_FIELDS) {
@@ -164,12 +182,12 @@ function getCreateInstanceProtoErrors(
     ...protoErrors,
     ...supplementalErrors,
   } satisfies CreateInstanceFormErrors;
-}
+};
 
-function syncCreateInstanceProtoValues(
+const syncCreateInstanceProtoValues = (
   form: CreateInstanceProtoForm,
   formState: CreateInstanceFormState
-) {
+) => {
   const options = {
     shouldDirty: true,
     shouldTouch: false,
@@ -189,12 +207,12 @@ function syncCreateInstanceProtoValues(
   form.setValue("config.password", formState.password, options);
 
   form.setValue("labels", labelsToMap(formState.labels), options);
-}
+};
 
-async function validateCreateInstanceProtoForm(
+const validateCreateInstanceProtoForm = async (
   form: CreateInstanceProtoForm,
   formState: CreateInstanceFormState
-) {
+) => {
   syncCreateInstanceProtoValues(form, formState);
 
   await form.trigger();
@@ -213,7 +231,7 @@ async function validateCreateInstanceProtoForm(
     firstInvalidField:
       FOCUS_ORDER.find((field) => isNonEmptyString(errors[field])) ?? null,
   };
-}
+};
 
 export {
   clearCreateInstanceProtoError,

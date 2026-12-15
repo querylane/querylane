@@ -24,12 +24,12 @@ const STEP_PRECISION = 12;
 
 const Y_AXIS_SEGMENTS = 4;
 
-function nearestRungIndex(
+const nearestRungIndex = (
   ladder: {
     mantissa: number;
   }[],
   error: number
-) {
+) => {
   const index = ladder.findIndex((rung) => rung.mantissa >= error);
 
   if (index <= 0) {
@@ -40,7 +40,7 @@ function nearestRungIndex(
   const upper = ladder[index]?.mantissa ?? lower;
 
   return error / lower < upper / error ? index - 1 : index;
-}
+};
 
 export type ChartTickBase = typeof BINARY_BASE | typeof DECIMAL_BASE;
 
@@ -52,7 +52,7 @@ export type ChartTickBase = typeof BINARY_BASE | typeof DECIMAL_BASE;
  * max 45 ticks 0..50, not 0..60), then bumped while the tick budget would
  * overflow. Null when there is nothing to scale.
  */
-export function niceAxisTicks(maxValue: number, tickBase: ChartTickBase) {
+export const niceAxisTicks = (maxValue: number, tickBase: ChartTickBase) => {
   if (!(Number.isFinite(maxValue) && maxValue > 0)) {
     return null;
   }
@@ -87,4 +87,4 @@ export function niceAxisTicks(maxValue: number, tickBase: ChartTickBase) {
   return Array.from({ length: count + 1 }, (_, index) =>
     Number((index * step).toPrecision(STEP_PRECISION))
   );
-}
+};

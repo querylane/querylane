@@ -14,7 +14,7 @@ const CELL_ARROW_MOVEMENT: Readonly<Partial<Record<string, CellCoordinate>>> = {
   ArrowUp: { columnIndex: 0, rowIndex: -1 },
 };
 
-function getPageNavigationRowCount(event: CellKeyboardEvent) {
+const getPageNavigationRowCount = (event: CellKeyboardEvent) => {
   const grid = event.currentTarget.closest<HTMLElement>(".rdg");
 
   if (!grid || grid.clientHeight <= DATA_GRID_HEADER_ROW_HEIGHT) {
@@ -27,9 +27,9 @@ function getPageNavigationRowCount(event: CellKeyboardEvent) {
       (grid.clientHeight - DATA_GRID_HEADER_ROW_HEIGHT) / DATA_GRID_ROW_HEIGHT
     )
   );
-}
+};
 
-function getArrowNavigationDestination({
+const getArrowNavigationDestination = ({
   columnIndex,
   dataColumnStart,
   delta,
@@ -45,7 +45,7 @@ function getArrowNavigationDestination({
   lastRowIndex: number;
   moveToGridEdge: boolean;
   rowIndex: number;
-}) {
+}) => {
   const destination = {
     columnIndex: columnIndex + delta.columnIndex,
     rowIndex: rowIndex + delta.rowIndex,
@@ -68,16 +68,16 @@ function getArrowNavigationDestination({
   }
 
   return destination;
-}
+};
 
-function clampCellNavigationDestination(
+const clampCellNavigationDestination = (
   coordinate: CellCoordinate,
   bounds: {
     dataColumnStart: number;
     lastColumnIndex: number;
     lastRowIndex: number;
   }
-) {
+) => {
   const { dataColumnStart, lastColumnIndex, lastRowIndex } = bounds;
 
   return {
@@ -87,9 +87,9 @@ function clampCellNavigationDestination(
     ),
     rowIndex: Math.min(lastRowIndex, Math.max(0, coordinate.rowIndex)),
   } satisfies CellCoordinate;
-}
+};
 
-function getCellKeyboardDestination({
+const getCellKeyboardDestination = ({
   columnIndex,
   dataColumnCount,
   dataColumnStart,
@@ -103,90 +103,104 @@ function getCellKeyboardDestination({
   event: CellKeyboardEvent;
   rowCount: number;
   rowIndex: number;
-}) {
-  if (event.altKey) {
-    return undefined;
-  }
+}) => {
+  const bounds = {
+    dataColumnStart,
+    lastColumnIndex: dataColumnStart + dataColumnCount - 1,
+    lastRowIndex: rowCount - 1,
+  };
 
-  const firstColumnIndex = dataColumnStart;
-  const lastColumnIndex = firstColumnIndex + dataColumnCount - 1;
-  const lastRowIndex = rowCount - 1;
+  const destination = event.altKey
+    ? undefined
+    : getUnclampedKeyboardDestination({
+        columnIndex,
+        event,
+        rowIndex,
+        ...bounds,
+      });
+
+  return destination
+    ? clampCellNavigationDestination(destination, bounds)
+    : undefined;
+};
+
+const getUnclampedKeyboardDestination = ({
+  columnIndex,
+  dataColumnStart,
+  event,
+  lastColumnIndex,
+  lastRowIndex,
+  rowIndex,
+}: {
+  columnIndex: number;
+  dataColumnStart: number;
+  event: CellKeyboardEvent;
+  lastColumnIndex: number;
+  lastRowIndex: number;
+  rowIndex: number;
+}) => {
   const moveToGridEdge = event.ctrlKey || event.metaKey;
-  let destination: CellCoordinate;
 
   switch (event.key) {
-    case "Home":
-      destination = {
-        columnIndex: firstColumnIndex,
+    case "Home": {
+      return {
+        columnIndex: dataColumnStart,
         rowIndex: moveToGridEdge ? 0 : rowIndex,
       };
-
-      break;
-    case "End":
-      destination = {
+    }
+    case "End": {
+      return {
         columnIndex: lastColumnIndex,
         rowIndex: moveToGridEdge ? lastRowIndex : rowIndex,
       };
-
-      break;
-    case "PageUp":
-      destination = {
+    }
+    case "PageUp": {
+      return {
         columnIndex,
         rowIndex: rowIndex - getPageNavigationRowCount(event),
       };
-
-      break;
-    case "PageDown":
-      destination = {
+    }
+    case "PageDown": {
+      return {
         columnIndex,
         rowIndex: rowIndex + getPageNavigationRowCount(event),
       };
-
-      break;
+    }
     default: {
       const delta = CELL_ARROW_MOVEMENT[event.key];
 
-      if (delta === undefined) {
-        return undefined;
-      }
-
-      destination = getArrowNavigationDestination({
-        columnIndex,
-        dataColumnStart,
-        delta,
-        lastColumnIndex,
-        lastRowIndex,
-        moveToGridEdge,
-        rowIndex,
-      });
+      return delta === undefined
+        ? undefined
+        : getArrowNavigationDestination({
+            columnIndex,
+            dataColumnStart,
+            delta,
+            lastColumnIndex,
+            lastRowIndex,
+            moveToGridEdge,
+            rowIndex,
+          });
     }
   }
+};
 
-  return clampCellNavigationDestination(destination, {
-    dataColumnStart,
-    lastColumnIndex,
-    lastRowIndex,
-  });
-}
+const isSelectableDataColumn = (columnKey: string) =>
+  !isGridActionColumnKey(columnKey);
 
-function isSelectableDataColumn(columnKey: string) {
-  return !isGridActionColumnKey(columnKey);
-}
-
-function stopCellKeyboardEvent(event: CellKeyboardEvent) {
+const stopCellKeyboardEvent = (event: CellKeyboardEvent) => {
   event.preventDefault();
 
   event.preventGridDefault();
-}
+};
 
-function clearNativeTextSelection() {
+const clearNativeTextSelection = () => {
   globalThis.window.getSelection()?.removeAllRanges();
-}
+};
 
-function clearCellSelectionWithKeyboard(
+const clearCellSelectionWithKeyboard = (
   cellSelectionStore: CellSelectionStore,
   event: CellKeyboardEvent
-) {
+) => {
   if (
     event.key !== "Escape" ||
     cellSelectionStore.getState().ranges.length === 0
@@ -199,9 +213,9 @@ function clearCellSelectionWithKeyboard(
   cellSelectionStore.clear();
 
   return true;
-}
+};
 
-function selectAllCellsWithKeyboard({
+const selectAllCellsWithKeyboard = ({
   cellSelectionStore,
   dataColumnCount,
   dataColumnStart,
@@ -213,7 +227,7 @@ function selectAllCellsWithKeyboard({
   dataColumnStart: number;
   event: CellKeyboardEvent;
   rowCount: number;
-}) {
+}) => {
   if (
     event.key.toLowerCase() !== "a" ||
     !(event.ctrlKey || event.metaKey) ||
@@ -234,7 +248,7 @@ function selectAllCellsWithKeyboard({
   });
 
   return true;
-}
+};
 
 export {
   clearCellSelectionWithKeyboard,

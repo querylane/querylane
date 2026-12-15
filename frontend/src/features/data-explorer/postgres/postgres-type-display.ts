@@ -159,19 +159,17 @@ type TypeDisplayMeta = Omit<PostgresTypeDisplay, "badges" | "displayType"> & {
   displayType?: string | undefined;
 };
 
-function uniqueBadges(badges: readonly string[]) {
-  return [...new Set(badges.filter(Boolean))] satisfies string[];
-}
+const uniqueBadges = (badges: readonly string[]) =>
+  [...new Set(badges.filter(Boolean))] satisfies string[];
 
-function normalizeRawType(rawType: string) {
-  return rawType
+const normalizeRawType = (rawType: string) =>
+  rawType
     .trim()
     .toLowerCase()
     .replaceAll(WHITESPACE_PATTERN, " ")
     .replaceAll(TYPE_MODIFIER_PATTERN, "");
-}
 
-function parseTypeLength(rawType: string, characterMaximumLength: number) {
+const parseTypeLength = (rawType: string, characterMaximumLength: number) => {
   if (characterMaximumLength > 0) {
     return characterMaximumLength;
   }
@@ -183,146 +181,156 @@ function parseTypeLength(rawType: string, characterMaximumLength: number) {
   }
 
   return Number(match[1]);
-}
+};
 
-function withDisplay(column: ColumnTypeInput, meta: TypeDisplayMeta) {
-  return {
+const withDisplay = (column: ColumnTypeInput, meta: TypeDisplayMeta) =>
+  ({
     badges: uniqueBadges(meta.badges ?? []),
     category: meta.category,
     displayType: meta.displayType ?? (column.rawType || "unknown"),
     summary: meta.summary,
-  } satisfies PostgresTypeDisplay;
-}
+  }) satisfies PostgresTypeDisplay;
 
-function fallbackTypeDisplay(column: ColumnTypeInput) {
+const fallbackTypeDisplay = (column: ColumnTypeInput) => {
   switch (column.dataType) {
-    case DataType.ARRAY:
+    case DataType.ARRAY: {
       return withDisplay(column, {
         badges: ["array"],
         category: "Array",
         summary:
           "List of values; element type is not available in this catalog row.",
       });
-    case DataType.BINARY:
+    }
+    case DataType.BINARY: {
       return withDisplay(column, {
         badges: ["byte array"],
         category: "Binary",
         summary: "Raw binary data stored as bytea.",
       });
-    case DataType.BOOLEAN:
+    }
+    case DataType.BOOLEAN: {
       return withDisplay(column, {
         badges: ["true/false"],
         category: "Boolean",
         summary: "Logical true or false value.",
       });
-    case DataType.DATE:
+    }
+    case DataType.DATE: {
       return withDisplay(column, {
         badges: ["4 bytes"],
         category: "Date",
         summary: "Calendar date without a time of day.",
       });
-    case DataType.FLOAT:
+    }
+    case DataType.FLOAT: {
       return withDisplay(column, {
         badges: ["numeric"],
         category: "Number",
         summary:
           "Numeric value. Exactness depends on the PostgreSQL type name.",
       });
-    case DataType.GEOMETRY:
+    }
+    case DataType.GEOMETRY: {
       return withDisplay(column, {
         badges: ["spatial"],
         category: "Spatial",
         summary: "Spatial or geometric value.",
       });
-    case DataType.INTEGER:
+    }
+    case DataType.INTEGER: {
       return withDisplay(column, {
         badges: ["integer"],
         category: "Integer",
         summary: "Signed whole number.",
       });
-    case DataType.JSON:
+    }
+    case DataType.JSON: {
       return withDisplay(column, {
         badges: ["JSON"],
         category: "JSON",
         summary: "JSON document value.",
       });
-    case DataType.STRING:
+    }
+    case DataType.STRING: {
       return withDisplay(column, {
         badges: ["text"],
         category: "Text",
         summary: "Character string value.",
       });
-    case DataType.TIME:
+    }
+    case DataType.TIME: {
       return withDisplay(column, {
         badges: ["time"],
         category: "Time",
         summary: "Time of day value.",
       });
-    case DataType.TIMESTAMP:
+    }
+    case DataType.TIMESTAMP: {
       return withDisplay(column, {
         badges: ["timestamp"],
         category: "Timestamp",
         summary: "Date and time value.",
       });
-    case DataType.UNKNOWN:
+    }
+    case DataType.UNKNOWN: {
       return withDisplay(column, {
         badges: ["custom"],
         category: "Custom",
         summary:
           "Custom, domain, enum, extension, or unmapped PostgreSQL type.",
       });
-    case DataType.UNSPECIFIED:
+    }
+    case DataType.UNSPECIFIED: {
       return withDisplay(column, {
         category: "Unknown",
         summary: "PostgreSQL type metadata was not specified.",
       });
-    case DataType.UUID:
+    }
+    case DataType.UUID: {
       return withDisplay(column, {
         badges: ["128-bit"],
         category: "UUID",
         summary: "Universally unique identifier.",
       });
-    default:
+    }
+    default: {
       return withDisplay(column, {
         category: "Unknown",
         summary: "PostgreSQL type metadata was not recognized by this client.",
       });
+    }
   }
-}
+};
 
-function describeArrayType(column: ColumnTypeInput, normalized: string) {
+const describeArrayType = (column: ColumnTypeInput, normalized: string) => {
   const arrayMatch = ARRAY_TYPE_PATTERN.exec(normalized);
 
-  if (!isNonEmptyString(arrayMatch?.[1])) {
-    return undefined;
-  }
+  return isNonEmptyString(arrayMatch?.[1])
+    ? withDisplay(column, {
+        badges: ["array", `${arrayMatch[1]} elements`],
+        category: "Array",
+        summary: "List of values of the same PostgreSQL element type.",
+      })
+    : undefined;
+};
 
-  return withDisplay(column, {
-    badges: ["array", `${arrayMatch[1]} elements`],
-    category: "Array",
-    summary: "List of values of the same PostgreSQL element type.",
-  });
-}
-
-function describeIntegerType(column: ColumnTypeInput, normalized: string) {
+const describeIntegerType = (column: ColumnTypeInput, normalized: string) => {
   const integerMeta = INTEGER_META[normalized];
 
-  if (!integerMeta) {
-    return undefined;
-  }
+  return integerMeta
+    ? withDisplay(column, {
+        badges: [
+          integerMeta.bits,
+          integerMeta.bytes,
+          integerMeta.serial === true ? "serial" : "integer",
+        ],
+        category: "Integer",
+        summary: integerMeta.summary,
+      })
+    : undefined;
+};
 
-  return withDisplay(column, {
-    badges: [
-      integerMeta.bits,
-      integerMeta.bytes,
-      integerMeta.serial === true ? "serial" : "integer",
-    ],
-    category: "Integer",
-    summary: integerMeta.summary,
-  });
-}
-
-function describeCharacterType(column: ColumnTypeInput, normalized: string) {
+const describeCharacterType = (column: ColumnTypeInput, normalized: string) => {
   const length = parseTypeLength(column.rawType, column.characterMaximumLength);
 
   if (FIXED_CHARACTER_TYPES.has(normalized)) {
@@ -343,80 +351,67 @@ function describeCharacterType(column: ColumnTypeInput, normalized: string) {
         summary: "Variable-length character string.",
       })
     : undefined;
-}
+};
 
-function describeIntervalVariantType(
+const describeIntervalVariantType = (
   column: ColumnTypeInput,
   normalized: string
-) {
-  if (!normalized.startsWith("interval ")) {
-    return undefined;
-  }
+) =>
+  normalized.startsWith("interval ")
+    ? withDisplay(column, {
+        badges: ["16 bytes", "duration"],
+        category: "Interval",
+        summary: "Time span or duration value with restricted stored fields.",
+      })
+    : undefined;
 
-  return withDisplay(column, {
-    badges: ["16 bytes", "duration"],
-    category: "Interval",
-    summary: "Time span or duration value with restricted stored fields.",
-  });
-}
+const describeNetworkType = (column: ColumnTypeInput, normalized: string) =>
+  NETWORK_TYPES.has(normalized)
+    ? withDisplay(column, {
+        badges: ["address"],
+        category: "Network",
+        summary:
+          "Network address value such as host, CIDR block, or MAC address.",
+      })
+    : undefined;
 
-function describeNetworkType(column: ColumnTypeInput, normalized: string) {
-  if (!NETWORK_TYPES.has(normalized)) {
-    return undefined;
-  }
-
-  return withDisplay(column, {
-    badges: ["address"],
-    category: "Network",
-    summary: "Network address value such as host, CIDR block, or MAC address.",
-  });
-}
-
-function describeObjectIdType(column: ColumnTypeInput, normalized: string) {
+const describeObjectIdType = (column: ColumnTypeInput, normalized: string) => {
   const isInternalId = normalized === "xid" || normalized === "cid";
 
-  if (!(OBJECT_ID_TYPES.has(normalized) || isInternalId)) {
-    return undefined;
-  }
+  return OBJECT_ID_TYPES.has(normalized) || isInternalId
+    ? withDisplay(column, {
+        badges: [isInternalId ? "system ID" : "system catalog"],
+        category: "Object ID",
+        summary: isInternalId
+          ? "PostgreSQL internal transaction or command identifier."
+          : "PostgreSQL system object identifier or alias type.",
+      })
+    : undefined;
+};
 
-  return withDisplay(column, {
-    badges: [isInternalId ? "system ID" : "system catalog"],
-    category: "Object ID",
-    summary: isInternalId
-      ? "PostgreSQL internal transaction or command identifier."
-      : "PostgreSQL system object identifier or alias type.",
-  });
-}
+const describeRangeType = (column: ColumnTypeInput, normalized: string) =>
+  RANGE_TYPES.has(normalized)
+    ? withDisplay(column, {
+        badges: [normalized.includes("multirange") ? "multirange" : "range"],
+        category: "Range",
+        summary: "Range of scalar values with inclusive or exclusive bounds.",
+      })
+    : undefined;
 
-function describeRangeType(column: ColumnTypeInput, normalized: string) {
-  if (!RANGE_TYPES.has(normalized)) {
-    return undefined;
-  }
+const describeSpatialType = (column: ColumnTypeInput, normalized: string) =>
+  SPATIAL_TYPES.has(normalized)
+    ? withDisplay(column, {
+        badges: [
+          normalized === "geometry" || normalized === "geography"
+            ? "PostGIS"
+            : "geometric",
+        ],
+        category: "Spatial",
+        summary: "Geometric or spatial value.",
+      })
+    : undefined;
 
-  return withDisplay(column, {
-    badges: [normalized.includes("multirange") ? "multirange" : "range"],
-    category: "Range",
-    summary: "Range of scalar values with inclusive or exclusive bounds.",
-  });
-}
-
-function describeSpatialType(column: ColumnTypeInput, normalized: string) {
-  if (!SPATIAL_TYPES.has(normalized)) {
-    return undefined;
-  }
-
-  return withDisplay(column, {
-    badges: [
-      normalized === "geometry" || normalized === "geography"
-        ? "PostGIS"
-        : "geometric",
-    ],
-    category: "Spatial",
-    summary: "Geometric or spatial value.",
-  });
-}
-
-function describePostgresType(column: ColumnTypeInput) {
+const describePostgresType = (column: ColumnTypeInput) => {
   const normalized = normalizeRawType(column.rawType);
 
   return (
@@ -433,7 +428,7 @@ function describePostgresType(column: ColumnTypeInput) {
     describeSpatialType(column, normalized) ??
     fallbackTypeDisplay(column)
   );
-}
+};
 
 export type { PostgresTypeDisplay, TypeDisplayMeta };
 

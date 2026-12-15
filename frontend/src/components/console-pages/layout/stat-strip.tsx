@@ -1,7 +1,7 @@
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { Card } from "@/components/querylane-ui/content/card/card";
-import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/querylane/content/card/card";
 
 const SPARKLINE_WIDTH = 64;
 const SPARKLINE_HEIGHT = 32;
@@ -9,7 +9,7 @@ const SPARKLINE_FLAT_POSITION = 0.5;
 const MIN_SPARKLINE_POINTS = 2;
 const SPARKLINE_INSET = 3;
 
-function sparklinePath(values: number[]) {
+const sparklinePath = (values: number[]) => {
   const minimum = Math.min(...values);
   const maximum = Math.max(...values);
   const span = maximum - minimum;
@@ -30,9 +30,9 @@ function sparklinePath(values: number[]) {
       return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
-}
+};
 
-function TrendSparkline({ values }: { values: number[] }) {
+const TrendSparkline = ({ values }: { values: number[] }) => {
   const gradientId = useId();
 
   if (values.length < MIN_SPARKLINE_POINTS) {
@@ -68,24 +68,22 @@ function TrendSparkline({ values }: { values: number[] }) {
       />
     </svg>
   );
-}
+};
 
 const CELL_BORDERS =
   "border-border max-md:odd:border-r max-md:nth-[-n+2]:border-b";
 
 /** A full-width row of headline stats: label, value, caption, trend band. */
-function StatStrip({ children }: { children: ReactNode }) {
-  return (
-    <Card
-      className="grid grid-cols-2 overflow-hidden md:grid-cols-4"
-      presentation="split"
-    >
-      {children}
-    </Card>
-  );
-}
+const StatStrip = ({ children }: { children: ReactNode }) => (
+  <Card
+    className="grid grid-cols-2 overflow-hidden md:grid-cols-4"
+    presentation="split"
+  >
+    {children}
+  </Card>
+);
 
-function StatCell({
+const StatCell = ({
   label,
   notice,
   sparklineValues: sparkline,
@@ -98,7 +96,10 @@ function StatCell({
   sparklineValues?: number[] | undefined;
   sub?: ReactNode | undefined;
   value: ReactNode;
-}) {
+}) => {
+  const hasNotice = Boolean(notice);
+  const hasCaption = Boolean(sub);
+
   const hasSparkline =
     sparkline !== undefined && sparkline.length >= MIN_SPARKLINE_POINTS;
 
@@ -125,18 +126,18 @@ function StatCell({
           <span className="font-mono leading-none font-semibold tracking-tight text-(length:--text-heading-sm) text-foreground tabular-nums">
             {value}
           </span>
-          {Boolean(notice) ? (
+          {hasNotice ? (
             <span className="mt-1 text-xs leading-snug text-warning-600 dark:text-warning-400">
               {notice}
             </span>
           ) : null}
-          {!Boolean(notice) && Boolean(sub) ? (
+          {!hasNotice && hasCaption ? (
             <span className="mt-1 text-xs text-muted-foreground">{sub}</span>
           ) : null}
         </div>
       </div>
     </div>
   );
-}
+};
 
 export { StatCell, StatStrip, TrendSparkline };

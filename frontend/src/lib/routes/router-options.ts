@@ -7,11 +7,9 @@ interface NetworkNavigator extends Navigator {
   };
 }
 
-export function getDefaultPreload() {
-  return false as const;
-}
+export const getDefaultPreload = () => false as const;
 
-export function canPreloadRouteCode() {
+export const canPreloadRouteCode = () => {
   const network: NetworkNavigator | undefined =
     typeof navigator === "undefined" ? undefined : navigator;
 
@@ -19,26 +17,24 @@ export function canPreloadRouteCode() {
     return false;
   }
 
-  switch (network?.connection?.effectiveType) {
-    case "slow-2g":
-    case "2g":
-    case "3g":
-      return false;
-    case undefined:
-    default:
-      return true;
-  }
-}
+  const effectiveType = network?.connection?.effectiveType;
 
-export function getDefaultPreloadStaleTime() {
-  return 0;
-}
+  return (
+    effectiveType !== "slow-2g" &&
+    effectiveType !== "2g" &&
+    effectiveType !== "3g"
+  );
+};
 
-export function getDefaultViewTransition() {
+export const getDefaultPreloadStaleTime = () => 0;
+
+export const getDefaultViewTransition = () => {
   if (
-    globalThis.window === undefined ||
-    !globalThis.window.CSS?.supports(
-      "selector(:active-view-transition-type(page-navigation))"
+    !(
+      "window" in globalThis &&
+      globalThis.window.CSS?.supports(
+        "selector(:active-view-transition-type(page-navigation))"
+      )
     )
   ) {
     return false;
@@ -52,4 +48,4 @@ export function getDefaultViewTransition() {
         ? ["page-navigation"]
         : false,
   } satisfies NonNullable<NavigateOptions<AnyRouter>["viewTransition"]>;
-}
+};

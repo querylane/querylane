@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { globSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import {
   artifactDirectories,
   generatedScopes,
@@ -104,15 +104,16 @@ const compilerProjects = [
   },
 ];
 
-function assertCompilerCoverage(
+const assertCompilerCoverage = (
   project: (typeof compilerProjects)[number],
   config: Record<string, unknown>
-) {
-  const includes = new Set(strings(config["include"]));
+) => {
+  const { include, exclude, files: resolvedFiles } = config;
+  const includes = new Set(strings(include));
   const approved = new Set(project.excludes);
 
   const files = new Set(
-    strings(config["files"]).map((file) => file.replace(SCOPED_PATTERN, ""))
+    strings(resolvedFiles).map((file) => file.replace(SCOPED_PATTERN, ""))
   );
 
   const requiredFiles = "requiredFiles" in project ? project.requiredFiles : [];
@@ -120,20 +121,20 @@ function assertCompilerCoverage(
   if (
     project.includes.some((pattern) => !includes.has(pattern)) ||
     requiredFiles.some((file) => !files.has(file)) ||
-    strings(config["exclude"]).some((pattern) => !approved.has(pattern))
+    strings(exclude).some((pattern) => !approved.has(pattern))
   ) {
     throw new Error(`Compiler coverage is not enforced: ${project.name}`);
   }
-}
+};
 
-function assertCompiler(
+const assertCompiler = (
   root: string,
   project: (typeof compilerProjects)[number]
-) {
+) => {
   const result = spawnSync(
-    join(root, "node_modules/.bin/tsc"),
-    ["-p", join(root, project.name), "--showConfig"],
-    { cwd: root, encoding: "utf8" }
+    nodePath.join(root, "node_modules/.bin/tsc"),
+    ["-p", nodePath.join(root, project.name), "--showConfig"],
+    { cwd: root, encoding: "utf-8" }
   );
 
   if (result.status !== 0) {
@@ -174,14 +175,16 @@ function assertCompiler(
       );
     }
   }
-}
+};
 
-function assertAuthoredDeclarationCoverage(
+const assertAuthoredDeclarationCoverage = (
   root: string,
   config: Record<string, unknown>
-) {
+) => {
+  const { files: resolvedFiles } = config;
+
   const roots = new Set(
-    strings(config["files"]).map((file) => file.replace(SCOPED_PATTERN, ""))
+    strings(resolvedFiles).map((file) => file.replace(SCOPED_PATTERN, ""))
   );
 
   const declarations = globSync("**/*.d.{ts,mts,cts}", {
@@ -197,27 +200,29 @@ function assertAuthoredDeclarationCoverage(
       throw new Error(`Authored declaration coverage is not enforced: ${file}`);
     }
   }
-}
+};
 
-function assertDeclarationCompleteness(
+const assertDeclarationCompleteness = (
   projectName: string,
   options: Record<string, unknown>
-) {
+) => {
+  const { skipLibCheck } = options;
+
   if (
     (projectName === "tsconfig.authored-declarations.json" ||
       projectName === "tsconfig.browser-js.json") &&
-    options["skipLibCheck"] !== false
+    skipLibCheck !== false
   ) {
     throw new Error("Authored declarations must be checked completely");
   }
-}
+};
 
-function assertCompilerBoundaries(root: string) {
+const assertCompilerBoundaries = (root: string) => {
   for (const project of compilerProjects) {
     assertCompiler(root, project);
   }
 
   return new Set(trueCompilerOptions);
-}
+};
 
 export { assertCompilerBoundaries };

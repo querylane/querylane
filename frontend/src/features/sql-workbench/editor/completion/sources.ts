@@ -4,14 +4,11 @@ import type {
   CompletionContext,
   CompletionSource,
 } from "@codemirror/autocomplete";
-import {
-  PostgreSQL,
-  type SQLNamespace,
-  schemaCompletionSource,
-} from "@codemirror/lang-sql";
+import type { SQLNamespace } from "@codemirror/lang-sql";
+import { PostgreSQL, schemaCompletionSource } from "@codemirror/lang-sql";
 import { DEFAULT_SCHEMA } from "@/features/sql-workbench/catalog/relation";
+import type { CompletionClause } from "@/features/sql-workbench/editor/completion/context";
 import {
-  type CompletionClause,
   completionClause,
   contextOptions,
   scopedColumns,
@@ -41,16 +38,16 @@ const EMPTY_SCOPE: CompletionScope = {
   relations: [],
 };
 
-function clauseAt(context: CompletionContext) {
+const clauseAt = (context: CompletionContext) => {
   const { before, full } = statementAround(
     context.state.doc.toString(),
     context.pos
   );
 
   return { before, clause: completionClause(before), full };
-}
+};
 
-function leavesToCatalog(clause: CompletionClause, before: string) {
+const leavesToCatalog = (clause: CompletionClause, before: string) => {
   if (clause === "alias") {
     return true;
   }
@@ -59,10 +56,12 @@ function leavesToCatalog(clause: CompletionClause, before: string) {
     clause === "relation" &&
     isRelationPosition(before.slice(-RELATION_LOOKBEHIND_CHARS))
   );
-}
+};
 
-function contextualSource(catalogRef: { readonly current: CompletionCatalog }) {
-  return ((context) => {
+const contextualSource = (catalogRef: {
+  readonly current: CompletionCatalog;
+}) =>
+  ((context) => {
     const word = context.matchBefore(WORD_BEFORE_PATTERN);
     const idle = !word || (word.from === word.to && !context.explicit);
 
@@ -93,9 +92,8 @@ function contextualSource(catalogRef: { readonly current: CompletionCatalog }) {
       validFor: WORD_PATTERN,
     };
   }) satisfies CompletionSource;
-}
 
-function catalogSource(catalogRef: { readonly current: CompletionCatalog }) {
+const catalogSource = (catalogRef: { readonly current: CompletionCatalog }) => {
   let built:
     | {
         defaultSchema: string;
@@ -104,7 +102,7 @@ function catalogSource(catalogRef: { readonly current: CompletionCatalog }) {
       }
     | undefined;
 
-  return ((context) => {
+  return (async (context) => {
     const { clause } = clauseAt(context);
 
     if (clause === "statement" || clause === "alias") {
@@ -128,9 +126,9 @@ function catalogSource(catalogRef: { readonly current: CompletionCatalog }) {
       };
     }
 
-    return built.source(context);
+    return await built.source(context);
   }) satisfies CompletionSource;
-}
+};
 
 export type { CompletionCatalog };
 

@@ -6,28 +6,34 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import { beforeAll, describe, expect, test } from "@rstest/core";
 import { z } from "zod";
 
-const root = resolve(import.meta.dirname, "../..");
+const root = nodePath.resolve(import.meta.dirname, "../..");
 const compilers = ["tsrs", "tsc"];
 
-function rejectOversizedSource() {
-  const directory = mkdtempSync(join(root, "quality/policy/quality-probe-"));
-  const file = join(directory, "oversized.ts");
+const rejectOversizedSource = () => {
+  const directory = mkdtempSync(
+    nodePath.join(root, "quality/policy/quality-probe-")
+  );
+
+  const file = nodePath.join(directory, "oversized.ts");
 
   try {
-    writeFileSync(join(directory, "valid.ts"), "export const ready = true;\n");
+    writeFileSync(
+      nodePath.join(directory, "valid.ts"),
+      "export const ready = true;\n"
+    );
 
     writeFileSync(file, `//${" ".repeat(1_048_576)}\n`);
 
     const result = spawnSync(
-      join(root, "node_modules/.bin/biome"),
+      nodePath.join(root, "node_modules/.bin/biome"),
       ["lint", "--error-on-warnings", directory],
       {
         cwd: root,
-        encoding: "utf8",
+        encoding: "utf-8",
       }
     );
 
@@ -35,7 +41,7 @@ function rejectOversizedSource() {
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
 const biomeProbes = [
   {
@@ -68,18 +74,18 @@ const biomeProbes = [
     rule: "noArrayDelete",
     suffix: "unit.test.ts",
     invalid:
-      "export function remove() { const items = [1, 2]; delete items[0]; return items; }\n",
+      "export const remove = () => { const items = [1, 2]; delete items[0]; return items; }\n",
     valid:
-      "export function remove() { const items = [1, 2]; items.shift(); return items; }\n",
+      "export const remove = () => { const items = [1, 2]; items.shift(); return items; }\n",
   },
   {
     name: "event target across suspension",
     rule: "noLateCurrentTargetAccess",
     suffix: "unit.test.ts",
     invalid:
-      'export function listen(onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) { document.addEventListener("click", async (event) => { await work(); onTarget(event.currentTarget); }); }\n',
+      'export const listen = (onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) => { document.addEventListener("click", async (event) => { await work(); onTarget(event.currentTarget); }); }\n',
     valid:
-      'export function listen(onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) { document.addEventListener("click", async (event) => { const target = event.currentTarget; await work(); onTarget(target); }); }\n',
+      'export const listen = (onTarget: (target: EventTarget | null) => void, work: () => Promise<void>) => { document.addEventListener("click", async (event) => { const target = event.currentTarget; await work(); onTarget(target); }); }\n',
   },
   {
     name: "spreading resolved values",
@@ -87,7 +93,7 @@ const biomeProbes = [
     suffix: "unit.test.ts",
     invalid: "export const result = { ...Promise.resolve({ id: 1 }) };\n",
     valid:
-      'export async function read(input: Promise<{ id: number }>) { return { ...(await input), status: "ready" }; }\n',
+      'export const read = async (input: Promise<{ id: number }>) => ({ ...(await input), status: "ready" });\n',
   },
 ];
 
@@ -100,37 +106,37 @@ const biomeReport = z.object({
   ),
 });
 
-function runBiomeBatch(files: readonly string[], status: 0 | 1) {
+const runBiomeBatch = (files: readonly string[], status: 0 | 1) => {
   const result = spawnSync(
-    join(root, "node_modules/.bin/biome"),
+    nodePath.join(root, "node_modules/.bin/biome"),
     ["lint", "--reporter=json", "--error-on-warnings", ...files],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf-8" }
   );
 
   expect(result.status, result.stdout + result.stderr).toBe(status);
 
   return biomeReport.parse(JSON.parse(result.stdout)).diagnostics;
-}
+};
 
 describe("biome", () => {
   const rulesByFile = new Map<string, string>();
 
   beforeAll(() => {
     const directory = mkdtempSync(
-      join(root, "quality/policy", "quality-probe-")
+      nodePath.join(root, "quality/policy", "quality-probe-")
     );
 
     const sources = biomeProbes.map((probe, index) => ({
       ...probe,
-      file: join(directory, `probe-${index}.${probe.suffix}`),
+      file: nodePath.join(directory, `probe-${index}.${probe.suffix}`),
     }));
 
     const files = sources.map(({ file }) => file);
 
     try {
       writeFileSync(
-        join(directory, "source.ts"),
-        'export function read() { return "ready"; }\n'
+        nodePath.join(directory, "source.ts"),
+        'export const read = () => "ready";\n'
       );
 
       for (const { file, invalid } of sources) {
@@ -142,7 +148,7 @@ describe("biome", () => {
       for (const { file, rule, valid } of sources) {
         const violation = rejected.find(
           ({ category, location }) =>
-            resolve(root, location.path) === file &&
+            nodePath.resolve(root, location.path) === file &&
             category.endsWith(`/${rule}`)
         );
 
@@ -167,9 +173,12 @@ describe("biome", () => {
   );
 });
 
-function runFixes() {
-  const directory = mkdtempSync(join(root, "src/lib/domain", "quality-probe-"));
-  const file = join(directory, "probe.ts");
+const runFixes = () => {
+  const directory = mkdtempSync(
+    nodePath.join(root, "src/lib/domain", "quality-probe-")
+  );
+
+  const file = nodePath.join(directory, "probe.ts");
 
   try {
     writeFileSync(
@@ -179,13 +188,13 @@ function runFixes() {
 
     return Array.from({ length: 2 }, () => {
       const biome = spawnSync(
-        join(root, "node_modules/.bin/biome"),
+        nodePath.join(root, "node_modules/.bin/biome"),
         ["check", "--write", file],
-        { cwd: root, encoding: "utf8" }
+        { cwd: root, encoding: "utf-8" }
       );
 
       const oxlint = spawnSync(
-        join(root, "node_modules/.bin/oxlint"),
+        nodePath.join(root, "node_modules/.bin/oxlint"),
         [
           "--config",
           "oxlint.config.ts",
@@ -194,44 +203,47 @@ function runFixes() {
           "--fix",
           file,
         ],
-        { cwd: root, encoding: "utf8" }
+        { cwd: root, encoding: "utf-8" }
       );
 
       return {
         biome: biome.status,
         oxlint: oxlint.status,
-        source: readFileSync(file, "utf8"),
+        source: readFileSync(file, "utf-8"),
       };
     });
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
 const dividerSource = 'export const rows = <div className="divide-y" />;\n';
 
-function checkDividers() {
-  const directory = mkdtempSync(join(root, "quality/policy", "quality-probe-"));
-  const file = join(directory, "probe.tsx");
+const checkDividers = () => {
+  const directory = mkdtempSync(
+    nodePath.join(root, "quality/policy", "quality-probe-")
+  );
+
+  const file = nodePath.join(directory, "probe.tsx");
 
   try {
     writeFileSync(file, dividerSource);
 
     const result = spawnSync(
-      join(root, "node_modules/.bin/biome"),
+      nodePath.join(root, "node_modules/.bin/biome"),
       ["lint", "--write", "--unsafe", file],
-      { cwd: root, encoding: "utf8" }
+      { cwd: root, encoding: "utf-8" }
     );
 
-    return { result, source: readFileSync(file, "utf8") };
+    return { result, source: readFileSync(file, "utf-8") };
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
-function sortCva() {
-  return spawnSync(
-    join(root, "node_modules/.bin/biome"),
+const sortCva = () =>
+  spawnSync(
+    nodePath.join(root, "node_modules/.bin/biome"),
     [
       "lint",
       "--config-path=biome.jsonc",
@@ -242,12 +254,11 @@ function sortCva() {
     ],
     {
       cwd: root,
-      encoding: "utf8",
+      encoding: "utf-8",
       input:
         'const variants = cva("", { variants: { size: { small: "px-2 flex" } } });\n',
     }
   );
-}
 
 describe("real formatter, size and fix contracts", () => {
   let oversized: ReturnType<typeof rejectOversizedSource>;
@@ -307,7 +318,7 @@ const typedOxlintProbes = [
   {
     rule: "no-restricted-globals",
     invalid: "export const current = globalThis.event;\n",
-    valid: "export function read(event: Event) { return event.type; }\n",
+    valid: "export const read = (event: Event) => event.type;\n",
   },
   {
     rule: "no-unsafe-class-instance-assignment",
@@ -319,8 +330,8 @@ const typedOxlintProbes = [
   {
     rule: "no-chained-type-assertions",
     invalid:
-      "export function read(value: number) { return (value as unknown) as string; }\n",
-    valid: "export function read(value: number) { return value.toFixed(0); }\n",
+      "export const read = (value: number) => (value as unknown) as string;\n",
+    valid: "export const read = (value: number) => value.toFixed(0);\n",
   },
   {
     rule: "no-reduce-accumulator-copy",
@@ -332,7 +343,7 @@ const typedOxlintProbes = [
     rule: "no-unknown-type-aliases",
     invalid: "export type Payload = unknown;\n",
     valid:
-      'export function isLabel(payload: unknown): payload is string { return typeof payload === "string"; }\n',
+      'export const isLabel = (payload: unknown): payload is string => typeof payload === "string";\n',
   },
   {
     rule: "no-widen-then-assert",
@@ -348,9 +359,9 @@ const oxlintReportSchema = z.object({
   ),
 });
 
-function runTypedOxlintBatch(sources: readonly string[], status: 0 | 1) {
+const runTypedOxlintBatch = (sources: readonly string[], status: 0 | 1) => {
   const result = spawnSync(
-    join(root, "node_modules/.bin/oxlint"),
+    nodePath.join(root, "node_modules/.bin/oxlint"),
     [
       "--config",
       "oxlint.config.ts",
@@ -360,23 +371,23 @@ function runTypedOxlintBatch(sources: readonly string[], status: 0 | 1) {
       "json",
       ...sources,
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf-8" }
   );
 
   expect(result.status, result.stdout + result.stderr).toBe(status);
 
   return oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
-}
+};
 
 describe("type-aware Oxlint", () => {
   const codesByRule = new Map<string, (string | undefined)[]>();
 
   beforeAll(() => {
-    const directory = mkdtempSync(join(root, "src", "quality-probe-"));
+    const directory = mkdtempSync(nodePath.join(root, "src", "quality-probe-"));
 
     const sources = typedOxlintProbes.map((probe) => ({
       ...probe,
-      source: join(directory, `${probe.rule}.unit.test.ts`),
+      source: nodePath.join(directory, `${probe.rule}.unit.test.ts`),
     }));
 
     const paths = sources.map(({ source }) => source);
@@ -390,7 +401,7 @@ describe("type-aware Oxlint", () => {
 
       for (const { rule, source } of sources) {
         const codes = rejected
-          .filter(({ filename }) => resolve(root, filename) === source)
+          .filter(({ filename }) => nodePath.resolve(root, filename) === source)
           .map(({ code }) => code);
 
         codesByRule.set(rule, codes);
@@ -418,19 +429,19 @@ describe("type-aware Oxlint", () => {
   );
 });
 
-function compileProbe(compiler: string, source: string) {
-  const temporaryRoot = join(root, "node_modules", ".tmp");
+const compileProbe = (compiler: string, source: string) => {
+  const temporaryRoot = nodePath.join(root, "node_modules", ".tmp");
 
   mkdirSync(temporaryRoot, { recursive: true });
 
-  const directory = mkdtempSync(join(temporaryRoot, "quality-probe-"));
-  const config = join(directory, "tsconfig.json");
+  const directory = mkdtempSync(nodePath.join(temporaryRoot, "quality-probe-"));
+  const config = nodePath.join(directory, "tsconfig.json");
 
   try {
     writeFileSync(
       config,
       JSON.stringify({
-        extends: join(root, "tsconfig.strict.json"),
+        extends: nodePath.join(root, "tsconfig.strict.json"),
         compilerOptions: {
           noEmit: true,
           target: "ESNext",
@@ -438,21 +449,24 @@ function compileProbe(compiler: string, source: string) {
           moduleResolution: "Bundler",
           types: ["react"],
         },
-        files: [join(directory, "probe.ts"), join(root, "src/types/css.d.ts")],
+        files: [
+          nodePath.join(directory, "probe.ts"),
+          nodePath.join(root, "src/types/css.d.ts"),
+        ],
       })
     );
 
-    writeFileSync(join(directory, "probe.ts"), source);
+    writeFileSync(nodePath.join(directory, "probe.ts"), source);
 
     return spawnSync(
-      join(root, "node_modules/.bin", compiler),
+      nodePath.join(root, "node_modules/.bin", compiler),
       ["-p", config, "--pretty", "false"],
       { cwd: root, encoding: "utf-8" }
     );
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
 describe.each(compilers)("strict compiler contracts: %s", (compiler) => {
   let valid: ReturnType<typeof compileProbe>;

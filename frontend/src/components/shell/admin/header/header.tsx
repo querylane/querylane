@@ -1,16 +1,16 @@
-import { SidebarTrigger } from "@/components/querylane-ui/sidebar/controls";
+import { cn } from "cn";
 import { PageBreadcrumb } from "@/components/shell/admin/header/breadcrumb/page";
 import { DatabaseSelector } from "@/components/shell/admin/header/database-selector";
 import { AdminHeaderActions } from "@/components/shell/admin/header/header-actions";
 import { InstanceSelector } from "@/components/shell/admin/header/instance-selector";
+import { SidebarTrigger } from "@/components/ui/querylane/sidebar/controls";
 import { env } from "@/env";
 import { useGithubRepoStarsQuery } from "@/hooks/api/github";
 import { useDb } from "@/lib/database/context-state";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { useTheme } from "@/theme/context";
 
-export function AdminHeader() {
+export const AdminHeader = () => {
   const {
     instances,
     selectedInstance,
@@ -73,4 +73,4 @@ export function AdminHeader() {
       />
     </header>
   );
-}
+};

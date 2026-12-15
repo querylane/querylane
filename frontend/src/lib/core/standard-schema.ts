@@ -3,7 +3,7 @@ import { isRecord } from "@/lib/value-guards";
 
 export type { StandardSchemaV1 } from "@standard-schema/spec";
 
-export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
+export const isStandardSchema = (value: unknown): value is StandardSchemaV1 => {
   if (
     (typeof value !== "object" && typeof value !== "function") ||
     value === null
@@ -17,10 +17,15 @@ export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
 
   const marker = value["~standard"];
 
+  if (!isRecord(marker)) {
+    return false;
+  }
+
+  const { version, vendor, validate } = marker;
+
   return (
-    isRecord(marker) &&
-    marker["version"] === 1 &&
-    typeof marker["vendor"] === "string" &&
-    typeof marker["validate"] === "function"
+    version === 1 &&
+    typeof vendor === "string" &&
+    typeof validate === "function"
   );
-}
+};

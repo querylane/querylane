@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { Badge } from "@/components/querylane-ui/content/badge";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
 import { uniqueSortedOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
-import {
-  TABLE_KEY_KIND_LABELS,
-  type TableKeyRow,
-} from "@/features/data-explorer/explorer-table-detail/keys-model";
+import type { TableKeyRow } from "@/features/data-explorer/explorer-table-detail/keys-model";
+import { TABLE_KEY_KIND_LABELS } from "@/features/data-explorer/explorer-table-detail/keys-model";
 import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
 import { collectQueryErrors } from "@/features/data-explorer/explorer-table-detail/query-state";
 import {
@@ -63,7 +61,7 @@ const keyColumns: DataTableColumnDef<TableKeyRow>[] = [
   },
 ];
 
-function KeysTab({
+const KeysTab = ({
   constraintsQuery,
   indexesQuery,
   rows,
@@ -71,7 +69,7 @@ function KeysTab({
   constraintsQuery: ReturnType<typeof useListTableConstraintsQuery>;
   indexesQuery: ReturnType<typeof useListTableIndexesQuery>;
   rows: TableKeyRow[] | undefined;
-}) {
+}) => {
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([constraintsQuery, indexesQuery]);
 
@@ -139,6 +137,6 @@ function KeysTab({
       toolbar={toolbar}
     />
   );
-}
+};
 
 export { KeysTab };

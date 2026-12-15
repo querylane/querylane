@@ -1,29 +1,32 @@
+import { cn } from "cn";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-} from "@/components/querylane-ui/overlays/dropdown-menu/choices";
+} from "@/components/ui/querylane/overlays/dropdown-menu/choices";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/querylane-ui/overlays/dropdown-menu/dropdown-menu";
+} from "@/components/ui/querylane/overlays/dropdown-menu/dropdown-menu";
 import {
   formatCount,
   formatPlanMs,
 } from "@/features/sql-workbench/display-format";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  type ExplainPlan,
-  type PlanNode,
-  planNodeTitle,
-} from "./explain-plan-model";
+import type { ExplainPlan, PlanNode } from "./explain-plan-model";
+import { planNodeTitle } from "./explain-plan-model";
+
+const renderSelection = (menuProps: React.ComponentPropsWithRef<"div">) => (
+  <section aria-label="Self work selection">
+    <div {...menuProps} />
+  </section>
+);
 
 const PERCENT = 100;
 
-function PlanOverview({
+const PlanOverview = ({
   plan,
   nodes,
   selectedId,
@@ -33,13 +36,27 @@ function PlanOverview({
   nodes: PlanNode[];
   selectedId: string;
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const ranked = nodes
     .filter((node) => (node.exclusiveMs ?? 0) > 0)
     .toSorted((a, b) => (b.exclusiveMs ?? 0) - (a.exclusiveMs ?? 0));
 
   const total = ranked.reduce((sum, node) => sum + (node.exclusiveMs ?? 0), 0);
   const [hotspot] = ranked;
+
+  const inspectHotspot = () => {
+    if (hotspot) {
+      onSelect(hotspot);
+    }
+  };
+
+  const selectById = (value: unknown) => {
+    const node = ranked.find((candidate) => candidate.id === value);
+
+    if (node) {
+      onSelect(node);
+    }
+  };
 
   return (
     <div className="border-b bg-card px-4 py-3 @3xl:px-5">
@@ -49,9 +66,7 @@ function PlanOverview({
           <Button
             aria-description={`Inspect ${planNodeTitle(hotspot)}`}
             className="h-auto max-w-full justify-start"
-            onClick={() => {
-              onSelect(hotspot);
-            }}
+            onClick={inspectHotspot}
             presentation="sql-plan-node"
             type="button"
             variant="ghost"
@@ -119,22 +134,10 @@ function PlanOverview({
             <DropdownMenuContent
               align="end"
               aria-label="Self work operations"
-              render={(menuProps) => (
-                <section aria-label="Self work selection">
-                  <div {...menuProps} />
-                </section>
-              )}
+              render={renderSelection}
             >
               <DropdownMenuRadioGroup
-                onValueChange={(value: unknown) => {
-                  const node = ranked.find(
-                    (candidate) => candidate.id === value
-                  );
-
-                  if (node) {
-                    onSelect(node);
-                  }
-                }}
+                onValueChange={selectById}
                 value={selectedId}
               >
                 {ranked.map((node) => (
@@ -158,9 +161,9 @@ function PlanOverview({
       <PlannerAdvice plan={plan} />
     </div>
   );
-}
+};
 
-function PlannerAdvice({ plan }: { plan: ExplainPlan }) {
+const PlannerAdvice = ({ plan }: { plan: ExplainPlan }) => {
   if (
     !(
       isNonEmptyString(plan.generatedAdvice) ||
@@ -193,9 +196,15 @@ function PlannerAdvice({ plan }: { plan: ExplainPlan }) {
       </dl>
     </details>
   );
-}
+};
 
-function SummaryNumbers({ plan, count }: { plan: ExplainPlan; count: number }) {
+const SummaryNumbers = ({
+  plan,
+  count,
+}: {
+  plan: ExplainPlan;
+  count: number;
+}) => {
   const rows = plan.root.actualRows ?? plan.root.planRows;
 
   const cost =
@@ -231,6 +240,6 @@ function SummaryNumbers({ plan, count }: { plan: ExplainPlan; count: number }) {
       </div>
     </div>
   );
-}
+};
 
 export { PlanOverview };

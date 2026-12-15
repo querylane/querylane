@@ -10,7 +10,7 @@ interface ExplorerSidebarSlotContextValue {
 const ExplorerSidebarSlotContext =
   createContext<ExplorerSidebarSlotContextValue | null>(null);
 
-function useExplorerSidebarSlotRegistration() {
+const useExplorerSidebarSlotRegistration = () => {
   const context = use(ExplorerSidebarSlotContext);
 
   if (!context) {
@@ -20,6 +20,6 @@ function useExplorerSidebarSlotRegistration() {
   }
 
   return context.setTarget;
-}
+};
 
 export { ExplorerSidebarSlotContext, useExplorerSidebarSlotRegistration };

@@ -4,13 +4,11 @@ type RoleMapVisibleKind = Exclude<"all" | RoleKind, "all">;
 
 type RoleMapKindVisibility = Record<RoleMapVisibleKind, boolean>;
 
-function normalizeSearch(search: string | undefined) {
-  return search?.trim().toLowerCase() ?? "";
-}
+const normalizeSearch = (search: string | undefined) =>
+  search?.trim().toLowerCase() ?? "";
 
-function roleMatchesSearch(roleName: string, search: string) {
-  return search === "" || roleName.toLowerCase().includes(search);
-}
+const roleMatchesSearch = (roleName: string, search: string) =>
+  search === "" || roleName.toLowerCase().includes(search);
 
 export type { RoleMapKindVisibility, RoleMapVisibleKind };
 

@@ -2,29 +2,25 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import type { ChangeDetails } from "@ui-sdk/core";
 import { cn } from "cn";
 import { ChevronDownIcon } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext } from "react";
+import {
+  INITIAL_CHOICE_AGENT_VALUE,
+  useChoiceAgentValue,
+} from "@/components/ui/forms/choice-agent-value";
 import {
   BaseUiChoices,
   BaseUiChoiceTrigger,
 } from "@/features/ui-agent/base/adapter";
 import { dispatchBaseUiChange } from "@/lib/base-ui-change";
 
-const SelectAgentValueContext = createContext<{
-  value: unknown;
-  readOnly: boolean;
-  multiple: boolean;
-}>({
-  value: null,
-  readOnly: false,
-  multiple: false,
-});
+const SelectAgentValueContext = createContext(INITIAL_CHOICE_AGENT_VALUE);
 
 type Selected<
   Value,
   Multiple extends boolean | undefined,
 > = Multiple extends true ? Value[] : Value;
 
-function Select<Value, Multiple extends boolean | undefined = false>({
+const Select = <Value, Multiple extends boolean | undefined = false>({
   onValueChange,
   ...props
 }: Omit<SelectPrimitive.Root.Props<Value, Multiple>, "onValueChange"> & {
@@ -34,56 +30,48 @@ function Select<Value, Multiple extends boolean | undefined = false>({
         details: ChangeDetails<"item-press">
       ) => void)
     | undefined;
-}) {
-  const [observedValue, setObservedValue] = useState<unknown>(
-    props.defaultValue ?? null
-  );
+}) => {
+  const { agentValue, setObservedValue } = useChoiceAgentValue(props);
+
+  const handleValueChange = (
+    value: Selected<Value, Multiple> | null,
+    details: SelectPrimitive.Root.ChangeEventDetails
+  ) => {
+    dispatchBaseUiChange(onValueChange, value, {
+      ...details,
+      reason: "item-press",
+    });
+
+    if (!details.isCanceled) {
+      setObservedValue(value);
+    }
+  };
 
   return (
     <BaseUiChoices kind="select" markers={props}>
-      <SelectAgentValueContext
-        value={{
-          value: props.value === undefined ? observedValue : props.value,
-          readOnly: props.readOnly === true,
-          multiple: props.multiple === true,
-        }}
-      >
-        <SelectPrimitive.Root
-          {...props}
-          onValueChange={(value, details) => {
-            dispatchBaseUiChange(onValueChange, value, {
-              ...details,
-              reason: "item-press",
-            });
-
-            if (!details.isCanceled) {
-              setObservedValue(value);
-            }
-          }}
-        />
+      <SelectAgentValueContext value={agentValue}>
+        <SelectPrimitive.Root {...props} onValueChange={handleValueChange} />
       </SelectAgentValueContext>
     </BaseUiChoices>
   );
-}
+};
 
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
-  return (
-    <SelectPrimitive.Value
-      className={cn("flex flex-1 text-left", className)}
-      data-querylane-slot="select-value"
-      {...props}
-    />
-  );
-}
+const SelectValue = ({ className, ...props }: SelectPrimitive.Value.Props) => (
+  <SelectPrimitive.Value
+    className={cn("flex flex-1 text-left", className)}
+    data-querylane-slot="select-value"
+    {...props}
+  />
+);
 
-function SelectTrigger({
+const SelectTrigger = ({
   className,
   size = "default",
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: "sm" | "default";
-}) {
+}) => {
   const agentValue = useContext(SelectAgentValueContext);
 
   return (
@@ -109,6 +97,6 @@ function SelectTrigger({
       </SelectPrimitive.Trigger>
     </BaseUiChoiceTrigger>
   );
-}
+};
 
 export { Select, SelectTrigger, SelectValue };

@@ -1,8 +1,6 @@
 import { describe, expect, test } from "@rstest/core";
-import {
-  relationKey,
-  type SqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { relationKey } from "@/features/sql-workbench/catalog/relation";
 import {
   buildCompletionNamespace,
   extractReferencedRelations,
@@ -89,9 +87,16 @@ describe("buildCompletionNamespace", () => {
       "public",
     ]);
 
-    expect(namespace["public"]?.self.label).toBe("public");
+    const { public: publicSchema, analytics } = namespace;
 
-    expect(namespace["public"]?.children["users"]).toMatchObject({
+    const { users, orders } = publicSchema?.children ?? {};
+
+    const { "Daily Rollup": dailyRollup, rollup_cache: rollupCache } =
+      analytics?.children ?? {};
+
+    expect(publicSchema?.self.label).toBe("public");
+
+    expect(users).toMatchObject({
       children: [
         { boost: 3, detail: "integer", label: "id", type: "primary-key" },
         { boost: 3, detail: "text", label: "email", type: "column" },
@@ -100,7 +105,7 @@ describe("buildCompletionNamespace", () => {
       self: { detail: "table", label: "users", type: "table" },
     });
 
-    expect(namespace["public"]?.children["orders"]).toMatchObject({
+    expect(orders).toMatchObject({
       children: [],
       self: {
         boost: 2,
@@ -111,18 +116,18 @@ describe("buildCompletionNamespace", () => {
       },
     });
 
-    expect(namespace["public"]?.self).toMatchObject({
+    expect(publicSchema?.self).toMatchObject({
       boost: 1,
       commitCharacters: ["."],
       detail: "schema",
       type: "namespace",
     });
 
-    expect(namespace["analytics"]?.children["Daily Rollup"]).toMatchObject({
+    expect(dailyRollup).toMatchObject({
       self: { detail: "view", type: "view" },
     });
 
-    expect(namespace["analytics"]?.children["rollup_cache"]).toMatchObject({
+    expect(rollupCache).toMatchObject({
       self: { detail: "materialized view", type: "materialized-view" },
     });
   });

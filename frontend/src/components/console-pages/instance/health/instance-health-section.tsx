@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronDown, CircleExclamationPoint, HeartPulse } from "lucide-react";
 import type { InstanceRecord } from "@/components/console-pages/instance/configuration/instance-record";
 import {
@@ -18,14 +19,13 @@ import {
   OverviewCardHeader,
 } from "@/components/console-pages/layout/overview-kit";
 import type { StatusTone } from "@/components/console-pages/layout/overview-kit-classes";
-import { Skeleton } from "@/components/querylane-ui/feedback/skeleton";
+import { Skeleton } from "@/components/ui/querylane/feedback/skeleton";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/querylane-ui/layout/collapsible";
+} from "@/components/ui/querylane/layout/collapsible";
 import type { DbConnectionStatus } from "@/lib/resources/connection-status";
-import { cn } from "@/lib/utils";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import type {
   InstanceHealth,
@@ -46,7 +46,7 @@ const TONE_SR_LABEL: Record<HealthRowTone, string> = {
   warning: "Warning",
 };
 
-function InstanceHealthRow({ row }: { row: HealthRowModel }) {
+const InstanceHealthRow = ({ row }: { row: HealthRowModel }) => {
   const detailId = `instance-health-${row.id}-detail`;
 
   return (
@@ -109,7 +109,7 @@ function InstanceHealthRow({ row }: { row: HealthRowModel }) {
       </Collapsible>
     </li>
   );
-}
+};
 
 const SKELETON_ROW_KEYS = [
   "connections",
@@ -119,21 +119,19 @@ const SKELETON_ROW_KEYS = [
   "autovacuum",
 ] as const;
 
-function HealthRowsSkeleton() {
-  return (
-    <output aria-label="Loading health checks" className="flex flex-col">
-      {SKELETON_ROW_KEYS.map((key) => (
-        <div className="flex items-center gap-3 px-2 py-2.5" key={key}>
-          <Skeleton className="size-2" presentation="round" />
-          <Skeleton className="h-3.5 w-32 sm:w-40" />
-          <Skeleton className="h-3.5 max-w-72 flex-1" />
-        </div>
-      ))}
-    </output>
-  );
-}
+const HealthRowsSkeleton = () => (
+  <output aria-label="Loading health checks" className="flex flex-col">
+    {SKELETON_ROW_KEYS.map((key) => (
+      <div className="flex items-center gap-3 px-2 py-2.5" key={key}>
+        <Skeleton className="size-2" presentation="round" />
+        <Skeleton className="h-3.5 w-32 sm:w-40" />
+        <Skeleton className="h-3.5 max-w-72 flex-1" />
+      </div>
+    ))}
+  </output>
+);
 
-function healthSummary(rows: HealthRowModel[]) {
+const healthSummary = (rows: HealthRowModel[]) => {
   const errors = rows.filter((row) => row.tone === "error").length;
   const warnings = rows.filter((row) => row.tone === "warning").length;
 
@@ -161,7 +159,7 @@ function healthSummary(rows: HealthRowModel[]) {
     label: string;
     tone: StatusTone;
   };
-}
+};
 
 /**
  * Health section for the instance overview page.
@@ -172,7 +170,7 @@ function healthSummary(rows: HealthRowModel[]) {
  * Disconnected/error: diagnostic rows (TCP, authentication, TLS) derived
  * from stored instance metadata that explain why the instance is down.
  */
-function InstanceHealthSection({
+const InstanceHealthSection = ({
   className,
   connectionStatus,
   health,
@@ -188,7 +186,7 @@ function InstanceHealthSection({
   healthPending: boolean;
   instance: InstanceRecord;
   serverInfo?: ServerInfo | undefined;
-}) {
+}) => {
   const isConnected = connectionStatus === "connected";
   const showLiveSkeleton = isConnected && healthPending && !health;
 
@@ -239,6 +237,6 @@ function InstanceHealthSection({
       </OverviewCard>
     </section>
   );
-}
+};
 
 export { InstanceHealthSection };

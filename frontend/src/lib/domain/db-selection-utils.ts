@@ -14,17 +14,11 @@ export const resolveValidSelectionId: ({
   items: readonly { readonly id: string }[];
   loaded: boolean;
 }>) => string | undefined = ({ candidateId, items, loaded }) => {
-  if (!isNonEmptyString(candidateId)) {
-    return undefined;
-  }
+  const valid =
+    isNonEmptyString(candidateId) &&
+    (!loaded || items.some((item) => item.id === candidateId));
 
-  if (!loaded) {
-    return candidateId;
-  }
-
-  return items.some((item) => item.id === candidateId)
-    ? candidateId
-    : undefined;
+  return valid ? candidateId : undefined;
 };
 
 export const pickSelectedResource: <Item extends { readonly id: string }>(

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { z } from "zod";
 import type { BundleBudgetAsset } from "./assets";
 
@@ -9,12 +9,12 @@ const UNUSED_CHART_CAPABILITY_PATTERN =
 const DEVELOPMENT_PROFILER_PATTERN =
   /(?:^|[/@])(?:react-scan|bippy)(?:[./@-]|$)/u;
 
-function sourceMapSources(distDir: string, relativePath: string) {
+const sourceMapSources = (distDir: string, relativePath: string) => {
   if (!relativePath.endsWith(".js")) {
     return [];
   }
 
-  const sourceMapPath = join(distDir, `${relativePath}.map`);
+  const sourceMapPath = nodePath.join(distDir, `${relativePath}.map`);
 
   if (!existsSync(sourceMapPath)) {
     return [];
@@ -25,19 +25,19 @@ function sourceMapSources(distDir: string, relativePath: string) {
     .parse(JSON.parse(readFileSync(sourceMapPath, "utf-8")));
 
   return sourceMap.sources;
-}
+};
 
-function productionContractViolations(
+const productionContractViolations = (
   distDir: string,
   indexHtml: string,
   assets: readonly BundleBudgetAsset[]
-) {
+) => {
   const violations: string[] = [];
 
   for (const match of indexHtml.matchAll(
     /<script\b[^>]+src=["'](?<source>[^"']+)["']/gu
   )) {
-    const source = match.groups?.["source"];
+    const { source } = match.groups ?? {};
 
     if (source !== undefined && DEVELOPMENT_PROFILER_PATTERN.test(source)) {
       violations.push(`Development profiler script in index.html: ${source}`);
@@ -50,9 +50,9 @@ function productionContractViolations(
       productionAssetViolations(distDir, asset.path)
     ),
   ];
-}
+};
 
-function productionAssetViolations(distDir: string, path: string) {
+const productionAssetViolations = (distDir: string, path: string) => {
   const violations = DEVELOPMENT_PROFILER_PATTERN.test(path)
     ? [`Development profiler asset: ${path}`]
     : [];
@@ -64,7 +64,7 @@ function productionAssetViolations(distDir: string, path: string) {
   }
 
   return violations;
-}
+};
 
 export {
   productionContractViolations,

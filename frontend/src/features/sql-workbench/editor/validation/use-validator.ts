@@ -2,10 +2,11 @@ import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import type { SqlProblem } from "@/features/sql-workbench/editor/validation/diagnostics";
 import { buildDatabaseName } from "@/lib/resources/names";
-import {
-  type QueryDiagnostic,
-  SQLService,
+import type {
+  QueryDiagnostic,
+  ValidateQueryResponse,
 } from "@/protogen/querylane/console/v1alpha1/sql_pb";
+import { SQLService } from "@/protogen/querylane/console/v1alpha1/sql_pb";
 
 /**
  * Checks statements against the database the way they will run.
@@ -24,17 +25,16 @@ interface SqlValidator {
   scopeKey: string;
 }
 
-function toSqlProblem(diagnostic: QueryDiagnostic) {
-  return {
+const toSqlProblem = (diagnostic: QueryDiagnostic) =>
+  ({
     detail: diagnostic.detail,
     hint: diagnostic.hint,
     message: diagnostic.message,
     position: diagnostic.position,
     sqlstate: diagnostic.sqlstate,
-  } satisfies SqlProblem;
-}
+  }) satisfies SqlProblem;
 
-function useSqlValidator({
+const useSqlValidator = ({
   databaseId,
   defaultSchema,
   instanceId,
@@ -43,24 +43,33 @@ function useSqlValidator({
   /** Validate the way the statement will run: same search_path. */
   defaultSchema?: string | undefined;
   instanceId: string;
-}) {
+}) => {
   const transport = useTransport();
   const parent = buildDatabaseName(instanceId, databaseId);
 
-  return {
-    check: (statement, signal) =>
-      createClient(SQLService, transport)
-        .validateQuery(
-          { defaultSchema: defaultSchema ?? "", parent, statement },
-          { signal }
-        )
-        .then(({ diagnostic }) =>
-          diagnostic ? toSqlProblem(diagnostic) : null
-        )
-        .catch(() => undefined),
-    scopeKey: defaultSchema ?? "",
-  } satisfies SqlValidator;
-}
+  const check: SqlValidator["check"] = async (statement, signal) => {
+    let response: ValidateQueryResponse | null;
+
+    try {
+      response = await createClient(SQLService, transport).validateQuery(
+        { defaultSchema: defaultSchema ?? "", parent, statement },
+        { signal }
+      );
+    } catch {
+      response = null;
+    }
+
+    const diagnostic = response?.diagnostic;
+
+    if (diagnostic) {
+      return toSqlProblem(diagnostic);
+    }
+
+    return response === null ? undefined : null;
+  };
+
+  return { check, scopeKey: defaultSchema ?? "" } satisfies SqlValidator;
+};
 
 export type { SqlValidator };
 

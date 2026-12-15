@@ -1,7 +1,7 @@
 import { parseTableQualifiedName } from "@/lib/resources/parse";
 import type { TablePartition } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function formatPartitionResourceLabel(resourceName: string) {
+const formatPartitionResourceLabel = (resourceName: string) => {
   if (!resourceName) {
     return "—";
   }
@@ -13,9 +13,9 @@ function formatPartitionResourceLabel(resourceName: string) {
   } catch {
     return resourceName;
   }
-}
+};
 
-function partitionSchemaName(partition: TablePartition) {
+const partitionSchemaName = (partition: TablePartition) => {
   if (!partition.table) {
     return "—";
   }
@@ -25,6 +25,6 @@ function partitionSchemaName(partition: TablePartition) {
   } catch {
     return "—";
   }
-}
+};
 
 export { formatPartitionResourceLabel, partitionSchemaName };

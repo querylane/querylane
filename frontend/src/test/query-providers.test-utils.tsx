@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { transport } from "@/lib/rpc/transport";
 
-function createQueryWrapper() {
+const createQueryWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       mutations: { gcTime: Number.POSITIVE_INFINITY, retry: false },
@@ -12,17 +12,15 @@ function createQueryWrapper() {
   });
 
   return { queryClient, wrapper: QueryProviders.bind(null, queryClient) };
-}
+};
 
-function QueryProviders(
+const QueryProviders = (
   queryClient: QueryClient,
   { children }: { children: ReactNode }
-) {
-  return (
-    <TransportProvider transport={transport}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </TransportProvider>
-  );
-}
+) => (
+  <TransportProvider transport={transport}>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  </TransportProvider>
+);
 
 export { createQueryWrapper };

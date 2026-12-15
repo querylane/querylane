@@ -5,8 +5,8 @@ const notifyCopied = () => toast.success("Copied", { duration: 1500 });
 const notifyFullValueFailure = () =>
   toast.error("Couldn't copy the full value");
 
-function writeClipboard(value: string) {
-  if (!Boolean(navigator.clipboard)) {
+const writeClipboard = (value: string) => {
+  if (navigator.clipboard === undefined) {
     toast.error("Clipboard isn't available in this browser");
 
     return;
@@ -18,10 +18,10 @@ function writeClipboard(value: string) {
     .catch(() => {
       toast.error("Couldn't copy to clipboard");
     });
-}
+};
 
-function writeClipboardDeferred(getText: () => Promise<string>) {
-  if (!Boolean(navigator.clipboard)) {
+const writeClipboardDeferred = (getText: () => Promise<string>) => {
+  if (navigator.clipboard === undefined) {
     toast.error("Clipboard isn't available in this browser");
 
     return;
@@ -31,10 +31,15 @@ function writeClipboardDeferred(getText: () => Promise<string>) {
     typeof ClipboardItem === "undefined" ||
     typeof navigator.clipboard.write !== "function"
   ) {
-    getText()
-      .then((text) => navigator.clipboard.writeText(text))
-      .then(notifyCopied)
-      .catch(notifyFullValueFailure);
+    const copyDeferredText = async () => {
+      const text = await getText();
+
+      await navigator.clipboard.writeText(text);
+
+      notifyCopied();
+    };
+
+    copyDeferredText().catch(notifyFullValueFailure);
 
     return;
   }
@@ -49,6 +54,6 @@ function writeClipboardDeferred(getText: () => Promise<string>) {
     .write([item])
     .then(notifyCopied)
     .catch(notifyFullValueFailure);
-}
+};
 
 export { writeClipboard, writeClipboardDeferred };

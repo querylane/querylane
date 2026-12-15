@@ -1,22 +1,18 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight, Database, FolderTree } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { GrantsView } from "@/components/console-pages/role/detail/role-detail-search";
-import {
-  EM_DASH,
-  type LoadedFacetState,
-} from "@/components/console-pages/role/grants/facet-preview";
-import {
-  type SchemaGrantGroup,
-  schemaBreakdownLabel,
-} from "@/components/console-pages/role/grants/model/schema-index";
+import type { LoadedFacetState } from "@/components/console-pages/role/grants/facet-preview";
+import { EM_DASH } from "@/components/console-pages/role/grants/facet-preview";
+import type { SchemaGrantGroup } from "@/components/console-pages/role/grants/model/schema-index";
+import { schemaBreakdownLabel } from "@/components/console-pages/role/grants/model/schema-index";
 import { CountPill } from "@/components/console-pages/role/grants/role-grants-pills";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function SectionHead({
+const SectionHead = ({
   count,
   hint,
   partial = false,
@@ -26,21 +22,17 @@ function SectionHead({
   hint?: string;
   partial?: boolean;
   title: string;
-}) {
-  return (
-    <div className="flex items-baseline gap-2.5 px-0.5">
-      <span className="text-sm font-semibold text-foreground">{title}</span>
-      {count === undefined ? null : (
-        <CountPill partial={partial} value={count} />
-      )}
-      {isNonEmptyString(hint) ? (
-        <span className="ml-auto text-xs text-muted-foreground">{hint}</span>
-      ) : null}
-    </div>
-  );
-}
+}) => (
+  <div className="flex items-baseline gap-2.5 px-0.5">
+    <span className="text-sm font-semibold text-foreground">{title}</span>
+    {count === undefined ? null : <CountPill partial={partial} value={count} />}
+    {isNonEmptyString(hint) ? (
+      <span className="ml-auto text-xs text-muted-foreground">{hint}</span>
+    ) : null}
+  </div>
+);
 
-function TotalBadge({
+const TotalBadge = ({
   partial = false,
   unit,
   value,
@@ -48,45 +40,41 @@ function TotalBadge({
   partial?: boolean;
   unit: string;
   value: number;
-}) {
-  return (
-    <span className="flex flex-col items-end whitespace-nowrap">
-      <span className="font-mono leading-tight font-medium tracking-tight text-(length:--text-body) text-foreground">
-        {value.toLocaleString()}
-      </span>
-      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <span>
-          {unit}
-          {value === 1 ? "" : "s"}
-        </span>
-        {partial ? <span>Partial</span> : null}
-      </span>
+}) => (
+  <span className="flex flex-col items-end whitespace-nowrap">
+    <span className="font-mono leading-tight font-medium tracking-tight text-(length:--text-body) text-foreground">
+      {value.toLocaleString()}
     </span>
-  );
-}
+    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+      <span>
+        {unit}
+        {value === 1 ? "" : "s"}
+      </span>
+      {partial ? <span>Partial</span> : null}
+    </span>
+  </span>
+);
 
-function DrillRow({
+const DrillRow = ({
   children,
   onClick,
 }: {
   children: ReactNode;
   onClick: () => void;
-}) {
-  return (
-    <Button
-      className="group h-auto w-full items-center justify-start"
-      onClick={onClick}
-      presentation="grant-overview"
-      type="button"
-      variant="ghost"
-    >
-      {children}
-      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-    </Button>
-  );
-}
+}) => (
+  <Button
+    className="group h-auto w-full items-center justify-start"
+    onClick={onClick}
+    presentation="grant-overview"
+    type="button"
+    variant="ghost"
+  >
+    {children}
+    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+  </Button>
+);
 
-function SchemaListRow({
+const SchemaListRow = ({
   databaseName,
   group,
   onNavigate,
@@ -96,7 +84,7 @@ function SchemaListRow({
   group: SchemaGrantGroup;
   onNavigate: (next: GrantsView) => void;
   partial: boolean;
-}) {
+}) => {
   const Icon = group.database ? Database : FolderTree;
 
   const name = group.database
@@ -107,12 +95,12 @@ function SchemaListRow({
     ? (databaseName ?? group.schema)
     : group.schema;
 
+  const handleOpenSchema = () => {
+    onNavigate({ kind: "schema", schema: targetSchema });
+  };
+
   return (
-    <DrillRow
-      onClick={() => {
-        onNavigate({ kind: "schema", schema: targetSchema });
-      }}
-    >
+    <DrillRow onClick={handleOpenSchema}>
       <Icon className="size-4 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <span className="truncate font-mono font-medium text-(length:--text-caption-lg) text-foreground">
@@ -127,9 +115,9 @@ function SchemaListRow({
       <TotalBadge partial={partial} unit="grant" value={group.total} />
     </DrillRow>
   );
-}
+};
 
-function ReachRow({
+const ReachRow = ({
   count,
   desc,
   icon: Icon,
@@ -149,7 +137,7 @@ function ReachRow({
   partial: boolean;
   state: LoadedFacetState;
   unit: string;
-}) {
+}) => {
   let detail = desc;
 
   if (state === "error") {
@@ -189,6 +177,6 @@ function ReachRow({
       {total}
     </DrillRow>
   );
-}
+};
 
 export { ReachRow, SchemaListRow, SectionHead };

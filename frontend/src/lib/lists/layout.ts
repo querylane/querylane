@@ -5,21 +5,21 @@ interface ListSort {
 
 type ListSortValue = string | number | bigint | boolean | null | undefined;
 
-function resolveListColumnOrder(
+const resolveListColumnOrder = (
   order: readonly string[] | undefined,
   available: readonly string[]
-) {
+) => {
   const known = new Set(available);
 
   return [
     ...new Set([...(order ?? []).filter((id) => known.has(id)), ...available]),
   ] satisfies string[];
-}
+};
 
-function resolveListSorting(
+const resolveListSorting = (
   sorting: readonly ListSort[],
   available: readonly string[]
-) {
+) => {
   const known = new Set(available);
   const seen = new Set<string>();
 
@@ -32,17 +32,17 @@ function resolveListSorting(
 
     return true;
   });
-}
+};
 
-function listSortDirection(id: string, sorting: readonly ListSort[]) {
+const listSortDirection = (id: string, sorting: readonly ListSort[]) => {
   const current = sorting.find((sort) => sort.id === id);
 
-  if (!current) {
-    return undefined;
+  if (current?.desc === true) {
+    return "descending";
   }
 
-  return current.desc ? "descending" : "ascending";
-}
+  return current ? "ascending" : undefined;
+};
 
 export type { ListSort, ListSortValue };
 

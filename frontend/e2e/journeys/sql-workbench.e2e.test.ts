@@ -37,7 +37,9 @@ test("a missing editor chunk refreshes once before offering manual recovery", as
     }
   });
 
-  await page.route(editorChunk, (route) => route.abort());
+  await page.route(editorChunk, async (route) => {
+    await route.abort();
+  });
 
   await page.goto(url, { waitUntil: "domcontentloaded" });
 
@@ -376,4 +378,36 @@ test("schema search retries its failed query and applies context without executi
 
   expect(filters).toEqual(["", 'name:"public"', 'name:"public"']);
   expect(executions).toBe(0);
+});
+
+test("example queries open in a new tab without running", async ({ page }) => {
+  await mockConsoleResources(page);
+
+  await mockRpc(page, "SQLService/ValidateQuery", {});
+
+  await mockRpcStream(page, "SQLService/ExecuteQuery", {
+    respond: () => {
+      throw new Error("Opening an example must not execute the query");
+    },
+  });
+
+  await page.goto(`${DATABASE_URL}/workbench`);
+
+  await page.getByRole("button", { name: "Open example query" }).click();
+
+  await page.getByRole("menuitem", { name: "Running sales total" }).click();
+
+  const tabs = page.getByRole("tablist", { name: "Query tabs" });
+
+  await expect(tabs.getByRole("tab", { name: "Query 1" })).toBeVisible();
+
+  await expect(
+    tabs.getByRole("tab", { name: "Query 2", selected: true })
+  ).toBeVisible();
+
+  await expect(
+    page.getByRole("textbox", { name: "SQL editor, Query 2" })
+  ).toContainText("running_total");
+
+  await expect(page.getByText("No results yet", { exact: true })).toBeVisible();
 });

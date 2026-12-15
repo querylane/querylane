@@ -34,19 +34,18 @@ const PRIV_DESCRIPTION: Record<string, string> = {
   USAGE: "use the schema or sequence",
 };
 
-function privAbbr(name: string) {
-  return PRIV_ABBR[name] ?? name.slice(0, ABBR_FALLBACK_LENGTH);
-}
+const privAbbr = (name: string) =>
+  PRIV_ABBR[name] ?? name.slice(0, ABBR_FALLBACK_LENGTH);
 
-function privTooltip(name: string) {
+const privTooltip = (name: string) => {
   const description = PRIV_DESCRIPTION[name];
 
   return isNonEmptyString(description) ? `${name} — ${description}` : name;
-}
+};
 
 type PrivTone = "read" | "write" | "destructive" | "create" | "default";
 
-function privTone(name: string) {
+const privTone = (name: string) => {
   if (
     name === "SELECT" ||
     name === "USAGE" ||
@@ -76,7 +75,7 @@ function privTone(name: string) {
   }
 
   return "default";
-}
+};
 
 const PRIV_TONE_CLASS: Record<PrivTone, string> = {
   create:

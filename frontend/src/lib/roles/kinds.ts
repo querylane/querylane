@@ -21,7 +21,7 @@ export const ROLE_KIND_TOOLTIP: Record<RoleKind, string> = {
   super: "Has SUPERUSER — bypasses every permission check (rolsuper).",
 };
 
-export function deriveRoleKind(role: Role) {
+export const deriveRoleKind = (role: Role) => {
   if (role.isSystemRole || isPredefinedRoleName(role.roleName)) {
     return "builtin";
   }
@@ -41,4 +41,4 @@ export function deriveRoleKind(role: Role) {
   }
 
   return "login";
-}
+};

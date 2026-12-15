@@ -8,13 +8,13 @@ import {
   SectionHead,
 } from "@/components/console-pages/role/grants/overview-rows";
 
-function DirectGrantSchemaScope({
+const DirectGrantSchemaScope = ({
   grantsPartial,
   schemaCount,
 }: {
   grantsPartial: boolean;
   schemaCount: number;
-}) {
+}) => {
   if (schemaCount === 0) {
     return null;
   }
@@ -33,9 +33,9 @@ function DirectGrantSchemaScope({
       schema{schemaCount === 1 ? "" : "s"}
     </>
   );
-}
+};
 
-function DirectGrantsLede({
+const DirectGrantsLede = ({
   grantsPartial,
   schemaCount,
   totalDirect,
@@ -43,7 +43,7 @@ function DirectGrantsLede({
   grantsPartial: boolean;
   schemaCount: number;
   totalDirect: number;
-}) {
+}) => {
   if (totalDirect === 0) {
     return grantsPartial
       ? "No direct grants are shown in the available results."
@@ -67,9 +67,9 @@ function DirectGrantsLede({
       .
     </>
   );
-}
+};
 
-function DirectGrantsSection({
+const DirectGrantsSection = ({
   databaseName,
   grantsPartial,
   indirectPaths,
@@ -83,7 +83,7 @@ function DirectGrantsSection({
   onNavigate: (next: GrantsView) => void;
   schemaIndex: SchemaGrantGroup[];
   totalDirect: number;
-}) {
+}) => {
   if (schemaIndex.length > 0) {
     const schemaCount = schemaIndex.filter((group) => !group.database).length;
 
@@ -136,6 +136,6 @@ function DirectGrantsSection({
       )}
     </GrantsEmptyState>
   );
-}
+};
 
 export { DirectGrantsLede, DirectGrantsSection };

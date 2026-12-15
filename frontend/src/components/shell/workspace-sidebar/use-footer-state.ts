@@ -10,7 +10,7 @@ import packageJson from "../../../../package.json" with { type: "json" };
 
 const FRONTEND_PACKAGE_VERSION = packageJson.version;
 
-export function useSidebarFooterState() {
+export const useSidebarFooterState = () => {
   const {
     data: consoleConfig,
     error: consoleConfigError,
@@ -37,6 +37,6 @@ export function useSidebarFooterState() {
   return {
     aboutMetadata,
     footerError,
-    retryFooter: () => refetchConsoleConfig(),
+    retryFooter: refetchConsoleConfig,
   };
-}
+};

@@ -9,7 +9,7 @@ const CLIPBOARD_FORMULA_PREFIX_PATTERN = /^\s*[=+@-]/u;
 
 const CLIPBOARD_QUOTE_REQUIRED_PATTERN = /[\t\n\r"]/u;
 
-function escapeClipboardField(field: CellSelectionClipboardField) {
+const escapeClipboardField = (field: CellSelectionClipboardField) => {
   const { neutralizeFormula, text } =
     typeof field === "string"
       ? { neutralizeFormula: true, text: field }
@@ -25,12 +25,12 @@ function escapeClipboardField(field: CellSelectionClipboardField) {
   }
 
   return formulaSafeValue;
-}
+};
 
-function formatCellSelectionForClipboard(
+const formatCellSelectionForClipboard = (
   blocks: readonly (readonly (readonly CellSelectionClipboardField[])[])[]
-) {
-  return blocks
+) =>
+  blocks
     .map((rows) =>
       rows
         .map((row) =>
@@ -39,7 +39,6 @@ function formatCellSelectionForClipboard(
         .join("\n")
     )
     .join("\n\n");
-}
 
 export type { CellSelectionClipboardField, CellSelectionClipboardValue };
 

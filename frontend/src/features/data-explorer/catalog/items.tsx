@@ -28,7 +28,7 @@ export interface ViewSummary {
   type: View_ViewType;
 }
 
-export function pickDefaultSchema(schemas: SchemaSummary[]) {
+export const pickDefaultSchema = (schemas: SchemaSummary[]) => {
   if (schemas.length === 0) {
     return null;
   }
@@ -36,15 +36,15 @@ export function pickDefaultSchema(schemas: SchemaSummary[]) {
   const publicSchema = schemas.find((schema) => schema.name === "public");
 
   return publicSchema ?? schemas[0] ?? null;
-}
+};
 
-export function getItemsForCategory(
+export const getItemsForCategory = (
   category: CategoryKey,
   tables: TableSummary[],
   views: ViewSummary[]
-) {
+) => {
   switch (category) {
-    case "tables":
+    case "tables": {
       return tables.map<ResourceItem>((table) => {
         const isPartitioned = table.type === Table_TableType.PARTITIONED;
 
@@ -57,7 +57,8 @@ export function getItemsForCategory(
           sizeLabel: formatBytes(table.sizeBytes),
         };
       });
-    case "views":
+    }
+    case "views": {
       return views.map<ResourceItem>((view) => {
         const isMaterialized = view.type === View_ViewType.MATERIALIZED;
 
@@ -69,7 +70,9 @@ export function getItemsForCategory(
           objectType: isMaterialized ? ("materialized" as const) : "view",
         };
       });
-    default:
+    }
+    default: {
       return [] satisfies ResourceItem[];
+    }
   }
-}
+};

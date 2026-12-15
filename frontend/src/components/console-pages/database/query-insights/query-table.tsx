@@ -1,33 +1,34 @@
 "use client";
 
+import { cn } from "cn";
 import { TOP_QUERY_COLUMNS } from "@/components/console-pages/database/query-insights/query-columns";
 import type { IndexedQueryRuntimeInsight } from "@/components/console-pages/database/query-insights/query-filtering";
 import { ListCells } from "@/components/list-view/list-cells";
 import { ListSortHeader } from "@/components/list-view/list-sort-header";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Progress } from "@/components/querylane-ui/feedback/progress";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Progress } from "@/components/ui/querylane/feedback/progress";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import {
   TableCell,
   TableHead,
   TableRow,
-} from "@/components/querylane-ui/tables/cells";
+} from "@/components/ui/querylane/tables/cells";
 import {
   Table,
   TableBody,
   TableHeader,
-} from "@/components/querylane-ui/tables/table";
+} from "@/components/ui/querylane/tables/table";
 import type { useListColumnSelection } from "@/lib/lists/columns";
-import { type ListSort, listSortDirection } from "@/lib/lists/layout";
+import type { ListSort } from "@/lib/lists/layout";
+import { listSortDirection } from "@/lib/lists/layout";
 import {
   formatInsightInteger,
   formatInsightMs,
   insightProgressValue,
   queryInsightLabel,
 } from "@/lib/query/insights";
-import { cn } from "@/lib/utils";
 
-function TopQueriesTable({
+const TopQueriesTable = ({
   columnSelection,
   onSelectQuery,
   queries,
@@ -39,7 +40,7 @@ function TopQueriesTable({
   queries: IndexedQueryRuntimeInsight[];
   sortState: { sorting: ListSort[]; setSorting: (next: ListSort[]) => void };
   selectedQueryKey: string | null;
-}) {
+}) => {
   if (queries.length === 0) {
     return (
       <div className="px-5 py-8 text-sm text-muted-foreground">
@@ -86,6 +87,10 @@ function TopQueriesTable({
             const rowSelectionKey = entry.selectionKey;
             const selected = selectedQueryKey === rowSelectionKey;
 
+            const handleSelectQuery = () => {
+              onSelectQuery(entry);
+            };
+
             return (
               <TableRow
                 key={entry.selectionKey}
@@ -102,9 +107,7 @@ function TopQueriesTable({
                           aria-label={queryLabel}
                           aria-pressed={selected}
                           className="h-auto w-full justify-start overflow-hidden text-left"
-                          onClick={() => {
-                            onSelectQuery(entry);
-                          }}
+                          onClick={handleSelectQuery}
                           presentation="query"
                           type="button"
                           variant="ghost"
@@ -157,6 +160,6 @@ function TopQueriesTable({
       </Table>
     </div>
   );
-}
+};
 
 export { TopQueriesTable };

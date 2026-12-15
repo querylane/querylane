@@ -1,7 +1,8 @@
 import { Maximize2 } from "lucide-react";
+import type { MouseEvent } from "react";
 import { truncateForAttribute } from "@/components/data-grid/table-data-grid/value/preview-format";
 import { useDataValueDialogState } from "@/components/data-grid/table-data-grid/value/use-dialog-state";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { DataValuePreviewDialog } from "./preview-dialog";
 
 const TEXT_TITLE_MAX_LENGTH = 1000;
@@ -14,12 +15,16 @@ interface TextPreviewProps {
   rawType: string;
 }
 
-function TextPreview({
+const stopTextMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+  event.stopPropagation();
+};
+
+const TextPreview = ({
   columnName,
   isTruncated,
   raw,
   rawType,
-}: TextPreviewProps) {
+}: TextPreviewProps) => {
   const { mounted, onOpenChange, open, openDialog } = useDataValueDialogState();
 
   const preview = truncateForAttribute(
@@ -28,6 +33,12 @@ function TextPreview({
   );
 
   const title = truncateForAttribute(raw, TEXT_TITLE_MAX_LENGTH);
+
+  const openTextPreview = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+
+    openDialog();
+  };
 
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -41,14 +52,8 @@ function TextPreview({
       <Button
         aria-label={`View full text for ${columnName}`}
         className="h-5 shrink-0"
-        onClick={(event) => {
-          event.stopPropagation();
-
-          openDialog();
-        }}
-        onMouseDown={(event) => {
-          event.stopPropagation();
-        }}
+        onClick={openTextPreview}
+        onMouseDown={stopTextMouseDown}
         presentation="preview-toolbar"
         size="xs"
         type="button"
@@ -71,6 +76,6 @@ function TextPreview({
       ) : null}
     </span>
   );
-}
+};
 
 export { TextPreview };

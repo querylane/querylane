@@ -12,28 +12,39 @@ const grantObjectType: (type: GrantObjectType) => AccessObjectType | null = (
   type
 ) => {
   switch (type) {
-    case GrantObjectType.DATABASE:
+    case GrantObjectType.DATABASE: {
       return "database";
-    case GrantObjectType.SCHEMA:
+    }
+    case GrantObjectType.SCHEMA: {
       return "schema";
-    case GrantObjectType.TABLE:
+    }
+    case GrantObjectType.TABLE: {
       return "table";
-    case GrantObjectType.VIEW:
+    }
+    case GrantObjectType.VIEW: {
       return "view";
-    case GrantObjectType.MATERIALIZED_VIEW:
+    }
+    case GrantObjectType.MATERIALIZED_VIEW: {
       return "materialized_view";
-    case GrantObjectType.SEQUENCE:
+    }
+    case GrantObjectType.SEQUENCE: {
       return "sequence";
-    case GrantObjectType.FOREIGN_TABLE:
+    }
+    case GrantObjectType.FOREIGN_TABLE: {
       return "foreign_table";
-    case GrantObjectType.FUNCTION:
+    }
+    case GrantObjectType.FUNCTION: {
       return "function";
-    case GrantObjectType.LARGE_OBJECT:
+    }
+    case GrantObjectType.LARGE_OBJECT: {
       return "large_object";
-    case GrantObjectType.UNSPECIFIED:
+    }
+    case GrantObjectType.UNSPECIFIED: {
       return null;
-    default:
+    }
+    default: {
       return assertNever(type);
+    }
   }
 };
 
@@ -41,27 +52,35 @@ const defaultObjectType: (
   type: DefaultPrivilegeObjectType
 ) => AccessObjectType | null = (type) => {
   switch (type) {
-    case DefaultPrivilegeObjectType.TABLES:
+    case DefaultPrivilegeObjectType.TABLES: {
       return "tables";
-    case DefaultPrivilegeObjectType.SEQUENCES:
+    }
+    case DefaultPrivilegeObjectType.SEQUENCES: {
       return "sequence";
-    case DefaultPrivilegeObjectType.FUNCTIONS:
+    }
+    case DefaultPrivilegeObjectType.FUNCTIONS: {
       return "function";
-    case DefaultPrivilegeObjectType.TYPES:
+    }
+    case DefaultPrivilegeObjectType.TYPES: {
       return "types";
-    case DefaultPrivilegeObjectType.SCHEMAS:
+    }
+    case DefaultPrivilegeObjectType.SCHEMAS: {
       return "schema";
-    case DefaultPrivilegeObjectType.LARGE_OBJECTS:
+    }
+    case DefaultPrivilegeObjectType.LARGE_OBJECTS: {
       return "large_objects";
-    case DefaultPrivilegeObjectType.UNSPECIFIED:
+    }
+    case DefaultPrivilegeObjectType.UNSPECIFIED: {
       return null;
-    default:
+    }
+    default: {
       return assertNever(type);
+    }
   }
 };
 
-function directGrantRows(props: RoleDetailViewProps) {
-  return props.grantObjects.flatMap((object) => {
+const directGrantRows = (props: RoleDetailViewProps) =>
+  props.grantObjects.flatMap((object) => {
     const objectType = grantObjectType(object.objectType);
 
     if (objectType === null) {
@@ -76,10 +95,9 @@ function directGrantRows(props: RoleDetailViewProps) {
       withGrantOption: privilege.grantable,
     }));
   });
-}
 
-function ownedObjectRows(props: RoleDetailViewProps) {
-  return props.ownedObjects.flatMap((object) => {
+const ownedObjectRows = (props: RoleDetailViewProps) =>
+  props.ownedObjects.flatMap((object) => {
     const objectType = grantObjectType(object.objectType);
 
     if (objectType === null) {
@@ -96,10 +114,9 @@ function ownedObjectRows(props: RoleDetailViewProps) {
       },
     ];
   });
-}
 
-function publicGrantRows(props: RoleDetailViewProps) {
-  return props.publicGrants.flatMap((grant) => {
+const publicGrantRows = (props: RoleDetailViewProps) =>
+  props.publicGrants.flatMap((grant) => {
     const objectType = grantObjectType(grant.objectType);
 
     if (objectType === null) {
@@ -116,10 +133,9 @@ function publicGrantRows(props: RoleDetailViewProps) {
       },
     ];
   });
-}
 
-function defaultPrivilegeRows(props: RoleDetailViewProps) {
-  return props.defaultPrivileges.flatMap((privilege) => {
+const defaultPrivilegeRows = (props: RoleDetailViewProps) =>
+  props.defaultPrivileges.flatMap((privilege) => {
     const objectType = defaultObjectType(privilege.objectType);
 
     if (objectType === null) {
@@ -136,7 +152,6 @@ function defaultPrivilegeRows(props: RoleDetailViewProps) {
       },
     ];
   });
-}
 
 export {
   defaultPrivilegeRows,

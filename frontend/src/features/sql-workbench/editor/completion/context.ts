@@ -1,8 +1,7 @@
-import { type Completion, snippetCompletion } from "@codemirror/autocomplete";
-import {
-  relationKey,
-  type SqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { Completion } from "@codemirror/autocomplete";
+import { snippetCompletion } from "@codemirror/autocomplete";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { relationKey } from "@/features/sql-workbench/catalog/relation";
 import type {
   CompletionColumn,
   ReferencedRelation,
@@ -47,7 +46,7 @@ const EXPRESSION_CLAUSES = new Set([
 
 const RELATION_CLAUSES = new Set(["from", "into", "join", "update"]);
 
-function normalizeBeforeCursor(textBefore: string) {
+const normalizeBeforeCursor = (textBefore: string) => {
   let text = textBefore.replaceAll(STRING_OR_COMMENT_PATTERN, " x ");
   let previous = "";
 
@@ -60,7 +59,7 @@ function normalizeBeforeCursor(textBefore: string) {
   const openGroup = text.lastIndexOf("(");
 
   return openGroup === -1 ? text : text.slice(openGroup + 1);
-}
+};
 
 /** Classifies the cursor position from the statement text before it. */
 const completionClause: (statementBefore: string) => CompletionClause = (
@@ -209,13 +208,12 @@ const COMMON_FUNCTIONS = [
   "pg_size_pretty",
 ];
 
-function keywordCompletions(keywords: readonly string[]) {
-  return keywords.map<Completion>((label) => ({
+const keywordCompletions = (keywords: readonly string[]) =>
+  keywords.map<Completion>((label) => ({
     boost: KEYWORD_BOOST,
     label,
     type: "keyword",
   }));
-}
 
 const STATEMENT_OPTIONS = keywordCompletions(STATEMENT_KEYWORDS);
 const RELATION_OPTIONS = keywordCompletions(CLAUSE_KEYWORDS);
@@ -246,44 +244,44 @@ interface ScopedColumns {
   }[];
 }
 
-function columnOptions(entries: ScopedColumns["inScope"], boost: number) {
-  return entries.map<Completion>(({ column, relation }) => ({
+const columnOptions = (entries: ScopedColumns["inScope"], boost: number) =>
+  entries.map<Completion>(({ column, relation }) => ({
     boost,
     detail: `${column.type} · ${relation}`,
     label: column.name,
     type: column.isPrimaryKey ? "primary-key" : "column",
   }));
-}
 
 /** The options our source contributes for a clause (lang-sql adds tables). */
-function contextOptions(clause: CompletionClause, columns: ScopedColumns) {
-  switch (clause) {
-    case "statement":
-      return STATEMENT_OPTIONS;
-    case "relation":
-    case "other":
-      return RELATION_OPTIONS;
-    case "expression":
-      return [
-        ...columnOptions(columns.inScope, IN_SCOPE_COLUMN_BOOST),
-        ...(columns.inScope.length === 0
-          ? columnOptions(columns.fromSchema, SCHEMA_COLUMN_BOOST)
-          : []),
-        ...FUNCTION_OPTIONS,
-        ...EXPRESSION_KEYWORD_OPTIONS,
-      ];
-    case "alias":
-    default:
-      return [];
+const contextOptions = (clause: CompletionClause, columns: ScopedColumns) => {
+  if (clause === "statement") {
+    return STATEMENT_OPTIONS;
   }
-}
+
+  if (clause === "relation" || clause === "other") {
+    return RELATION_OPTIONS;
+  }
+
+  if (clause === "expression") {
+    return [
+      ...columnOptions(columns.inScope, IN_SCOPE_COLUMN_BOOST),
+      ...(columns.inScope.length === 0
+        ? columnOptions(columns.fromSchema, SCHEMA_COLUMN_BOOST)
+        : []),
+      ...FUNCTION_OPTIONS,
+      ...EXPRESSION_KEYWORD_OPTIONS,
+    ];
+  }
+
+  return [];
+};
 
 /**
  * Resolves the columns a statement can use: those of the relations it
  * references (FROM/JOIN) when their columns are loaded, otherwise the default
  * schema's tables so a bare `SELECT st` still finds `status`.
  */
-function scopedColumns({
+const scopedColumns = ({
   columnsByRelation,
   defaultSchema,
   referenced,
@@ -293,7 +291,7 @@ function scopedColumns({
   defaultSchema: string;
   referenced: readonly ReferencedRelation[];
   relations: readonly SqlRelation[];
-}) {
+}) => {
   const label = (schema: string, name: string) =>
     schema === defaultSchema ? name : `${schema}.${name}`;
 
@@ -316,7 +314,7 @@ function scopedColumns({
         );
 
   return { fromSchema, inScope } satisfies ScopedColumns;
-}
+};
 
 /**
  * The statement the cursor is in: the text before the cursor (to classify
@@ -324,7 +322,7 @@ function scopedColumns({
  * `SELECT st| FROM orders`). Between a `;` and the next statement the cursor
  * starts a new, empty statement.
  */
-function statementAround(doc: string, pos: number) {
+const statementAround = (doc: string, pos: number) => {
   const statements = splitSqlStatements(doc);
 
   const containing = statements.find(
@@ -353,7 +351,7 @@ function statementAround(doc: string, pos: number) {
     before: doc.slice(start, pos),
     full: doc.slice(start, pos),
   } satisfies { before: string; full: string };
-}
+};
 
 export type { CompletionClause, ScopedColumns };
 

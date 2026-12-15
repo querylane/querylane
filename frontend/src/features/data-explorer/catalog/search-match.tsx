@@ -1,14 +1,14 @@
 "use client";
 
-export function matchesQuery(name: string, query: string) {
+export const matchesQuery = (name: string, query: string) => {
   if (!query) {
     return true;
   }
 
   return name.toLowerCase().includes(query.toLowerCase());
-}
+};
 
-export function highlightMatch(text: string, query: string) {
+export const highlightMatch = (text: string, query: string) => {
   if (!query) {
     return text;
   }
@@ -28,4 +28,4 @@ export function highlightMatch(text: string, query: string) {
       {text.slice(idx + query.length)}
     </>
   );
-}
+};

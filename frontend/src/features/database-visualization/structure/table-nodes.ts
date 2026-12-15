@@ -11,51 +11,43 @@ import type {
 const REFERENCED_TABLE_PATTERN =
   /\/schemas\/(?<capture1>[^/]+)\/tables\/(?<capture2>[^/]+)$/u;
 
-function columnNodeId(
+const columnNodeId = (
   schemaName: string,
   tableName: string,
   columnName: string
-) {
-  return `column:${schemaName}.${tableName}.${columnName}`;
-}
+) => `column:${schemaName}.${tableName}.${columnName}`;
 
-function keyNodeId(
+const keyNodeId = (
   schemaName: string,
   tableName: string,
   constraintName: string
-) {
-  return `key:${schemaName}.${tableName}.${constraintName}`;
-}
+) => `key:${schemaName}.${tableName}.${constraintName}`;
 
-function constraintNodeId(
+const constraintNodeId = (
   schemaName: string,
   tableName: string,
   constraintName: string
-) {
-  return `constraint:${schemaName}.${tableName}.${constraintName}`;
-}
+) => `constraint:${schemaName}.${tableName}.${constraintName}`;
 
-function indexNodeId(schemaName: string, tableName: string, indexName: string) {
-  return `index:${schemaName}.${tableName}.${indexName}`;
-}
+const indexNodeId = (
+  schemaName: string,
+  tableName: string,
+  indexName: string
+) => `index:${schemaName}.${tableName}.${indexName}`;
 
-function policyNodeId(
+const policyNodeId = (
   schemaName: string,
   tableName: string,
   policyName: string
-) {
-  return `policy:${schemaName}.${tableName}.${policyName}`;
-}
+) => `policy:${schemaName}.${tableName}.${policyName}`;
 
-function triggerNodeId(
+const triggerNodeId = (
   schemaName: string,
   tableName: string,
   triggerName: string
-) {
-  return `trigger:${schemaName}.${tableName}.${triggerName}`;
-}
+) => `trigger:${schemaName}.${tableName}.${triggerName}`;
 
-function columnBadges(column: StructureMapColumn) {
+const columnBadges = (column: StructureMapColumn) => {
   const badges = ["COLUMN"];
 
   if (column.isPrimaryKey) {
@@ -71,17 +63,15 @@ function columnBadges(column: StructureMapColumn) {
   }
 
   return badges;
-}
+};
 
-function constraintTypeLabel(type: StructureConstraintKind) {
-  return type.toUpperCase().replaceAll("_", " ");
-}
+const constraintTypeLabel = (type: StructureConstraintKind) =>
+  type.toUpperCase().replaceAll("_", " ");
 
-function keyConstraint(type: StructureConstraintKind) {
-  return type === "primary_key" || type === "unique" || type === "foreign_key";
-}
+const keyConstraint = (type: StructureConstraintKind) =>
+  type === "primary_key" || type === "unique" || type === "foreign_key";
 
-function referencedTableIdentity(resourceName: string) {
+const referencedTableIdentity = (resourceName: string) => {
   const match = REFERENCED_TABLE_PATTERN.exec(resourceName);
 
   if (!match) {
@@ -104,9 +94,11 @@ function referencedTableIdentity(resourceName: string) {
     schemaName: string;
     tableName: string;
   } | null;
-}
+};
 
-function buildForeignKeyRelationshipLabel(constraint: StructureMapConstraint) {
+const buildForeignKeyRelationshipLabel = (
+  constraint: StructureMapConstraint
+) => {
   const source = constraint.columnNames.join(", ");
   const target = constraint.referencedColumnNames.join(", ");
 
@@ -115,13 +107,13 @@ function buildForeignKeyRelationshipLabel(constraint: StructureMapConstraint) {
   }
 
   return "references";
-}
+};
 
-function appendColumnNodes(
+const appendColumnNodes = (
   table: StructureMapTable,
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   const tableId = tableNodeId(table.schemaName, table.tableName);
 
   for (const column of table.columns) {
@@ -149,13 +141,13 @@ function appendColumnNodes(
       target: id,
     });
   }
-}
+};
 
-function appendMissingReferencedTable(
+const appendMissingReferencedTable = (
   referenced: { schemaName: string; tableName: string },
   nodes: VisualizationNode[],
   tableIds: Set<string>
-) {
+) => {
   const target = tableNodeId(referenced.schemaName, referenced.tableName);
 
   if (tableIds.has(target)) {
@@ -182,9 +174,9 @@ function appendMissingReferencedTable(
   tableIds.add(target);
 
   return target;
-}
+};
 
-function appendForeignKeyReferenceEdge({
+const appendForeignKeyReferenceEdge = ({
   constraint,
   edges,
   id,
@@ -196,7 +188,7 @@ function appendForeignKeyReferenceEdge({
   id: string;
   nodes: VisualizationNode[];
   tableIds: Set<string>;
-}) {
+}) => {
   if (constraint.type !== "foreign_key") {
     return;
   }
@@ -216,9 +208,9 @@ function appendForeignKeyReferenceEdge({
     source: id,
     target,
   });
-}
+};
 
-function appendKeyOrConstraintNode({
+const appendKeyOrConstraintNode = ({
   constraint,
   edges,
   nodes,
@@ -230,7 +222,7 @@ function appendKeyOrConstraintNode({
   nodes: VisualizationNode[];
   table: StructureMapTable;
   tableIds: Set<string>;
-}) {
+}) => {
   const isKey = keyConstraint(constraint.type);
 
   const id = isKey
@@ -263,9 +255,9 @@ function appendKeyOrConstraintNode({
   });
 
   appendForeignKeyReferenceEdge({ constraint, edges, id, nodes, tableIds });
-}
+};
 
-function appendKeyAndConstraintNodes({
+const appendKeyAndConstraintNodes = ({
   tables,
   nodes,
   edges,
@@ -275,7 +267,7 @@ function appendKeyAndConstraintNodes({
   nodes: VisualizationNode[];
   edges: VisualizationEdge[];
   tableIds: Set<string>;
-}) {
+}) => {
   for (const table of tables) {
     for (const constraint of table.constraints) {
       appendKeyOrConstraintNode({
@@ -287,13 +279,13 @@ function appendKeyAndConstraintNodes({
       });
     }
   }
-}
+};
 
-function appendIndexNodes(
+const appendIndexNodes = (
   table: StructureMapTable,
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   const tableId = tableNodeId(table.schemaName, table.tableName);
 
   for (const index of table.indexes) {
@@ -317,13 +309,13 @@ function appendIndexNodes(
       target: id,
     });
   }
-}
+};
 
-function appendPolicyNodes(
+const appendPolicyNodes = (
   table: StructureMapTable,
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   const tableId = tableNodeId(table.schemaName, table.tableName);
 
   for (const policy of table.policies) {
@@ -351,13 +343,13 @@ function appendPolicyNodes(
       target: id,
     });
   }
-}
+};
 
-function appendTriggerNodes(
+const appendTriggerNodes = (
   table: StructureMapTable,
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   const tableId = tableNodeId(table.schemaName, table.tableName);
 
   for (const trigger of table.triggers) {
@@ -389,9 +381,9 @@ function appendTriggerNodes(
       target: id,
     });
   }
-}
+};
 
-function appendTableResourceNodes({
+const appendTableResourceNodes = ({
   tables,
   nodes,
   edges,
@@ -401,7 +393,7 @@ function appendTableResourceNodes({
   nodes: VisualizationNode[];
   edges: VisualizationEdge[];
   tableIds: Set<string>;
-}) {
+}) => {
   for (const table of tables) {
     appendColumnNodes(table, nodes, edges);
 
@@ -413,6 +405,6 @@ function appendTableResourceNodes({
   }
 
   appendKeyAndConstraintNodes({ tables, nodes, edges, tableIds });
-}
+};
 
 export { appendTableResourceNodes };

@@ -3,34 +3,30 @@ import { cn } from "cn";
 import type * as React from "react";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
 import { BaseUiSafetyBoundary } from "@/features/ui-agent/base/safety";
+import type { BaseUiSafetyProps } from "@/features/ui-agent/base/safety-context";
 import {
-  type BaseUiSafetyProps,
   baseUiModal,
   useBaseUiSafety,
 } from "@/features/ui-agent/base/safety-context";
 
-function Popover({
+const Popover = ({
   ...props
-}: PopoverPrimitive.Root.Props & BaseUiSafetyProps) {
-  return (
-    <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, false)}>
-      <PopoverPrimitive.Root data-querylane-slot="popover" {...props} />
-    </BaseUiSafetyBoundary>
-  );
-}
+}: PopoverPrimitive.Root.Props & BaseUiSafetyProps) => (
+  <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, false)}>
+    <PopoverPrimitive.Root data-querylane-slot="popover" {...props} />
+  </BaseUiSafetyBoundary>
+);
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return (
-    <BaseUiAgent kind="popup">
-      <PopoverPrimitive.Trigger
-        data-querylane-slot="popover-trigger"
-        {...props}
-      />
-    </BaseUiAgent>
-  );
-}
+const PopoverTrigger = ({ ...props }: PopoverPrimitive.Trigger.Props) => (
+  <BaseUiAgent kind="popup">
+    <PopoverPrimitive.Trigger
+      data-querylane-slot="popover-trigger"
+      {...props}
+    />
+  </BaseUiAgent>
+);
 
-function PopoverContent({
+const PopoverContent = ({
   className,
   align = "center",
   alignOffset = 0,
@@ -41,7 +37,7 @@ function PopoverContent({
   Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+  >) => {
   const safety = useBaseUiSafety(props);
 
   return (
@@ -65,40 +61,40 @@ function PopoverContent({
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );
-}
+};
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("flex flex-col gap-1 text-sm", className)}
-      data-querylane-slot="popover-header"
-      {...props}
-    />
-  );
-}
-
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
-  return (
-    <PopoverPrimitive.Title
-      className={cn("font-medium", className)}
-      data-querylane-slot="popover-title"
-      {...props}
-    />
-  );
-}
-
-function PopoverDescription({
+const PopoverHeader = ({
   className,
   ...props
-}: PopoverPrimitive.Description.Props) {
-  return (
-    <PopoverPrimitive.Description
-      className={cn("text-muted-foreground", className)}
-      data-querylane-slot="popover-description"
-      {...props}
-    />
-  );
-}
+}: React.ComponentProps<"div">) => (
+  <div
+    className={cn("flex flex-col gap-1 text-sm", className)}
+    data-querylane-slot="popover-header"
+    {...props}
+  />
+);
+
+const PopoverTitle = ({
+  className,
+  ...props
+}: PopoverPrimitive.Title.Props) => (
+  <PopoverPrimitive.Title
+    className={cn("font-medium", className)}
+    data-querylane-slot="popover-title"
+    {...props}
+  />
+);
+
+const PopoverDescription = ({
+  className,
+  ...props
+}: PopoverPrimitive.Description.Props) => (
+  <PopoverPrimitive.Description
+    className={cn("text-muted-foreground", className)}
+    data-querylane-slot="popover-description"
+    {...props}
+  />
+);
 
 export {
   Popover,

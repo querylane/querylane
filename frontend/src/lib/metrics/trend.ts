@@ -17,7 +17,7 @@ export interface FormattedTrend {
  * The representative scalar for a stat tile: the server's delta.current_value
  * when present and finite, otherwise the last non-gap point.
  */
-export function representativeValue(series: MetricSeries | undefined) {
+export const representativeValue = (series: MetricSeries | undefined) => {
   if (!series) {
     return null;
   }
@@ -37,13 +37,13 @@ export function representativeValue(series: MetricSeries | undefined) {
   }
 
   return null;
-}
+};
 
 /**
  * Formats a TrendDelta for a stat tile, or null when it should be suppressed
  * (no previous window, or a non-finite percent change).
  */
-export function formatTrend(delta: TrendDelta | undefined) {
+export const formatTrend = (delta: TrendDelta | undefined) => {
   if (
     !(delta?.previousAvailable === true && Number.isFinite(delta.percentChange))
   ) {
@@ -64,4 +64,4 @@ export function formatTrend(delta: TrendDelta | undefined) {
     direction,
     label: `${sign}${rounded}%`,
   } satisfies FormattedTrend | null;
-}
+};

@@ -1,16 +1,14 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import {
-  type UseQueryOptions as ConnectUseQueryOptions,
-  useQuery as useConnectQuery,
-} from "@connectrpc/connect-query";
+import type { UseQueryOptions as ConnectUseQueryOptions } from "@connectrpc/connect-query";
+import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
 import { longRunningTransport } from "@/lib/rpc/transport";
 import { explainQuery } from "@/protogen/querylane/console/v1alpha1/sql-SQLService_connectquery";
 
-function useExplainQuery(
+const useExplainQuery = (
   input?: MessageInitShape<(typeof explainQuery)["input"]>,
   options?: ConnectUseQueryOptions<(typeof explainQuery)["output"]>
-) {
+) => {
   const parent = typeof input?.parent === "string" ? input.parent.trim() : "";
 
   const statement =
@@ -22,6 +20,6 @@ function useExplainQuery(
     enabled: Boolean(options?.enabled ?? true) && Boolean(parent && statement),
     transport: longRunningTransport,
   });
-}
+};
 
 export { useExplainQuery };

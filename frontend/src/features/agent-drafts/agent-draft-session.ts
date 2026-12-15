@@ -1,19 +1,12 @@
 import type { AgentAction } from "@ui-sdk/react/agent";
-import {
-  createHistory,
-  type HistoryEntry,
-  type StagedChange,
-  stageChanges,
-} from "@ui-sdk/react/history";
+import type { HistoryEntry, StagedChange } from "@ui-sdk/react/history";
+import { createHistory, stageChanges } from "@ui-sdk/react/history";
 import { elementOf } from "@ui-sdk/react/observe";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import { agent } from "@/features/user-settings/agent-tools";
 import { useAgentDraftStore } from "./agent-draft-state";
-import {
-  DRAFT_KEYS,
-  type DraftKey,
-  type InstanceDraftValue,
-} from "./instance-draft";
+import type { DraftKey, InstanceDraftValue } from "./instance-draft";
+import { DRAFT_KEYS } from "./instance-draft";
 
 const MAX_REVISIONS = 100;
 
@@ -35,36 +28,34 @@ const EMPTY_DRAFT_SESSION: DraftSessionSnapshot = {
   notice: "Draft history stays in this tab. Saving remains manual.",
 };
 
-function sameValue(left: unknown, right: unknown) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
+const sameValue = (left: unknown, right: unknown) =>
+  JSON.stringify(left) === JSON.stringify(right);
 
-function keyForAction(action: AgentAction) {
-  return DRAFT_KEYS.find(
+const keyForAction = (action: AgentAction) =>
+  DRAFT_KEYS.find(
     (key) =>
       action.action === `set${key.charAt(0).toUpperCase()}${key.slice(1)}`
   );
-}
 
-function previewNotice(actual: number, expected: number) {
+const previewNotice = (actual: number, expected: number) => {
   if (actual === expected && actual > 0) {
     return "Preview applied to the draft only. Keep it or revert it; saving remains manual.";
   }
 
   return "Preview was incomplete or refused. Review any applied fields before keeping or reverting them.";
-}
+};
 
-function releaseGuard(guard: (action: AgentAction) => boolean) {
+const releaseGuard = (guard: (action: AgentAction) => boolean) => {
   if (useAgentDraftStore.getState().approvalGuard === guard) {
     useAgentDraftStore.setState({ approvalGuard: null });
   }
-}
+};
 
-function createAgentDraftSession(
+const createAgentDraftSession = (
   anchor: HTMLElement,
   read: () => InstanceDraftValue,
   publish: (snapshot: DraftSessionSnapshot) => void
-) {
+) => {
   const location = globalThis.location.href;
 
   const history = createHistory(agent, {
@@ -80,7 +71,7 @@ function createAgentDraftSession(
   let preview: Awaited<ReturnType<typeof stageChanges>> | null = null;
   let { notice } = EMPTY_DRAFT_SESSION;
 
-  function emit() {
+  const emit = () => {
     if (!alive) {
       return;
     }
@@ -107,26 +98,21 @@ function createAgentDraftSession(
       preview: preview !== null,
       notice,
     });
-  }
+  };
 
-  function currentRef() {
-    return history.entries().find((entry) => elementOf(entry.ref) === anchor)
-      ?.ref;
-  }
+  const currentRef = () =>
+    history.entries().find((entry) => elementOf(entry.ref) === anchor)?.ref;
 
-  function inScope() {
-    return (
-      alive &&
-      anchor.isConnected &&
-      location === globalThis.location.href &&
-      useAgentAccessStore.getState().enabled &&
-      currentRef() !== undefined
-    );
-  }
+  const inScope = () =>
+    alive &&
+    anchor.isConnected &&
+    location === globalThis.location.href &&
+    useAgentAccessStore.getState().enabled &&
+    currentRef() !== undefined;
 
-  function clear(
+  const clear = (
     message = "Draft history cleared. Current values are unchanged."
-  ) {
+  ) => {
     if (!alive) {
       return;
     }
@@ -142,12 +128,12 @@ function createAgentDraftSession(
     notice = message;
 
     history.clear();
-  }
+  };
 
-  async function run(
+  const run = async (
     work: () => Promise<string>,
     valueGuard?: (action: AgentAction) => boolean
-  ) {
+  ) => {
     if (busy || !inScope()) {
       return;
     }
@@ -179,9 +165,9 @@ function createAgentDraftSession(
 
       emit();
     }
-  }
+  };
 
-  function changesFor(position: number) {
+  const changesFor = (position: number) => {
     const ref = currentRef();
 
     if (ref === undefined) {
@@ -209,21 +195,21 @@ function createAgentDraftSession(
 
       return sameValue(read()[key], value) ? [] : [{ ref, key, value }];
     });
-  }
+  };
 
-  function currentlyApplied(change: { key: string; value: unknown }) {
+  const currentlyApplied = (change: { key: string; value: unknown }) => {
     const key = DRAFT_KEYS.find((candidate) => candidate === change.key);
 
     return key !== undefined && sameValue(read()[key], change.value);
-  }
+  };
 
-  function setNotice(message: string, started = epoch) {
+  const setNotice = (message: string, started = epoch) => {
     if (alive && epoch === started) {
       notice = message;
     }
-  }
+  };
 
-  function matches(action: AgentAction, expected: Map<DraftKey, unknown>) {
+  const matches = (action: AgentAction, expected: Map<DraftKey, unknown>) => {
     const key = keyForAction(action);
 
     return (
@@ -232,13 +218,13 @@ function createAgentDraftSession(
       expected.has(key) &&
       sameValue(read()[key], expected.get(key))
     );
-  }
+  };
 
-  async function applyPreview(
+  const applyPreview = async (
     changes: StagedChange[],
     target: number,
     started: number
-  ) {
+  ) => {
     if (changes.length === 0) {
       return "Selected revision already matches the current draft. Nothing was changed.";
     }
@@ -258,7 +244,7 @@ function createAgentDraftSession(
     }
 
     return previewNotice(actual.length, changes.length);
-  }
+  };
 
   const stop = history.subscribe(emit);
 
@@ -284,30 +270,32 @@ function createAgentDraftSession(
 
       emit();
     },
-    undoAgent: () =>
-      run(async () => {
+    undoAgent: async () => {
+      await run(async () => {
         const failed = await history.undoSource("agent");
 
         return failed.length > 0
           ? "Some fields could not be restored. Later human edits and protected values were kept."
           : "Agent draft edits undone; later human edits are preserved. Nothing was saved.";
-      }),
-    seek: () =>
-      run(async () => {
+      });
+    },
+    seek: async () => {
+      await run(async () => {
         const failed = await history.seek(Number(selected));
 
         return failed.length > 0
           ? "Some fields could not be restored. Review the current draft."
           : "Draft revision restored. Nothing was saved.";
-      }),
-    preview: () => {
+      });
+    },
+    preview: async () => {
       const target = Number(selected);
       const changes = changesFor(target);
       const before = new Map(DRAFT_KEYS.map((key) => [key, read()[key]]));
       const started = epoch;
 
-      return run(
-        () => applyPreview(changes, target, started),
+      await run(
+        async () => await applyPreview(changes, target, started),
         (action) => matches(action, before)
       );
     },
@@ -324,11 +312,11 @@ function createAgentDraftSession(
 
       emit();
     },
-    revert() {
+    async revert() {
       const staged = preview;
 
       if (!staged) {
-        return Promise.resolve();
+        return;
       }
 
       const expected = new Map<DraftKey, unknown>();
@@ -341,7 +329,7 @@ function createAgentDraftSession(
         }
       }
 
-      return run(
+      await run(
         async () => {
           const failed = await staged.revert();
 
@@ -384,7 +372,7 @@ function createAgentDraftSession(
       useAgentAccessStore.getState().approval?.decide(false);
     },
   };
-}
+};
 
 export type { DraftSessionSnapshot };
 

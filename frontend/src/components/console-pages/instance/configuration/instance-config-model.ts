@@ -4,31 +4,26 @@ interface InstanceLabelEntry {
   value: string;
 }
 
-function createLabelEntry(key = "", value = "") {
-  return {
+const createLabelEntry = (key = "", value = "") =>
+  ({
     id: crypto.randomUUID(),
     key,
     value,
-  } satisfies InstanceLabelEntry;
-}
+  }) satisfies InstanceLabelEntry;
 
-function labelsToEntries(labels: Record<string, string>) {
-  return Object.entries(labels).map(([key, value]) =>
-    createLabelEntry(key, value)
-  );
-}
+const labelsToEntries = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([key, value]) => createLabelEntry(key, value));
 
-function sortLabels(labels: InstanceLabelEntry[]) {
-  return labels
+const sortLabels = (labels: InstanceLabelEntry[]) =>
+  labels
     .map(({ key, value }) => ({ key, value }))
     .toSorted(
       (left, right) =>
         left.key.localeCompare(right.key) ||
         left.value.localeCompare(right.value)
     );
-}
 
-function labelsEqual(a: InstanceLabelEntry[], b: InstanceLabelEntry[]) {
+const labelsEqual = (a: InstanceLabelEntry[], b: InstanceLabelEntry[]) => {
   if (a.length !== b.length) {
     return false;
   }
@@ -45,13 +40,10 @@ function labelsEqual(a: InstanceLabelEntry[], b: InstanceLabelEntry[]) {
   }
 
   return true;
-}
+};
 
-function labelsToMap(labels: InstanceLabelEntry[]) {
-  return Object.fromEntries(
-    labels.map((label) => [label.key.trim(), label.value])
-  );
-}
+const labelsToMap = (labels: InstanceLabelEntry[]) =>
+  Object.fromEntries(labels.map((label) => [label.key.trim(), label.value]));
 
 export type { InstanceLabelEntry };
 

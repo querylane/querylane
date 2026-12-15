@@ -14,7 +14,7 @@ import {
 } from "@/hooks/api/role/directory";
 import { buildInverseMembershipIndex, roleIdOf } from "@/lib/roles/members";
 
-export function RoleDetailPage({
+export const RoleDetailPage = ({
   grantsReach,
   grantsSchema,
   grantsType,
@@ -28,7 +28,7 @@ export function RoleDetailPage({
   instanceId: string;
   roleId: string;
   tab: RoleTab | undefined;
-}) {
+}) => {
   const rolesQuery = useListAllRolesQuery(
     rolesForInstanceQueryInput(instanceId)
   );
@@ -63,4 +63,4 @@ export function RoleDetailPage({
       )}
     </ResourcePageState>
   );
-}
+};

@@ -1,37 +1,16 @@
 {
   "ultracite": {
-    "biome": {
-      "errors": 367,
-      "conflicts": [
-        "complexity/noExtraBooleanCast",
-        "complexity/noUselessSwitchCase",
-        "complexity/noUselessUndefined",
-        "complexity/useLiteralKeys",
-        "performance/noJsxPropsBind",
-        "suspicious/noLeakedRender",
-        "suspicious/noUnnecessaryConditions"
-      ]
-    },
-    "oxlint": {
-      "errors": 587,
-      "conflicts": [
-        "jsx-a11y/prefer-tag-over-role",
-        "no-extra-boolean-cast",
-        "promise/prefer-await-to-callbacks",
-        "react/hook-use-state",
-        "react/jsx-no-constructed-context-values",
-        "typescript/promise-function-async",
-        "unicorn/no-useless-switch-case",
-        "unicorn/no-useless-undefined",
-        "unicorn/prefer-dom-node-dataset",
-        "unicorn/prefer-export-from",
-        "unicorn/text-encoding-identifier-case"
-      ]
-    }
+    "biome": 367,
+    "oxlint": 587,
+    "playwright": 23
   },
   "biome": {
     "root": true,
     "rules": {
+      "a11y/noLabelWithoutControl": {
+        "inputComponents": ["Input", "Select", "Textarea", "Checkbox", "Radio"],
+        "labelComponents": ["Label"]
+      },
       "a11y/useValidAutocomplete": {
         "inputComponents": ["Input"]
       },
@@ -82,8 +61,10 @@
         "maxCompounds": 6
       },
       "nursery/useConsistentFunctionStyle": {
-        "style": "declaration",
-        "allowArrowFunctions": true
+        "style": "expression"
+      },
+      "nursery/useReactFunctionComponentDefinition": {
+        "namedComponents": "arrowFunction"
       },
       "nursery/noExcessiveStatementsPerFunction": {
         "max": 50
@@ -116,6 +97,16 @@
         "allowConstantExport": true,
         "allowExportNames": []
       },
+      "style/useConsistentTypeDefinitions": {
+        "style": "interface"
+      },
+      "style/useFilenamingConvention": {
+        "requireAscii": true,
+        "filenameCases": ["kebab-case"]
+      },
+      "style/useImportType": {
+        "style": "separatedType"
+      },
       "style/useNamingConvention": {
         "requireAscii": true,
         "strictCase": true,
@@ -143,14 +134,8 @@
         "function": "test",
         "withinDescribe": "test"
       },
-      "suspicious/noImportCycles": {
-        "ignoreTypes": true
-      },
       "suspicious/useRequiredScripts": {
         "requiredScripts": ["lint", "format", "typecheck", "build", "test"]
-      },
-      "suspicious/useBaseline": {
-        "available": "newly"
       }
     },
     "overrides": [
@@ -202,12 +187,7 @@
   "oxlint": {
     "rules": {
       "arrow-body-style": ["as-needed"],
-      "func-style": [
-        "declaration",
-        {
-          "allowArrowFunctions": true
-        }
-      ],
+      "func-style": ["expression"],
       "max-depth": [4],
       "no-duplicate-imports": [
         {
@@ -245,7 +225,6 @@
       ],
       "no-use-before-define": [
         {
-          "functions": false,
           "variables": false
         }
       ],
@@ -254,35 +233,14 @@
           "allowAsStatement": true
         }
       ],
+      "no-warning-comments": [
+        {
+          "decoration": ["*"],
+          "terms": ["todo", "fixme", "xxx", "@todo"]
+        }
+      ],
       "one-var": ["never"],
-      "prefer-arrow-callback": [
-        {
-          "allowNamedFunctions": true
-        }
-      ],
-      "import/consistent-type-specifier-style": [
-        "prefer-top-level-if-only-type-imports"
-      ],
-      "typescript/array-type": [
-        {
-          "default": "array"
-        }
-      ],
-      "typescript/dot-notation": [
-        {
-          "allowIndexSignaturePropertyAccess": true
-        }
-      ],
-      "typescript/no-empty-interface": [
-        {
-          "allowSingleExtends": true
-        }
-      ],
-      "typescript/no-empty-object-type": [
-        {
-          "allowInterfaces": "with-single-extends"
-        }
-      ],
+      "import/consistent-type-specifier-style": ["prefer-top-level"],
       "typescript/no-floating-promises": [
         {
           "ignoreVoid": false,
@@ -292,15 +250,7 @@
       "typescript/only-throw-error": [
         {
           "allowThrowingAny": false,
-          "allowThrowingUnknown": false,
-          "allowRethrowing": true,
-          "allow": [
-            {
-              "from": "package",
-              "name": "Redirect",
-              "package": "@tanstack/router-core"
-            }
-          ]
+          "allowThrowingUnknown": false
         }
       ],
       "typescript/restrict-plus-operands": [
@@ -324,22 +274,16 @@
         }
       ],
       "typescript/return-await": ["always"],
-      "unicorn/filename-case": [
+      "unicorn/no-useless-undefined": [
         {
-          "case": "kebabCase",
-          "ignore": ["^\\$"]
+          "checkArguments": false
         }
       ],
-      "unicorn/import-style": [
+      "unicorn/text-encoding-identifier-case": [
         {
-          "styles": {
-            "node:path": {
-              "named": true
-            }
-          }
+          "withDash": true
         }
       ],
-      "unicorn/switch-case-braces": ["avoid"],
       "jsx-a11y/label-has-associated-control": [
         {
           "controlComponents": [
@@ -355,7 +299,7 @@
       ],
       "react/function-component-definition": [
         {
-          "namedComponents": "function-declaration",
+          "namedComponents": "arrow-function",
           "unnamedComponents": "arrow-function"
         }
       ],
@@ -378,39 +322,7 @@
       ],
       "shadcn/no-restyle": [
         {
-          "allow": ["layout"],
-          "contracts": [
-            {
-              "pattern": "^TooltipTrigger$",
-              "allow": [
-                "layout",
-                "typography",
-                "color",
-                "spacing",
-                "shape",
-                "effects",
-                "motion"
-              ]
-            }
-          ]
-        }
-      ],
-      "shadcn/no-unknown-classes": [
-        {
-          "allow": [
-            "rdg",
-            "rdg-light",
-            "rdg-cell",
-            "rdg-row",
-            "rdg-header-row",
-            "rdg-expand-button",
-            "nodrag",
-            "nopan",
-            "language-sql",
-            "language-bash",
-            "toaster",
-            "selected-header-edge-fixture"
-          ]
+          "allow": ["layout"]
         }
       ]
     },
@@ -493,7 +405,7 @@
     ],
     "settings": {
       "shadcn": {
-        "ui": ["@/components/ui", "@/components/querylane-ui"]
+        "ui": ["@/components/ui", "@/components/ui/querylane"]
       }
     }
   },

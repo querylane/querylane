@@ -6,16 +6,13 @@ import type {
   ListTablesResponse,
   Table,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
-import {
-  type ListViewsResponse,
-  type View,
-  View_ViewType,
+import type {
+  ListViewsResponse,
+  View,
 } from "@/protogen/querylane/console/v1alpha1/view_pb";
-import {
-  type QueryDataResult,
-  queryDataIdentityKey,
-  rememberDerived,
-} from "./query-cache";
+import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { QueryDataResult } from "./query-cache";
+import { queryDataIdentityKey, rememberDerived } from "./query-cache";
 import type { StructureMapSchema, StructureMapView } from "./resources";
 
 const TABLE_SCHEMA_PATTERN = /\/schemas\/(?<capture1>[^/]+)\/tables\//u;
@@ -38,7 +35,7 @@ const scopedSchemaRowsCache = new WeakMap<
 const tableRowsCache = new Map<string, Table[]>();
 const viewRowsCache = new Map<string, StructureMapView[]>();
 
-function schemaRows(response: ListSchemasResponse | undefined) {
+const schemaRows = (response: ListSchemasResponse | undefined) => {
   if (!response) {
     return EMPTY_SCHEMAS;
   }
@@ -58,21 +55,21 @@ function schemaRows(response: ListSchemasResponse | undefined) {
   schemaRowsCache.set(response, rows);
 
   return rows;
-}
+};
 
-function tableSchemaName(table: Table) {
+const tableSchemaName = (table: Table) => {
   const match = TABLE_SCHEMA_PATTERN.exec(table.name);
 
   return match?.[1] ?? "";
-}
+};
 
-function viewSchemaName(view: View) {
+const viewSchemaName = (view: View) => {
   const match = VIEW_SCHEMA_PATTERN.exec(view.name);
 
   return match?.[1] ?? "";
-}
+};
 
-function tableRows(queries: QueryDataResult<ListTablesResponse>[]) {
+const tableRows = (queries: QueryDataResult<ListTablesResponse>[]) => {
   const key = queryDataIdentityKey(queries);
   const cached = tableRowsCache.get(key);
 
@@ -83,9 +80,9 @@ function tableRows(queries: QueryDataResult<ListTablesResponse>[]) {
   const rows = queries.flatMap((query) => query.data?.tables ?? []);
 
   return rememberDerived(tableRowsCache, key, rows);
-}
+};
 
-function viewRows(queries: QueryDataResult<ListViewsResponse>[]) {
+const viewRows = (queries: QueryDataResult<ListViewsResponse>[]) => {
   const key = queryDataIdentityKey(queries);
   const cached = viewRowsCache.get(key);
 
@@ -98,31 +95,33 @@ function viewRows(queries: QueryDataResult<ListViewsResponse>[]) {
   );
 
   return rememberDerived(viewRowsCache, key, rows);
-}
+};
 
-function viewTypeLabel(viewType: View_ViewType) {
+const viewTypeLabel = (viewType: View_ViewType) => {
   switch (viewType) {
-    case View_ViewType.MATERIALIZED:
+    case View_ViewType.MATERIALIZED: {
       return "materialized";
+    }
     case View_ViewType.STANDARD:
-    case View_ViewType.UNSPECIFIED:
+    case View_ViewType.UNSPECIFIED: {
       return "standard";
-    default:
+    }
+    default: {
       return assertNever(viewType);
+    }
   }
-}
+};
 
-function viewMapRow(view: View) {
-  return {
+const viewMapRow = (view: View) =>
+  ({
     comment: view.comment,
     owner: view.owner,
     schemaName: viewSchemaName(view),
     viewName: view.displayName || parseResourceLeafId(view.name),
     viewType: viewTypeLabel(view.viewType),
-  } satisfies StructureMapView;
-}
+  }) satisfies StructureMapView;
 
-function schemasInMapScope({
+const schemasInMapScope = ({
   activeSchemaName,
   detailScope,
   schemas,
@@ -130,7 +129,7 @@ function schemasInMapScope({
   activeSchemaName?: string | undefined;
   detailScope: "all" | "selected-schema";
   schemas: StructureMapSchema[];
-}) {
+}) => {
   if (detailScope === "all" || !isNonEmptyString(activeSchemaName)) {
     return schemas;
   }
@@ -158,6 +157,6 @@ function schemasInMapScope({
   }
 
   return scopedSchemas;
-}
+};
 
 export { schemaRows, schemasInMapScope, tableRows, tableSchemaName, viewRows };

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, test } from "@rstest/core";
 import {
@@ -11,21 +11,21 @@ import {
 
 const tempDirs: string[] = [];
 
-function createDistDir() {
-  const dir = mkdtempSync(join(tmpdir(), "querylane-budget-"));
+const createDistDir = () => {
+  const dir = mkdtempSync(nodePath.join(tmpdir(), "querylane-budget-"));
 
   tempDirs.push(dir);
 
   return dir;
-}
+};
 
-function writeAsset(root: string, relativePath: string, contents: string) {
-  const absolutePath = join(root, relativePath);
+const writeAsset = (root: string, relativePath: string, contents: string) => {
+  const absolutePath = nodePath.join(root, relativePath);
 
-  mkdirSync(dirname(absolutePath), { recursive: true });
+  mkdirSync(nodePath.dirname(absolutePath), { recursive: true });
 
   writeFileSync(absolutePath, contents);
-}
+};
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -55,7 +55,7 @@ describe("collectBundleBudgetStats", () => {
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(stats.chartContractViolations).toEqual([
@@ -85,7 +85,7 @@ describe("collectBundleBudgetStats", () => {
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(stats.chartContractViolations).toEqual([
@@ -142,7 +142,7 @@ describe("collectBundleBudgetStats", () => {
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(stats.chartContractViolations).toEqual([]);
@@ -201,7 +201,7 @@ describe("collectBundleBudgetStats", () => {
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(
@@ -250,7 +250,7 @@ describe("collectBundleBudgetStats", () => {
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(
@@ -268,7 +268,7 @@ describe("collectBundleBudgetStats", () => {
 
   test("reports raw, gzip, brotli, and initial request counts", () => {
     const distDir = createDistDir();
-    const indexHtmlPath = join(distDir, "index.html");
+    const indexHtmlPath = nodePath.join(distDir, "index.html");
 
     const indexHtml =
       '<script type="module" src="/static/js/index.js"></script><link rel="stylesheet" href="/static/css/index.css">';
@@ -323,7 +323,7 @@ test.each(["react-scan", "bippy"])(
 
     const stats = collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     });
 
     expect(stats.productionContractViolations).toEqual([
@@ -345,7 +345,7 @@ test("rejects an emitted profiler and external profiler script", () => {
 
   const stats = collectBundleBudgetStats({
     distDir,
-    indexHtmlPath: join(distDir, "index.html"),
+    indexHtmlPath: nodePath.join(distDir, "index.html"),
   });
 
   expect(stats.productionContractViolations).toContain(
@@ -377,7 +377,7 @@ test("allows production assets without profiling sources", () => {
   expect(
     collectBundleBudgetStats({
       distDir,
-      indexHtmlPath: join(distDir, "index.html"),
+      indexHtmlPath: nodePath.join(distDir, "index.html"),
     }).productionContractViolations
   ).toEqual([]);
 });
@@ -386,10 +386,10 @@ describe("opt-in agent bundle contract", () => {
   const agentSource = "../../src/features/agent-drafts/agent-draft-session.ts";
   const agentPath = "static/js/async/agent-tools.test.js";
 
-  function agentAsset(
+  const agentAsset = (
     sources: string[],
     text = "console.info('opt-in agent');"
-  ) {
+  ) => {
     const dir = createDistDir();
 
     writeAsset(
@@ -404,8 +404,8 @@ describe("opt-in agent bundle contract", () => {
 
     writeAsset(dir, `${agentPath}.map`, JSON.stringify({ sources }));
 
-    return { distDir: dir, indexHtmlPath: join(dir, "index.html") };
-  }
+    return { distDir: dir, indexHtmlPath: nodePath.join(dir, "index.html") };
+  };
 
   test("separately measures a pure agent-tools chunk without changing core caps", () => {
     const input = agentAsset([agentSource]);
@@ -465,7 +465,7 @@ describe("opt-in agent bundle contract", () => {
   });
 });
 
-function payloadForGzipBytes(targetBytes: number) {
+const payloadForGzipBytes = (targetBytes: number) => {
   const source = Array.from({ length: 3000 }, (_, index) =>
     createHash("sha256").update(String(index)).digest("hex")
   ).join("");
@@ -485,9 +485,9 @@ function payloadForGzipBytes(targetBytes: number) {
   }
 
   return source.slice(0, start);
-}
+};
 
-function coreBudgetFixture(targetKiB: number) {
+const coreBudgetFixture = (targetKiB: number) => {
   const distDir = createDistDir();
 
   writeAsset(distDir, "index.html", "<main></main>");
@@ -498,8 +498,8 @@ function coreBudgetFixture(targetKiB: number) {
     writeAsset(distDir, `static/js/async/core-${index}.js`, payload);
   }
 
-  return { distDir, indexHtmlPath: join(distDir, "index.html") };
-}
+  return { distDir, indexHtmlPath: nodePath.join(distDir, "index.html") };
+};
 
 test("accepts the approved Base UI plus SDK core allowance", () => {
   const input = coreBudgetFixture(1080);

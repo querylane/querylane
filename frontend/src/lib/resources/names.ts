@@ -1,28 +1,23 @@
-function encodeResourceSegment(segment: string) {
-  return segment.replaceAll("%", "%25").replaceAll("/", "%2F");
-}
+const encodeResourceSegment = (segment: string) =>
+  segment.replaceAll("%", "%25").replaceAll("/", "%2F");
 
-export function buildInstanceName(instanceId: string) {
-  return `instances/${encodeResourceSegment(instanceId)}`;
-}
+export const buildInstanceName = (instanceId: string) =>
+  `instances/${encodeResourceSegment(instanceId)}`;
 
-export function buildDatabaseName(instanceId: string, databaseId: string) {
-  return `${buildInstanceName(instanceId)}/databases/${encodeResourceSegment(databaseId)}`;
-}
+export const buildDatabaseName = (instanceId: string, databaseId: string) =>
+  `${buildInstanceName(instanceId)}/databases/${encodeResourceSegment(databaseId)}`;
 
-export function buildRoleName(instanceId: string, roleId: string) {
-  return `${buildInstanceName(instanceId)}/roles/${roleId}`;
-}
+export const buildRoleName = (instanceId: string, roleId: string) =>
+  `${buildInstanceName(instanceId)}/roles/${roleId}`;
 
-export function buildSchemaName(
+export const buildSchemaName = (
   instanceId: string,
   databaseId: string,
   schemaId: string
-) {
-  return `${buildDatabaseName(instanceId, databaseId)}/schemas/${encodeResourceSegment(schemaId)}`;
-}
+) =>
+  `${buildDatabaseName(instanceId, databaseId)}/schemas/${encodeResourceSegment(schemaId)}`;
 
-export function buildTableName({
+export const buildTableName = ({
   instanceId,
   databaseId,
   schemaId,
@@ -32,11 +27,10 @@ export function buildTableName({
   databaseId: string;
   schemaId: string;
   tableId: string;
-}) {
-  return `${buildSchemaName(instanceId, databaseId, schemaId)}/tables/${encodeResourceSegment(tableId)}`;
-}
+}) =>
+  `${buildSchemaName(instanceId, databaseId, schemaId)}/tables/${encodeResourceSegment(tableId)}`;
 
-export function buildViewName({
+export const buildViewName = ({
   instanceId,
   databaseId,
   schemaId,
@@ -46,6 +40,5 @@ export function buildViewName({
   databaseId: string;
   schemaId: string;
   viewId: string;
-}) {
-  return `${buildSchemaName(instanceId, databaseId, schemaId)}/views/${encodeResourceSegment(viewId)}`;
-}
+}) =>
+  `${buildSchemaName(instanceId, databaseId, schemaId)}/views/${encodeResourceSegment(viewId)}`;

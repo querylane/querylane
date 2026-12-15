@@ -308,8 +308,8 @@
     },
     {
       "rule": "complexity/noExtraBooleanCast",
-      "decision": "inapplicable",
-      "reason": "Strict boolean conversions must remain explicit for unknown and ReactNode values.",
+      "decision": "error",
+      "reason": "Use precise predicates for conditions; do not convert a boolean twice.",
       "docs": "https://biomejs.dev/linter/rules/no-extra-boolean-cast/"
     },
     {
@@ -446,8 +446,8 @@
     },
     {
       "rule": "complexity/noUselessSwitchCase",
-      "decision": "inapplicable",
-      "reason": "Typed switch-exhaustiveness-check requires explicit known enum/union cases even when they share a default fallback for unknown values. Biome removes those required labels and causes known-member exhaustiveness failures.",
+      "decision": "error",
+      "reason": "Keep distinct enum behavior explicit and use one fallback for unrecognized wire values.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-switch-case/"
     },
     {
@@ -470,8 +470,8 @@
     },
     {
       "rule": "complexity/noUselessUndefined",
-      "decision": "inapplicable",
-      "reason": "No return-context option exists: this rule removes explicit undefined from promise callbacks that promise/always-return requires. Preserve the undefined return type and settlement timing instead of widening annotations or adding Promise hops. Useless initialization is independently forbidden.",
+      "decision": "error",
+      "reason": "Return a value only when there is one. Preserve the distinction between absent fields and explicit sentinels.",
       "docs": "https://biomejs.dev/linter/rules/no-useless-undefined/"
     },
     {
@@ -524,8 +524,8 @@
     },
     {
       "rule": "complexity/useLiteralKeys",
-      "decision": "inapplicable",
-      "reason": "TypeScript noPropertyAccessFromIndexSignature requires bracket access.",
+      "decision": "error",
+      "reason": "Use declared fields and typed key lookups rather than stringly typed member access.",
       "docs": "https://biomejs.dev/linter/rules/use-literal-keys/"
     },
     {
@@ -2601,8 +2601,8 @@
     },
     {
       "rule": "performance/noJsxPropsBind",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render identity; async event adapters must capture the intended callback.",
+      "decision": "error",
+      "reason": "Pass named handlers to JSX; React Compiler can optimize their identity.",
       "docs": "https://biomejs.dev/linter/rules/no-jsx-props-bind/"
     },
     {
@@ -3825,8 +3825,8 @@
     },
     {
       "rule": "suspicious/noLeakedRender",
-      "decision": "inapplicable",
-      "reason": "Biome 2.6.7 reports safe string-valued ternary children in SelectValue and button labels. Typed strict-boolean checks still reject unsafe render conditions.",
+      "decision": "error",
+      "reason": "Use explicit render conditions to avoid leaking falsy values into JSX.",
       "docs": "https://biomejs.dev/linter/rules/no-leaked-render/"
     },
     {
@@ -4059,8 +4059,8 @@
     },
     {
       "rule": "suspicious/noUnnecessaryConditions",
-      "decision": "inapplicable",
-      "reason": "Ambient DOM declarations and shared mutable React/RPC handles do not prove runtime availability. Pure domain modules separately enforce typed no-unnecessary-condition.",
+      "decision": "error",
+      "reason": "Model missing data in the source contract before testing availability.",
       "docs": "https://biomejs.dev/linter/rules/no-unnecessary-conditions/"
     },
     {
@@ -5843,8 +5843,8 @@
     },
     {
       "rule": "eslint/no-extra-boolean-cast",
-      "decision": "inapplicable",
-      "reason": "Strict boolean expressions require deliberate Boolean conversion for unknown values and ReactNode.",
+      "decision": "error",
+      "reason": "Narrow the value explicitly instead of using redundant Boolean conversion.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-extra-boolean-cast.html"
     },
     {
@@ -7511,8 +7511,8 @@
     },
     {
       "rule": "jsx_a11y/prefer-tag-over-role",
-      "decision": "inapplicable",
-      "reason": "Native ARIA region/status semantics are not interchangeable with output/section elements.",
+      "decision": "error",
+      "reason": "Use native semantics for status, navigation and controls.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/jsx_a11y/prefer-tag-over-role.html"
     },
     {
@@ -7965,8 +7965,8 @@
     },
     {
       "rule": "promise/prefer-await-to-callbacks",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Prefer await for asynchronous work and keep event listeners distinct from completion callbacks.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/promise/prefer-await-to-callbacks.html"
     },
     {
@@ -8073,8 +8073,8 @@
     },
     {
       "rule": "react/hook-use-state",
-      "decision": "inapplicable",
-      "reason": "Value-only lazy state establishes stable per-mount resource lifetime without inventing an unused setter.",
+      "decision": "error",
+      "reason": "Destructure state as a value and setter. Give per-mount resources their own lifecycle.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/hook-use-state.html"
     },
     {
@@ -8165,8 +8165,8 @@
     },
     {
       "rule": "react/jsx-no-constructed-context-values",
-      "decision": "inapplicable",
-      "reason": "React Compiler owns render memoization and static component identity; allocations and JSX props are valid composition, not automatic performance defects.",
+      "decision": "error",
+      "reason": "Separate context construction from provider rendering without manual memoization.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/react/jsx-no-constructed-context-values.html"
     },
     {
@@ -9144,8 +9144,8 @@
     },
     {
       "rule": "typescript/promise-function-async",
-      "decision": "inapplicable",
-      "reason": "Promise identity, settlement timing and synchronous contract adapters matter. Type-aware floating/misused/rejection rules remain errors.",
+      "decision": "error",
+      "reason": "Make promise-returning functions explicit; retain shared operation identity at the source.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/typescript/promise-function-async.html"
     },
     {
@@ -9640,14 +9640,14 @@
     },
     {
       "rule": "unicorn/no-useless-switch-case",
-      "decision": "inapplicable",
-      "reason": "Explicit fallback cases retain exhaustive union checking while preserving open protobuf-wire compatibility.",
+      "decision": "error",
+      "reason": "Keep one default for equivalent enum cases; handle unknown wire values deliberately.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-useless-switch-case.html"
     },
     {
       "rule": "unicorn/no-useless-undefined",
-      "decision": "inapplicable",
-      "reason": "TypeScript requires explicit undefined in index-signature and exact-optional return contracts.",
+      "decision": "error",
+      "reason": "Remove redundant undefined values without weakening optional-field contracts.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/no-useless-undefined.html"
     },
     {
@@ -9764,8 +9764,8 @@
     },
     {
       "rule": "unicorn/prefer-dom-node-dataset",
-      "decision": "inapplicable",
-      "reason": "This syntactic fixer also rewrites Playwright Locators as DOM elements, changing behavior.",
+      "decision": "error",
+      "reason": "Read DOM metadata from typed datasets. Check presence explicitly for boolean markers.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-dom-node-dataset.html"
     },
     {
@@ -9788,8 +9788,8 @@
     },
     {
       "rule": "unicorn/prefer-export-from",
-      "decision": "inapplicable",
-      "reason": "Direct-source imports are required; introducing an export barrel is not an improvement.",
+      "decision": "error",
+      "reason": "Import the owning module directly rather than assigning imported aliases.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/prefer-export-from.html"
     },
     {
@@ -10056,8 +10056,8 @@
     },
     {
       "rule": "unicorn/text-encoding-identifier-case",
-      "decision": "inapplicable",
-      "reason": "PostgreSQL UTF8 identifiers are not Node/TextDecoder encoding aliases.",
+      "decision": "error",
+      "reason": "Use the standard utf-8 identifier for text codecs. Preserve PostgreSQL server encoding names at the wire.",
       "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/text-encoding-identifier-case.html"
     },
     {
@@ -15444,7 +15444,7 @@
     ],
     "oxlint": [
       {
-        "scope": ["src/components/querylane-ui/**", "src/components/ui/**"],
+        "scope": ["src/components/ui/**"],
         "rules": ["shadcn/no-restyle", "shadcn/require-static-classes"]
       }
     ]

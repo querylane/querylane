@@ -2,10 +2,9 @@
 
 import { RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { Spinner } from "@/components/ui/feedback/spinner";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
-import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface RetryActionButtonProps {
@@ -18,7 +17,7 @@ interface RetryActionButtonProps {
   variant?: React.ComponentProps<typeof Button>["variant"];
 }
 
-export function RetryActionButton({
+export const RetryActionButton = ({
   className,
   presentation,
   label,
@@ -26,47 +25,47 @@ export function RetryActionButton({
   pendingLabel = "Retrying…",
   size = "sm",
   variant = "default",
-}: RetryActionButtonProps) {
+}: RetryActionButtonProps) => {
   const [retryPending, setRetryPending] = useState(false);
   const showPending = useMinimumSpin(retryPending);
   const [retryError, setRetryError] = useState<string | null>(null);
   const retryErrorId = useId();
-  const mountedRef = useRef(true);
+  const mountedRef = useRef<boolean>(true);
+  const buttonLabel = showPending ? pendingLabel : label;
 
-  useEffect(function trackMountedState() {
+  const trackMountedState = function trackMountedState() {
     mountedRef.current = true;
 
     return () => {
       mountedRef.current = false;
     };
-  }, []);
+  };
 
-  function handleRetry() {
-    handleAsyncAction(() => {
-      if (retryPending) {
-        return undefined;
+  useEffect(trackMountedState, []);
+
+  const handleRetry = async () => {
+    if (retryPending) {
+      return;
+    }
+
+    setRetryPending(true);
+
+    setRetryError(null);
+
+    try {
+      await onRetry();
+    } catch {
+      if (mountedRef.current) {
+        setRetryError(
+          "Retry failed. Review the error details or try again in a moment."
+        );
       }
+    }
 
-      setRetryPending(true);
-
-      setRetryError(null);
-
-      return Promise.resolve()
-        .then(() => onRetry())
-        .catch(() => {
-          if (mountedRef.current) {
-            setRetryError(
-              "Retry failed. Review the error details or try again in a moment."
-            );
-          }
-        })
-        .finally(() => {
-          if (mountedRef.current) {
-            setRetryPending(false);
-          }
-        });
-    })();
-  }
+    if (mountedRef.current) {
+      setRetryPending(false);
+    }
+  };
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
@@ -86,7 +85,7 @@ export function RetryActionButton({
         ) : (
           <RefreshCw className="size-4" />
         )}
-        {showPending ? pendingLabel : label}
+        {buttonLabel}
       </Button>
       {retryError === null ? null : (
         <span
@@ -99,4 +98,4 @@ export function RetryActionButton({
       )}
     </span>
   );
-}
+};

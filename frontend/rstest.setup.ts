@@ -10,10 +10,12 @@ if (typeof globalThis.reportError !== "function") {
   Reflect.set(globalThis, "reportError", reportTestRuntimeError);
 }
 
-afterEach(function resetSharedDomTestEnvironment() {
+afterEach(() => {
   cleanup();
 
   document.body.replaceChildren();
 });
 
-afterAll(() => window.happyDOM.waitUntilComplete());
+afterAll(async () => {
+  await window.happyDOM.waitUntilComplete();
+});

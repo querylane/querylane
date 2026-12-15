@@ -1,10 +1,10 @@
-import {
-  ConstraintType,
-  type TableConstraint,
-  type TableIndex,
+import type {
+  TableConstraint,
+  TableIndex,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { ConstraintType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-export function buildTruncatedTextPreview(value: string, maxLength = 120) {
+export const buildTruncatedTextPreview = (value: string, maxLength = 120) => {
   if (value.trim().length === 0) {
     return {
       displayValue: "—",
@@ -26,15 +26,15 @@ export function buildTruncatedTextPreview(value: string, maxLength = 120) {
     forceTooltip: true,
     tooltipContent: value,
   };
-}
+};
 
-export function buildColumnDecorators({
+export const buildColumnDecorators = ({
   constraints,
   indexes,
 }: {
   constraints: TableConstraint[];
   indexes: TableIndex[];
-}) {
+}) => {
   const foreignKeyColumns = new Set<string>();
   const indexedColumns = new Set<string>();
 
@@ -56,4 +56,4 @@ export function buildColumnDecorators({
     foreignKeyColumns,
     indexedColumns,
   };
-}
+};

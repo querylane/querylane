@@ -7,7 +7,7 @@ import createMerge from "@fastify/deepmerge";
  * @param {{ arrayMerge?: (target: unknown[], source: unknown[]) => unknown[] }} [options] Pinned consumers' array replacement callback.
  * @returns {unknown} Merged configuration without prototype keys.
  */
-export function merge(target, source, options = {}) {
+export const merge = (target, source, options = {}) => {
   for (const key of Object.keys(options)) {
     if (key !== "arrayMerge") {
       throw new TypeError(`Unsupported configuration merge option: ${key}`);
@@ -22,7 +22,7 @@ export function merge(target, source, options = {}) {
   });
 
   return mergeObjects(target, source);
-}
+};
 
 /**
  * Merge configuration fragments in order, starting with an empty object.
@@ -30,7 +30,7 @@ export function merge(target, source, options = {}) {
  * @param {Parameters<typeof merge>[2]} [options] Pinned consumers' array replacement callback.
  * @returns {unknown} Combined configuration.
  */
-export function mergeAll(values, options) {
+export const mergeAll = (values, options) => {
   if (!Array.isArray(values)) {
     throw new TypeError("Configuration merge requires an array");
   }
@@ -49,4 +49,4 @@ export function mergeAll(values, options) {
   }
 
   return result;
-}
+};

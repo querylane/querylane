@@ -1,5 +1,6 @@
 import { defineRule } from "@rsdoctor/core";
-import { Err, type Linter, type SDK } from "@rsdoctor/shared/types";
+import type { Linter, SDK } from "@rsdoctor/shared/types";
+import { Err } from "@rsdoctor/shared/types";
 
 const HEAVY_PACKAGE =
   /\/node_modules\/(?<capture1>@tanstack\/charts|@xyflow\/[^/]+|d3-[^/]+|react-data-grid|chrono-node|shiki|@shikijs\/[^/]+|oniguruma-to-es|oniguruma-parser)\//u;
@@ -14,7 +15,9 @@ const REQUIRED_ROUTE_SPLITS = [
   "instances/$instanceId/databases/$databaseId/explorer.tsx",
 ];
 
-function* emittedModules(chunkGraph: SDK.ChunkGraphInstance) {
+const emittedModules = function* emittedModules(
+  chunkGraph: SDK.ChunkGraphInstance
+) {
   for (const chunk of chunkGraph.getChunks()) {
     const pending = [...chunk.getModules()];
     const visited = new Set<SDK.ModuleInstance>();
@@ -33,11 +36,11 @@ function* emittedModules(chunkGraph: SDK.ChunkGraphInstance) {
       pending.push(...module.getNormalModules());
     }
   }
-}
+};
 
-function enforceBundleContracts({
+const enforceBundleContracts = ({
   validateResult,
-}: Pick<Linter.RuleCheckerContextForCheckEnd, "validateResult">) {
+}: Pick<Linter.RuleCheckerContextForCheckEnd, "validateResult">) => {
   const titles = new Set(
     bundleContractRules.map((rule) => rule.meta.title.toUpperCase())
   );
@@ -54,23 +57,25 @@ function enforceBundleContracts({
         .join("\n")
     );
   }
-}
+};
 
-function routeComponentPath(modulePath: string) {
+const routeComponentPath = (modulePath: string) => {
   const [path = "", query] = modulePath.replaceAll("\\", "/").split("?");
 
   const targets = new URLSearchParams(query).get("tsr-split")?.split("---");
 
   return targets?.includes("component") === true ? path : "";
-}
+};
 
-function* initialChunks(chunks: Iterable<SDK.ChunkInstance>) {
+const initialChunks = function* initialChunks(
+  chunks: Iterable<SDK.ChunkInstance>
+) {
   for (const chunk of chunks) {
     if (chunk.initial) {
       yield chunk;
     }
   }
-}
+};
 
 export const heavyPackagesStayDeferred = defineRule(() => ({
   meta: {

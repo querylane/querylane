@@ -3,11 +3,12 @@ import type {
   ChartSeries,
   ChartThreshold,
 } from "@/components/charts/chart-context";
-import { type ChartTickBase, niceAxisTicks } from "@/lib/chart/scale";
+import type { ChartTickBase } from "@/lib/chart/scale";
+import { niceAxisTicks } from "@/lib/chart/scale";
 
 const Y_DOMAIN_SEGMENTS = 4;
 
-function rowMax(row: ChartRow, series: ChartSeries[], stacked: boolean) {
+const rowMax = (row: ChartRow, series: ChartSeries[], stacked: boolean) => {
   let max = 0;
   let stackSum = 0;
 
@@ -26,9 +27,9 @@ function rowMax(row: ChartRow, series: ChartSeries[], stacked: boolean) {
   }
 
   return Math.max(max, stackSum);
-}
+};
 
-function yAxisMax({
+const yAxisMax = ({
   data,
   series,
   stacked,
@@ -38,7 +39,7 @@ function yAxisMax({
   series: ChartSeries[];
   stacked: boolean;
   thresholds: ChartThreshold[] | undefined;
-}) {
+}) => {
   let max = 0;
 
   for (const row of data) {
@@ -54,18 +55,18 @@ function yAxisMax({
   }
 
   return max;
-}
+};
 
-function evenTicks([min, max]: [number, number]) {
+const evenTicks = ([min, max]: [number, number]) => {
   const step = (max - min) / Y_DOMAIN_SEGMENTS;
 
   return Array.from(
     { length: Y_DOMAIN_SEGMENTS + 1 },
     (_, index) => min + index * step
   );
-}
+};
 
-export function resolveValueAxis({
+export const resolveValueAxis = ({
   data,
   drawMode,
   series,
@@ -79,7 +80,7 @@ export function resolveValueAxis({
   thresholds: ChartThreshold[] | undefined;
   yDomain: [number, number] | undefined;
   yTickBase: ChartTickBase;
-}) {
+}) => {
   if (yDomain) {
     return { domain: yDomain, ticks: evenTicks(yDomain) } satisfies {
       domain: [number, number];
@@ -96,4 +97,4 @@ export function resolveValueAxis({
     domain: [number, number];
     ticks: number[];
   };
-}
+};

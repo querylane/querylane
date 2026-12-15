@@ -1,25 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Lock, Monitor, Plus } from "lucide-react";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/querylane-ui/content/empty";
-import { Spinner } from "@/components/querylane-ui/feedback/spinner";
-import {
-  CommandItem,
-  CommandSeparator,
-} from "@/components/querylane-ui/overlays/command/results";
-import { OverflowAwareText } from "@/components/querylane-ui/overlays/overflow-tooltip";
 import { BreadcrumbDropdown } from "@/components/shell/admin/header/breadcrumb/dropdown";
 import { getBreadcrumbQueryState } from "@/components/shell/admin/header/breadcrumb/query-state";
-import {
-  type ConnectionStatus,
-  getConnectionStatusClass,
-} from "@/components/shell/admin/header/connection-status";
+import type { ConnectionStatus } from "@/components/shell/admin/header/connection-status";
+import { getConnectionStatusClass } from "@/components/shell/admin/header/connection-status";
 import { buttonVariants } from "@/components/ui/buttons/variants";
 import {
   Tooltip,
@@ -27,15 +12,29 @@ import {
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/querylane/content/empty";
+import { Spinner } from "@/components/ui/querylane/feedback/spinner";
+import {
+  CommandItem,
+  CommandSeparator,
+} from "@/components/ui/querylane/overlays/command/results";
+import { OverflowAwareText } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import {
   useConfigManagedInstancesStatus,
   usePermissions,
 } from "@/hooks/api/console";
 import type { useDb } from "@/lib/database/context-state";
-import { handleNavigationError } from "@/lib/routes/navigation-errors";
-import { cn } from "@/lib/utils";
+import { useCurrentRouteIds } from "@/lib/routes/ids";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
-function getConnectionStatusLabel(status: ConnectionStatus) {
+const getConnectionStatusLabel = (status: ConnectionStatus) => {
   if (status === "connected") {
     return "Connected";
   }
@@ -45,21 +44,19 @@ function getConnectionStatusLabel(status: ConnectionStatus) {
   }
 
   return "Disconnected";
-}
+};
 
-function StatusDot({ status }: { status: ConnectionStatus }) {
-  return (
-    <span
-      className={cn(
-        "size-2 shrink-0 rounded-full",
-        getConnectionStatusClass(status)
-      )}
-      data-status={status}
-    />
-  );
-}
+const StatusDot = ({ status }: { status: ConnectionStatus }) => (
+  <span
+    className={cn(
+      "size-2 shrink-0 rounded-full",
+      getConnectionStatusClass(status)
+    )}
+    data-status={status}
+  />
+);
 
-function HeaderStatusDot({ status }: { status: ConnectionStatus }) {
+const HeaderStatusDot = ({ status }: { status: ConnectionStatus }) => {
   const label = getConnectionStatusLabel(status);
 
   return (
@@ -74,44 +71,42 @@ function HeaderStatusDot({ status }: { status: ConnectionStatus }) {
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
-function InstanceSelectorEmptyState({
+const InstanceSelectorEmptyState = ({
   canCreateInstance,
 }: {
   canCreateInstance: boolean;
-}) {
-  return (
-    <Empty className="min-h-44" presentation="compact">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Monitor aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle aria-level={3} role="heading">
-          No instances found
-        </EmptyTitle>
-        <EmptyDescription>
-          Create an instance to connect Querylane.
-        </EmptyDescription>
-      </EmptyHeader>
-      {canCreateInstance ? (
-        <EmptyContent>
-          <Link
-            className={cn(buttonVariants({ size: "sm" }), "w-fit")}
-            to="/new-instance"
-          >
-            <Plus data-icon="inline-start" />
-            Create instance
-          </Link>
-        </EmptyContent>
-      ) : null}
-    </Empty>
-  );
-}
+}) => (
+  <Empty className="min-h-44" presentation="compact">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <Monitor aria-hidden="true" />
+      </EmptyMedia>
+      <EmptyTitle>
+        <h3>No instances found</h3>
+      </EmptyTitle>
+      <EmptyDescription>
+        Create an instance to connect Querylane.
+      </EmptyDescription>
+    </EmptyHeader>
+    {canCreateInstance ? (
+      <EmptyContent>
+        <Link
+          className={cn(buttonVariants({ size: "sm" }), "w-fit")}
+          to="/new-instance"
+        >
+          <Plus data-icon="inline-start" />
+          Create instance
+        </Link>
+      </EmptyContent>
+    ) : null}
+  </Empty>
+);
 
 type DbInstance = ReturnType<typeof useDb>["instances"][number];
 
-function InstanceCommandItem({
+const InstanceCommandItem = ({
   close,
   instance,
   navigateToInstance,
@@ -121,19 +116,18 @@ function InstanceCommandItem({
   instance: DbInstance;
   navigateToInstance: ReturnType<typeof useDb>["navigateToInstance"];
   selected: boolean;
-}) {
+}) => {
   const navigate = useNavigate({ from: "/" });
 
   const handleSelect = () => {
     if (instance.credentialsUnreadable) {
-      navigate({
-        params: { instanceId: instance.id },
-        to: "/instances/$instanceId/configuration",
-      }).catch((error: unknown) => {
-        handleNavigationError(error, {
-          area: "admin-header.recover-instance-credentials",
-        });
-      });
+      handleNavigationResult(
+        navigate({
+          params: { instanceId: instance.id },
+          to: "/instances/$instanceId/configuration",
+        }),
+        { area: "admin-header.recover-instance-credentials" }
+      );
 
       close();
 
@@ -183,9 +177,9 @@ function InstanceCommandItem({
       </div>
     </CommandItem>
   );
-}
+};
 
-function RegisterInstanceCommand({
+const RegisterInstanceCommand = ({
   close,
   hasInstances,
   isConfigManaged,
@@ -195,7 +189,7 @@ function RegisterInstanceCommand({
   hasInstances: boolean;
   isConfigManaged: boolean;
   isModeLoaded: boolean;
-}) {
+}) => {
   const navigate = useNavigate({ from: "/" });
 
   if (!hasInstances) {
@@ -244,26 +238,23 @@ function RegisterInstanceCommand({
     );
   }
 
-  return (
-    <CommandItem
-      onSelect={() => {
-        navigate({ to: "/new-instance" }).catch((error: unknown) => {
-          handleNavigationError(error, {
-            area: "admin-header.register-instance",
-          });
-        });
+  const registerInstance = () => {
+    handleNavigationResult(navigate({ to: "/new-instance" }), {
+      area: "admin-header.register-instance",
+    });
 
-        close();
-      }}
-      value="register new instance"
-    >
+    close();
+  };
+
+  return (
+    <CommandItem onSelect={registerInstance} value="register new instance">
       <Plus className="size-4 text-muted-foreground" />
       <span className="text-sm text-muted-foreground">Register instance</span>
     </CommandItem>
   );
-}
+};
 
-export function InstanceSelector({
+export const InstanceSelector = ({
   instances,
   navigateToInstance,
   queryState,
@@ -273,17 +264,27 @@ export function InstanceSelector({
   navigateToInstance: ReturnType<typeof useDb>["navigateToInstance"];
   queryState: ReturnType<typeof useDb>["queryStates"]["instances"];
   selectedInstance: ReturnType<typeof useDb>["selectedInstance"];
-}) {
+}) => {
   const { isConfigManaged, isLoaded: isModeLoaded } =
     useConfigManagedInstancesStatus();
 
-  const canCreate = usePermissions().can(Permission.INSTANCES_CREATE);
+  const { instanceId } = useCurrentRouteIds();
+  const { can, unavailableReason } = usePermissions();
+  const canCreate = can(Permission.INSTANCES_CREATE);
+
+  const disabledReason =
+    unavailableReason(Permission.INSTANCES_READ, "Viewing instances") ??
+    (queryState.status === "error" && !queryState.hasData
+      ? "Could not load instances."
+      : null);
+
   const breadcrumbState = getBreadcrumbQueryState(queryState);
   const hasInstances = instances.length > 0;
 
   return (
     <BreadcrumbDropdown
       contentWidth="instance"
+      disabledReason={disabledReason}
       emptyContent={
         <InstanceSelectorEmptyState
           canCreateInstance={isModeLoaded && !isConfigManaged && canCreate}
@@ -296,7 +297,7 @@ export function InstanceSelector({
       placeholder="Select instance"
       refreshing={breadcrumbState.refreshing}
       triggerWidth="instance"
-      value={selectedInstance?.name ?? null}
+      value={selectedInstance?.name ?? instanceId ?? null}
       valuePrefix={
         selectedInstance ? (
           <HeaderStatusDot status={selectedInstance.status} />
@@ -329,4 +330,4 @@ export function InstanceSelector({
       )}
     </BreadcrumbDropdown>
   );
-}
+};

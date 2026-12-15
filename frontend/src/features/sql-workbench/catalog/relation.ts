@@ -18,18 +18,16 @@ const DEFAULT_SCHEMA = "public";
  * Map key for a relation. NUL cannot appear in a PostgreSQL identifier, so
  * `a.b` + `c` and `a` + `b.c` stay distinct (a `.` separator would merge them).
  */
-function relationKey(relation: { name: string; schema: string }) {
-  return `${relation.schema}\u0000${relation.name}`;
-}
+const relationKey = (relation: { name: string; schema: string }) =>
+  `${relation.schema}\u0000${relation.name}`;
 
-function toSqlRelation(object: CatalogObject) {
-  return {
+const toSqlRelation = (object: CatalogObject) =>
+  ({
     isMaterialized: object.isMaterialized,
     kind: object.kind,
     name: object.objectId,
     schema: object.schemaId,
-  } satisfies SqlRelation;
-}
+  }) satisfies SqlRelation;
 
 export type { SqlRelation };
 

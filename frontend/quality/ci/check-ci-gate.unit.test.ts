@@ -11,12 +11,10 @@ const HEAVY_JOBS = [
   "build",
 ];
 
-function needs(frontend: string, result: string) {
-  return {
-    changes: { result: "success", outputs: { frontend } },
-    ...Object.fromEntries(HEAVY_JOBS.map((name) => [name, { result }])),
-  };
-}
+const needs = (frontend: string, result: string) => ({
+  changes: { result: "success", outputs: { frontend } },
+  ...Object.fromEntries(HEAVY_JOBS.map((name) => [name, { result }])),
+});
 
 test("requires every UI job, including the visual matrix, to succeed", () => {
   expect(() => {

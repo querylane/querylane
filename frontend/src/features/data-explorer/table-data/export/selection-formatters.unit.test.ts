@@ -23,34 +23,31 @@ const DANGEROUS_CSV_VALUES = [
   { input: "\r=1+1", output: '"\'\r=1+1"' },
 ] as const;
 
-function stringCell(value: string, truncated = false) {
-  return create(TableCellSchema, {
+const stringCell = (value: string, truncated = false) =>
+  create(TableCellSchema, {
     truncated,
     value: create(TableValueSchema, {
       kind: { case: "stringValue", value },
     }),
   });
-}
 
-function nullCell() {
-  return create(TableCellSchema, {
+const nullCell = () =>
+  create(TableCellSchema, {
     value: create(TableValueSchema, {
       kind: { case: "nullValue", value: NullValue.NULL_VALUE },
     }),
   });
-}
 
-function nameColumn(name: string) {
-  return create(TableResultColumnSchema, {
+const nameColumn = (name: string) =>
+  create(TableResultColumnSchema, {
     columnName: name,
     dataType: DataType.STRING,
     rawType: "text",
   });
-}
 
-function row(cells: Record<string, ReturnType<typeof stringCell>>) {
-  return { cells: new Map(Object.entries(cells)) };
-}
+const row = (cells: Record<string, ReturnType<typeof stringCell>>) => ({
+  cells: new Map(Object.entries(cells)),
+});
 
 describe("buildExport", () => {
   const columns = [nameColumn("id"), nameColumn("body")];
@@ -190,29 +187,26 @@ describe("buildExport formatting", () => {
   });
 });
 
-function doubleCell(value: number) {
-  return create(TableCellSchema, {
+const doubleCell = (value: number) =>
+  create(TableCellSchema, {
     value: create(TableValueSchema, {
       kind: { case: "doubleValue", value },
     }),
   });
-}
 
-function timestampCell(value: string) {
-  return create(TableCellSchema, {
+const timestampCell = (value: string) =>
+  create(TableCellSchema, {
     value: create(TableValueSchema, {
       kind: { case: "timestampValue", value },
     }),
   });
-}
 
-function typedColumn(name: string, dataType: DataType, rawType: string) {
-  return create(TableResultColumnSchema, {
+const typedColumn = (name: string, dataType: DataType, rawType: string) =>
+  create(TableResultColumnSchema, {
     columnName: name,
     dataType,
     rawType,
   });
-}
 
 describe("buildExport raw value fidelity", () => {
   test("preserves typed negative numbers in CSV", () => {

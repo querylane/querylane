@@ -13,10 +13,10 @@ interface RoutingDecision {
   warningCode: RoutingWarningCode | null;
 }
 
-function resolveRoutingDecision(
+const resolveRoutingDecision = (
   isConfigured: boolean,
   dbState: AppDatabaseStatus_State
-) {
+) => {
   if (!isConfigured) {
     if (dbState === AppDatabaseStatus_State.ERROR) {
       return {
@@ -68,7 +68,7 @@ function resolveRoutingDecision(
     showWizardErrorBanner: false,
     warningCode: null,
   } satisfies RoutingDecision;
-}
+};
 
 export type { RoutingWarningCode };
 

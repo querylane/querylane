@@ -40,39 +40,33 @@ const TIME_PARTS_PATTERN =
 const TIMEZONE_OFFSET_PATTERN =
   /^(?<capture1>[+-])(?<capture2>\d{2})(?::?(?<capture3>\d{2}))?$/u;
 
-function formatTimezoneLabel(offset: string | undefined) {
-  if (!isNonEmptyString(offset)) {
-    return undefined;
-  }
+const formatTimezoneLabel = (offset: string | undefined) => {
+  const normalized = offset?.toUpperCase();
 
-  const normalized = offset.toUpperCase();
+  const match =
+    normalized === undefined ? null : TIMEZONE_OFFSET_PATTERN.exec(normalized);
 
-  if (normalized === "Z") {
+  const sign = match?.[1];
+  const hours = match?.[2];
+  const minutes = match?.[3] ?? "00";
+
+  const normalizedOffset =
+    sign !== undefined && hours !== undefined
+      ? `${sign}${hours}:${minutes}`
+      : undefined;
+
+  if (
+    normalized === "Z" ||
+    normalizedOffset === "+00:00" ||
+    normalizedOffset === "-00:00"
+  ) {
     return "UTC";
   }
 
-  const match = TIMEZONE_OFFSET_PATTERN.exec(normalized);
+  return normalizedOffset === undefined ? undefined : `UTC${normalizedOffset}`;
+};
 
-  if (!match) {
-    return undefined;
-  }
-
-  const [, sign, hours, minutes = "00"] = match;
-
-  if (sign === undefined || hours === undefined) {
-    return undefined;
-  }
-
-  const normalizedOffset = `${sign}${hours}:${minutes}`;
-
-  if (normalizedOffset === "+00:00" || normalizedOffset === "-00:00") {
-    return "UTC";
-  }
-
-  return `UTC${normalizedOffset}`;
-}
-
-function formatTimestamp(raw: string) {
+const formatTimestamp = (raw: string) => {
   if (!raw) {
     return { display: "" } satisfies {
       display: string;
@@ -109,9 +103,9 @@ function formatTimestamp(raw: string) {
       timezoneLabel?: string | undefined;
     };
   }
-}
+};
 
-function formatTime(raw: string) {
+const formatTime = (raw: string) => {
   const parts = TIME_PARTS_PATTERN.exec(raw);
 
   if (!isNonEmptyString(parts?.[1])) {
@@ -128,9 +122,9 @@ function formatTime(raw: string) {
     display: string;
     timezoneLabel?: string | undefined;
   };
-}
+};
 
-function columnHasTimezone(rawType: string) {
+const columnHasTimezone = (rawType: string) => {
   const normalized = rawType.trim().toLowerCase();
 
   return (
@@ -138,9 +132,9 @@ function columnHasTimezone(rawType: string) {
     normalized.startsWith("timetz") ||
     normalized.includes(" with time zone")
   );
-}
+};
 
-function formatNumber(value: number) {
+const formatNumber = (value: number) => {
   if (Number.isInteger(value)) {
     return value.toString();
   }
@@ -148,9 +142,9 @@ function formatNumber(value: number) {
   return value.toLocaleString(undefined, {
     maximumFractionDigits: MAX_FRACTION_DIGITS,
   });
-}
+};
 
-function createFormattedCell({
+const createFormattedCell = ({
   display,
   isTruncated,
   kind,
@@ -160,26 +154,24 @@ function createFormattedCell({
   isTruncated: boolean;
   kind: FormattedCellKind;
   timezoneLabel?: string | undefined;
-}) {
-  return {
+}) =>
+  ({
     display,
     isNull: false,
     isTruncated,
     kind,
     timezoneLabel,
-  } satisfies FormattedCell;
-}
+  }) satisfies FormattedCell;
 
-function createNullCell() {
-  return {
+const createNullCell = () =>
+  ({
     display: NULL_DISPLAY,
     isNull: true,
     isTruncated: false,
     kind: "null",
-  } satisfies FormattedCell;
-}
+  }) satisfies FormattedCell;
 
-function formatBytesCell(cell: TableCell, value: unknown) {
+const formatBytesCell = (cell: TableCell, value: unknown) => {
   const length = value instanceof Uint8Array ? value.length : 0;
   const fullSize = cell.fullSizeBytes;
   const bytes = fullSize > 0n ? Number(fullSize) : length;
@@ -189,13 +181,13 @@ function formatBytesCell(cell: TableCell, value: unknown) {
     isTruncated: cell.truncated,
     kind: "bytes",
   });
-}
+};
 
-function formatTimestampCell(
+const formatTimestampCell = (
   column: TableResultColumn,
   rawValue: unknown,
   truncated: boolean
-) {
+) => {
   const raw = typeof rawValue === "string" ? rawValue : "";
   let temporal = formatTimestamp(raw);
 
@@ -219,13 +211,13 @@ function formatTimestampCell(
     kind: column.dataType === DataType.DATE ? "date" : "timestamp",
     timezoneLabel,
   });
-}
+};
 
-function formatStringCell(
+const formatStringCell = (
   column: TableResultColumn,
   rawValue: unknown,
   truncated: boolean
-) {
+) => {
   if (column.dataType !== DataType.ARRAY) {
     return null;
   }
@@ -235,9 +227,9 @@ function formatStringCell(
     isTruncated: truncated,
     kind: "array",
   });
-}
+};
 
-function formatExtendedKnownValueCell({
+const formatExtendedKnownValueCell = ({
   caseName,
   column,
   truncated,
@@ -247,48 +239,49 @@ function formatExtendedKnownValueCell({
   column: TableResultColumn;
   truncated: boolean;
   value: unknown;
-}) {
+}) => {
   switch (caseName) {
-    case "jsonValue":
+    case "jsonValue": {
       return createFormattedCell({
         display: typeof value === "string" ? value : "",
         isTruncated: truncated,
         kind: "json",
       });
-    case "timestampValue":
+    }
+    case "timestampValue": {
       return formatTimestampCell(column, value, truncated);
-    case "stringValue":
+    }
+    case "stringValue": {
       return formatStringCell(column, value, truncated);
-    default:
+    }
+    default: {
       return null;
+    }
   }
-}
+};
 
-function formatBooleanValue(value: unknown) {
-  return createFormattedCell({
+const formatBooleanValue = (value: unknown) =>
+  createFormattedCell({
     display: value === true ? "true" : "false",
     isTruncated: false,
     kind: "bool",
   });
-}
 
-function formatDoubleValue(value: unknown) {
-  return createFormattedCell({
+const formatDoubleValue = (value: unknown) =>
+  createFormattedCell({
     display: typeof value === "number" ? formatNumber(value) : String(value),
     isTruncated: false,
     kind: "number",
   });
-}
 
-function formatIntegerValue(value: unknown) {
-  return createFormattedCell({
+const formatIntegerValue = (value: unknown) =>
+  createFormattedCell({
     display: typeof value === "bigint" ? value.toString() : String(value),
     isTruncated: false,
     kind: "number",
   });
-}
 
-function formatKnownValueCell(cell: TableCell, column: TableResultColumn) {
+const formatKnownValueCell = (cell: TableCell, column: TableResultColumn) => {
   const kind = cell.value?.kind;
 
   if (!kind || kind.case === "nullValue") {
@@ -299,38 +292,49 @@ function formatKnownValueCell(cell: TableCell, column: TableResultColumn) {
   const { truncated } = cell;
 
   switch (kind.case) {
-    case "boolValue":
+    case "boolValue": {
       return formatBooleanValue(value);
-    case "bytesValue":
+    }
+    case "bytesValue": {
       return formatBytesCell(cell, value);
-    case "doubleValue":
+    }
+    case "doubleValue": {
       return formatDoubleValue(value);
-    case "int64Value":
+    }
+    case "int64Value": {
       return formatIntegerValue(value);
-    case "numericValue":
+    }
+    case "numericValue": {
       return createFormattedCell({
         display: typeof value === "string" ? value : "",
         isTruncated: truncated,
         kind: "number",
       });
+    }
+
     case undefined:
     case "jsonValue":
     case "stringValue":
-    case "timestampValue":
-    default:
-      return formatExtendedKnownValueCell({
-        caseName: kind.case ?? "",
-        column,
-        truncated,
-        value,
-      });
+    case "timestampValue": {
+      break;
+    }
+    default: {
+      break;
+    }
   }
-}
 
-function formatTableCell(
+  return formatExtendedKnownValueCell({
+    caseName: kind.case ?? "",
+    column,
+    truncated,
+    value,
+  });
+};
+
+const formatTableCell = (
   cell: TableCell | undefined,
   column: TableResultColumn
-) {
+) => {
   const kindCase = cell?.value?.kind.case;
 
   if (!cell || kindCase === undefined || kindCase === "nullValue") {
@@ -345,7 +349,7 @@ function formatTableCell(
       kind: "text",
     })
   );
-}
+};
 
 export type { FormattedCell };
 

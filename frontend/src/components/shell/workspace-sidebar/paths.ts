@@ -1,6 +1,6 @@
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function buildInstancePaths(instanceBase?: string) {
+const buildInstancePaths = (instanceBase?: string) => {
   if (!isNonEmptyString(instanceBase)) {
     return {} satisfies SidebarPaths;
   }
@@ -11,9 +11,9 @@ function buildInstancePaths(instanceBase?: string) {
     instanceOverview: instanceBase,
     instanceRoles: `${instanceBase}/roles`,
   } satisfies SidebarPaths;
-}
+};
 
-function buildDatabasePaths(databaseBase?: string) {
+const buildDatabasePaths = (databaseBase?: string) => {
   if (!isNonEmptyString(databaseBase)) {
     return {} satisfies SidebarPaths;
   }
@@ -25,7 +25,7 @@ function buildDatabasePaths(databaseBase?: string) {
     databaseSql: `${databaseBase}/sql`,
     databaseWorkbench: `${databaseBase}/workbench`,
   } satisfies SidebarPaths;
-}
+};
 
 export interface NavigationIds {
   databaseId?: string | undefined;
@@ -44,7 +44,10 @@ export interface SidebarPaths {
   instanceRoles?: string | undefined;
 }
 
-export function buildSidebarPaths({ databaseId, instanceId }: NavigationIds) {
+export const buildSidebarPaths = ({
+  databaseId,
+  instanceId,
+}: NavigationIds) => {
   const instanceBase = isNonEmptyString(instanceId)
     ? `/instances/${instanceId}`
     : undefined;
@@ -60,4 +63,4 @@ export function buildSidebarPaths({ databaseId, instanceId }: NavigationIds) {
     ...buildInstancePaths(instanceBase),
     ...buildDatabasePaths(databaseBase),
   } satisfies SidebarPaths;
-}
+};

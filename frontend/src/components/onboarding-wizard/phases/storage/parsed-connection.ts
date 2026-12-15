@@ -14,10 +14,10 @@ const APPLIED_CONNECTION_FIELD_OPTIONS = {
   shouldValidate: true,
 } as const;
 
-function applyParsedConnectionFields(
+const applyParsedConnectionFields = (
   parsed: ParsedConnection,
   setValue: UseProtoFormReturn<typeof PostgresConfigSchema>["setValue"]
-) {
+) => {
   const parsedStringFields: [ParsedStringField, string | undefined][] = [
     ["host", parsed.host],
     ["database", parsed.database],
@@ -48,6 +48,6 @@ function applyParsedConnectionFields(
     toSslNegotiation(parsed.sslNegotiation),
     APPLIED_CONNECTION_FIELD_OPTIONS
   );
-}
+};
 
 export { applyParsedConnectionFields };

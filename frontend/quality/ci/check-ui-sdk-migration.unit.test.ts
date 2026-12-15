@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import nodePath from "node:path";
 import { beforeAll, expect, test } from "@rstest/core";
 import {
   BASE_UI_FOUNDATIONS,
@@ -18,7 +18,10 @@ beforeAll(() => {
   for (const path of BASE_UI_FOUNDATIONS) {
     foundations.set(
       path,
-      readFileSync(resolve(import.meta.dirname, "../..", path), "utf8")
+      readFileSync(
+        nodePath.resolve(import.meta.dirname, "../..", path),
+        "utf-8"
+      )
     );
   }
 });

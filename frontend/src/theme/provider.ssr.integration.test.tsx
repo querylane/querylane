@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { useTheme } from "@/theme/context";
 import { ThemeProvider } from "@/theme/provider";
 
-function ThemeProbe() {
+const ThemeProbe = () => {
   const { theme } = useTheme();
 
   return <output>{theme}</output>;
-}
+};
 
 test("useTheme requires its provider", () => {
   expect(() => renderToStaticMarkup(<ThemeProbe />)).toThrow(

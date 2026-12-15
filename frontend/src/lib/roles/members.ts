@@ -15,15 +15,13 @@ export interface MemberEntry {
   setOption: boolean;
 }
 
-export function roleIdOf(role: Role) {
-  return parseResourceLeafId(role.name);
-}
+export const roleIdOf = (role: Role) => parseResourceLeafId(role.name);
 
-export function membershipOptionBadges(membership: {
+export const membershipOptionBadges = (membership: {
   adminOption: boolean;
   inheritOption: boolean;
   setOption: boolean;
-}) {
+}) => {
   const badges: MembershipOptionBadge[] = [];
 
   if (membership.adminOption) {
@@ -52,9 +50,9 @@ export function membershipOptionBadges(membership: {
   }
 
   return badges;
-}
+};
 
-export function buildInverseMembershipIndex(roles: Role[]) {
+export const buildInverseMembershipIndex = (roles: Role[]) => {
   const index = new Map<string, MemberEntry[]>();
 
   for (const child of roles) {
@@ -78,4 +76,4 @@ export function buildInverseMembershipIndex(roles: Role[]) {
   }
 
   return index;
-}
+};

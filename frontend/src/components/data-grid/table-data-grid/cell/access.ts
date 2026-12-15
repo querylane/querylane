@@ -4,16 +4,15 @@ import type {
   TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-function getGridCell(row: GridRow, column: TableResultColumn) {
-  return row.cells.get(column.columnName);
-}
+const getGridCell = (row: GridRow, column: TableResultColumn) =>
+  row.cells.get(column.columnName);
 
-function setGridCell(
+const setGridCell = (
   row: GridRow,
   column: TableResultColumn,
   cell: TableCell | undefined
-) {
+) => {
   row.cells.set(column.columnName, cell);
-}
+};
 
 export { getGridCell, setGridCell };

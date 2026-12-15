@@ -11,36 +11,34 @@ import packageJson from "../../../package.json" with { type: "json" };
 
 const FRONTEND_PACKAGE_VERSION = packageJson.version;
 
-function MetaDatabaseValue({
+const MetaDatabaseValue = ({
   databaseStatus,
 }: {
   databaseStatus: AppDatabaseStatus | undefined;
-}) {
-  switch (databaseStatus?.state) {
-    case AppDatabaseStatus_State.READY:
-      return (
-        <StatusIndicator
-          label={`Ready · schema v${databaseStatus.schemaVersion}`}
-          status="connected"
-        />
-      );
-    case AppDatabaseStatus_State.ERROR:
-      return (
-        <StatusIndicator
-          label={databaseStatus.error || "Error"}
-          status="error"
-        />
-      );
-    case AppDatabaseStatus_State.NOT_CONFIGURED:
-      return <StatusIndicator label="Not configured" status="disconnected" />;
-    case undefined:
-    case AppDatabaseStatus_State.UNSPECIFIED:
-    default:
-      return <StatusIndicator label="Unknown" status="disconnected" />;
+}) => {
+  if (databaseStatus?.state === AppDatabaseStatus_State.READY) {
+    return (
+      <StatusIndicator
+        label={`Ready · schema v${databaseStatus.schemaVersion}`}
+        status="connected"
+      />
+    );
   }
-}
 
-export function BuildInfoSection() {
+  if (databaseStatus?.state === AppDatabaseStatus_State.ERROR) {
+    return (
+      <StatusIndicator label={databaseStatus.error || "Error"} status="error" />
+    );
+  }
+
+  if (databaseStatus?.state === AppDatabaseStatus_State.NOT_CONFIGURED) {
+    return <StatusIndicator label="Not configured" status="disconnected" />;
+  }
+
+  return <StatusIndicator label="Unknown" status="disconnected" />;
+};
+
+export const BuildInfoSection = () => {
   const { data } = useGetConsoleConfigQuery(
     undefined,
     CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
@@ -70,4 +68,4 @@ export function BuildInfoSection() {
       title="Build & runtime"
     />
   );
-}
+};

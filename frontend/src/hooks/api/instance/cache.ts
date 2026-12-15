@@ -1,15 +1,17 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
-import { hashKey, type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { hashKey } from "@tanstack/react-query";
 import { captureException, logger } from "@/lib/diagnostics";
 import { QUERY_STALE_TIME } from "@/lib/query/defaults";
 import { createConnectMethodQueryKey } from "@/lib/rpc/query-key";
 import { isUnknownArray } from "@/lib/value-guards";
-import {
-  type Instance,
-  type ListInstancesResponse,
-  ListInstancesResponseSchema,
+import type {
+  Instance,
+  ListInstancesResponse,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
+import { ListInstancesResponseSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { listInstances } from "@/protogen/querylane/console/v1alpha1/instance-InstanceService_connectquery";
 import {
   DEFAULT_ALL_INSTANCES_QUERY_INPUT,
@@ -39,10 +41,10 @@ const queryKeyReferencesInstanceResource: (
   return false;
 };
 
-function queryKeyIsUnscopedOrUsesTransport(
+const queryKeyIsUnscopedOrUsesTransport = (
   value: unknown,
   transportKey: string | undefined
-) {
+) => {
   if (!isUnknownArray(value) || value[0] !== "connect-query") {
     return true;
   }
@@ -55,9 +57,9 @@ function queryKeyIsUnscopedOrUsesTransport(
     "transport" in options &&
     options.transport === transportKey
   );
-}
+};
 
-async function refreshInstanceMutationCaches({
+const refreshInstanceMutationCaches = async ({
   activeDescendantQueryHashes,
   canonicalQueryHash,
   methodQueryKey,
@@ -69,7 +71,7 @@ async function refreshInstanceMutationCaches({
   methodQueryKey: readonly unknown[];
   queryClient: QueryClient;
   transport: Transport;
-}) {
+}) => {
   const activeNoncanonicalListFilters = {
     predicate: (query: { queryHash: string }) =>
       query.queryHash !== canonicalQueryHash,
@@ -97,9 +99,9 @@ async function refreshInstanceMutationCaches({
     }),
     refreshAllInstancesCache({ queryClient, transport }),
   ]);
-}
+};
 
-export function runInstanceMutationCacheFollowUp({
+export const runInstanceMutationCacheFollowUp = ({
   instanceName,
   queryClient,
   transport,
@@ -109,7 +111,7 @@ export function runInstanceMutationCacheFollowUp({
   queryClient: QueryClient;
   transport: Transport;
   updateInstances: ((instances: Instance[]) => Instance[]) | undefined;
-}) {
+}) => {
   const canonicalQueryKey = listAllInstancesQueryOptions({
     transport,
   }).queryKey;
@@ -211,15 +213,18 @@ export function runInstanceMutationCacheFollowUp({
     methodQueryKey,
     queryClient,
     transport,
-  }).catch((error: unknown) => {
+  }).catch((refreshError: unknown) => {
     logger.warn("Instance mutation cache refresh failed", {
-      error: error instanceof Error ? error.message : String(error),
+      error:
+        refreshError instanceof Error
+          ? refreshError.message
+          : String(refreshError),
       instanceName,
     });
   });
-}
+};
 
-export async function refreshAllInstancesCache({
+export const refreshAllInstancesCache = async ({
   input,
   queryClient,
   transport,
@@ -227,7 +232,7 @@ export async function refreshAllInstancesCache({
   input?: MessageInitShape<(typeof listInstances)["input"]>;
   queryClient: QueryClient;
   transport: Transport;
-}) {
+}) => {
   const cacheQueryOptions = listAllInstancesQueryOptions({
     input: input ?? DEFAULT_ALL_INSTANCES_QUERY_INPUT,
     transport,
@@ -242,4 +247,4 @@ export async function refreshAllInstancesCache({
     ...cacheQueryOptions,
     staleTime: QUERY_STALE_TIME.immediate,
   });
-}
+};

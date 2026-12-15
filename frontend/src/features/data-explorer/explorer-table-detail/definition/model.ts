@@ -3,16 +3,18 @@ import { IDENTITY_GENERATION_LABELS } from "@/features/data-explorer/explorer-ta
 import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table-detail/partition/model";
 import { parseTableQualifiedName } from "@/lib/resources/parse";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type {
+  IdentityGeneration,
+  Column as TableColumn,
+  TableConstraint,
+  TableIndex,
+  TablePartitionMetadata,
+  TablePolicy,
+  TableTrigger,
+} from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
   GeneratedColumnKind,
-  type IdentityGeneration,
   Table_TableType,
-  type Column as TableColumn,
-  type TableConstraint,
-  type TableIndex,
-  type TablePartitionMetadata,
-  type TablePolicy,
-  type TableTrigger,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
 interface DefinitionSection {
@@ -23,25 +25,22 @@ interface DefinitionSection {
   title: string;
 }
 
-function formatSqlIdentifier(identifier: string) {
-  return `"${identifier.replaceAll('"', '""')}"`;
-}
+const formatSqlIdentifier = (identifier: string) =>
+  `"${identifier.replaceAll('"', '""')}"`;
 
-function formatQualifiedTableName(schemaName: string, tableName: string) {
-  return `${formatSqlIdentifier(schemaName)}.${formatSqlIdentifier(tableName)}`;
-}
+const formatQualifiedTableName = (schemaName: string, tableName: string) =>
+  `${formatSqlIdentifier(schemaName)}.${formatSqlIdentifier(tableName)}`;
 
-function formatTableResourceName(tableResourceName: string) {
+const formatTableResourceName = (tableResourceName: string) => {
   const { schema, table } = parseTableQualifiedName(tableResourceName);
 
   return formatQualifiedTableName(schema, table);
-}
+};
 
-function formatSqlStringLiteral(value: string) {
-  return `'${value.replaceAll("'", "''")}'`;
-}
+const formatSqlStringLiteral = (value: string) =>
+  `'${value.replaceAll("'", "''")}'`;
 
-function commentSql({
+const commentSql = ({
   columns,
   qualifiedTableName,
   tableComment,
@@ -49,7 +48,7 @@ function commentSql({
   columns: TableColumn[];
   qualifiedTableName: string;
   tableComment: string;
-}) {
+}) => {
   const statements: string[] = [];
 
   if (tableComment.trim()) {
@@ -69,13 +68,12 @@ function commentSql({
   }
 
   return statements;
-}
+};
 
-function formatIdentityGeneration(generation: IdentityGeneration) {
-  return IDENTITY_GENERATION_LABELS[generation] || "BY DEFAULT";
-}
+const formatIdentityGeneration = (generation: IdentityGeneration) =>
+  IDENTITY_GENERATION_LABELS[generation] || "BY DEFAULT";
 
-function formatColumnDefinition(column: TableColumn) {
+const formatColumnDefinition = (column: TableColumn) => {
   const parts = [
     formatSqlIdentifier(column.columnName),
     column.rawType || "unknown",
@@ -107,9 +105,9 @@ function formatColumnDefinition(column: TableColumn) {
   }
 
   return parts.join(" ");
-}
+};
 
-function createTableSql({
+const createTableSql = ({
   columns,
   partitionMetadata,
   qualifiedTableName,
@@ -119,7 +117,7 @@ function createTableSql({
   partitionMetadata: TablePartitionMetadata | undefined;
   qualifiedTableName: string;
   tableType: Table_TableType;
-}) {
+}) => {
   if (
     isNonEmptyString(partitionMetadata?.parentTable) &&
     partitionMetadata.partitionBound
@@ -152,13 +150,13 @@ function createTableSql({
     : "";
 
   return `${createPrefix} ${qualifiedTableName} (\n${columnLines}\n)${partitionClause};`;
-}
+};
 
-function constraintSql(
+const constraintSql = (
   constraints: TableConstraint[],
   qualifiedTableName: string
-) {
-  return constraints
+) =>
+  constraints
     .flatMap((constraint) => {
       if (!constraint.definition) {
         return [];
@@ -177,15 +175,14 @@ function constraintSql(
       ];
     })
     .join("\n");
-}
 
-function partitionSql({
+const partitionSql = ({
   metadata,
   qualifiedTableName,
 }: {
   metadata: TablePartitionMetadata | undefined;
   qualifiedTableName: string;
-}) {
+}) => {
   const lines: string[] = [];
 
   if (!metadata) {
@@ -202,10 +199,10 @@ function partitionSql({
   }
 
   return lines.join("\n");
-}
+};
 
-function triggerSql(triggers: TableTrigger[], qualifiedTableName: string) {
-  return triggers
+const triggerSql = (triggers: TableTrigger[], qualifiedTableName: string) =>
+  triggers
     .flatMap((trigger) => {
       if (!trigger.triggerName) {
         return [];
@@ -234,12 +231,11 @@ function triggerSql(triggers: TableTrigger[], qualifiedTableName: string) {
       ];
     })
     .join("\n");
-}
 
-function appendPolicyDefinitionSection(
+const appendPolicyDefinitionSection = (
   sections: DefinitionSection[],
   policies: TablePolicy[]
-) {
+) => {
   if (policies.length > 0) {
     sections.push({
       content:
@@ -261,23 +257,20 @@ function appendPolicyDefinitionSection(
     kind: "note",
     title: "Row-level security",
   });
-}
+};
 
-function hasUnknownGeneration(column: TableColumn) {
-  return (
-    column.isGenerated &&
-    !(
-      column.generationExpression &&
-      [GeneratedColumnKind.STORED, GeneratedColumnKind.VIRTUAL].includes(
-        column.generatedKind
-      )
+const hasUnknownGeneration = (column: TableColumn) =>
+  column.isGenerated &&
+  !(
+    column.generationExpression &&
+    [GeneratedColumnKind.STORED, GeneratedColumnKind.VIRTUAL].includes(
+      column.generatedKind
     )
   );
-}
 
-function createTableDefinitionSection(
+const createTableDefinitionSection = (
   params: Parameters<typeof createTableSql>[0]
-) {
+) => {
   if (params.tableType === Table_TableType.EXTERNAL) {
     return {
       content:
@@ -307,9 +300,9 @@ function createTableDefinitionSection(
     kind: "code",
     title: "Create table",
   } satisfies DefinitionSection;
-}
+};
 
-function deriveDefinitionSections({
+const deriveDefinitionSections = ({
   columns,
   constraints,
   indexes,
@@ -329,7 +322,7 @@ function deriveDefinitionSections({
   tableComment: string;
   tableType: Table_TableType;
   triggers: TableTrigger[];
-}) {
+}) => {
   const { backingConstraintNames } = deriveConstraintKeyRows(constraints);
 
   const sections: DefinitionSection[] = [
@@ -414,7 +407,7 @@ function deriveDefinitionSections({
   }
 
   return sections;
-}
+};
 
 export type { DefinitionSection };
 

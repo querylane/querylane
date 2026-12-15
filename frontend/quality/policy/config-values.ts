@@ -22,15 +22,13 @@ const generatedScopes = new Set(["src/protogen/**", "src/routeTree.gen.ts"]);
 
 const recordSchema = z.record(z.string(), z.unknown());
 
-function recordAt(record: Record<string, unknown>, key: string) {
+const recordAt = (record: Record<string, unknown>, key: string) => {
   const value = record[key];
 
   return value === undefined ? {} : recordSchema.parse(value);
-}
+};
 
-function strings(value: unknown) {
-  return z.array(z.string()).parse(value ?? []);
-}
+const strings = (value: unknown) => z.array(z.string()).parse(value ?? []);
 
 export {
   artifactDirectories,

@@ -10,11 +10,11 @@ const AGENT_ACCESS_BUTTON = /agent access/iu;
 
 test.use({ launchOptions: { args: ["--enable-features=WebMCP"] } });
 
-async function registeredToolNames(page: Page) {
+const registeredToolNames = async (page: Page) => {
   const tools = await page.webmcp.tools();
 
   return tools.map((tool) => tool.name).toSorted();
-}
+};
 
 test("agent access requires a person and never submits connection changes", async ({
   page,
@@ -38,7 +38,7 @@ test("agent access requires a person and never submits connection changes", asyn
   const original = await name.inputValue();
 
   await expect
-    .poll(() => registeredToolNames(page))
+    .poll(async () => await registeredToolNames(page))
     .toEqual(["act", "query", "snapshot"]);
 
   await expect(
@@ -212,7 +212,7 @@ test("agent access requires a person and never submits connection changes", asyn
   await expect(name).toHaveValue(original);
 
   await expect
-    .poll(() => registeredToolNames(page))
+    .poll(async () => await registeredToolNames(page))
     .toEqual(["act", "query", "snapshot"]);
 
   await expect(

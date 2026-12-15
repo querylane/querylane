@@ -25,7 +25,7 @@ const SPARK_MAX_POINTS = 36;
 const FLAT_SERIES_PADDING_RATIO = 0.01;
 const MINIMUM_FLAT_SERIES_PADDING = 1;
 
-function finiteExtent(data: SparklineDatum[]) {
+const finiteExtent = (data: SparklineDatum[]) => {
   let minimum = Number.POSITIVE_INFINITY;
   let maximum = Number.NEGATIVE_INFINITY;
 
@@ -51,10 +51,10 @@ function finiteExtent(data: SparklineDatum[]) {
   }
 
   return [minimum, maximum] satisfies [number, number];
-}
+};
 
 /** A bare, parent-sized trend glyph with no guides or interaction chrome. */
-function SparklineChart({ color, data, seriesKey }: SparklineChartProps) {
+const SparklineChart = ({ color, data, seriesKey }: SparklineChartProps) => {
   const gradientId = `spark-${useId().replaceAll(/[^a-zA-Z0-9_-]/gu, "")}`;
 
   const trend = downsampleTrend(data, seriesKey, SPARK_MAX_POINTS).map(
@@ -127,6 +127,6 @@ function SparklineChart({ color, data, seriesKey }: SparklineChartProps) {
       initialWidth={SPARK_INITIAL_WIDTH}
     />
   );
-}
+};
 
 export { SparklineChart };

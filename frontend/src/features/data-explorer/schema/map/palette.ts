@@ -8,9 +8,8 @@ const SCHEMA_TONES = [
 
 type SchemaMapTone = (typeof SCHEMA_TONES)[number];
 
-function schemaToneAt(index: number) {
-  return SCHEMA_TONES[index % SCHEMA_TONES.length] ?? "chart-1";
-}
+const schemaToneAt = (index: number) =>
+  SCHEMA_TONES[index % SCHEMA_TONES.length] ?? "chart-1";
 
 export type { SchemaMapTone };
 

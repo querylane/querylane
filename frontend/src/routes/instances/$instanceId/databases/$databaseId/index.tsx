@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BackendDatabasePage } from "@/components/console-pages/database/database-page";
 
-function DatabasePage() {
+const DatabasePage = () => {
   const { databaseId, instanceId } = Route.useParams();
 
   return (
@@ -11,7 +11,7 @@ function DatabasePage() {
       section="overview"
     />
   );
-}
+};
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/"

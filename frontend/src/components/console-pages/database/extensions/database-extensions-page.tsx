@@ -1,14 +1,14 @@
+import { cn } from "cn";
 import { PackageOpen } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useState } from "react";
 import {
   extensionCategoryOptions,
   filterPresentedExtensions,
 } from "@/components/console-pages/database/extensions/database-extensions-filters";
 import { ExtensionDrawer } from "@/components/console-pages/database/extensions/extension-drawer";
-import {
-  type PresentedExtension,
-  presentExtensions,
-} from "@/components/console-pages/database/extensions/extension-presentation";
+import type { PresentedExtension } from "@/components/console-pages/database/extensions/extension-presentation";
+import { presentExtensions } from "@/components/console-pages/database/extensions/extension-presentation";
 import type { ExtensionStatusFilter } from "@/components/console-pages/database/extensions/extension-status";
 import { LedgerToolbar } from "@/components/console-pages/database/extensions/ledger-toolbar";
 import {
@@ -17,18 +17,18 @@ import {
 } from "@/components/console-pages/layout/console-layout";
 import { ListCells } from "@/components/list-view/list-cells";
 import { ListSortHeader } from "@/components/list-view/list-sort-header";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { EmptyState } from "@/components/section-feedback/empty-state";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   TableCell,
   TableHead,
   TableRow,
-} from "@/components/querylane-ui/tables/cells";
+} from "@/components/ui/querylane/tables/cells";
 import {
   Table,
   TableBody,
   TableHeader,
-} from "@/components/querylane-ui/tables/table";
-import { EmptyState } from "@/components/section-feedback/empty-state";
+} from "@/components/ui/querylane/tables/table";
 import {
   extensionsForDatabaseQueryInput,
   useListAllExtensionsQuery,
@@ -37,12 +37,9 @@ import type { ListColumnOption } from "@/lib/lists/column-options";
 import { useListColumnSelection, useListSorting } from "@/lib/lists/columns";
 import { listSortDirection } from "@/lib/lists/layout";
 import { sortListRows } from "@/lib/lists/sort";
-import {
-  type UrlTableSearchRoute,
-  useUrlTableSearch,
-} from "@/lib/routes/search-state";
+import type { UrlTableSearchRoute } from "@/lib/routes/search-state";
+import { useUrlTableSearch } from "@/lib/routes/search-state";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 
 const EMPTY_VALUE = "—";
 
@@ -54,7 +51,7 @@ const EXTENSION_COLUMNS = [
   { id: "description", label: "Description" },
 ] satisfies ListColumnOption[];
 
-function StatusCell({ extension }: { extension: PresentedExtension }) {
+const StatusCell = ({ extension }: { extension: PresentedExtension }) => {
   const installed = extension.statusFilter === "installed";
 
   return (
@@ -78,9 +75,9 @@ function StatusCell({ extension }: { extension: PresentedExtension }) {
       </span>
     </span>
   );
-}
+};
 
-function LedgerRow({
+const LedgerRow = ({
   extension,
   order,
   isSelected,
@@ -90,15 +87,23 @@ function LedgerRow({
   order: readonly string[];
   isSelected: boolean;
   onSelect: (key: string) => void;
-}) {
+}) => {
   const installed = extension.statusFilter === "installed";
+
+  const handleSelectExtension = () => {
+    onSelect(extension.key);
+  };
+
+  const handleExtensionButtonClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+
+    onSelect(extension.key);
+  };
 
   return (
     <TableRow
       className="cursor-pointer"
-      onClick={() => {
-        onSelect(extension.key);
-      }}
+      onClick={handleSelectExtension}
       presentation={installed ? "extension-installed" : "extension-available"}
     >
       <ListCells
@@ -109,11 +114,7 @@ function LedgerRow({
                 aria-expanded={isSelected}
                 aria-haspopup="dialog"
                 className="h-auto min-h-0 justify-start whitespace-normal"
-                onClick={(event) => {
-                  event.stopPropagation();
-
-                  onSelect(extension.key);
-                }}
+                onClick={handleExtensionButtonClick}
                 presentation="extension"
                 size="xs"
                 type="button"
@@ -148,15 +149,15 @@ function LedgerRow({
       />
     </TableRow>
   );
-}
+};
 
-function ExtensionsLedger({
+const ExtensionsLedger = ({
   extensions,
   searchRoute,
 }: {
   extensions: PresentedExtension[];
   searchRoute: UrlTableSearchRoute;
-}) {
+}) => {
   const columnSelection = useListColumnSelection(
     "database-extensions",
     EXTENSION_COLUMNS
@@ -193,6 +194,14 @@ function ExtensionsLedger({
   const selected = extensions.find(
     (extension) => extension.key === selectedKey
   );
+
+  const handleToggleExtension = (key: string) => {
+    setSelectedKey((currentKey) => (currentKey === key ? null : key));
+  };
+
+  const handleCloseExtension = () => {
+    setSelectedKey(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -245,11 +254,7 @@ function ExtensionsLedger({
                   extension={extension}
                   isSelected={extension.key === selectedKey}
                   key={extension.key}
-                  onSelect={(key) => {
-                    setSelectedKey((currentKey) =>
-                      currentKey === key ? null : key
-                    );
-                  }}
+                  onSelect={handleToggleExtension}
                   order={columnSelection.visibleIds}
                 />
               ))}
@@ -257,27 +262,20 @@ function ExtensionsLedger({
           </Table>
         </div>
       )}
-      <ExtensionDrawer
-        extension={selected}
-        onClose={() => {
-          setSelectedKey(null);
-        }}
-      />
+      <ExtensionDrawer extension={selected} onClose={handleCloseExtension} />
     </div>
   );
-}
+};
 
-function NoExtensionsState() {
-  return (
-    <EmptyState
-      description="The connected database did not report any available PostgreSQL extensions."
-      icon={PackageOpen}
-      title="No extensions found"
-    />
-  );
-}
+const NoExtensionsState = () => (
+  <EmptyState
+    description="The connected database did not report any available PostgreSQL extensions."
+    icon={PackageOpen}
+    title="No extensions found"
+  />
+);
 
-function BackendDatabaseExtensionsPage({
+const BackendDatabaseExtensionsPage = ({
   databaseId,
   instanceId,
   searchRoute,
@@ -285,7 +283,7 @@ function BackendDatabaseExtensionsPage({
   databaseId: string;
   instanceId: string;
   searchRoute: UrlTableSearchRoute;
-}) {
+}) => {
   const input = extensionsForDatabaseQueryInput({ databaseId, instanceId });
 
   const extensionsQuery = useListAllExtensionsQuery(input, {
@@ -319,6 +317,6 @@ function BackendDatabaseExtensionsPage({
       </div>
     </ResourcePageState>
   );
-}
+};
 
 export { BackendDatabaseExtensionsPage };

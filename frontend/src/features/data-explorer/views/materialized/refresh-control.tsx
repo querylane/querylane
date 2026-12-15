@@ -2,11 +2,6 @@ import { toast } from "@ui-sdk/react/toast";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DisabledReason } from "@/components/access/permission-gate";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/querylane-ui/feedback/alert";
 import { Button } from "@/components/ui/buttons/button";
 import { Spinner } from "@/components/ui/feedback/spinner";
 import {
@@ -22,6 +17,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/overlays/alert-dialog/heading";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/querylane/feedback/alert";
 import { usePermissions } from "@/hooks/api/console";
 import { useRefreshMaterializedViewMutation } from "@/hooks/api/view/refresh";
 import { handleAsyncAction, runPendingAction } from "@/lib/ui-action";
@@ -31,7 +31,7 @@ import type { ConcurrentRefreshReadiness } from "./readiness";
 
 const MILLISECONDS_PER_SECOND = 1000;
 
-function refreshErrorMessage(error: unknown, aborted: boolean) {
+const refreshErrorMessage = (error: unknown, aborted: boolean) => {
   if (aborted) {
     return "Refresh canceled.";
   }
@@ -41,15 +41,15 @@ function refreshErrorMessage(error: unknown, aborted: boolean) {
   }
 
   return "PostgreSQL could not refresh this materialized view.";
-}
+};
 
-function RefreshTrigger({
+const RefreshTrigger = ({
   onOpen,
   refreshing,
 }: {
   onOpen: () => void;
   refreshing: boolean;
-}) {
+}) => {
   const deniedReason = usePermissions().unavailableReason(
     Permission.VIEWS_REFRESH,
     "Refreshing materialized views"
@@ -70,9 +70,22 @@ function RefreshTrigger({
       </Button>
     </DisabledReason>
   );
-}
+};
 
-function MaterializedRefreshControl({
+const trackElapsedTime = (
+  startedAt: number,
+  update: (seconds: number) => void
+) => {
+  const timer = globalThis.setInterval(() => {
+    update(Math.floor((Date.now() - startedAt) / MILLISECONDS_PER_SECOND));
+  }, MILLISECONDS_PER_SECOND);
+
+  return () => {
+    globalThis.clearInterval(timer);
+  };
+};
+
+const MaterializedRefreshControl = ({
   name,
   readiness,
   viewName,
@@ -80,7 +93,7 @@ function MaterializedRefreshControl({
   name: string;
   readiness: ConcurrentRefreshReadiness;
   viewName: string;
-}) {
+}) => {
   const mutation = useRefreshMaterializedViewMutation();
   const controllerRef = useRef<AbortController | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -89,30 +102,21 @@ function MaterializedRefreshControl({
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const refreshing = startedAt !== null;
 
-  useEffect(
-    function updateRefreshElapsedTime() {
-      if (startedAt === null) {
-        return undefined;
-      }
+  const updateRefreshElapsedTime = function updateRefreshElapsedTime() {
+    return startedAt === null
+      ? undefined
+      : trackElapsedTime(startedAt, setElapsedSeconds);
+  };
 
-      const intervalId = globalThis.setInterval(() => {
-        setElapsedSeconds(
-          Math.floor((Date.now() - startedAt) / MILLISECONDS_PER_SECOND)
-        );
-      }, MILLISECONDS_PER_SECOND);
+  useEffect(updateRefreshElapsedTime, [startedAt]);
 
-      return (() => {
-        globalThis.clearInterval(intervalId);
-      }) satisfies (() => void) | undefined;
-    },
-    [startedAt]
-  );
-
-  useEffect(function abortRefreshOnUnmount() {
+  const abortRefreshOnUnmount = function abortRefreshOnUnmount() {
     return () => controllerRef.current?.abort();
-  }, []);
+  };
 
-  async function refresh(mode: RefreshMaterializedViewMode) {
+  useEffect(abortRefreshOnUnmount, []);
+
+  const refresh = async (mode: RefreshMaterializedViewMode) => {
     if (controllerRef.current) {
       return;
     }
@@ -143,34 +147,38 @@ function MaterializedRefreshControl({
         }
       }
     );
-  }
+  };
 
-  function handleStandardRefresh() {
-    handleAsyncAction(() => refresh(RefreshMaterializedViewMode.STANDARD))();
-  }
+  const handleStandardRefresh = () => {
+    handleAsyncAction(async () => {
+      await refresh(RefreshMaterializedViewMode.STANDARD);
+    })();
+  };
 
-  function handleConcurrentRefresh() {
-    handleAsyncAction(() => refresh(RefreshMaterializedViewMode.CONCURRENT))();
-  }
+  const handleConcurrentRefresh = () => {
+    handleAsyncAction(async () => {
+      await refresh(RefreshMaterializedViewMode.CONCURRENT);
+    })();
+  };
+
+  const openRefreshDialog = () => {
+    setErrorMessage("");
+
+    setDialogOpen(true);
+  };
+
+  const handleRefreshDialogChange = (open: boolean) => {
+    if (!refreshing) {
+      setDialogOpen(open);
+    }
+  };
+
+  const cancelRefresh = () => controllerRef.current?.abort();
 
   return (
     <>
-      <RefreshTrigger
-        onOpen={() => {
-          setErrorMessage("");
-
-          setDialogOpen(true);
-        }}
-        refreshing={refreshing}
-      />
-      <AlertDialog
-        onOpenChange={(open) => {
-          if (!refreshing) {
-            setDialogOpen(open);
-          }
-        }}
-        open={dialogOpen}
-      >
+      <RefreshTrigger onOpen={openRefreshDialog} refreshing={refreshing} />
+      <AlertDialog onOpenChange={handleRefreshDialogChange} open={dialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Refresh {viewName}</AlertDialogTitle>
@@ -192,14 +200,13 @@ function MaterializedRefreshControl({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {refreshing ? (
-            <div
+            <output
               aria-label="Materialized view refresh in progress"
               className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm"
-              role="status"
             >
               <Spinner />
               Refreshing… {elapsedSeconds.toLocaleString()}s
-            </div>
+            </output>
           ) : null}
           {errorMessage ? (
             <Alert variant="destructive">
@@ -209,11 +216,7 @@ function MaterializedRefreshControl({
           ) : null}
           <AlertDialogFooter>
             {refreshing ? (
-              <Button
-                onClick={() => controllerRef.current?.abort()}
-                type="button"
-                variant="outline"
-              >
+              <Button onClick={cancelRefresh} type="button" variant="outline">
                 Cancel refresh
               </Button>
             ) : (
@@ -243,6 +246,6 @@ function MaterializedRefreshControl({
       </AlertDialog>
     </>
   );
-}
+};
 
 export { MaterializedRefreshControl };

@@ -1,10 +1,8 @@
 import { expect, test } from "@rstest/core";
 import { renderHook, waitFor } from "@testing-library/react";
 import { SchemaService } from "@/protogen/querylane/console/v1alpha1/schema_pb";
-import {
-  type ListTablesRequest,
-  TableService,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { ListTablesRequest } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { TableService } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { ViewService } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { createQueryWrapper } from "@/test/query-providers.test-utils";
 import {

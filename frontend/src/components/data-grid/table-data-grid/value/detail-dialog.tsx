@@ -1,16 +1,16 @@
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { writeClipboard } from "@/components/data-grid/table-data-grid/cell/clipboard";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
+} from "@/components/ui/querylane/overlays/dialog/layout";
 
 interface DataValueDialogProps {
   children: ReactNode;
@@ -23,7 +23,7 @@ interface DataValueDialogProps {
   title: string;
 }
 
-export function DataValueDialog({
+export const DataValueDialog = ({
   children,
   copyLabel,
   description,
@@ -32,7 +32,13 @@ export function DataValueDialog({
   open,
   raw,
   title,
-}: DataValueDialogProps) {
+}: DataValueDialogProps) => {
+  const actionLabel = isTruncated ? "Copy preview" : copyLabel;
+
+  const copyRawValue = () => {
+    writeClipboard(raw);
+  };
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
@@ -46,25 +52,23 @@ export function DataValueDialog({
         </DialogHeader>
         {isTruncated ? (
           <p className="rounded-md border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-xs text-warning-700 dark:text-warning-300">
-            This cell preview is truncated. Open the row detail drawer to load
-            the full value.
+            This preview is truncated. Check row details to see whether the full
+            value is available.
           </p>
         ) : null}
         {children}
         <div className="flex shrink-0 justify-end">
           <Button
-            onClick={() => {
-              writeClipboard(raw);
-            }}
+            onClick={copyRawValue}
             size="sm"
             type="button"
             variant="outline"
           >
             <Copy className="size-3.5" />
-            {copyLabel}
+            {actionLabel}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
   );
-}
+};

@@ -11,11 +11,10 @@ const BaseUiModalContext = createContext(false);
 
 const BaseUiSafetyContext = createContext<BaseUiSafetyProps>({});
 
-function marked(value: unknown) {
-  return value !== undefined && value !== false && value !== "false";
-}
+const marked = (value: unknown) =>
+  value !== undefined && value !== false && value !== "false";
 
-function readSafety(props: unknown) {
+const readSafety = (props: unknown) => {
   if (!isRecord(props)) {
     return {} satisfies BaseUiSafetyProps;
   }
@@ -28,9 +27,9 @@ function readSafety(props: unknown) {
         ? props["data-agent-confirm"]
         : undefined,
   } satisfies BaseUiSafetyProps;
-}
+};
 
-function useBaseUiSafety(props?: unknown) {
+const useBaseUiSafety = (props?: unknown) => {
   const inherited = useContext(BaseUiSafetyContext);
   const own = readSafety(props);
 
@@ -46,17 +45,19 @@ function useBaseUiSafety(props?: unknown) {
     "data-agent-confirm":
       inherited["data-agent-confirm"] ?? own["data-agent-confirm"],
   } satisfies BaseUiSafetyProps;
-}
+};
 
-function baseUiModal(markers: unknown, fallback: boolean) {
-  return isRecord(markers) && markers["modal"] !== undefined
-    ? markers["modal"] !== false
-    : fallback;
-}
+const baseUiModal = (markers: unknown, fallback: boolean) => {
+  if (!isRecord(markers)) {
+    return fallback;
+  }
 
-function useBaseUiModal() {
-  return useContext(BaseUiModalContext);
-}
+  const { modal } = markers;
+
+  return modal === undefined ? fallback : modal !== false;
+};
+
+const useBaseUiModal = () => useContext(BaseUiModalContext);
 
 export type { BaseUiSafetyProps };
 

@@ -1,20 +1,20 @@
 "use client";
 
+import { cn } from "cn";
 import { SlidersHorizontal } from "lucide-react";
 import { useId } from "react";
 import { edgeToneClass } from "@/components/console-pages/role/access-map/edge/appearance";
 import type { RolesAccessMapEdgeTone } from "@/components/console-pages/role/access-map/edge-records";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Label } from "@/components/querylane-ui/forms/label";
+import { Switch } from "@/components/ui/forms/switch";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Label } from "@/components/ui/querylane/forms/label";
 import {
   Popover,
   PopoverContent,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from "@/components/querylane-ui/overlays/popover";
-import { Switch } from "@/components/ui/forms/switch";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/overlays/popover";
 
 const EDGE_FILTERS: {
   description: string;
@@ -48,7 +48,7 @@ const EDGE_FILTERS: {
   },
 ];
 
-function AccessFiltersPopover({
+const AccessFiltersPopover = ({
   builtInRoleCount,
   edgeVisibility,
   onShowBuiltInRolesChange,
@@ -60,7 +60,7 @@ function AccessFiltersPopover({
   onShowBuiltInRolesChange: (visible: boolean) => void;
   onToggle: (tone: RolesAccessMapEdgeTone, visible: boolean) => void;
   showBuiltInRoles: boolean;
-}) {
+}) => {
   const builtInRolesSwitchId = useId();
 
   const hiddenEdgeCount = EDGE_FILTERS.filter(
@@ -124,6 +124,10 @@ function AccessFiltersPopover({
           {EDGE_FILTERS.map((filter) => {
             const switchId = `role-access-map-${filter.tone}`;
 
+            const handleToneChange = (checked: boolean) => {
+              onToggle(filter.tone, checked);
+            };
+
             return (
               <div
                 className="flex min-w-0 items-center justify-between gap-3 rounded-lg p-2 hover:bg-muted"
@@ -149,9 +153,7 @@ function AccessFiltersPopover({
                 <Switch
                   checked={edgeVisibility[filter.tone]}
                   id={switchId}
-                  onCheckedChange={(checked) => {
-                    onToggle(filter.tone, checked);
-                  }}
+                  onCheckedChange={handleToneChange}
                   size="sm"
                 />
               </div>
@@ -161,6 +163,6 @@ function AccessFiltersPopover({
       </PopoverContent>
     </Popover>
   );
-}
+};
 
 export { AccessFiltersPopover };

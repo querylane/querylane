@@ -10,10 +10,10 @@ import {
   rlsNoteText,
 } from "@/components/console-pages/role/detail/detail-copy";
 import { shouldLoadRoleFacets } from "@/components/console-pages/role/detail/detail-state";
+import type { RelatedRole } from "@/components/console-pages/role/detail/related-roles";
 import {
   builtinDetailText,
   deriveBuiltinParents,
-  type RelatedRole,
 } from "@/components/console-pages/role/detail/related-roles";
 import type { Section } from "@/components/console-pages/role/detail/role-detail-model";
 import type {
@@ -32,18 +32,19 @@ import {
 import { useDb } from "@/lib/database/context-state";
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { deriveRoleKind } from "@/lib/roles/kinds";
-import { type MemberEntry, membershipOptionBadges } from "@/lib/roles/members";
+import type { MemberEntry } from "@/lib/roles/members";
+import { membershipOptionBadges } from "@/lib/roles/members";
 import { passwordExpiryStatus } from "@/lib/roles/password-expiry";
 import {
   isPredefinedRoleName,
   predefinedRoleInfo,
 } from "@/lib/roles/predefined";
 import { buildRoleSql } from "@/lib/roles/sql";
-import { handleNavigationError } from "@/lib/routes/navigation-errors";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function roleSectionSearch(previous: RoleDetailSearch, next: Section) {
+const roleSectionSearch = (previous: RoleDetailSearch, next: Section) => {
   const stayOnGrants = next === "grants";
 
   return {
@@ -53,24 +54,20 @@ function roleSectionSearch(previous: RoleDetailSearch, next: Section) {
     grantsType: stayOnGrants ? previous.grantsType : undefined,
     tab: next === "overview" ? undefined : next,
   } satisfies RoleDetailSearch;
-}
+};
 
-function hasReadWriteBuiltin(role: Role) {
-  return [
+const hasReadWriteBuiltin = (role: Role) =>
+  [
     role.roleName,
     ...role.memberOf.map((membership) => membership.roleName),
   ].some((name) => name === "pg_read_all_data" || name === "pg_write_all_data");
-}
 
-function connectionLimitSubText(role: Role) {
-  if (!(role.attributes?.canLogin === true)) {
-    return undefined;
-  }
+const connectionLimitSubText = ({ attributes }: Role) =>
+  attributes?.canLogin === true
+    ? connLimitDisplay(attributes.connectionLimit)
+    : undefined;
 
-  return connLimitDisplay(role.attributes.connectionLimit);
-}
-
-function resolveGrantsView({
+const resolveGrantsView = ({
   section,
   grantsReach,
   grantsSchema,
@@ -80,7 +77,7 @@ function resolveGrantsView({
   grantsReach: GrantsReach | undefined;
   grantsSchema: string | undefined;
   grantsType: GrantsType | undefined;
-}) {
+}) => {
   if (section !== "grants") {
     return { kind: "overview" } satisfies GrantsView;
   }
@@ -98,57 +95,60 @@ function resolveGrantsView({
   }
 
   return { kind: "overview" } satisfies GrantsView;
-}
+};
 
-function useGrantsNavigation(setChosenDbId: (next: string) => void) {
+const useGrantsNavigation = (setChosenDbId: (next: string) => void) => {
   const navigate = useNavigate({
     from: "/instances/$instanceId/roles/$roleId",
   });
 
   const setSection = (next: Section) => {
-    navigate({
-      replace: true,
-      search: (previous) => roleSectionSearch(previous, next),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.section" });
-    });
+    handleNavigationResult(
+      navigate({
+        replace: true,
+        search: (previous) => roleSectionSearch(previous, next),
+      }),
+      { area: "role-detail.section" }
+    );
   };
 
   const onNavigateGrants = (next: GrantsView) => {
-    navigate({
-      replace: false,
-      search: (previous) => ({
-        ...previous,
-        grantsReach: next.kind === "reach" ? next.reach : undefined,
-        grantsSchema: next.kind === "schema" ? next.schema : undefined,
-        grantsType: next.kind === "schema" ? next.type : undefined,
-        tab: "grants",
+    handleNavigationResult(
+      navigate({
+        replace: false,
+        search: (previous) => ({
+          ...previous,
+          grantsReach: next.kind === "reach" ? next.reach : undefined,
+          grantsSchema: next.kind === "schema" ? next.schema : undefined,
+          grantsType: next.kind === "schema" ? next.type : undefined,
+          tab: "grants",
+        }),
       }),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.grants" });
-    });
+      { area: "role-detail.grants" }
+    );
   };
 
   const onSelectGrantsDatabase = (next: string) => {
     setChosenDbId(next);
 
-    navigate({
-      replace: true,
-      search: (previous) => ({
-        ...previous,
-        grantsReach: undefined,
-        grantsSchema: undefined,
-        grantsType: undefined,
+    handleNavigationResult(
+      navigate({
+        replace: true,
+        search: (previous) => ({
+          ...previous,
+          grantsReach: undefined,
+          grantsSchema: undefined,
+          grantsType: undefined,
+        }),
       }),
-    }).catch((error: unknown) => {
-      handleNavigationError(error, { area: "role-detail.grants-database" });
-    });
+      { area: "role-detail.grants-database" }
+    );
   };
 
   return { onNavigateGrants, onSelectGrantsDatabase, setSection };
-}
+};
 
-function RoleDetailContent({
+const RoleDetailContent = ({
   grantsReach,
   grantsSchema,
   grantsType,
@@ -166,7 +166,7 @@ function RoleDetailContent({
   role: Role;
   roleId: string;
   tab: RoleTab | undefined;
-}) {
+}) => {
   const section: Section = tab ?? "overview";
   const { databases, selectedDatabase } = useDb();
   const [chosenDbId, setChosenDbId] = useState<string | null>(null);
@@ -348,6 +348,6 @@ function RoleDetailContent({
       sql={sql}
     />
   );
-}
+};
 
 export { RoleDetailContent };

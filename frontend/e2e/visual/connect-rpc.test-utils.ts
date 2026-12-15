@@ -1,12 +1,11 @@
-import {
-  type DescMethodUnary,
-  type DescService,
-  fromJson,
-  isMessage,
-  type JsonValue,
-  toJson,
+import type {
+  DescMethodUnary,
+  DescService,
+  JsonValue,
 } from "@bufbuild/protobuf";
-import { ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { fromJson, isMessage, toJson } from "@bufbuild/protobuf";
+import type { ServiceImpl } from "@connectrpc/connect";
+import { ConnectError } from "@connectrpc/connect";
 import {
   codeToHttpStatus,
   errorToJson,
@@ -18,7 +17,7 @@ import { mockRpcResponse } from "../journeys/rpc-network.test-utils";
 const CONNECT_ENVELOPE_HEADER_BYTES = 5;
 const END_STREAM_FLAG = 0b10;
 
-function connectStreamResponse(messages: JsonValue[], error?: ConnectError) {
+const connectStreamResponse = (messages: JsonValue[], error?: ConnectError) => {
   const endStream = error ? { error: errorToJson(error, undefined) } : {};
 
   const envelopes = [...messages, endStream].map((message, index) => {
@@ -40,19 +39,18 @@ function connectStreamResponse(messages: JsonValue[], error?: ConnectError) {
   return new Response(Uint8Array.from(Buffer.concat(envelopes)), {
     headers: { "Content-Type": "application/connect+json" },
   });
-}
+};
 
 type UnaryImpl = (request: unknown) => unknown;
 
-function isUnaryImpl(value: unknown): value is UnaryImpl {
-  return typeof value === "function";
-}
+const isUnaryImpl = (value: unknown): value is UnaryImpl =>
+  typeof value === "function";
 
-export async function serveService<S extends DescService>(
+export const serveService = async <S extends DescService>(
   page: Page,
   service: S,
   implementation: Partial<ServiceImpl<S>>
-) {
+) => {
   const methods: readonly DescMethodUnary[] = service.methods.filter(
     (method): method is DescMethodUnary => method.methodKind === "unary"
   );
@@ -98,6 +96,6 @@ export async function serveService<S extends DescService>(
       );
     })
   );
-}
+};
 
 export { connectStreamResponse };

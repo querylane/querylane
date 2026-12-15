@@ -1,22 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import nodePath from "node:path";
 import process from "node:process";
 import { beforeAll, expect, test } from "@rstest/core";
 import merge from "../config-merge/index.cjs";
 
-const root = resolve(import.meta.dirname, "../..");
+const root = nodePath.resolve(import.meta.dirname, "../..");
 
-function runConsumer(source: string) {
-  return spawnSync(
-    process.execPath,
-    ["--input-type=module", "--eval", source],
-    {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 20_000,
-    }
-  );
-}
+const runConsumer = (source: string) =>
+  spawnSync(process.execPath, ["--input-type=module", "--eval", source], {
+    cwd: root,
+    encoding: "utf-8",
+    timeout: 20_000,
+  });
 
 const consumers = [
   {

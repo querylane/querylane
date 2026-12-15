@@ -1,5 +1,7 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { paginateAll } from "@/lib/paginate-all";
@@ -21,15 +23,15 @@ type ListExtensionsInput = MessageInitShape<(typeof listExtensions)["input"]>;
 
 const EXTENSION_LIST_PAGE_SIZE = 50;
 
-async function fetchAllExtensions(
+const fetchAllExtensions = async (
   transport: Transport,
   input: ListExtensionsInput
-) {
+) => {
   const client = createClient(ExtensionService, transport);
 
   const extensions = await paginateAll(
-    (pageToken) =>
-      client.listExtensions({ ...input, pageToken: pageToken ?? "" }),
+    async (pageToken) =>
+      await client.listExtensions({ ...input, pageToken: pageToken ?? "" }),
     (response) => response.extensions
   );
 
@@ -37,17 +39,17 @@ async function fetchAllExtensions(
     extensions,
     nextPageToken: "",
   });
-}
+};
 
-function listAllExtensionsQueryOptions({
+const listAllExtensionsQueryOptions = ({
   input,
   transport,
 }: {
   input: ListExtensionsInput;
   transport: Transport;
-}) {
-  return queryOptions({
-    queryFn: () => fetchAllExtensions(transport, input),
+}) =>
+  queryOptions({
+    queryFn: async () => await fetchAllExtensions(transport, input),
     queryKey: createConnectListAllQueryKey({
       input,
       method: listExtensions,
@@ -55,26 +57,24 @@ function listAllExtensionsQueryOptions({
     }),
     ...RESOURCE_QUERY_OPTIONS.extensionList,
   });
-}
 
-function extensionsForDatabaseQueryInput({
+const extensionsForDatabaseQueryInput = ({
   databaseId,
   instanceId,
 }: {
   databaseId: string;
   instanceId: string;
-}) {
-  return {
+}) =>
+  ({
     orderBy: "installed desc",
     pageSize: EXTENSION_LIST_PAGE_SIZE,
     parent: buildDatabaseName(instanceId, databaseId),
-  } as const satisfies ListExtensionsInput;
-}
+  }) as const satisfies ListExtensionsInput;
 
-function useListAllExtensionsQuery(
+const useListAllExtensionsQuery = (
   input: ListExtensionsInput,
   options?: ListAllQueryOptions
-) {
+) => {
   const transport = useTransport();
 
   return useQuery({
@@ -84,7 +84,7 @@ function useListAllExtensionsQuery(
       ? {}
       : { refetchOnWindowFocus: options.refetchOnWindowFocus }),
   });
-}
+};
 
 export {
   extensionsForDatabaseQueryInput,

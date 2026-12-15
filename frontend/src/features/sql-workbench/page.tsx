@@ -1,10 +1,7 @@
 "use client";
 
-import { toast } from "@ui-sdk/react/toast";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Tabs, TabsContent } from "@/components/querylane-ui/layout/tabs";
-import { useSidebar } from "@/components/querylane-ui/sidebar/context";
 import {
   Field,
   FieldDescription,
@@ -15,28 +12,28 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/layout/resizable";
+import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
+import { useSidebar } from "@/components/ui/querylane/sidebar/context";
 import { sampleStatement } from "@/features/sql-workbench/catalog/identifiers";
 import { SqlCatalogRail } from "@/features/sql-workbench/catalog/rail";
-import {
-  DEFAULT_SCHEMA,
-  type SqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { DEFAULT_SCHEMA } from "@/features/sql-workbench/catalog/relation";
 import { SqlSchemaSelect } from "@/features/sql-workbench/catalog/schema-select";
-import { summarizeStatement } from "@/features/sql-workbench/display-format";
 import { useWorkbenchEditorActions } from "@/features/sql-workbench/editor/actions";
 import { useSqlCompletionNamespace } from "@/features/sql-workbench/editor/completion/use-namespace";
 import { SqlEditor } from "@/features/sql-workbench/editor/editor";
 import type { SqlEditorHandle } from "@/features/sql-workbench/editor/handle";
 import { useSqlValidator } from "@/features/sql-workbench/editor/validation/use-validator";
 import { useWorkbenchExecutionActions } from "@/features/sql-workbench/execution/actions";
+import type { RowLimit } from "@/features/sql-workbench/execution/row-limit";
 import {
   allowedRowLimits,
   DEFAULT_ROW_LIMIT,
-  type RowLimit,
 } from "@/features/sql-workbench/execution/row-limit";
 import { useSqlExecution } from "@/features/sql-workbench/execution/use-execution";
 import { SqlSaveQueryDialog } from "@/features/sql-workbench/history/save-dialog";
 import { SqlHistorySheet } from "@/features/sql-workbench/history/sheet";
+import { useQueryLibrary } from "@/features/sql-workbench/history/use-query-library";
 import type { ResultsTab } from "@/features/sql-workbench/results/active-tab";
 import { SqlResultsPane } from "@/features/sql-workbench/results/pane";
 import { SqlWorkbenchToolbar } from "@/features/sql-workbench/toolbar";
@@ -54,17 +51,13 @@ import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb
 const EDITOR_PLACEHOLDER =
   "-- Read-only SQL against this database. ⌘/Ctrl + Enter runs the statement under the cursor.";
 
-const SAVED_NAME_MAX_LENGTH = 60;
-
-const NO_ENTRIES: never[] = [];
-
-function SqlWorkbenchPage({
+const SqlWorkbenchPage = ({
   databaseId,
   instanceId,
 }: {
   databaseId: string;
   instanceId: string;
-}) {
+}) => {
   const scope = scopeKey(instanceId, databaseId);
   const workspace = useSqlWorkbenchStore((state) => state.workspaces[scope]);
 
@@ -72,12 +65,11 @@ function SqlWorkbenchPage({
     (state) => state.ensureWorkspace
   );
 
-  useEffect(
-    function materializeWorkspace() {
-      ensureWorkspace(scope);
-    },
-    [ensureWorkspace, scope]
-  );
+  const materializeWorkspace = function materializeWorkspace() {
+    ensureWorkspace(scope);
+  };
+
+  useEffect(materializeWorkspace, [ensureWorkspace, scope]);
 
   const activeTab = workspace?.tabs.find(
     (tab) => tab.id === workspace.activeTabId
@@ -97,9 +89,9 @@ function SqlWorkbenchPage({
       tabs={workspace.tabs}
     />
   );
-}
+};
 
-function SqlWorkbench({
+const SqlWorkbench = ({
   activeTab,
   databaseId,
   instanceId,
@@ -111,24 +103,21 @@ function SqlWorkbench({
   instanceId: string;
   scope: string;
   tabs: SqlTab[];
-}) {
-  const history = useSqlWorkbenchStore(
-    (state) => state.history[scope] ?? NO_ENTRIES
-  );
-
-  const savedQueries = useSqlWorkbenchStore(
-    (state) => state.savedQueries[scope] ?? NO_ENTRIES
-  );
+}) => {
+  const {
+    historyCount,
+    openHistory,
+    openSave,
+    openStatementInNewTab,
+    historySheet,
+    saveDialog,
+  } = useQueryLibrary(scope, activeTab);
 
   const store = useSqlWorkbenchStore(
     useShallow((state) => ({
       addTab: state.addTab,
-      clearHistory: state.clearHistory,
       closeTab: state.closeTab,
-      deleteSavedQuery: state.deleteSavedQuery,
-      openSavedQuery: state.openSavedQuery,
       recordHistory: state.recordHistory,
-      saveQuery: state.saveQuery,
       setActiveTab: state.setActiveTab,
       updateTabSchema: state.updateTabSchema,
       updateTabText: state.updateTabText,
@@ -148,8 +137,6 @@ function SqlWorkbench({
     : (limits.at(-1) ?? DEFAULT_ROW_LIMIT);
 
   const [resultsTab, setResultsTab] = useState<ResultsTab>("results");
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
   const { isMobile, setOpenMobile } = useSidebar();
 
   const execution = useSqlExecution({
@@ -174,9 +161,10 @@ function SqlWorkbench({
     instanceId,
   });
 
-  const { currentStatements, formatCurrent } = useWorkbenchEditorActions({
-    editorRef,
-  });
+  const { currentStatements, formatCurrent, insertText } =
+    useWorkbenchEditorActions({
+      editorRef,
+    });
 
   const activeExecution = execution.executions[activeTab.id];
   const activeExplain = execution.explains[activeTab.id];
@@ -198,31 +186,19 @@ function SqlWorkbench({
       setResultsTab,
     });
 
-  function openStatementInNewTab(statement: string) {
-    store.addTab(scope, { text: statement });
-
-    setHistoryOpen(false);
-  }
-
-  function openSaved(id: string) {
-    store.openSavedQuery(scope, id);
-
-    setHistoryOpen(false);
-  }
-
-  function closeMobileRail() {
+  const closeMobileRail = () => {
     if (isMobile) {
       setOpenMobile(false);
     }
-  }
+  };
 
-  function insertFromCatalog(text: string) {
-    editorRef.current?.insertText(text);
+  const insertFromCatalog = (text: string) => {
+    insertText(text);
 
     closeMobileRail();
-  }
+  };
 
-  function queryRelation(relation: SqlRelation) {
+  const queryRelation = async (relation: SqlRelation) => {
     const statement = sampleStatement(relation);
 
     const tabId = store.addTab(scope, {
@@ -232,32 +208,54 @@ function SqlWorkbench({
 
     setResultsTab("results");
 
-    handleAsyncAction(() => execution.run(tabId, statement, { rowLimit }))();
+    const run = execution.run(tabId, statement, { rowLimit });
 
     closeMobileRail();
-  }
 
-  function saveActiveTab(name: string) {
-    store.saveQuery(scope, {
-      name,
-      statement: activeTab.text,
-      tabId: activeTab.id,
-    });
+    await run;
+  };
 
-    setSaveOpen(false);
+  const selectTab = (tabId: unknown) => {
+    if (typeof tabId === "string") {
+      store.setActiveTab(scope, tabId);
+    }
+  };
 
-    toast.success("Query saved", { description: name });
-  }
+  const addTab = () => {
+    store.addTab(scope);
+  };
+
+  const closeTab = (tabId: string) => {
+    execution.clear(tabId);
+
+    store.closeTab(scope, tabId);
+  };
+
+  const cancelRun = () => {
+    execution.cancel(activeTab.id);
+  };
+
+  const cancelExplain = () => {
+    execution.cancelExplain(activeTab.id);
+  };
+
+  const changeSchema = (next: string | undefined) => {
+    store.updateTabSchema(scope, activeTab.id, next);
+  };
+
+  const changeText = (text: string) => {
+    store.updateTabText(scope, activeTab.id, text);
+  };
+
+  const handleFormat = handleAsyncAction(formatCurrent);
+  const handleRun = handleAsyncAction(runCurrent);
+  const handleRunAll = handleAsyncAction(runAll);
 
   return (
     <Tabs
       className="h-full min-h-0 min-w-0 flex-1"
       data-agent-hidden={true}
-      onValueChange={(tabId) => {
-        if (typeof tabId === "string") {
-          store.setActiveTab(scope, tabId);
-        }
-      }}
+      onValueChange={selectTab}
       presentation="flush"
       value={activeTab.id}
     >
@@ -268,19 +266,13 @@ function SqlWorkbench({
           defaultSchema={activeTab.defaultSchema ?? DEFAULT_SCHEMA}
           instanceId={instanceId}
           onInsert={insertFromCatalog}
-          onQueryRelation={queryRelation}
+          onQueryRelation={handleAsyncAction(queryRelation)}
         />
       </ExplorerSidebarPortal>
       <SqlTabStrip
         activeTabId={activeTab.id}
-        onAdd={() => {
-          store.addTab(scope);
-        }}
-        onClose={(tabId) => {
-          execution.clear(tabId);
-
-          store.closeTab(scope, tabId);
-        }}
+        onAdd={addTab}
+        onClose={closeTab}
         runningTabIds={runningTabIds}
         tabs={tabs}
       />
@@ -290,27 +282,19 @@ function SqlWorkbench({
       >
         <SqlWorkbenchToolbar
           canRun={activeTab.text.trim().length > 0}
-          historyCount={history.length}
+          historyCount={historyCount}
           isExplaining={isExplaining}
           isRunning={isRunning}
-          onCancel={() => {
-            execution.cancel(activeTab.id);
-          }}
-          onCancelExplain={() => {
-            execution.cancelExplain(activeTab.id);
-          }}
+          onCancel={cancelRun}
+          onCancelExplain={cancelExplain}
           onExample={openStatementInNewTab}
           onExplain={handleAsyncAction(explain)}
-          onFormat={handleAsyncAction(formatCurrent)}
-          onOpenHistory={() => {
-            setHistoryOpen(true);
-          }}
+          onFormat={handleFormat}
+          onOpenHistory={openHistory}
           onRowLimitChange={setRequestedLimit}
-          onRun={handleAsyncAction(runCurrent)}
-          onRunAll={handleAsyncAction(runAll)}
-          onSave={() => {
-            setSaveOpen(true);
-          }}
+          onRun={handleRun}
+          onRunAll={handleRunAll}
+          onSave={openSave}
           rowLimit={rowLimit}
           schemaSelect={
             <Field className="contents *:w-auto" name="default-schema">
@@ -322,9 +306,7 @@ function SqlWorkbench({
                 databaseId={databaseId}
                 instanceId={instanceId}
                 key={activeTab.id}
-                onChange={(next) => {
-                  store.updateTabSchema(scope, activeTab.id, next);
-                }}
+                onChange={changeSchema}
                 value={activeTab.defaultSchema}
               />
             </Field>
@@ -339,12 +321,10 @@ function SqlWorkbench({
                 completionScope={completionScope}
                 defaultSchema={activeTab.defaultSchema}
                 key={activeTab.id}
-                onChange={(text) => {
-                  store.updateTabText(scope, activeTab.id, text);
-                }}
-                onFormat={handleAsyncAction(formatCurrent)}
-                onRunAll={handleAsyncAction(runAll)}
-                onRunCurrent={handleAsyncAction(runCurrent)}
+                onChange={changeText}
+                onFormat={handleFormat}
+                onRunAll={handleRunAll}
+                onRunCurrent={handleRun}
                 placeholder={EDITOR_PLACEHOLDER}
                 ref={editorRef}
                 schema={schema}
@@ -365,34 +345,10 @@ function SqlWorkbench({
           </ResizablePanel>
         </ResizablePanelGroup>
       </TabsContent>
-      <SqlHistorySheet
-        history={history}
-        onClearHistory={() => {
-          store.clearHistory(scope);
-        }}
-        onDeleteSaved={(id) => {
-          store.deleteSavedQuery(scope, id);
-        }}
-        onOpenChange={setHistoryOpen}
-        onOpenHistoryEntry={openStatementInNewTab}
-        onOpenSaved={openSaved}
-        open={historyOpen}
-        savedQueries={savedQueries}
-      />
-      {saveOpen ? (
-        <SqlSaveQueryDialog
-          defaultName={summarizeStatement(
-            activeTab.text,
-            SAVED_NAME_MAX_LENGTH
-          )}
-          onOpenChange={setSaveOpen}
-          onSave={saveActiveTab}
-          open={saveOpen}
-          statement={activeTab.text}
-        />
-      ) : null}
+      <SqlHistorySheet {...historySheet} />
+      {saveDialog ? <SqlSaveQueryDialog {...saveDialog} /> : null}
     </Tabs>
   );
-}
+};
 
 export { SqlWorkbenchPage };

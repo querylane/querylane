@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { type ListSort, listSortDirection } from "@/lib/lists/layout";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import type { ListSort } from "@/lib/lists/layout";
+import { listSortDirection } from "@/lib/lists/layout";
 
-function ListSortHeader({
+const ListSortHeader = ({
   id,
   label,
   sorting,
@@ -15,7 +16,7 @@ function ListSortHeader({
   children?: ReactNode;
   sorting: readonly ListSort[];
   setSorting: (next: ListSort[]) => void;
-}) {
+}) => {
   const current = sorting.find((sort) => sort.id === id);
   const direction = listSortDirection(id, sorting);
   const state = direction ? `sorted ${direction}` : "not sorted";
@@ -29,14 +30,16 @@ function ListSortHeader({
     Icon = ArrowDown;
   }
 
+  const toggleSort = () => {
+    setSorting(
+      current?.desc === true ? [] : [{ id, desc: current !== undefined }]
+    );
+  };
+
   return (
     <Button
       aria-label={`${label}, ${state}`}
-      onClick={() => {
-        setSorting(
-          current?.desc === true ? [] : [{ id, desc: current !== undefined }]
-        );
-      }}
+      onClick={toggleSort}
       presentation="unpadded"
       size="xs"
       type="button"
@@ -46,6 +49,6 @@ function ListSortHeader({
       <Icon aria-hidden="true" className="size-3" />
     </Button>
   );
-}
+};
 
 export { ListSortHeader };

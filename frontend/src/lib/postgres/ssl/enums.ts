@@ -3,45 +3,47 @@ import {
   PostgresConfig_SslNegotiation,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-export function formatSslMode(mode: PostgresConfig_SslMode) {
-  switch (mode) {
-    case PostgresConfig_SslMode.ALLOW:
-      return "allow";
-    case PostgresConfig_SslMode.DISABLED:
-      return "disable";
-    case PostgresConfig_SslMode.REQUIRE:
-      return "require";
-    case PostgresConfig_SslMode.VERIFY_CA:
-      return "verify-ca";
-    case PostgresConfig_SslMode.VERIFY_FULL:
-      return "verify-full";
-    case PostgresConfig_SslMode.UNSPECIFIED:
-    case PostgresConfig_SslMode.PREFER:
-    default:
-      return "prefer";
-  }
-}
+import type { SslModeOptionValue } from "./modes";
 
-export function toSslMode(value: string) {
+const modeNames: Readonly<Record<number, SslModeOptionValue>> = {
+  [PostgresConfig_SslMode.UNSPECIFIED]: "prefer",
+  [PostgresConfig_SslMode.PREFER]: "prefer",
+  [PostgresConfig_SslMode.ALLOW]: "allow",
+  [PostgresConfig_SslMode.DISABLED]: "disable",
+  [PostgresConfig_SslMode.REQUIRE]: "require",
+  [PostgresConfig_SslMode.VERIFY_CA]: "verify-ca",
+  [PostgresConfig_SslMode.VERIFY_FULL]: "verify-full",
+} satisfies Record<PostgresConfig_SslMode, SslModeOptionValue>;
+
+export const formatSslMode = (mode: PostgresConfig_SslMode) =>
+  modeNames[mode] ?? "prefer";
+
+export const toSslMode = (value: string) => {
   switch (value) {
-    case "disable":
+    case "disable": {
       return PostgresConfig_SslMode.DISABLED;
-    case "allow":
+    }
+    case "allow": {
       return PostgresConfig_SslMode.ALLOW;
-    case "require":
+    }
+    case "require": {
       return PostgresConfig_SslMode.REQUIRE;
-    case "verify-ca":
+    }
+    case "verify-ca": {
       return PostgresConfig_SslMode.VERIFY_CA;
-    case "verify-full":
+    }
+    case "verify-full": {
       return PostgresConfig_SslMode.VERIFY_FULL;
-    default:
+    }
+    default: {
       return PostgresConfig_SslMode.PREFER;
+    }
   }
-}
+};
 
-export function formatSslNegotiation(
+export const formatSslNegotiation = (
   negotiation: PostgresConfig_SslNegotiation
-) {
+) => {
   if (
     normalizeSslNegotiation(negotiation) ===
     PostgresConfig_SslNegotiation.DIRECT
@@ -50,25 +52,28 @@ export function formatSslNegotiation(
   }
 
   return "postgres";
-}
+};
 
-export function toSslNegotiation(value: string) {
+export const toSslNegotiation = (value: string) => {
   switch (value) {
-    case "direct":
+    case "direct": {
       return PostgresConfig_SslNegotiation.DIRECT;
-    case "postgres":
+    }
+    case "postgres": {
       return PostgresConfig_SslNegotiation.POSTGRES;
-    default:
+    }
+    default: {
       return PostgresConfig_SslNegotiation.POSTGRES;
+    }
   }
-}
+};
 
-export function normalizeSslNegotiation(
+export const normalizeSslNegotiation = (
   negotiation: PostgresConfig_SslNegotiation | undefined
-) {
+) => {
   if (negotiation === PostgresConfig_SslNegotiation.DIRECT) {
     return PostgresConfig_SslNegotiation.DIRECT;
   }
 
   return PostgresConfig_SslNegotiation.POSTGRES;
-}
+};

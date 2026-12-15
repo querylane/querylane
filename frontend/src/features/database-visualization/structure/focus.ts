@@ -8,9 +8,9 @@ interface DatabaseStructureMapTargetResource {
   schemaName: string;
 }
 
-function databaseMapTargetNodeId(
+const databaseMapTargetNodeId = (
   targetResource: DatabaseStructureMapTargetResource | undefined
-) {
+) => {
   if (!targetResource) {
     return null;
   }
@@ -32,9 +32,9 @@ function databaseMapTargetNodeId(
   }
 
   return schemaNodeId(targetResource.schemaName);
-}
+};
 
-function focusedMapResources({
+const focusedMapResources = ({
   detailScope,
   isResourceFocusEnabled,
   tables,
@@ -46,7 +46,7 @@ function focusedMapResources({
   tables: StructureMapTable[];
   targetResource: DatabaseStructureMapTargetResource | undefined;
   views: StructureMapView[];
-}) {
+}) => {
   if (
     !(
       isResourceFocusEnabled &&
@@ -92,7 +92,7 @@ function focusedMapResources({
     tables: StructureMapTable[];
     views: StructureMapView[];
   };
-}
+};
 
 export type { DatabaseStructureMapTargetResource };
 

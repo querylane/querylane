@@ -1,16 +1,15 @@
+import type { Transport } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import type { OtherObjectsBrowsePage } from "@/components/console-pages/database/objects/catalog-fetchers";
 import {
   fetchOtherDatabaseObjectsSummary,
   fetchOtherObjectsBrowsePage,
   hasCronJobsTable,
-  type OtherObjectsBrowsePage,
 } from "@/components/console-pages/database/objects/catalog-fetchers";
 import type { OtherObjectCategory } from "@/components/console-pages/database/objects/database-object-categories";
-import {
-  executeRows,
-  type OtherObjectsRowExecutor,
-} from "@/components/console-pages/database/objects/execute-catalog-query";
+import type { OtherObjectsRowExecutor } from "@/components/console-pages/database/objects/execute-catalog-query";
+import { executeRows } from "@/components/console-pages/database/objects/execute-catalog-query";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
 import { buildDatabaseName } from "@/lib/resources/names";
 
@@ -19,34 +18,34 @@ interface DatabaseScopeInput {
   instanceId: string;
 }
 
-function useRowExecutor() {
-  const transport = useTransport();
-
-  return (({ parent, rowLimit, statement }) =>
-    executeRows({
-      parent,
-      rowLimit,
-      statement,
+const rowExecutor = (transport: Transport, signal: AbortSignal) =>
+  (async (input) =>
+    await executeRows({
+      ...input,
+      signal,
       transport,
     })) satisfies OtherObjectsRowExecutor;
-}
 
-function useOtherDatabaseObjectsSummaryQuery({
+const useOtherDatabaseObjectsSummaryQuery = ({
   databaseId,
   instanceId,
-}: DatabaseScopeInput) {
-  const execute = useRowExecutor();
+}: DatabaseScopeInput) => {
+  const transport = useTransport();
   const parent = buildDatabaseName(instanceId, databaseId);
 
   return useQuery({
     enabled: Boolean(databaseId && instanceId),
-    queryFn: () => fetchOtherDatabaseObjectsSummary({ execute, parent }),
+    queryFn: async ({ signal }) =>
+      await fetchOtherDatabaseObjectsSummary({
+        execute: rowExecutor(transport, signal),
+        parent,
+      }),
     queryKey: ["console", "database", "other-objects", parent] as const,
     ...RESOURCE_QUERY_OPTIONS.schemaList,
   });
-}
+};
 
-function useOtherObjectsBrowseQuery({
+const useOtherObjectsBrowseQuery = ({
   category,
   databaseId,
   instanceId,
@@ -54,14 +53,18 @@ function useOtherObjectsBrowseQuery({
 }: DatabaseScopeInput & {
   category: OtherObjectCategory;
   search: string;
-}) {
-  const execute = useRowExecutor();
+}) => {
+  const transport = useTransport();
   const parent = buildDatabaseName(instanceId, databaseId);
   const enabled = Boolean(databaseId && instanceId);
 
   const cronProbe = useQuery({
     enabled: enabled && category === "cronJobs",
-    queryFn: () => hasCronJobsTable({ execute, parent }),
+    queryFn: async ({ signal }) =>
+      await hasCronJobsTable({
+        execute: rowExecutor(transport, signal),
+        parent,
+      }),
     queryKey: ["console", "database", "has-cron-jobs", parent] as const,
     ...RESOURCE_QUERY_OPTIONS.schemaList,
   });
@@ -73,12 +76,12 @@ function useOtherObjectsBrowseQuery({
 
   return useInfiniteQuery({
     enabled: enabled && cronProbeSettled,
-    queryFn: ({ pageParam }) =>
-      fetchOtherObjectsBrowsePage({
+    queryFn: async ({ pageParam, signal }) =>
+      await fetchOtherObjectsBrowsePage({
         afterSortKey: pageParam || undefined,
         category,
         cronJobsAvailable: cronProbe.data,
-        execute,
+        execute: rowExecutor(transport, signal),
         parent,
         search: search || undefined,
       }),
@@ -95,6 +98,6 @@ function useOtherObjectsBrowseQuery({
     ] as const,
     ...RESOURCE_QUERY_OPTIONS.schemaList,
   });
-}
+};
 
 export { useOtherDatabaseObjectsSummaryQuery, useOtherObjectsBrowseQuery };

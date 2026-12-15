@@ -6,7 +6,7 @@ import { normalizeAppUiError } from "@/lib/errors/normalize";
  * independently, so an error in one (e.g. storage stats) must not blank the
  * others.
  */
-export function AdminSectionError({
+export const AdminSectionError = ({
   area,
   error,
   onRetry,
@@ -14,11 +14,9 @@ export function AdminSectionError({
   area: string;
   error: unknown;
   onRetry: () => Promise<unknown>;
-}) {
-  return (
-    <AppInlineError
-      error={normalizeAppUiError(error, { area, source: "query" })}
-      onRetry={onRetry}
-    />
-  );
-}
+}) => (
+  <AppInlineError
+    error={normalizeAppUiError(error, { area, source: "query" })}
+    onRetry={onRetry}
+  />
+);

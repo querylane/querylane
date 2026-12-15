@@ -1,24 +1,18 @@
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   formatCount,
   formatPlanMs,
 } from "@/features/sql-workbench/display-format";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  flattenPlan,
-  type PlanNode,
-  planNodeTitle,
-} from "./explain-plan-model";
+import type { PlanNode } from "./explain-plan-model";
+import { flattenPlan, planNodeTitle } from "./explain-plan-model";
 import { planNodeInsights } from "./insights";
-import {
-  layoutPlan,
-  type MapPosition,
-  NODE_HEIGHT,
-  NODE_WIDTH,
-} from "./map-layout";
-import { type PlanMetric, planMetricValue } from "./metrics";
+import type { MapPosition } from "./map-layout";
+import { layoutPlan, NODE_HEIGHT, NODE_WIDTH } from "./map-layout";
+import type { PlanMetric } from "./metrics";
+import { planMetricValue } from "./metrics";
 
 const PERCENT = 100;
 const MIN_FIT = 0.65;
@@ -30,7 +24,7 @@ const HOT_SHARE = 0.5;
 const CURVE = 28;
 const ACTIVE_STROKE = 3;
 
-function metricLabel(node: PlanNode, metric: PlanMetric) {
+const metricLabel = (node: PlanNode, metric: PlanMetric) => {
   const value = planMetricValue(node, metric);
 
   if (value === undefined) {
@@ -40,9 +34,9 @@ function metricLabel(node: PlanNode, metric: PlanMetric) {
   return metric === "self" || metric === "time"
     ? formatPlanMs(value)
     : formatCount(value);
-}
+};
 
-function PlanEdge({
+const PlanEdge = ({
   parent,
   source,
   selectedId,
@@ -50,7 +44,7 @@ function PlanEdge({
   parent: MapPosition;
   source: MapPosition;
   selectedId: string;
-}) {
+}) => {
   const startX = source.x + NODE_WIDTH;
   const startY = source.y + NODE_HEIGHT / 2;
   const endY = parent.y + NODE_HEIGHT / 2;
@@ -76,9 +70,9 @@ function PlanEdge({
       />
     </g>
   );
-}
+};
 
-function nodeCaption(node: PlanNode) {
+const nodeCaption = (node: PlanNode) => {
   if (isNonEmptyString(node.relationName)) {
     return node.nodeType;
   }
@@ -86,9 +80,9 @@ function nodeCaption(node: PlanNode) {
   return node.children.length === 1
     ? "1 input"
     : `${node.children.length} inputs`;
-}
+};
 
-function nodeAnnotation(node: PlanNode) {
+const nodeAnnotation = (node: PlanNode) => {
   if (node.actualLoops !== undefined && node.actualLoops > 1) {
     return `× ${formatCount(node.actualLoops)}`;
   }
@@ -96,9 +90,9 @@ function nodeAnnotation(node: PlanNode) {
   const rows = node.actualRows ?? node.planRows;
 
   return rows === undefined ? "— rows" : `${formatCount(rows)} rows`;
-}
+};
 
-function MapNode({
+const MapNode = ({
   position: { node, x, y },
   metric,
   maximum,
@@ -110,7 +104,7 @@ function MapNode({
   maximum: number;
   selectedId: string;
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const value = planMetricValue(node, metric);
   const share = maximum > 0 ? (value ?? 0) / maximum : 0;
   const selected = node.id === selectedId;
@@ -118,15 +112,17 @@ function MapNode({
   const annotation = nodeAnnotation(node);
   const caption = nodeCaption(node);
 
+  const selectNode = () => {
+    onSelect(node);
+  };
+
   return (
     <Button
       aria-description={`Inspect ${planNodeTitle(node)}`}
       aria-pressed={selected}
       className="absolute top-(--plan-y) left-(--plan-x) h-(--plan-height) w-(--plan-width)"
       data-plan-node={node.id}
-      onClick={() => {
-        onSelect(node);
-      }}
+      onClick={selectNode}
       presentation="plan-map-node"
       style={{
         "--plan-x": `${x}px`,
@@ -177,9 +173,28 @@ function MapNode({
       </span>
     </Button>
   );
-}
+};
 
-function PlanMap({
+const observeMapBounds = (
+  element: HTMLElement,
+  update: (bounds: { width: number; height: number }) => void
+) => {
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry) {
+      const { width, height } = entry.contentRect;
+
+      update({ width, height });
+    }
+  });
+
+  observer.observe(element);
+
+  return () => {
+    observer.disconnect();
+  };
+};
+
+const PlanMap = ({
   root,
   metric,
   selection,
@@ -189,35 +204,22 @@ function PlanMap({
   metric: PlanMetric;
   selection: { id: string; inspect: boolean };
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const selectedId = selection.id;
   const layout = layoutPlan(root);
   const viewportRef = useRef<HTMLElement>(null);
   const [bounds, setBounds] = useState({ width: 800, height: 400 });
   const [zoom, setZoom] = useState<number | null>(null);
 
-  useEffect(function measureMap() {
+  const measureMap = function measureMap() {
     const element = viewportRef.current;
 
-    if (!element || typeof ResizeObserver === "undefined") {
-      return undefined;
-    }
+    return element && typeof ResizeObserver !== "undefined"
+      ? observeMapBounds(element, setBounds)
+      : undefined;
+  };
 
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setBounds({
-          width: entry.contentRect.width,
-          height: entry.contentRect.height,
-        });
-      }
-    });
-
-    observer.observe(element);
-
-    return (() => {
-      observer.disconnect();
-    }) satisfies (() => void) | undefined;
-  }, []);
+  useEffect(measureMap, []);
 
   const fittedScale = Math.min(
     1,
@@ -227,14 +229,13 @@ function PlanMap({
 
   const scale = zoom ?? Math.max(MIN_FIT, fittedScale);
 
-  useEffect(
-    function revealMapSelection() {
-      viewportRef.current
-        ?.querySelector(`[data-plan-node="${selection.id}"]`)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    },
-    [selection]
-  );
+  const revealMapSelection = function revealMapSelection() {
+    viewportRef.current
+      ?.querySelector(`[data-plan-node="${selection.id}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  useEffect(revealMapSelection, [selection]);
 
   const nodes = flattenPlan(root);
 
@@ -242,6 +243,18 @@ function PlanMap({
     0,
     ...nodes.map((node) => planMetricValue(node, metric) ?? 0)
   );
+
+  const zoomOut = () => {
+    setZoom(Math.max(MIN_ZOOM, scale - ZOOM_STEP));
+  };
+
+  const zoomIn = () => {
+    setZoom(Math.min(MAX_ZOOM, scale + ZOOM_STEP));
+  };
+
+  const fitPlan = () => {
+    setZoom(fittedScale);
+  };
 
   return (
     <div className="relative flex min-h-64 min-w-0 flex-1 flex-col bg-muted/15">
@@ -312,9 +325,7 @@ function PlanMap({
           <Button
             aria-label="Zoom out"
             disabled={scale <= MIN_ZOOM}
-            onClick={() => {
-              setZoom(Math.max(MIN_ZOOM, scale - ZOOM_STEP));
-            }}
+            onClick={zoomOut}
             size="icon-xs"
             type="button"
             variant="ghost"
@@ -327,9 +338,7 @@ function PlanMap({
           <Button
             aria-label="Zoom in"
             disabled={scale >= MAX_ZOOM}
-            onClick={() => {
-              setZoom(Math.min(MAX_ZOOM, scale + ZOOM_STEP));
-            }}
+            onClick={zoomIn}
             size="icon-xs"
             type="button"
             variant="ghost"
@@ -337,9 +346,7 @@ function PlanMap({
             <span aria-hidden="true">+</span>
           </Button>
           <Button
-            onClick={() => {
-              setZoom(fittedScale);
-            }}
+            onClick={fitPlan}
             presentation="compact"
             size="xs"
             type="button"
@@ -351,6 +358,6 @@ function PlanMap({
       </div>
     </div>
   );
-}
+};
 
 export { PlanMap };

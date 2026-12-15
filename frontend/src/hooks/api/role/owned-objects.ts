@@ -10,7 +10,7 @@ type ListRoleOwnedObjectsInput = MessageInitShape<
   (typeof listRoleOwnedObjects)["input"]
 >;
 
-export function roleOwnedObjectsForDatabaseQueryInput({
+export const roleOwnedObjectsForDatabaseQueryInput = ({
   databaseId,
   filter,
   instanceId,
@@ -20,22 +20,20 @@ export function roleOwnedObjectsForDatabaseQueryInput({
   filter?: string | undefined;
   instanceId: string;
   roleId: string;
-}) {
-  return {
+}) =>
+  ({
     database: buildDatabaseName(instanceId, databaseId),
     ...(isNonEmptyString(filter) ? { filter } : {}),
     orderBy: "schema_name asc, object_name asc",
     pageSize: 1000,
     parent: buildRoleName(instanceId, roleId),
-  } as const satisfies ListRoleOwnedObjectsInput;
-}
+  }) as const satisfies ListRoleOwnedObjectsInput;
 
-export function useListRoleOwnedObjectsQuery(
+export const useListRoleOwnedObjectsQuery = (
   input: ListRoleOwnedObjectsInput,
   options?: RoleQueryOptions
-) {
-  return useConnectQuery(listRoleOwnedObjects, input, {
+) =>
+  useConnectQuery(listRoleOwnedObjects, input, {
     ...RESOURCE_QUERY_OPTIONS.roleOwnedObjects,
     ...options,
   });
-}

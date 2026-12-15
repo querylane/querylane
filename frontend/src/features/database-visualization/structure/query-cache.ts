@@ -8,7 +8,7 @@ interface QueryDataResult<T> {
   data: T | undefined;
 }
 
-function objectIdentityKey(value: object | undefined) {
+const objectIdentityKey = (value: object | undefined) => {
   if (!value) {
     return "none";
   }
@@ -26,13 +26,13 @@ function objectIdentityKey(value: object | undefined) {
   objectIdentityCache.set(value, nextKey);
 
   return nextKey;
-}
+};
 
-function queryDataIdentityKey<T extends object>(queries: QueryDataResult<T>[]) {
-  return queries.map((query) => objectIdentityKey(query.data)).join("|");
-}
+const queryDataIdentityKey = <T extends object>(
+  queries: QueryDataResult<T>[]
+) => queries.map((query) => objectIdentityKey(query.data)).join("|");
 
-function rememberDerived<T>(cache: Map<string, T>, key: string, value: T) {
+const rememberDerived = <T>(cache: Map<string, T>, key: string, value: T) => {
   if (cache.size >= MAX_DERIVED_CACHE_ENTRIES) {
     const oldestKey = cache.keys().next().value;
 
@@ -44,7 +44,7 @@ function rememberDerived<T>(cache: Map<string, T>, key: string, value: T) {
   cache.set(key, value);
 
   return value;
-}
+};
 
 export type { QueryDataResult };
 

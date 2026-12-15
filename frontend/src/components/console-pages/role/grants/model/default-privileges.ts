@@ -1,7 +1,5 @@
-import {
-  DefaultPrivilegeObjectType,
-  type RoleDefaultPrivilege,
-} from "@/protogen/querylane/console/v1alpha1/role_pb";
+import type { RoleDefaultPrivilege } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { DefaultPrivilegeObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 const DEFAULT_PRIV_OBJECT_LABEL: Record<DefaultPrivilegeObjectType, string> = {
   [DefaultPrivilegeObjectType.UNSPECIFIED]: "objects",
@@ -24,7 +22,7 @@ interface DefaultPrivilegeRule {
   schemaName: string;
 }
 
-function groupDefaultPrivileges(rows: RoleDefaultPrivilege[]) {
+const groupDefaultPrivileges = (rows: RoleDefaultPrivilege[]) => {
   const rules = new Map<string, DefaultPrivilegeRule>();
 
   for (const row of rows) {
@@ -55,7 +53,7 @@ function groupDefaultPrivileges(rows: RoleDefaultPrivilege[]) {
   }
 
   return [...rules.values()] satisfies DefaultPrivilegeRule[];
-}
+};
 
 export type { DefaultPrivilegeRule };
 

@@ -29,28 +29,35 @@ interface ParsedPostgresConnectionString {
   username: string;
 }
 
-function normalizePostgresSslMode(value: string | null | undefined) {
+const normalizePostgresSslMode = (value: string | null | undefined) => {
   switch (value?.toLowerCase()) {
     case undefined:
     case "":
-    case "prefer":
+    case "prefer": {
       return "prefer";
-    case "disable":
+    }
+    case "disable": {
       return "disable";
-    case "allow":
+    }
+    case "allow": {
       return "allow";
-    case "require":
+    }
+    case "require": {
       return "require";
-    case "verify-ca":
+    }
+    case "verify-ca": {
       return "verify-ca";
-    case "verify-full":
+    }
+    case "verify-full": {
       return "verify-full";
-    default:
+    }
+    default: {
       return null;
+    }
   }
-}
+};
 
-function getPostgresSslMode(searchParams: URLSearchParams) {
+const getPostgresSslMode = (searchParams: URLSearchParams) => {
   const sslMode = normalizePostgresSslMode(searchParams.get("sslmode"));
 
   if (!sslMode) {
@@ -68,65 +75,61 @@ function getPostgresSslMode(searchParams: URLSearchParams) {
   }
 
   return searchParams.has("sslmode") ? sslMode : "require";
-}
+};
 
-function normalizePostgresHost(hostname: string) {
+const normalizePostgresHost = (hostname: string) => {
   if (hostname.startsWith("[") && hostname.endsWith("]")) {
     return hostname.slice(1, -1);
   }
 
   return hostname || "localhost";
-}
+};
 
-function getUnsupportedParameters(searchParams: URLSearchParams) {
-  return [
+const getUnsupportedParameters = (searchParams: URLSearchParams) =>
+  [
     ...new Set(
       [...searchParams.keys()].filter(
         (parameter) => !SUPPORTED_QUERY_PARAMETERS.has(parameter)
       )
     ),
   ].toSorted();
-}
 
-function hasAmbiguousSslParameters(searchParams: URLSearchParams) {
-  return (
-    (searchParams.has("ssl") && searchParams.has("sslmode")) ||
-    [...SUPPORTED_QUERY_PARAMETERS].some(
-      (parameter) => searchParams.getAll(parameter).length > 1
-    )
+const hasAmbiguousSslParameters = (searchParams: URLSearchParams) =>
+  (searchParams.has("ssl") && searchParams.has("sslmode")) ||
+  [...SUPPORTED_QUERY_PARAMETERS].some(
+    (parameter) => searchParams.getAll(parameter).length > 1
   );
-}
 
-function formatUnsupportedPostgresConnectionParameters(
+const formatUnsupportedPostgresConnectionParameters = (
   parameters: readonly string[]
-) {
-  return parameters.length > 0
+) =>
+  parameters.length > 0
     ? `DSN parameters not applied: ${parameters.join(", ")}.`
     : null;
-}
 
-function normalizePostgresSslNegotiation(value: string | null | undefined) {
+const normalizePostgresSslNegotiation = (value: string | null | undefined) => {
   switch (value?.toLowerCase()) {
     case undefined:
     case "":
-    case "postgres":
+    case "postgres": {
       return "postgres";
-    case "direct":
+    }
+    case "direct": {
       return "direct";
-    default:
+    }
+    default: {
       return null;
+    }
   }
-}
+};
 
-function hasPostgresProtocol(value: string) {
-  return value.startsWith("postgres://") || value.startsWith("postgresql://");
-}
+const hasPostgresProtocol = (value: string) =>
+  value.startsWith("postgres://") || value.startsWith("postgresql://");
 
-function isInvalidPostgresPort(port: number) {
-  return !Number.isInteger(port) || port <= 0 || port > MAX_POSTGRES_PORT;
-}
+const isInvalidPostgresPort = (port: number) =>
+  !Number.isInteger(port) || port <= 0 || port > MAX_POSTGRES_PORT;
 
-export function parsePostgresConnectionString(input: string) {
+export const parsePostgresConnectionString = (input: string) => {
   const trimmed = input.trim();
 
   if (!hasPostgresProtocol(trimmed)) {
@@ -179,6 +182,6 @@ export function parsePostgresConnectionString(input: string) {
   } catch {
     return null;
   }
-}
+};
 
 export { formatUnsupportedPostgresConnectionParameters };

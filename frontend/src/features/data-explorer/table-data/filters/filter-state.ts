@@ -19,34 +19,32 @@ interface TableFilterRule {
   value2?: string | undefined;
 }
 
-function createFilterRule(column = "", logic?: TableFilterLogic) {
-  return {
+const createFilterRule = (column = "", logic?: TableFilterLogic) =>
+  ({
     column,
     id: crypto.randomUUID?.() ?? `filter-${Date.now()}`,
     ...(logic === undefined ? {} : { logic }),
     operator: "eq",
     value: "",
-  } satisfies TableFilterRule;
-}
+  }) satisfies TableFilterRule;
 
-function filterRulesForColumnNames(
+const filterRulesForColumnNames = (
   rules: readonly TableFilterRule[],
   columnNames: readonly string[]
-) {
+) => {
   const allowed = new Set(columnNames);
 
   return rules.filter((rule) => allowed.has(rule.column));
-}
+};
 
-function filterStateForColumnNames(
+const filterStateForColumnNames = (
   state: Readonly<TableFilterState>,
   columnNames: readonly string[]
-) {
-  return {
+) =>
+  ({
     logic: state.logic,
     rules: filterRulesForColumnNames(state.rules, columnNames),
-  } satisfies TableFilterState;
-}
+  }) satisfies TableFilterState;
 
 export type { TableFilterRule, TableFilterState };
 

@@ -25,15 +25,12 @@ const TALL_VIEWPORT = { height: 1800, width: 1280 };
 const SERVER_PASSWORD_ERROR =
   "PostgreSQL rejected this password. Check the password, then try again.";
 
-function pageContent(page: Page) {
-  return page.getByRole("main").last();
-}
+const pageContent = (page: Page) => page.getByRole("main").last();
 
-function configurationCard(page: Page) {
-  return innermost(page, '[data-querylane-slot="card"]', "Configuration");
-}
+const configurationCard = (page: Page) =>
+  innermost(page, '[data-querylane-slot="card"]', "Configuration");
 
-function innermost(page: Page, selector: string, ...texts: string[]) {
+const innermost = (page: Page, selector: string, ...texts: string[]) => {
   let locator = page.locator(selector);
 
   for (const text of texts) {
@@ -41,7 +38,7 @@ function innermost(page: Page, selector: string, ...texts: string[]) {
   }
 
   return locator.last();
-}
+};
 
 test.describe("instance overview", () => {
   test.use({ viewport: TALL_VIEWPORT });
@@ -60,7 +57,7 @@ test.describe("instance overview", () => {
     ).toBeVisible();
 
     await expect(
-      page.getByRole("img", { name: "74 of 100 connections in use" })
+      page.getByRole("meter", { name: "74 of 100 connections in use" })
     ).toBeVisible();
 
     await expect(pageContent(page).getByText("customer_events")).toBeVisible();
@@ -92,7 +89,7 @@ test.describe("instance activity", () => {
     await expect(page.getByText("Showing 1–5 of 5")).toBeVisible();
 
     await expect(
-      page.locator('code.language-sql[data-syntax-highlighter="shiki"]')
+      page.locator('code[data-language="sql"][data-syntax-highlighter="shiki"]')
     ).toHaveCount(8);
 
     await test.step("sessions table", async () => {

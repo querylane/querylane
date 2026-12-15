@@ -15,7 +15,7 @@ type ListPublicGrantsInput = MessageInitShape<
   (typeof listPublicGrants)["input"]
 >;
 
-export function roleGrantsForDatabaseQueryInput({
+export const roleGrantsForDatabaseQueryInput = ({
   databaseId,
   filter,
   instanceId,
@@ -25,27 +25,25 @@ export function roleGrantsForDatabaseQueryInput({
   filter?: string | undefined;
   instanceId: string;
   roleId: string;
-}) {
-  return {
+}) =>
+  ({
     database: buildDatabaseName(instanceId, databaseId),
     ...(isNonEmptyString(filter) ? { filter } : {}),
     orderBy: "schema_name asc, object_name asc, privilege asc",
     pageSize: 1000,
     parent: buildRoleName(instanceId, roleId),
-  } as const satisfies ListRoleGrantsInput;
-}
+  }) as const satisfies ListRoleGrantsInput;
 
-export function useListRoleGrantsQuery(
+export const useListRoleGrantsQuery = (
   input: ListRoleGrantsInput,
   options?: RoleQueryOptions
-) {
-  return useConnectQuery(listRoleGrants, input, {
+) =>
+  useConnectQuery(listRoleGrants, input, {
     ...RESOURCE_QUERY_OPTIONS.roleGrants,
     ...options,
   });
-}
 
-export function publicGrantsForDatabaseQueryInput({
+export const publicGrantsForDatabaseQueryInput = ({
   databaseId,
   filter,
   instanceId,
@@ -53,21 +51,19 @@ export function publicGrantsForDatabaseQueryInput({
   databaseId: string;
   filter?: string | undefined;
   instanceId: string;
-}) {
-  return {
+}) =>
+  ({
     ...(isNonEmptyString(filter) ? { filter } : {}),
     orderBy: "schema_name asc, object_name asc, privilege asc",
     pageSize: 1000,
     parent: buildDatabaseName(instanceId, databaseId),
-  } as const satisfies ListPublicGrantsInput;
-}
+  }) as const satisfies ListPublicGrantsInput;
 
-export function useListPublicGrantsQuery(
+export const useListPublicGrantsQuery = (
   input: ListPublicGrantsInput,
   options?: RoleQueryOptions
-) {
-  return useConnectQuery(listPublicGrants, input, {
+) =>
+  useConnectQuery(listPublicGrants, input, {
     ...RESOURCE_QUERY_OPTIONS.publicGrants,
     ...options,
   });
-}

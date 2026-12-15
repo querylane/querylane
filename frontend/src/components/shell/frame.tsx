@@ -7,27 +7,25 @@ import packageJson from "../../../package.json" with { type: "json" };
 
 const FRONTEND_PACKAGE_VERSION = packageJson.version;
 
-function SidebarRailPlaceholder() {
-  return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
-      <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-        <Logo className="size-7" logoStyle="flat" />
-        <span className="text-sm font-semibold tracking-tight">Querylane</span>
-      </div>
-      <div aria-hidden="true" className="space-y-2 p-3 opacity-50">
-        <div className="mb-4 h-4 w-20 rounded bg-sidebar-accent" />
-        <div className="h-7 rounded bg-sidebar-accent" />
-        <div className="h-7 w-4/5 rounded bg-sidebar-accent" />
-        <div className="h-7 w-3/5 rounded bg-sidebar-accent" />
-        <div className="mt-6 mb-4 h-4 w-24 rounded bg-sidebar-accent" />
-        <div className="h-7 rounded bg-sidebar-accent" />
-        <div className="h-7 w-4/5 rounded bg-sidebar-accent" />
-      </div>
-    </aside>
-  );
-}
+const SidebarRailPlaceholder = () => (
+  <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
+    <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+      <Logo className="size-7" logoStyle="flat" />
+      <span className="text-sm font-semibold tracking-tight">Querylane</span>
+    </div>
+    <div aria-hidden="true" className="space-y-2 p-3 opacity-50">
+      <div className="mb-4 h-4 w-20 rounded bg-sidebar-accent" />
+      <div className="h-7 rounded bg-sidebar-accent" />
+      <div className="h-7 w-4/5 rounded bg-sidebar-accent" />
+      <div className="h-7 w-3/5 rounded bg-sidebar-accent" />
+      <div className="mt-6 mb-4 h-4 w-24 rounded bg-sidebar-accent" />
+      <div className="h-7 rounded bg-sidebar-accent" />
+      <div className="h-7 w-4/5 rounded bg-sidebar-accent" />
+    </div>
+  </aside>
+);
 
-export function AppShellFrame({ children }: { children: React.ReactNode }) {
+export const AppShellFrame = ({ children }: { children: React.ReactNode }) => {
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
@@ -46,4 +44,4 @@ export function AppShellFrame({ children }: { children: React.ReactNode }) {
       </main>
     </div>
   );
-}
+};

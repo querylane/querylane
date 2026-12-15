@@ -1,7 +1,8 @@
 const DEFAULT_CONFIG_FILE_PATH = "~/.querylane/config.yaml";
 
-function buildConfigManagedInstanceSnippet(configFilePath: string) {
-  return `# ${configFilePath}
+const buildConfigManagedInstanceSnippet = (
+  configFilePath: string
+) => `# ${configFilePath}
 instances:
   - id: local
     display_name: Local PostgreSQL
@@ -13,6 +14,5 @@ instances:
       password: <password>
       ssl_mode: disable
 `;
-}
 
 export { buildConfigManagedInstanceSnippet, DEFAULT_CONFIG_FILE_PATH };

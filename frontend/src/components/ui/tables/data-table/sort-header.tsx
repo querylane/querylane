@@ -1,10 +1,11 @@
-import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
+import type { Column, RowData, SortingState } from "@tanstack/react-table";
+import { Subscribe } from "@tanstack/react-table";
+import { cn } from "cn";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/buttons/button";
-import { cn } from "@/lib/utils";
 import type { DataTableFeatures } from "./model";
 
-function sortedHeaderLabel(sorted: string | false) {
+const sortedHeaderLabel = (sorted: string | false) => {
   if (sorted === "asc") {
     return "sorted ascending";
   }
@@ -14,9 +15,9 @@ function sortedHeaderLabel(sorted: string | false) {
   }
 
   return "not sorted";
-}
+};
 
-function SortableHeader<Row extends RowData>({
+const SortableHeader = <Row extends RowData>({
   children,
   className,
   column,
@@ -24,20 +25,26 @@ function SortableHeader<Row extends RowData>({
   children: React.ReactNode;
   className?: string;
   column: Column<DataTableFeatures, Row>;
-}) {
+}) => {
   const label = typeof children === "string" ? children : "Column";
+
+  const selectSortDirection = (sorting: SortingState) => {
+    const sort = sorting.find((sortState) => sortState.id === column.id);
+
+    if (sort === undefined) {
+      return false;
+    }
+
+    return sort.desc ? "desc" : "asc";
+  };
+
+  const toggleSorting = () => {
+    column.toggleSorting();
+  };
 
   return (
     <Subscribe
-      selector={(sorting) => {
-        const sort = sorting.find((sortState) => sortState.id === column.id);
-
-        if (sort === undefined) {
-          return false;
-        }
-
-        return sort.desc ? "desc" : "asc";
-      }}
+      selector={selectSortDirection}
       source={column.table.atoms.sorting}
     >
       {(sorted) => {
@@ -66,9 +73,7 @@ function SortableHeader<Row extends RowData>({
               "inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-foreground",
               className
             )}
-            onClick={() => {
-              column.toggleSorting();
-            }}
+            onClick={toggleSorting}
             title="Sort column"
             type="button"
             variant="ghost"
@@ -80,6 +85,6 @@ function SortableHeader<Row extends RowData>({
       }}
     </Subscribe>
   );
-}
+};
 
 export { SortableHeader };

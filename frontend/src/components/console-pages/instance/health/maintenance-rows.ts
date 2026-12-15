@@ -1,9 +1,9 @@
 import { formatTimeAgo } from "@/components/console-pages/instance/health/health-formatters";
-import {
-  type HealthRowDetail,
-  type HealthRowModel,
-  toneFromHealthCheckStatus,
+import type {
+  HealthRowDetail,
+  HealthRowModel,
 } from "@/components/console-pages/instance/health/health-status";
+import { toneFromHealthCheckStatus } from "@/components/console-pages/instance/health/health-status";
 import { observationAvailabilityLabel } from "@/components/console-pages/instance/health/pg19-observation";
 import { unavailableRow } from "@/components/console-pages/instance/health/unavailable-row";
 import { formatInsightMs } from "@/lib/query/insights";
@@ -14,10 +14,10 @@ import type {
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ObservationAvailability } from "@/protogen/querylane/console/v1alpha1/observation_pb";
 
-function buildAutovacuumRow(
+const buildAutovacuumRow = (
   autovacuum: AutovacuumHealth | undefined,
   reason: string | undefined
-) {
+) => {
   if (!autovacuum) {
     return unavailableRow({ id: "autovacuum", label: "Autovacuum", reason });
   }
@@ -49,12 +49,12 @@ function buildAutovacuumRow(
     summary,
     tone: toneFromHealthCheckStatus(autovacuum.status),
   } satisfies HealthRowModel;
-}
+};
 
-function buildLockStatisticsRow(
+const buildLockStatisticsRow = (
   statistics: LockStatistics,
   reason: string | undefined
-) {
+) => {
   const available =
     statistics.availability === ObservationAvailability.AVAILABLE;
 
@@ -109,6 +109,6 @@ function buildLockStatisticsRow(
     summary,
     tone: available ? "ok" : "muted",
   } satisfies HealthRowModel;
-}
+};
 
 export { buildAutovacuumRow, buildLockStatisticsRow };

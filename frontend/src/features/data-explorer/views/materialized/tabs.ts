@@ -16,11 +16,8 @@ const MATERIALIZED_VIEW_TABS: {
   { label: "Definition", value: "definition" },
 ];
 
-function isMaterializedViewTab(value: string): value is MaterializedViewTab {
-  return MATERIALIZED_VIEW_TABS.some(
-    (definition) => definition.value === value
-  );
-}
+const isMaterializedViewTab = (value: string): value is MaterializedViewTab =>
+  MATERIALIZED_VIEW_TABS.some((definition) => definition.value === value);
 
 export type { MaterializedViewTab };
 

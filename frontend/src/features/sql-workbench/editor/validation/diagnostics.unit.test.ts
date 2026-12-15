@@ -2,9 +2,13 @@ import { describe, expect, test } from "@rstest/core";
 import type { SqlStatement } from "../statements";
 import { problemRange } from "./diagnostics";
 
-function problem(position: number) {
-  return { detail: "", hint: "", message: "boom", position, sqlstate: "42601" };
-}
+const problem = (position: number) => ({
+  detail: "",
+  hint: "",
+  message: "boom",
+  position,
+  sqlstate: "42601",
+});
 
 describe("problemRange", () => {
   const statement: SqlStatement = {

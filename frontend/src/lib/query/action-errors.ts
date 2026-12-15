@@ -6,16 +6,16 @@ interface QueryActionErrorContext {
   area: string;
 }
 
-function handleQueryActionError(
+const handleQueryActionError = (
   error: unknown,
   context: QueryActionErrorContext
-) {
+) => {
   logger.warn("Query action failed", {
     action: context.action,
     area: context.area,
     errorMessage: errorMessageOf(error),
   });
-}
+};
 
 async function runQueryAction<T>(
   task: Promise<T>,

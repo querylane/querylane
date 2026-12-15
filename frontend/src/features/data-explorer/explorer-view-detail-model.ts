@@ -27,19 +27,18 @@ const VIEW_DATABASE_RESOURCE_NAME_PATTERN =
 
 const MAX_SOURCE_RELATIONS = 8;
 
-function decodeResourceSegment(segment: string) {
+const decodeResourceSegment = (segment: string) => {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
-}
+};
 
-function quoteSqlIdentifier(identifier: string) {
-  return `"${identifier.replaceAll('"', '""')}"`;
-}
+const quoteSqlIdentifier = (identifier: string) =>
+  `"${identifier.replaceAll('"', '""')}"`;
 
-function formatViewSqlIdentifier(view: View, fallbackViewName: string) {
+const formatViewSqlIdentifier = (view: View, fallbackViewName: string) => {
   const match = VIEW_RESOURCE_NAME_PATTERN.exec(view.name);
 
   if (
@@ -55,17 +54,15 @@ function formatViewSqlIdentifier(view: View, fallbackViewName: string) {
   return `${quoteSqlIdentifier(decodeResourceSegment(match[1]))}.${quoteSqlIdentifier(
     decodeResourceSegment(match[2])
   )}`;
-}
+};
 
-function databaseResourceNameFromView(view: View) {
-  return VIEW_DATABASE_RESOURCE_NAME_PATTERN.exec(view.name)?.[1] ?? "";
-}
+const databaseResourceNameFromView = (view: View) =>
+  VIEW_DATABASE_RESOURCE_NAME_PATTERN.exec(view.name)?.[1] ?? "";
 
-function stripTrailingSemicolon(sql: string) {
-  return sql.replace(SQL_TRAILING_SEMICOLON_PATTERN, "");
-}
+const stripTrailingSemicolon = (sql: string) =>
+  sql.replace(SQL_TRAILING_SEMICOLON_PATTERN, "");
 
-function runnableViewDefinition({
+const runnableViewDefinition = ({
   definition,
   view,
   viewName,
@@ -73,7 +70,7 @@ function runnableViewDefinition({
   definition: string;
   view: View;
   viewName: string;
-}) {
+}) => {
   const trimmedDefinition = definition.trim();
 
   if (
@@ -92,15 +89,12 @@ function runnableViewDefinition({
     view,
     viewName
   )} AS\n${stripTrailingSemicolon(trimmedDefinition)};`;
-}
+};
 
-function cleanSqlIdentifier(identifier: string) {
-  return identifier
-    .replaceAll('"', "")
-    .replaceAll(SQL_IDENTIFIER_DOT_PATTERN, ".");
-}
+const cleanSqlIdentifier = (identifier: string) =>
+  identifier.replaceAll('"', "").replaceAll(SQL_IDENTIFIER_DOT_PATTERN, ".");
 
-function sourceRelationsFromDefinition(definition: string) {
+const sourceRelationsFromDefinition = (definition: string) => {
   const sources = new Set<string>();
 
   for (const match of definition.matchAll(SQL_SOURCE_PATTERN)) {
@@ -118,9 +112,9 @@ function sourceRelationsFromDefinition(definition: string) {
   }
 
   return [...sources];
-}
+};
 
-function queryShapeFromDefinition(definition: string) {
+const queryShapeFromDefinition = (definition: string) => {
   const shape: string[] = [];
 
   if (SQL_AGGREGATE_PATTERN.test(definition)) {
@@ -144,7 +138,7 @@ function queryShapeFromDefinition(definition: string) {
   }
 
   return shape.length > 0 ? shape : ["Projects columns"];
-}
+};
 
 export {
   databaseResourceNameFromView,

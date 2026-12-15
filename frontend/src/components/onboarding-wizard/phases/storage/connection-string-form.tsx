@@ -1,9 +1,9 @@
 import type { RefObject } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-export function ConnectionStringPasteForm({
+export const ConnectionStringPasteForm = ({
   connectionStringError,
   connectionStringErrorId,
   connectionStringId,
@@ -21,7 +21,19 @@ export function ConnectionStringPasteForm({
   onApply: () => void;
   onErrorReset: () => void;
   onValueChange: (value: string) => void;
-}) {
+}) => {
+  const applyOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      onApply();
+    }
+  };
+
+  const changeValue = (value: string) => {
+    onValueChange(value);
+
+    onErrorReset();
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-3">
@@ -42,16 +54,8 @@ export function ConnectionStringPasteForm({
             className="h-9 flex-1"
             data-agent-secret={true}
             id={connectionStringId}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                onApply();
-              }
-            }}
-            onValueChange={(value) => {
-              onValueChange(value);
-
-              onErrorReset();
-            }}
+            onKeyDown={applyOnEnter}
+            onValueChange={changeValue}
             placeholder="postgres://user:password@host:5432/database"
             presentation="onboarding-connection"
             ref={connectionStringInputRef}
@@ -84,4 +88,4 @@ export function ConnectionStringPasteForm({
       </div>
     </div>
   );
-}
+};

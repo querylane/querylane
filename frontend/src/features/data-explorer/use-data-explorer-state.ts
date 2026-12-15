@@ -1,26 +1,17 @@
-import {
-  type CategoryKey,
-  isCategoryKey,
-} from "@/features/data-explorer/catalog/categories";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { isCategoryKey } from "@/features/data-explorer/catalog/categories";
 import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
 import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
 import { isSchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  type CatalogSyncMetadata,
-  CatalogSyncStatus,
-} from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
+import type { CatalogSyncMetadata } from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
+import { CatalogSyncStatus } from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
 
-function parseCategory(value: string | undefined) {
-  if (!isNonEmptyString(value)) {
-    return undefined;
-  }
+const parseCategory = (value: string | undefined) =>
+  isNonEmptyString(value) && isCategoryKey(value) ? value : undefined;
 
-  return isCategoryKey(value) ? value : undefined;
-}
-
-function selectionFromSearch(search: DataExplorerSearch) {
+const selectionFromSearch = (search: DataExplorerSearch) => {
   const category = parseCategory(search.category);
 
   if (category && typeof search.name === "string" && search.name.length > 0) {
@@ -32,9 +23,9 @@ function selectionFromSearch(search: DataExplorerSearch) {
   }
 
   return { kind: "schema" } satisfies Selection;
-}
+};
 
-function buildExplorerSearch(
+const buildExplorerSearch = (
   previous: DataExplorerSearch,
   patch: {
     category?: CategoryKey | undefined;
@@ -43,11 +34,9 @@ function buildExplorerSearch(
     schema?: string | undefined;
     tab?: string | undefined;
   }
-) {
-  return { ...previous, ...patch } satisfies DataExplorerSearch;
-}
+) => ({ ...previous, ...patch }) satisfies DataExplorerSearch;
 
-function normalizeExplorerDetailTab({
+const normalizeExplorerDetailTab = ({
   hasResourceSelection,
   hasTableSelection,
   tab,
@@ -55,19 +44,17 @@ function normalizeExplorerDetailTab({
   hasResourceSelection: boolean;
   hasTableSelection: boolean;
   tab: DataExplorerSearch["tab"];
-}) {
-  if (hasTableSelection && isTableDetailTab(tab)) {
-    return tab === "data" ? undefined : tab;
-  }
+}) => {
+  const hasNonDefaultTableTab =
+    hasTableSelection && isTableDetailTab(tab) && tab !== "data";
 
-  if (!hasResourceSelection && isSchemaDetailTab(tab)) {
-    return tab === "objects" ? undefined : tab;
-  }
+  const hasNonDefaultSchemaTab =
+    !hasResourceSelection && isSchemaDetailTab(tab) && tab !== "objects";
 
-  return undefined;
-}
+  return hasNonDefaultTableTab || hasNonDefaultSchemaTab ? tab : undefined;
+};
 
-function normalizeExplorerSearch(search: DataExplorerSearch) {
+const normalizeExplorerSearch = (search: DataExplorerSearch) => {
   const category = parseCategory(search.category);
   const hasResourceSelection = Boolean(category && search.name);
   const hasTableSelection = Boolean(category === "tables" && search.name);
@@ -100,9 +87,9 @@ function normalizeExplorerSearch(search: DataExplorerSearch) {
   });
 
   return normalized;
-}
+};
 
-function isExplorerSearchNormalized(search: DataExplorerSearch) {
+const isExplorerSearchNormalized = (search: DataExplorerSearch) => {
   const normalized = normalizeExplorerSearch(search);
 
   return (
@@ -112,14 +99,14 @@ function isExplorerSearchNormalized(search: DataExplorerSearch) {
     normalized.schema === search.schema &&
     normalized.tab === search.tab
   );
-}
+};
 
 interface CatalogSyncNotice {
   message: string;
   tone: "info" | "warning";
 }
 
-function catalogSyncNotice(metadata: CatalogSyncMetadata | undefined) {
+const catalogSyncNotice = (metadata: CatalogSyncMetadata | undefined) => {
   if (!metadata) {
     return null;
   }
@@ -146,7 +133,7 @@ function catalogSyncNotice(metadata: CatalogSyncMetadata | undefined) {
   }
 
   return null;
-}
+};
 
 export {
   buildExplorerSearch,

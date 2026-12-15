@@ -2,11 +2,8 @@ import { expect, test } from "@rstest/core";
 import { withSource } from "@ui-sdk/core/observe";
 import { checkServer, partAttrs } from "@ui-sdk/core/testing";
 import { draftRevisions } from "./draft-revisions";
-import {
-  agentDraftChangeError,
-  type InstanceDraftValue,
-  instanceDraft,
-} from "./instance-draft";
+import type { InstanceDraftValue } from "./instance-draft";
+import { agentDraftChangeError, instanceDraft } from "./instance-draft";
 
 const original: InstanceDraftValue = {
   displayName: "Production",

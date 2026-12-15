@@ -1,17 +1,17 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import {
   useQuery as useConnectQuery,
   useTransport,
 } from "@connectrpc/connect-query";
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ADMIN_OPS_REFETCH_INTERVALS,
   RESOURCE_QUERY_OPTIONS,
 } from "@/lib/query/policy";
-import {
-  AdminService,
-  type ListAdminRunnerExecutionsResponse,
-} from "@/protogen/querylane/console/v1alpha1/admin_pb";
+import type { ListAdminRunnerExecutionsResponse } from "@/protogen/querylane/console/v1alpha1/admin_pb";
+import { AdminService } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 import {
   getMetricsStorageStats,
   listCatalogSyncStates,
@@ -21,22 +21,22 @@ import {
 const JOB_QUEUE_PAGE_SIZE = 50;
 const SINGLE_PAGE_SIZE = 1000;
 
-function fetchRunnerExecutionsPage(
+const fetchRunnerExecutionsPage = async (
   transport: Transport,
   filter: string,
   pageToken = ""
-) {
+) => {
   const client = createClient(AdminService, transport);
 
-  return client.listAdminRunnerExecutions({
+  return await client.listAdminRunnerExecutions({
     ...(filter ? { filter } : {}),
     pageSize: JOB_QUEUE_PAGE_SIZE,
     pageToken,
   });
-}
+};
 
-export function useListReplicasQuery() {
-  return useConnectQuery(
+export const useListReplicasQuery = () =>
+  useConnectQuery(
     listReplicas,
     { pageSize: SINGLE_PAGE_SIZE },
     {
@@ -44,9 +44,8 @@ export function useListReplicasQuery() {
       refetchInterval: ADMIN_OPS_REFETCH_INTERVALS.replicas,
     }
   );
-}
 
-export function useAdminRunnerExecutionsInfiniteQuery(filter: string) {
+export const useAdminRunnerExecutionsInfiniteQuery = (filter: string) => {
   const transport = useTransport();
 
   return useInfiniteQuery<
@@ -56,8 +55,8 @@ export function useAdminRunnerExecutionsInfiniteQuery(filter: string) {
     readonly ["admin", "runner-executions", "list-pages", string],
     string
   >({
-    queryFn: ({ pageParam }) =>
-      fetchRunnerExecutionsPage(transport, filter, pageParam),
+    queryFn: async ({ pageParam }) =>
+      await fetchRunnerExecutionsPage(transport, filter, pageParam),
     initialPageParam: "",
     getNextPageParam: (lastPage: ListAdminRunnerExecutionsResponse) =>
       lastPage.nextPageToken || undefined,
@@ -65,10 +64,10 @@ export function useAdminRunnerExecutionsInfiniteQuery(filter: string) {
     refetchInterval: ADMIN_OPS_REFETCH_INTERVALS.jobQueue,
     ...RESOURCE_QUERY_OPTIONS.adminOps,
   });
-}
+};
 
-export function useListCatalogSyncStatesQuery() {
-  return useConnectQuery(
+export const useListCatalogSyncStatesQuery = () =>
+  useConnectQuery(
     listCatalogSyncStates,
     { pageSize: SINGLE_PAGE_SIZE },
     {
@@ -76,10 +75,9 @@ export function useListCatalogSyncStatesQuery() {
       refetchInterval: ADMIN_OPS_REFETCH_INTERVALS.catalogSync,
     }
   );
-}
 
-export function useGetMetricsStorageStatsQuery() {
-  return useConnectQuery(
+export const useGetMetricsStorageStatsQuery = () =>
+  useConnectQuery(
     getMetricsStorageStats,
     {},
     {
@@ -87,6 +85,5 @@ export function useGetMetricsStorageStatsQuery() {
       refetchInterval: ADMIN_OPS_REFETCH_INTERVALS.storage,
     }
   );
-}
 
 export { JOB_QUEUE_PAGE_SIZE };

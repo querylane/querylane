@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/overlays/dialog/layout";
 
-function CommandDialog({
+const CommandDialog = ({
   title = "Command Palette",
   description = "Search for a command to run...",
   children,
@@ -25,24 +25,22 @@ function CommandDialog({
   className?: string;
   showCloseButton?: boolean;
   children: React.ReactNode;
-}) {
-  return (
-    <Dialog {...props}>
-      <DialogContent
-        className={cn(
-          "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
-          className
-        )}
-        showCloseButton={showCloseButton}
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
+}) => (
+  <Dialog {...props}>
+    <DialogContent
+      className={cn(
+        "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+        className
+      )}
+      showCloseButton={showCloseButton}
+    >
+      <DialogHeader className="sr-only">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      {children}
+    </DialogContent>
+  </Dialog>
+);
 
 export { CommandDialog };

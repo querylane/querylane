@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  type QueryKindFilter,
-  queryMatchesKind,
-} from "@/components/console-pages/database/query-insights/query-classification";
+import type { QueryKindFilter } from "@/components/console-pages/database/query-insights/query-classification";
+import { queryMatchesKind } from "@/components/console-pages/database/query-insights/query-classification";
 import { queryInsightLabel } from "@/lib/query/insights";
 import type { QueryRuntimeInsight } from "@/protogen/querylane/console/v1alpha1/database_pb";
 
@@ -13,7 +11,7 @@ interface IndexedQueryRuntimeInsight {
   selectionKey: string;
 }
 
-function indexQueries(queries: QueryRuntimeInsight[]) {
+const indexQueries = (queries: QueryRuntimeInsight[]) => {
   const queryIdCounts = new Map<bigint, number>();
 
   for (const query of queries) {
@@ -38,9 +36,9 @@ function indexQueries(queries: QueryRuntimeInsight[]) {
 
     return { index, query, selectionKey };
   });
-}
+};
 
-function filterQueries({
+const filterQueries = ({
   kind,
   meanThreshold,
   queries,
@@ -50,7 +48,7 @@ function filterQueries({
   meanThreshold: number;
   queries: QueryRuntimeInsight[];
   search: string;
-}) {
+}) => {
   const normalizedSearch = search.trim().toLowerCase();
 
   return indexQueries(queries).filter(({ query }) => {
@@ -68,7 +66,7 @@ function filterQueries({
 
     return queryInsightLabel(query).toLowerCase().includes(normalizedSearch);
   });
-}
+};
 
 export type { IndexedQueryRuntimeInsight };
 

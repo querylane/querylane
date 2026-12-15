@@ -9,32 +9,28 @@ interface ProtoAnyFormValue {
   valueBase64?: string;
 }
 
-function anyToFormValue(value: unknown) {
-  if (!isRecord(value)) {
-    return undefined;
-  }
+const anyToFormValue = (value: unknown) => {
+  const record = isRecord(value) ? value : undefined;
+  const { typeUrl, value: bytes } = record ?? {};
 
-  return {
-    typeUrl: typeof value["typeUrl"] === "string" ? value["typeUrl"] : "",
-    valueBase64:
-      value["value"] instanceof Uint8Array ? base64Encode(value["value"]) : "",
-  } satisfies ProtoAnyFormValue | undefined;
-}
+  return record
+    ? ({
+        typeUrl: typeof typeUrl === "string" ? typeUrl : "",
+        valueBase64: bytes instanceof Uint8Array ? base64Encode(bytes) : "",
+      } satisfies ProtoAnyFormValue)
+    : undefined;
+};
 
-function fieldMaskToFormValue(value: unknown) {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-
-  const { paths } = value;
+const fieldMaskToFormValue = (value: unknown) => {
+  const { paths } = isRecord(value) ? value : {};
 
   return isUnknownArray(paths) &&
     paths.every((path) => typeof path === "string")
     ? paths
     : undefined;
-}
+};
 
-function optionalStringFormValue(value: unknown) {
+const optionalStringFormValue = (value: unknown) => {
   if (value === undefined) {
     return "";
   }
@@ -44,24 +40,20 @@ function optionalStringFormValue(value: unknown) {
   }
 
   return value;
-}
+};
 
-function anyFromFormValue(value: unknown) {
-  if (!isRecord(value)) {
-    return undefined;
-  }
+const anyFromFormValue = (value: unknown) => {
+  const { typeUrl: rawTypeUrl, valueBase64: rawValueBase64 } = isRecord(value)
+    ? value
+    : {};
 
-  const typeUrl = optionalStringFormValue(value["typeUrl"]);
-  const valueBase64 = optionalStringFormValue(value["valueBase64"]);
+  const typeUrl = optionalStringFormValue(rawTypeUrl);
+  const valueBase64 = optionalStringFormValue(rawValueBase64);
 
-  if (!(isNonEmptyString(typeUrl) || isNonEmptyString(valueBase64))) {
-    return undefined;
-  }
-
-  return { typeUrl, value: base64Decode(valueBase64) } satisfies
-    | { typeUrl: string; value: ReturnType<typeof base64Decode> }
-    | undefined;
-}
+  return isNonEmptyString(typeUrl) || isNonEmptyString(valueBase64)
+    ? { typeUrl, value: base64Decode(valueBase64) }
+    : undefined;
+};
 
 export {
   ANY_TYPE,

@@ -2,13 +2,17 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { createQueryOptions } from "@connectrpc/connect-query";
 import { expect, test } from "@rstest/core";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { selectedDatabaseQueryOptions } from "@/hooks/api/database/detail";
+import {
+  databaseRouteDataQueries,
+  prefetchRouteData,
+} from "@/lib/routes/data-prefetch";
 import { transport } from "@/lib/rpc/transport";
 import { UnexpectedResponseError } from "@/lib/rpc/unexpected-response";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
-import {
-  ConsoleService,
-  type GetConsoleConfigResponseSchema,
-} from "@/protogen/querylane/console/v1alpha1/console_pb";
+import type { GetConsoleConfigResponseSchema } from "@/protogen/querylane/console/v1alpha1/console_pb";
+import { ConsoleService } from "@/protogen/querylane/console/v1alpha1/console_pb";
+import { DatabaseService } from "@/protogen/querylane/console/v1alpha1/database_pb";
 import { createQueryWrapper } from "@/test/query-providers.test-utils";
 import {
   registerRpcHandlers,
@@ -27,16 +31,36 @@ test("permissions fail closed until granted and after a failed refresh with cach
       MessageInitShape<typeof GetConsoleConfigResponseSchema>
     >();
 
-  registerRpcHandlers(unaryRpc(method, () => config.promise));
+  registerRpcHandlers(
+    unaryRpc(method, async () => await config.promise),
+    unaryRpc(DatabaseService.method.getDatabase, ({ name }) => ({
+      database: { name },
+    }))
+  );
 
   const { queryClient, wrapper } = createQueryWrapper();
   const { result, unmount } = renderHook(usePermissions, { wrapper });
+
+  const prefetch = (databaseId: string) => {
+    const scope = { databaseId, instanceId: "production", transport };
+
+    prefetchRouteData(
+      { queryClient, transport },
+      databaseRouteDataQueries(scope)
+    );
+
+    return selectedDatabaseQueryOptions(scope).queryKey;
+  };
+
+  const effectivePermissions = [Permission.SQL_QUERY, Permission.CATALOG_READ];
 
   try {
     expect(result.current.isLoaded).toBe(false);
     expect(result.current.can(Permission.SQL_QUERY)).toBe(false);
 
-    config.resolve({ effectivePermissions: [Permission.SQL_QUERY] });
+    expect(queryClient.getQueryState(prefetch("before"))).toBeUndefined();
+
+    config.resolve({ effectivePermissions });
 
     await waitFor(() => {
       expect(result.current.can(Permission.SQL_QUERY)).toBe(true);
@@ -44,6 +68,14 @@ test("permissions fail closed until granted and after a failed refresh with cach
 
     expect(result.current.isLoaded).toBe(true);
     expect(result.current.can(Permission.INSTANCES_UPDATE)).toBe(false);
+
+    const allowed = prefetch("warehouse");
+
+    await waitFor(() => {
+      expect(queryClient.getQueryData(allowed)).toMatchObject({
+        database: { name: "instances/production/databases/warehouse" },
+      });
+    });
 
     const unavailableStatus = 503;
     const unavailablePage = "<html>Console config unavailable</html>";
@@ -71,15 +103,17 @@ test("permissions fail closed until granted and after a failed refresh with cach
     expect(queryClient.getQueryState(queryKey)?.status).toBe("error");
 
     expect(queryClient.getQueryData(queryKey)).toMatchObject({
-      effectivePermissions: [Permission.SQL_QUERY],
+      effectivePermissions,
     });
+
+    expect(queryClient.getQueryState(prefetch("after"))).toBeUndefined();
 
     expect(
       consumeObservedConsoleError(
-        (error) =>
-          error instanceof UnexpectedResponseError &&
-          error.info.status === unavailableStatus &&
-          error.info.bodySnippet === unavailablePage
+        (observedError) =>
+          observedError instanceof UnexpectedResponseError &&
+          observedError.info.status === unavailableStatus &&
+          observedError.info.bodySnippet === unavailablePage
       )
     ).toBe(true);
   } finally {

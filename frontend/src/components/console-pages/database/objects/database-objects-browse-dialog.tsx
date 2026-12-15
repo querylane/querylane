@@ -1,64 +1,60 @@
 import { useEffect, useState } from "react";
+import type { OtherObjectsBrowsePage } from "@/components/console-pages/database/objects/catalog-fetchers";
 import type { OtherObjectCategory } from "@/components/console-pages/database/objects/database-object-categories";
 import {
   ExtensionRow,
   ObjectRow,
 } from "@/components/console-pages/database/objects/database-object-rows";
 import { useOtherObjectsBrowseQuery } from "@/components/console-pages/database/objects/other-database-objects-query";
-import {
-  Dialog,
-  DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
-import {
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
 import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
 import { Button } from "@/components/ui/buttons/button";
 import { Skeleton } from "@/components/ui/feedback/skeleton";
 import { Input } from "@/components/ui/forms/input";
+import {
+  Dialog,
+  DialogContent,
+} from "@/components/ui/querylane/overlays/dialog/dialog";
+import {
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/querylane/overlays/dialog/layout";
 import { handleAsyncAction } from "@/lib/ui-action";
 import type { Extension } from "@/protogen/querylane/console/v1alpha1/extension_pb";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const LOADING_ROW_KEYS = ["first", "second", "third", "fourth"] as const;
 
-function useDebouncedValue(value: string, delayMs: number) {
+const useDebouncedValue = (value: string, delayMs: number) => {
   const [debounced, setDebounced] = useState(value);
 
-  useEffect(
-    function syncDebouncedValue() {
-      const timer = setTimeout(() => {
-        setDebounced(value);
-      }, delayMs);
+  const syncDebouncedValue = function syncDebouncedValue() {
+    const timer = setTimeout(() => {
+      setDebounced(value);
+    }, delayMs);
 
-      return () => {
-        clearTimeout(timer);
-      };
-    },
-    [value, delayMs]
-  );
+    return () => {
+      clearTimeout(timer);
+    };
+  };
+
+  useEffect(syncDebouncedValue, [value, delayMs]);
 
   return debounced;
-}
+};
 
-function BrowseLoadingRows() {
-  return (
-    <div
-      aria-label="Loading objects"
-      className="flex flex-col gap-2 py-2"
-      role="status"
-    >
-      <span className="sr-only">Loading objects</span>
-      {LOADING_ROW_KEYS.map((key) => (
-        <Skeleton aria-hidden="true" className="h-7 w-full" key={key} />
-      ))}
-    </div>
-  );
-}
+const BrowseLoadingRows = () => (
+  <div className="flex flex-col gap-2 py-2">
+    <output aria-label="Loading objects" className="sr-only">
+      Loading objects
+    </output>
+    {LOADING_ROW_KEYS.map((key) => (
+      <Skeleton aria-hidden="true" className="h-7 w-full" key={key} />
+    ))}
+  </div>
+);
 
-function BrowseDialogShell({
+const BrowseDialogShell = ({
   children,
   label,
   onOpenChange,
@@ -74,7 +70,11 @@ function BrowseDialogShell({
   open: boolean;
   search: string;
   total: number;
-}) {
+}) => {
+  const handleSearchChange = (value: string) => {
+    onSearchChange(value);
+  };
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
@@ -89,9 +89,7 @@ function BrowseDialogShell({
         </DialogHeader>
         <Input
           aria-label={`Search ${label.toLowerCase()} by name`}
-          onValueChange={(value) => {
-            onSearchChange(value);
-          }}
+          onValueChange={handleSearchChange}
           placeholder="Search by name…"
           value={search}
         />
@@ -101,21 +99,21 @@ function BrowseDialogShell({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-function BrowseResults({
+const BrowseResults = ({
   isEmpty,
   isError,
   isLoading,
   onRetry,
   children,
 }: {
-  children: React.ReactNode;
+  children: React.ReactNode[];
   isEmpty: boolean;
   isError: boolean;
   isLoading: boolean;
   onRetry: () => Promise<unknown>;
-}) {
+}) => {
   if (isLoading) {
     return <BrowseLoadingRows />;
   }
@@ -145,14 +143,18 @@ function BrowseResults({
   }
 
   return children;
-}
+};
+
+const browsePageObjects = (
+  data: { pages: OtherObjectsBrowsePage[] } | undefined
+) => data?.pages.flatMap((page) => page.objects) ?? [];
 
 /**
  * Server-driven "View all" surface for one object category: name search and
  * keyset-paginated pages, so a category with thousands of objects never lands
  * in the DOM (or over the wire) at once.
  */
-function CategoryBrowseDialog({
+const CategoryBrowseDialog = ({
   category,
   databaseId,
   instanceId,
@@ -168,7 +170,7 @@ function CategoryBrowseDialog({
   onOpenChange: (open: boolean) => void;
   open: boolean;
   total: number;
-}) {
+}) => {
   const [searchInput, setSearchInput] = useState("");
   const search = useDebouncedValue(searchInput.trim(), SEARCH_DEBOUNCE_MS);
 
@@ -179,7 +181,12 @@ function CategoryBrowseDialog({
     search,
   });
 
-  const objects = (browse.data?.pages ?? []).flatMap((page) => page.objects);
+  const objects = browsePageObjects(browse.data);
+  const { refetch: handleRetryBrowse } = browse;
+
+  const handleLoadMore = () => {
+    handleAsyncAction(browse.fetchNextPage)();
+  };
 
   return (
     <BrowseDialogShell
@@ -194,7 +201,7 @@ function CategoryBrowseDialog({
         isEmpty={objects.length === 0}
         isError={Boolean(browse.error)}
         isLoading={browse.isLoading}
-        onRetry={() => browse.refetch()}
+        onRetry={handleRetryBrowse}
       >
         <div className="flex flex-col">
           {objects.map((object) => (
@@ -208,7 +215,7 @@ function CategoryBrowseDialog({
           <Button
             className="mt-3 w-full"
             disabled={browse.isFetchingNextPage}
-            onClick={handleAsyncAction(() => browse.fetchNextPage())}
+            onClick={handleLoadMore}
             size="sm"
             type="button"
             variant="outline"
@@ -219,13 +226,13 @@ function CategoryBrowseDialog({
       </BrowseResults>
     </BrowseDialogShell>
   );
-}
+};
 
 /**
  * Client-side "View all" for installed extensions: the full list is already
  * loaded (and naturally bounded), so only search happens here.
  */
-function ExtensionsBrowseDialog({
+const ExtensionsBrowseDialog = ({
   extensions,
   onOpenChange,
   open,
@@ -233,7 +240,7 @@ function ExtensionsBrowseDialog({
   extensions: Extension[];
   onOpenChange: (open: boolean) => void;
   open: boolean;
-}) {
+}) => {
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
 
@@ -267,6 +274,6 @@ function ExtensionsBrowseDialog({
       )}
     </BrowseDialogShell>
   );
-}
+};
 
 export { CategoryBrowseDialog, ExtensionsBrowseDialog };

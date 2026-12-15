@@ -1,4 +1,4 @@
-function errorMessageOf(error: unknown) {
+const errorMessageOf = (error: unknown) => {
   if (error instanceof Error) {
     return error.message;
   }
@@ -12,10 +12,12 @@ function errorMessageOf(error: unknown) {
   }
 
   try {
-    return JSON.stringify(error) ?? "Unknown error";
+    const encoded: unknown = JSON.stringify(error);
+
+    return typeof encoded === "string" ? encoded : "Unknown error";
   } catch {
     return "Unknown error";
   }
-}
+};
 
 export { errorMessageOf };

@@ -2,16 +2,16 @@
 
 import { Code } from "@connectrpc/connect";
 import { Database } from "lucide-react";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
-import {
-  CardHeader,
-  CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
 import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
 import { EmptyState } from "@/components/section-feedback/empty-state";
 import { NotFoundState } from "@/components/section-feedback/not-found-state";
 import { useRetainedRetryError } from "@/components/section-feedback/use-retained-retry-error";
 import { AppErrorView } from "@/components/shell/errors/error-view";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
+import {
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/querylane/content/card/heading";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { isNonEmptyString } from "@/lib/value-guards";
 
@@ -27,18 +27,20 @@ interface SectionCardProps {
   title: string;
 }
 
+type ResourcePageContent = Exclude<React.ReactNode, Promise<unknown>>;
+
 interface ResourcePageStateProps {
   area: string;
-  children: React.ReactNode;
+  children: ResourcePageContent;
   error?: unknown;
   hasData: boolean;
   loading: boolean;
-  notFoundState?: React.ReactNode | undefined;
+  notFoundState?: ResourcePageContent;
   retry?: () => Promise<unknown> | undefined;
   title: string;
 }
 
-function PageHeader({
+const PageHeader = ({
   description,
   eyebrow,
   title,
@@ -46,80 +48,74 @@ function PageHeader({
   description?: string | undefined;
   eyebrow: string;
   title: string;
-}) {
-  return (
-    <div className="max-w-full min-w-0 space-y-2">
-      <p className="text-xs tracking-brand text-muted-foreground uppercase">
-        {eyebrow}
-      </p>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] wrap-break-word sm:text-3xl">
-          {title}
-        </h1>
-        {isNonEmptyString(description) ? (
-          <p className="max-w-3xl text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
+}) => (
+  <div className="max-w-full min-w-0 space-y-2">
+    <p className="text-xs tracking-brand text-muted-foreground uppercase">
+      {eyebrow}
+    </p>
+    <div className="space-y-1">
+      <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] wrap-break-word sm:text-3xl">
+        {title}
+      </h1>
+      {isNonEmptyString(description) ? (
+        <p className="max-w-3xl text-muted-foreground">{description}</p>
+      ) : null}
     </div>
-  );
-}
+  </div>
+);
 
-function SectionCard({
+const SectionCard = ({
   action,
   children,
   description,
   title,
-}: SectionCardProps) {
-  return (
-    <Card presentation="bordered">
-      <CardHeader
-        className="flex flex-col items-start justify-between sm:flex-row"
-        presentation="section"
-      >
-        <div className="min-w-0 space-y-1">
-          <CardTitle>{title}</CardTitle>
-          {isNonEmptyString(description) ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
-        {action}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
+}: SectionCardProps) => (
+  <Card presentation="bordered">
+    <CardHeader
+      className="flex flex-col items-start justify-between sm:flex-row"
+      presentation="section"
+    >
+      <div className="min-w-0 space-y-1">
+        <CardTitle>{title}</CardTitle>
+        {isNonEmptyString(description) ? (
+          <p className="text-sm text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      {action}
+    </CardHeader>
+    <CardContent>{children}</CardContent>
+  </Card>
+);
 
-function MetadataCard({
+const MetadataCard = ({
   items,
   title,
 }: {
   items: MetadataItem[];
   title: string;
-}) {
-  return (
-    <Card presentation="bordered" size="sm">
-      <CardHeader presentation="inset">
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent presentation="inset">
-        <dl className="grid gap-x-6 gap-y-2 md:grid-cols-3">
-          {items.map((item) => (
-            <div className="min-w-0 space-y-1" key={item.label}>
-              <dt className="text-xs tracking-wide text-muted-foreground uppercase">
-                {item.label}
-              </dt>
-              <dd className="min-w-0 text-sm [overflow-wrap:anywhere] wrap-break-word">
-                {item.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </CardContent>
-    </Card>
-  );
-}
+}) => (
+  <Card presentation="bordered" size="sm">
+    <CardHeader presentation="inset">
+      <CardTitle>{title}</CardTitle>
+    </CardHeader>
+    <CardContent presentation="inset">
+      <dl className="grid gap-x-6 gap-y-2 md:grid-cols-3">
+        {items.map((item) => (
+          <div className="min-w-0 space-y-1" key={item.label}>
+            <dt className="text-xs tracking-wide text-muted-foreground uppercase">
+              {item.label}
+            </dt>
+            <dd className="min-w-0 text-sm [overflow-wrap:anywhere] wrap-break-word">
+              {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </CardContent>
+  </Card>
+);
 
-function ResourcePageState({
+const ResourcePageState = ({
   area,
   children,
   error,
@@ -128,7 +124,7 @@ function ResourcePageState({
   notFoundState,
   retry,
   title,
-}: ResourcePageStateProps) {
+}: ResourcePageStateProps) => {
   const { displayedError, retry: retryRequest } = useRetainedRetryError({
     error: error ?? null,
     onRetry: retry,
@@ -172,21 +168,19 @@ function ResourcePageState({
   }
 
   return children;
-}
+};
 
-function InstanceNotFoundState() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center p-4">
-      <div className="w-full max-w-lg">
-        <EmptyState
-          description="This instance is no longer available from the backend. Select another instance from the header to continue."
-          icon={Database}
-          title="Instance not found"
-        />
-      </div>
+const InstanceNotFoundState = () => (
+  <div className="flex min-h-[60vh] items-center justify-center p-4">
+    <div className="w-full max-w-lg">
+      <EmptyState
+        description="This instance is no longer available from the backend. Select another instance from the header to continue."
+        icon={Database}
+        title="Instance not found"
+      />
     </div>
-  );
-}
+  </div>
+);
 
 export {
   InstanceNotFoundState,

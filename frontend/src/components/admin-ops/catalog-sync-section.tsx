@@ -1,9 +1,9 @@
 import { AdminSectionError } from "@/components/admin-ops/admin-section-error";
 import { SectionCard } from "@/components/console-pages/layout/console-layout";
-import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
 import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
 import { Spinner } from "@/components/ui/feedback/spinner";
 import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
+import { OverflowTooltip } from "@/components/ui/querylane/overlays/overflow-tooltip";
 import { DataTable } from "@/components/ui/tables/data-table/data-table";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useListCatalogSyncStatesQuery } from "@/hooks/api/admin";
@@ -13,26 +13,30 @@ import { CatalogSyncStatus } from "@/protogen/querylane/console/v1alpha1/catalog
 
 const EMPTY_CELL = "—";
 
-function SyncStatusCell({ status }: { status: CatalogSyncStatus }) {
-  switch (status) {
-    case CatalogSyncStatus.SYNCED:
-      return <StatusIndicator label="Synced" status="connected" />;
-    case CatalogSyncStatus.SYNCING:
-      return (
-        <span className="inline-flex items-center gap-1.5 text-sm">
-          <Spinner className="size-3.5" />
-          Syncing
-        </span>
-      );
-    case CatalogSyncStatus.ERROR:
-      return <StatusIndicator label="Error" status="error" />;
-    case CatalogSyncStatus.NEVER_SYNCED:
-      return <StatusIndicator label="Never synced" status="disconnected" />;
-    case CatalogSyncStatus.UNSPECIFIED:
-    default:
-      return <StatusIndicator label="Unknown" status="disconnected" />;
+const SyncStatusCell = ({ status }: { status: CatalogSyncStatus }) => {
+  if (status === CatalogSyncStatus.SYNCED) {
+    return <StatusIndicator label="Synced" status="connected" />;
   }
-}
+
+  if (status === CatalogSyncStatus.SYNCING) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-sm">
+        <Spinner className="size-3.5" />
+        Syncing
+      </span>
+    );
+  }
+
+  if (status === CatalogSyncStatus.ERROR) {
+    return <StatusIndicator label="Error" status="error" />;
+  }
+
+  if (status === CatalogSyncStatus.NEVER_SYNCED) {
+    return <StatusIndicator label="Never synced" status="disconnected" />;
+  }
+
+  return <StatusIndicator label="Unknown" status="disconnected" />;
+};
 
 const CATALOG_SYNC_COLUMNS: DataTableColumnDef<CatalogSyncState>[] = [
   {
@@ -78,7 +82,7 @@ const CATALOG_SYNC_COLUMNS: DataTableColumnDef<CatalogSyncState>[] = [
   },
 ];
 
-export function CatalogSyncSection() {
+export const CatalogSyncSection = () => {
   const { data, error, isPending, refetch } = useListCatalogSyncStatesQuery();
   const states = data?.catalogSyncStates ?? [];
 
@@ -111,4 +115,4 @@ export function CatalogSyncSection() {
       )}
     </SectionCard>
   );
-}
+};

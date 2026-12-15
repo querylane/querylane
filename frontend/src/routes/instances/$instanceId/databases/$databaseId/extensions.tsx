@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BackendDatabaseExtensionsPage } from "@/components/console-pages/database/extensions/database-extensions-page";
 
-function DatabaseExtensionsPage() {
+const DatabaseExtensionsPage = () => {
   const { databaseId, instanceId } = Route.useParams();
 
   return (
@@ -11,7 +11,7 @@ function DatabaseExtensionsPage() {
       searchRoute={Route.fullPath}
     />
   );
-}
+};
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/extensions"

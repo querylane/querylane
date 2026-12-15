@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { buildResetConfigCommand } from "@/components/shell/errors/internal-storage-recovery-command";
 import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
 import {
@@ -13,14 +12,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlays/dialog/layout";
+import { Button } from "@/components/ui/querylane/buttons/button";
 
-function InternalStorageRecoveryDialog({
+const InternalStorageRecoveryDialog = ({
   configFilePath = DEFAULT_CONFIG_FILE_PATH,
 }: {
   configFilePath?: string | undefined;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const resetCommand = buildResetConfigCommand(configFilePath);
+
+  const openRecoveryDialog = () => {
+    setOpen(true);
+  };
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
@@ -28,9 +32,7 @@ function InternalStorageRecoveryDialog({
         render={
           <Button
             className="h-auto shrink-0"
-            onClick={() => {
-              setOpen(true);
-            }}
+            onClick={openRecoveryDialog}
             presentation="recovery"
             size="sm"
             variant="destructive"
@@ -84,20 +86,20 @@ function InternalStorageRecoveryDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-function InternalStorageRecoveryAction({
+const InternalStorageRecoveryAction = ({
   configFilePath,
   show,
 }: {
   configFilePath?: string | undefined;
   show: boolean;
-}) {
+}) => {
   if (!show) {
     return null;
   }
 
   return <InternalStorageRecoveryDialog configFilePath={configFilePath} />;
-}
+};
 
 export { InternalStorageRecoveryAction, InternalStorageRecoveryDialog };

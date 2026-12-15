@@ -1,16 +1,17 @@
 import { Crosshair } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { SelectItem } from "@/components/querylane-ui/forms/select/options";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { SelectItem } from "@/components/ui/querylane/forms/select/options";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
 import {
   Select,
   SelectTrigger,
   SelectValue,
-} from "@/components/querylane-ui/forms/select/select";
+} from "@/components/ui/querylane/forms/select/select";
 import type { PlanNode } from "./explain-plan-model";
-import { METRICS, type PlanMetric, planMetricValue } from "./metrics";
+import type { PlanMetric } from "./metrics";
+import { METRICS, planMetricValue } from "./metrics";
 
-function PlanMetricControls({
+const PlanMetricControls = ({
   visible,
   analyze,
   hotspot,
@@ -26,23 +27,31 @@ function PlanMetricControls({
   nodes: PlanNode[];
   onMetric: (metric: PlanMetric) => void;
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   if (!visible) {
     return null;
   }
 
   const active = METRICS.find((item) => item.value === metric);
 
+  const changeMetric = (value: PlanMetric | null) => {
+    if (value) {
+      onMetric(value);
+    }
+  };
+
+  const findHotspot = () => {
+    if (hotspot) {
+      onSelect(hotspot);
+    }
+  };
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2">
       <div className="flex min-w-0 items-center gap-2">
         <Select
           items={[...METRICS]}
-          onValueChange={(value) => {
-            if (value) {
-              onMetric(value);
-            }
-          }}
+          onValueChange={changeMetric}
           value={metric}
         >
           <SelectTrigger
@@ -75,9 +84,7 @@ function PlanMetricControls({
       </div>
       {hotspot ? (
         <Button
-          onClick={() => {
-            onSelect(hotspot);
-          }}
+          onClick={findHotspot}
           presentation="muted"
           size="xs"
           type="button"
@@ -89,6 +96,6 @@ function PlanMetricControls({
       ) : null}
     </div>
   );
-}
+};
 
 export { PlanMetricControls };

@@ -46,7 +46,7 @@ const BACKING_INDEX_CONSTRAINT_TYPES = new Set<ConstraintType>([
   ConstraintType.UNIQUE,
 ]);
 
-function formatIndexColumns(index: TableIndex) {
+const formatIndexColumns = (index: TableIndex) => {
   const base = `(${index.keyColumns.join(", ")})`;
 
   if (index.includedColumns.length === 0) {
@@ -54,9 +54,9 @@ function formatIndexColumns(index: TableIndex) {
   }
 
   return `${base} INCLUDE (${index.includedColumns.join(", ")})`;
-}
+};
 
-function formatForeignKeyColumns(constraint: TableConstraint) {
+const formatForeignKeyColumns = (constraint: TableConstraint) => {
   const targetTable = formatReferencedTable(constraint.referencedTable);
   const targetColumns = constraint.referencedColumnNames.join(", ");
 
@@ -69,13 +69,13 @@ function formatForeignKeyColumns(constraint: TableConstraint) {
   }
 
   return `${formatColumnList(constraint.columnNames)} → ${target}`;
-}
+};
 
-function createConstraintKeyRow(
+const createConstraintKeyRow = (
   constraint: TableConstraint,
   kind: TableKeyKind
-) {
-  return {
+) =>
+  ({
     columnsLabel:
       kind === "foreign"
         ? formatForeignKeyColumns(constraint)
@@ -86,10 +86,9 @@ function createConstraintKeyRow(
     kindLabel: TABLE_KEY_KIND_LABELS[kind],
     name: constraint.constraintName || "—",
     sortRank: TABLE_KEY_KIND_RANKS[kind],
-  } satisfies TableKeyRow;
-}
+  }) satisfies TableKeyRow;
 
-function deriveConstraintKeyRows(constraints: TableConstraint[]) {
+const deriveConstraintKeyRows = (constraints: TableConstraint[]) => {
   const backingConstraintNames = new Set<string>();
   const rows: TableKeyRow[] = [];
 
@@ -111,9 +110,9 @@ function deriveConstraintKeyRows(constraints: TableConstraint[]) {
     backingConstraintNames: Set<string>;
     rows: TableKeyRow[];
   };
-}
+};
 
-function createSecondaryIndexKeyRow(index: TableIndex) {
+const createSecondaryIndexKeyRow = (index: TableIndex) => {
   const uniqueLabel = index.isUnique ? "Unique " : "";
 
   return {
@@ -125,22 +124,21 @@ function createSecondaryIndexKeyRow(index: TableIndex) {
     name: index.indexName || "—",
     sortRank: TABLE_KEY_KIND_RANKS["secondary-index"],
   } satisfies TableKeyRow;
-}
+};
 
-function sortTableKeyRows(keyRows: TableKeyRow[]) {
-  return keyRows.toSorted((left, right) => {
+const sortTableKeyRows = (keyRows: TableKeyRow[]) =>
+  keyRows.toSorted((left, right) => {
     if (left.sortRank !== right.sortRank) {
       return left.sortRank - right.sortRank;
     }
 
     return left.name.localeCompare(right.name);
   });
-}
 
-function deriveTableKeyRows(
+const deriveTableKeyRows = (
   constraints: TableConstraint[],
   indexes: TableIndex[]
-) {
+) => {
   const { backingConstraintNames, rows } = deriveConstraintKeyRows(constraints);
   const secondaryIndexRows: TableKeyRow[] = [];
 
@@ -153,7 +151,7 @@ function deriveTableKeyRows(
   }
 
   return sortTableKeyRows([...rows, ...secondaryIndexRows]);
-}
+};
 
 export type { TableKeyKind, TableKeyRow };
 

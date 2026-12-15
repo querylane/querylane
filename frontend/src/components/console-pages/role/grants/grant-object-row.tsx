@@ -1,19 +1,19 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { grantorSummary } from "@/components/console-pages/role/grants/model/grantors";
 import { RELATION_TYPES } from "@/components/console-pages/role/grants/model/object-meta";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import {
   dedupePrivileges,
-  type GrantedObject,
   objectDisplayName,
 } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { HeldPillStrip } from "@/components/console-pages/role/grants/role-grants-pills";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
 
-function GrantRowName({ object }: { object: GrantedObject }) {
+const GrantRowName = ({ object }: { object: GrantedObject }) => {
   if (RELATION_TYPES.has(object.objectType) && object.schemaName) {
     return (
       <span className="truncate font-mono text-(length:--text-label-lg)">
@@ -28,29 +28,31 @@ function GrantRowName({ object }: { object: GrantedObject }) {
       {objectDisplayName(object)}
     </span>
   );
-}
+};
 
-function ObjectRow({
+const ObjectRow = ({
   columns,
   object,
 }: {
   columns: string[];
   object: GrantedObject;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const privileges = dedupePrivileges(object.privileges);
   const heldCount = privileges.length;
   const grantCount = privileges.filter((p) => p.grantable).length;
   const grantor = grantorSummary(object.grantors);
 
+  const handleToggleGrant = () => {
+    setOpen(!open);
+  };
+
   return (
     <div className={cn("rounded-sm", open && "bg-foreground/2")}>
       <Button
         aria-expanded={open}
         className="h-auto w-full items-center justify-start"
-        onClick={() => {
-          setOpen(!open);
-        }}
+        onClick={handleToggleGrant}
         presentation="grant-group"
         type="button"
         variant="ghost"
@@ -93,6 +95,6 @@ function ObjectRow({
       ) : null}
     </div>
   );
-}
+};
 
 export { ObjectRow };

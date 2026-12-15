@@ -9,7 +9,7 @@ import {
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function NameCell({ role }: { role: Role }) {
+const NameCell = ({ role }: { role: Role }) => {
   const kind = deriveRoleKind(role);
   const isSystem = role.isSystemRole || isPredefinedRoleName(role.roleName);
   const builtinInfo = predefinedRoleInfo(role.roleName);
@@ -38,9 +38,9 @@ function NameCell({ role }: { role: Role }) {
       />
     </div>
   );
-}
+};
 
-function LoginCell({ role }: { role: Role }) {
+const LoginCell = ({ role }: { role: Role }) => {
   if (role.attributes?.canLogin === true) {
     return (
       <span className="inline-flex items-center gap-1.5">
@@ -56,6 +56,6 @@ function LoginCell({ role }: { role: Role }) {
       <span>No</span>
     </span>
   );
-}
+};
 
 export { LoginCell, NameCell };

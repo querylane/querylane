@@ -15,10 +15,10 @@ export const KNOWN_RUNNER_NAMES = [
 
 export const ALL_RUNNERS_FILTER_VALUE = "all";
 
-export function buildRunnerFilter(runnerName: string) {
+export const buildRunnerFilter = (runnerName: string) => {
   if (!runnerName || runnerName === ALL_RUNNERS_FILTER_VALUE) {
     return "";
   }
 
   return `runner_name = "${runnerName}"`;
-}
+};

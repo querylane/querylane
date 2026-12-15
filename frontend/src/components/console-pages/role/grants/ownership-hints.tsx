@@ -1,16 +1,14 @@
+import { cn } from "cn";
 import { Crown, Info, Plus } from "lucide-react";
-import {
-  PRIV_TONE_CLASS,
-  type PrivTone,
-} from "@/components/console-pages/role/grants/model/privilege-labels";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import type { PrivTone } from "@/components/console-pages/role/grants/model/privilege-labels";
+import { PRIV_TONE_CLASS } from "@/components/console-pages/role/grants/model/privilege-labels";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/querylane-ui/overlays/popover";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/overlays/popover";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 
 const OWNERSHIP_PRIVS: {
   key: string;
@@ -27,98 +25,90 @@ const OWNERSHIP_PRIVS: {
   { key: "REVOKE", tone: "create" },
 ];
 
-function OwnershipPill({ name, tone }: { name: string; tone: PrivTone }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-[21px] items-center rounded border px-2 font-mono text-xs font-medium tracking-section",
-        PRIV_TONE_CLASS[tone]
-      )}
+const OwnershipPill = ({ name, tone }: { name: string; tone: PrivTone }) => (
+  <span
+    className={cn(
+      "inline-flex h-[21px] items-center rounded border px-2 font-mono text-xs font-medium tracking-section",
+      PRIV_TONE_CLASS[tone]
+    )}
+  >
+    {name}
+  </span>
+);
+
+const ImplicitTag = () => (
+  <Popover>
+    <PopoverTrigger
+      render={
+        <Button
+          className="h-[22px]"
+          presentation="ownership"
+          size="xs"
+          type="button"
+          variant="outline"
+        />
+      }
     >
-      {name}
-    </span>
-  );
-}
-
-function ImplicitTag() {
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            className="h-[22px]"
-            presentation="ownership"
-            size="xs"
-            type="button"
-            variant="outline"
+      implicit
+      <Info className="size-2.5 opacity-70" />
+    </PopoverTrigger>
+    <PopoverContent align="start" className="w-96" presentation="ownership">
+      <div className="flex items-center gap-2">
+        <Crown className="size-3.5 text-warning-500 dark:text-warning-400" />
+        <span className="font-semibold text-(length:--text-label-lg) text-foreground">
+          What ownership grants
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {OWNERSHIP_PRIVS.map((privilege) => (
+          <OwnershipPill
+            key={privilege.key}
+            name={privilege.key}
+            tone={privilege.tone}
           />
-        }
-      >
-        implicit
-        <Info className="size-2.5 opacity-70" />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-96" presentation="ownership">
-        <div className="flex items-center gap-2">
-          <Crown className="size-3.5 text-warning-500 dark:text-warning-400" />
-          <span className="font-semibold text-(length:--text-label-lg) text-foreground">
-            What ownership grants
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {OWNERSHIP_PRIVS.map((privilege) => (
-            <OwnershipPill
-              key={privilege.key}
-              name={privilege.key}
-              tone={privilege.tone}
-            />
-          ))}
-        </div>
-        <div className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-          <Info className="mt-0.5 size-3 shrink-0" />
-          <span>
-            Enforced by{" "}
-            <span className="font-mono text-foreground/80">relowner</span> /{" "}
-            <span className="font-mono text-foreground/80">nspowner</span>, not
-            stored in{" "}
-            <span className="font-mono text-foreground/80">
-              pg_class.relacl
-            </span>
-            . An owner can give privileges away, take them back, and destroy the
-            object, even with no ACL row.
-          </span>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+        ))}
+      </div>
+      <div className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+        <Info className="mt-0.5 size-3 shrink-0" />
+        <span>
+          Enforced by{" "}
+          <span className="font-mono text-foreground/80">relowner</span> /{" "}
+          <span className="font-mono text-foreground/80">nspowner</span>, not
+          stored in{" "}
+          <span className="font-mono text-foreground/80">pg_class.relacl</span>.
+          An owner can give privileges away, take them back, and destroy the
+          object, even with no ACL row.
+        </span>
+      </div>
+    </PopoverContent>
+  </Popover>
+);
 
-function FutureOwnedNote({
+const FutureOwnedNote = ({
   roleName,
   schemas,
 }: {
   roleName: string;
   schemas: string[];
-}) {
-  return (
-    <div className="flex items-start gap-2 rounded-sm border border-l border-permission-500/20 border-l-permission-500/55 bg-permission-500/4 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-      <Plus className="mt-0.5 size-3 shrink-0 text-permission-600 dark:text-permission-300" />
-      <span>
-        Future-owned:{" "}
-        <span className="font-mono text-foreground/80">{roleName}</span> can{" "}
-        <span className="font-mono text-foreground/80">CREATE</span> in{" "}
-        {schemas.map((schema, index) => (
-          <span key={schema}>
-            <span className="font-mono text-foreground/80">{schema}</span>
-            {index < schemas.length - 1 ? ", " : ""}
-          </span>
-        ))}
-        : anything created there is owned by it.
-      </span>
-    </div>
-  );
-}
+}) => (
+  <div className="flex items-start gap-2 rounded-sm border border-l border-permission-500/20 border-l-permission-500/55 bg-permission-500/4 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+    <Plus className="mt-0.5 size-3 shrink-0 text-permission-600 dark:text-permission-300" />
+    <span>
+      Future-owned:{" "}
+      <span className="font-mono text-foreground/80">{roleName}</span> can{" "}
+      <span className="font-mono text-foreground/80">CREATE</span> in{" "}
+      {schemas.map((schema, index) => (
+        <span key={schema}>
+          <span className="font-mono text-foreground/80">{schema}</span>
+          {index < schemas.length - 1 ? ", " : ""}
+        </span>
+      ))}
+      : anything created there is owned by it.
+    </span>
+  </div>
+);
 
-function CleanupCard({
+const CleanupCard = ({
   count,
   partial,
   roleName,
@@ -126,7 +116,7 @@ function CleanupCard({
   count: number;
   partial: boolean;
   roleName: string;
-}) {
+}) => {
   const quoted = `"${roleName.replaceAll('"', '""')}"`;
 
   const sql = `-- Required before DROP ROLE ${quoted};
@@ -162,6 +152,6 @@ DROP OWNED BY ${quoted};`;
       </div>
     </section>
   );
-}
+};
 
 export { CleanupCard, FutureOwnedNote, ImplicitTag };

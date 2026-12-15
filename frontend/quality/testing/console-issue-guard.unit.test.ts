@@ -1,8 +1,6 @@
 import { describe, expect, test } from "@rstest/core";
-import {
-  formatUnexpectedConsoleIssues,
-  type UnexpectedConsoleIssue,
-} from "../../test.console-guard";
+import type { UnexpectedConsoleIssue } from "../../test.console-guard";
+import { formatUnexpectedConsoleIssues } from "../../test.console-guard";
 
 describe("console issue guard", () => {
   test("formats every unexpected console warning and error", () => {

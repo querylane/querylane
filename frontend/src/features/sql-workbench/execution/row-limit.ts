@@ -16,15 +16,13 @@ type RowLimit = (typeof ROW_LIMIT_OPTIONS)[number];
 
 const DEFAULT_ROW_LIMIT: RowLimit = ROW_LIMIT_1000;
 
-function allowedRowLimits(ceiling: number | undefined) {
-  return ROW_LIMIT_OPTIONS.filter(
+const allowedRowLimits = (ceiling: number | undefined) =>
+  ROW_LIMIT_OPTIONS.filter(
     (limit) => ceiling === undefined || ceiling === 0 || limit <= ceiling
   );
-}
 
-function isRowLimit(value: number): value is RowLimit {
-  return (ROW_LIMIT_OPTIONS as readonly number[]).includes(value);
-}
+const isRowLimit = (value: number): value is RowLimit =>
+  ROW_LIMIT_OPTIONS.some((limit) => limit === value);
 
 export type { RowLimit };
 

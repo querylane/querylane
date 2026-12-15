@@ -1,13 +1,10 @@
+import { cn } from "cn";
 import { ArrowDownUp, GripVertical, Plus, X } from "lucide-react";
 import type { CSSProperties, DragEvent } from "react";
 import { useId, useState } from "react";
 import type { SortColumn } from "react-data-grid";
 import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/value/popover-content";
 import { SelectValue } from "@/components/form-controls/select-extensions";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
-import { SelectTrigger } from "@/components/querylane-ui/forms/select/select";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { Select } from "@/components/ui/forms/select/select";
 import { Popover, PopoverTrigger } from "@/components/ui/overlays/popover";
@@ -16,8 +13,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
+import { SelectTrigger } from "@/components/ui/querylane/forms/select/select";
 import { MAX_SORT_COLUMNS } from "@/features/data-explorer/table-data/use-table-data-controller";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
@@ -30,7 +30,7 @@ type SortPopoverStyle = CSSProperties & {
   "--sort-column-select-width": string;
 };
 
-function handleSortDragOver(event: DragEvent<HTMLButtonElement>) {
+const handleSortDragOver = (event: DragEvent<HTMLButtonElement>) => {
   if (!event.dataTransfer.types.includes(DRAG_DATA_KEY)) {
     return;
   }
@@ -38,7 +38,7 @@ function handleSortDragOver(event: DragEvent<HTMLButtonElement>) {
   event.preventDefault();
 
   event.dataTransfer.dropEffect = "move";
-}
+};
 
 interface SortPopoverProps {
   columns: TableResultColumn[];
@@ -47,12 +47,12 @@ interface SortPopoverProps {
   sortColumns: SortColumn[];
 }
 
-function SortPopover({
+const SortPopover = ({
   columns,
   onChange,
   popoverBoundary,
   sortColumns,
-}: SortPopoverProps) {
+}: SortPopoverProps) => {
   const addSortDisabledReasonId = useId();
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const usedKeys = new Set(sortColumns.map((sort) => sort.columnKey));
@@ -86,23 +86,23 @@ function SortPopover({
     "--sort-column-select-width": `${columnSelectWidthCh}ch`,
   };
 
-  function updateAt(index: number, next: SortColumn) {
+  const updateAt = (index: number, next: SortColumn) => {
     const updated = [...sortColumns];
 
     updated[index] = next;
 
     onChange(updated);
-  }
+  };
 
-  function removeAt(index: number) {
+  const removeAt = (index: number) => {
     const updated = [...sortColumns];
 
     updated.splice(index, 1);
 
     onChange(updated);
-  }
+  };
 
-  function moveAt(from: number, to: number) {
+  const moveAt = (from: number, to: number) => {
     if (from === to || from < 0 || to < 0) {
       return;
     }
@@ -117,9 +117,9 @@ function SortPopover({
     next.splice(to, 0, item);
 
     onChange(next);
-  }
+  };
 
-  function addColumn(columnKey: string | null) {
+  const addColumn = (columnKey: string | null) => {
     if (!isNonEmptyString(columnKey)) {
       return;
     }
@@ -131,7 +131,7 @@ function SortPopover({
         direction: "ASC",
       },
     ]);
-  }
+  };
 
   const addSortControl = (
     <Select disabled={!canAddMore} onValueChange={addColumn} value={null}>
@@ -165,6 +165,14 @@ function SortPopover({
     </Select>
   );
 
+  const clearSort = () => {
+    onChange([]);
+  };
+
+  const finishDrag = () => {
+    setDraggingIndex(null);
+  };
+
   return (
     <Popover>
       <PopoverTrigger
@@ -195,9 +203,7 @@ function SortPopover({
           <span className="font-medium">Sort by</span>
           {sortColumns.length > 0 ? (
             <Button
-              onClick={() => {
-                onChange([]);
-              }}
+              onClick={clearSort}
               presentation="muted"
               size="xs"
               type="button"
@@ -214,31 +220,39 @@ function SortPopover({
           </p>
         ) : (
           <ul className="w-fit max-w-full space-y-1">
-            {sortColumns.map((sort, index) => (
-              <SortRow
-                columns={columns}
-                index={index}
-                isDragging={draggingIndex === index}
-                key={sort.columnKey}
-                onChange={(next) => {
-                  updateAt(index, next);
-                }}
-                onDragEnd={() => {
-                  setDraggingIndex(null);
-                }}
-                onDragStart={() => {
-                  setDraggingIndex(index);
-                }}
-                onDrop={(fromIndex) => {
-                  moveAt(fromIndex, index);
-                }}
-                onRemove={() => {
-                  removeAt(index);
-                }}
-                sort={sort}
-                usedKeys={usedKeys}
-              />
-            ))}
+            {sortColumns.map((sort, index) => {
+              const changeSort = (next: SortColumn) => {
+                updateAt(index, next);
+              };
+
+              const startDrag = () => {
+                setDraggingIndex(index);
+              };
+
+              const dropSort = (fromIndex: number) => {
+                moveAt(fromIndex, index);
+              };
+
+              const removeSort = () => {
+                removeAt(index);
+              };
+
+              return (
+                <SortRow
+                  columns={columns}
+                  index={index}
+                  isDragging={draggingIndex === index}
+                  key={sort.columnKey}
+                  onChange={changeSort}
+                  onDragEnd={finishDrag}
+                  onDragStart={startDrag}
+                  onDrop={dropSort}
+                  onRemove={removeSort}
+                  sort={sort}
+                  usedKeys={usedKeys}
+                />
+              );
+            })}
           </ul>
         )}
 
@@ -263,7 +277,7 @@ function SortPopover({
       </DataGridPopoverContent>
     </Popover>
   );
-}
+};
 
 interface SortRowProps {
   columns: TableResultColumn[];
@@ -278,7 +292,7 @@ interface SortRowProps {
   usedKeys: Set<string>;
 }
 
-function SortRow({
+const SortRow = ({
   columns,
   index,
   isDragging,
@@ -289,7 +303,7 @@ function SortRow({
   onRemove,
   sort,
   usedKeys,
-}: SortRowProps) {
+}: SortRowProps) => {
   const swapColumn = (next: string | null) => {
     if (!isNonEmptyString(next)) {
       return;
@@ -312,15 +326,15 @@ function SortRow({
     });
   };
 
-  function handleDragStart(event: React.DragEvent<HTMLButtonElement>) {
+  const handleDragStart = (event: React.DragEvent<HTMLButtonElement>) => {
     event.dataTransfer.setData(DRAG_DATA_KEY, String(index));
 
     event.dataTransfer.effectAllowed = "move";
 
     onDragStart();
-  }
+  };
 
-  function handleDrop(event: React.DragEvent<HTMLButtonElement>) {
+  const handleDrop = (event: React.DragEvent<HTMLButtonElement>) => {
     const raw = event.dataTransfer.getData(DRAG_DATA_KEY);
 
     if (!raw) {
@@ -336,7 +350,7 @@ function SortRow({
     }
 
     onDrop(from);
-  }
+  };
 
   return (
     <li
@@ -429,6 +443,6 @@ function SortRow({
       </Button>
     </li>
   );
-}
+};
 
 export { SortPopover };

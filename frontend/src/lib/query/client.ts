@@ -5,7 +5,7 @@ import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { reportAppUiError } from "@/lib/errors/reporting";
 import { MUTATION_DEFAULTS, QUERY_DEFAULTS } from "@/lib/query/defaults";
 
-function getErrorSurface(meta: unknown) {
+const getErrorSurface = (meta: unknown) => {
   if (typeof meta !== "object" || meta === null) {
     return null;
   }
@@ -14,7 +14,7 @@ function getErrorSurface(meta: unknown) {
     .appErrorSurface;
 
   return surface ?? null;
-}
+};
 
 export const queryClient = new QueryClient({
   defaultOptions: {

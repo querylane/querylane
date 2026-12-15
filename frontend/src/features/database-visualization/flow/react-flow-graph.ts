@@ -1,4 +1,5 @@
-import { type Edge, MarkerType, type Node, Position } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
+import { MarkerType, Position } from "@xyflow/react";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { VisualizationDirection } from "../database-visualization-store";
 import type {
@@ -41,15 +42,13 @@ const EDGE_LABEL_PADDING: [number, number] = [
   EDGE_LABEL_PADDING_Y,
 ];
 
-function flowSourcePosition(direction: VisualizationDirection) {
-  return direction === "LR" ? Position.Right : Position.Bottom;
-}
+const flowSourcePosition = (direction: VisualizationDirection) =>
+  direction === "LR" ? Position.Right : Position.Bottom;
 
-function flowTargetPosition(direction: VisualizationDirection) {
-  return direction === "LR" ? Position.Left : Position.Top;
-}
+const flowTargetPosition = (direction: VisualizationDirection) =>
+  direction === "LR" ? Position.Left : Position.Top;
 
-function layoutsFor(nodes: VisualizationNode[], edges: VisualizationEdge[]) {
+const layoutsFor = (nodes: VisualizationNode[], edges: VisualizationEdge[]) => {
   let byEdges = graphLayoutCache.get(nodes);
 
   if (!byEdges) {
@@ -67,9 +66,9 @@ function layoutsFor(nodes: VisualizationNode[], edges: VisualizationEdge[]) {
   }
 
   return layouts;
-}
+};
 
-function computeGraphLayout({
+const computeGraphLayout = ({
   direction,
   density,
   edges,
@@ -79,7 +78,7 @@ function computeGraphLayout({
   direction: VisualizationDirection;
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
-}) {
+}) => {
   const layouts = layoutsFor(nodes, edges);
   const cacheKey = `${density}:${direction}`;
   const cached = layouts.get(cacheKey);
@@ -123,9 +122,9 @@ function computeGraphLayout({
   layouts.set(cacheKey, layout);
 
   return layout;
-}
+};
 
-function createFlowGraph({
+const createFlowGraph = ({
   direction,
   density,
   edges,
@@ -137,7 +136,7 @@ function createFlowGraph({
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
   selectedNodeId: string | null | undefined;
-}) {
+}) => {
   const { flowEdges, positionedNodes } = computeGraphLayout({
     density,
     direction,
@@ -162,13 +161,12 @@ function createFlowGraph({
   }));
 
   return { flowEdges, flowNodes };
-}
+};
 
-function flowNodeAriaLabel(node: VisualizationNode) {
-  return [node.data.title, node.data.subtitle, `${node.kind} node`]
+const flowNodeAriaLabel = (node: VisualizationNode) =>
+  [node.data.title, node.data.subtitle, `${node.kind} node`]
     .filter(Boolean)
     .join(", ");
-}
 
 export type { FlowNode };
 

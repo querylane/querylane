@@ -1,8 +1,11 @@
-import { type Locator, page } from "@rstest/browser";
+import type { Locator } from "@rstest/browser";
+import { page } from "@rstest/browser";
 import { render } from "@rstest/browser-react";
 import { expect, test } from "@rstest/core";
 import { screen } from "@testing-library/dom";
 import { MetricChart, MetricSparkline } from "@/components/charts/metric-chart";
+
+const formatRate = (value: number) => `${value} req/s`;
 
 const MINUTE_MS = 60_000;
 const START_MS = Date.parse("2026-08-23T12:00:00Z");
@@ -21,9 +24,8 @@ const data = SAMPLES.map((sample, index) => ({
   time: START_MS + index * MINUTE_MS,
 }));
 
-function tooltipRow(tooltip: Locator, label: string) {
-  return tooltip.locator(".ts-chart-tooltip__row").filter({ hasText: label });
-}
+const tooltipRow = (tooltip: Locator, label: string) =>
+  tooltip.locator(".ts-chart-tooltip__row").filter({ hasText: label });
 
 test.each([
   {
@@ -55,7 +57,7 @@ test.each([
     ) : (
       <MetricChart
         data={data}
-        formatValue={(value) => `${value} req/s`}
+        formatValue={formatRate}
         series={[
           {
             color: "var(--color-chart-1)",
@@ -117,7 +119,7 @@ test.each(["line", "stacked"] as const)(
       <div className="h-72 w-80">
         <MetricChart
           data={data}
-          formatValue={(value) => `${value} req/s`}
+          formatValue={formatRate}
           series={[
             {
               color: "var(--color-chart-1)",

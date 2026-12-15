@@ -10,7 +10,7 @@ const MS_PER_SECOND = 1000;
 const MS_PER_MINUTE = 60_000;
 const MS_ROUNDING_FLOOR = 10;
 
-function toTopObjects(catalog: DatabaseCatalogResult | undefined) {
+const toTopObjects = (catalog: DatabaseCatalogResult | undefined) => {
   if (!catalog) {
     return [] satisfies CatalogObject[];
   }
@@ -19,13 +19,13 @@ function toTopObjects(catalog: DatabaseCatalogResult | undefined) {
     .filter((object) => !object.isSystem)
     .toSorted((left, right) => Number(right.sizeBytes - left.sizeBytes))
     .slice(0, TOP_OBJECT_ROWS);
-}
+};
 
 /**
  * Schemas ordered by how much of the database they occupy, with system
  * schemas (pg_catalog, information_schema) after every user schema.
  */
-function toSortedSchemas(catalog: DatabaseCatalogResult | undefined) {
+const toSortedSchemas = (catalog: DatabaseCatalogResult | undefined) => {
   if (!catalog) {
     return [] satisfies CatalogSchema[];
   }
@@ -35,14 +35,13 @@ function toSortedSchemas(catalog: DatabaseCatalogResult | undefined) {
       Number(left.isSystemSchema) - Number(right.isSystemSchema) ||
       Number(right.totalSizeBytes - left.totalSizeBytes)
   );
-}
+};
 
 /** Clamped 0-100 share for progress meters. */
-function ratioToPercent(ratio: number) {
-  return Math.max(0, Math.min(1, ratio)) * PERCENT;
-}
+const ratioToPercent = (ratio: number) =>
+  Math.max(0, Math.min(1, ratio)) * PERCENT;
 
-function formatMs(ms: number) {
+const formatMs = (ms: number) => {
   if (ms >= MS_PER_MINUTE) {
     return `${(ms / MS_PER_MINUTE).toFixed(1)} min`;
   }
@@ -56,6 +55,6 @@ function formatMs(ms: number) {
   }
 
   return `${ms.toFixed(2)} ms`;
-}
+};
 
 export { formatMs, ratioToPercent, toSortedSchemas, toTopObjects };

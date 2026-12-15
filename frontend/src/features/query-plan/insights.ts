@@ -7,11 +7,7 @@ const HEAVY_FILTER_MIN_ROWS = 1000;
 const HEAVY_FILTER_RATIO = 0.9;
 const PERCENT = 100;
 
-function rowEstimateLabel(actual: number, estimated: number) {
-  if (actual === estimated) {
-    return undefined;
-  }
-
+const rowEstimateLabel = (actual: number, estimated: number) => {
   if (actual === 0) {
     return estimated >= ROW_ESTIMATE_THRESHOLD ? "No rows returned" : undefined;
   }
@@ -28,19 +24,17 @@ function rowEstimateLabel(actual: number, estimated: number) {
     return `${formatCount(Math.round(ratio))}× more rows`;
   }
 
-  if (ratio <= 1 / ROW_ESTIMATE_THRESHOLD) {
-    return `${formatCount(Math.round(1 / ratio))}× fewer rows`;
-  }
-
-  return undefined;
-}
+  return ratio <= 1 / ROW_ESTIMATE_THRESHOLD
+    ? `${formatCount(Math.round(1 / ratio))}× fewer rows`
+    : undefined;
+};
 
 interface PlanInsight {
   detail: string;
   label: string;
 }
 
-function rowEstimateInsights(node: PlanNode) {
+const rowEstimateInsights = (node: PlanNode) => {
   const { actualRows: actual, planRows: estimated } = node;
 
   if (
@@ -62,9 +56,9 @@ function rowEstimateInsights(node: PlanNode) {
   }
 
   return [] satisfies PlanInsight[];
-}
+};
 
-function filterInsights(node: PlanNode) {
+const filterInsights = (node: PlanNode) => {
   const removed = Number(
     node.details.find((detail) => detail.label === "Rows Removed by Filter")
       ?.value ?? 0
@@ -86,9 +80,9 @@ function filterInsights(node: PlanNode) {
   }
 
   return [] satisfies PlanInsight[];
-}
+};
 
-function planNodeInsights(node: PlanNode) {
+const planNodeInsights = (node: PlanNode) => {
   if (node.actualLoops === 0) {
     return [] satisfies PlanInsight[];
   }
@@ -117,6 +111,6 @@ function planNodeInsights(node: PlanNode) {
     ...insights,
     ...filterInsights(node),
   ] satisfies PlanInsight[];
-}
+};
 
 export { planNodeInsights };

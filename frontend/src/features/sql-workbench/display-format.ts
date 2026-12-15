@@ -6,15 +6,12 @@ const PLAN_MS_WITH_TWO_DECIMALS = 10;
 const PLAN_MS_ZERO_THRESHOLD = 0.01;
 const DEFAULT_SUMMARY_LENGTH = 120;
 
-function formatRowCount(count: number) {
-  return `${NUMBER_FORMAT.format(count)} ${count === 1 ? "row" : "rows"}`;
-}
+const formatRowCount = (count: number) =>
+  `${NUMBER_FORMAT.format(count)} ${count === 1 ? "row" : "rows"}`;
 
-function formatCount(count: number) {
-  return NUMBER_FORMAT.format(count);
-}
+const formatCount = (count: number) => NUMBER_FORMAT.format(count);
 
-function formatDurationMs(ms: number) {
+const formatDurationMs = (ms: number) => {
   if (ms < 1) {
     return "<1 ms";
   }
@@ -33,9 +30,9 @@ function formatDurationMs(ms: number) {
   const remainder = Math.round(seconds - minutes * SECONDS_PER_MINUTE);
 
   return `${minutes}m ${remainder}s`;
-}
+};
 
-function formatPlanMs(ms: number) {
+const formatPlanMs = (ms: number) => {
   if (ms < PLAN_MS_ZERO_THRESHOLD) {
     return "0.00 ms";
   }
@@ -45,13 +42,13 @@ function formatPlanMs(ms: number) {
   }
 
   return formatDurationMs(ms);
-}
+};
 
 /** One-line preview for history and saved-query lists. */
-function summarizeStatement(
+const summarizeStatement = (
   statement: string,
   maxLength = DEFAULT_SUMMARY_LENGTH
-) {
+) => {
   const collapsed = statement
     .replaceAll(/--[^\n]*/gu, " ")
     .replaceAll(/\/\*[\s\S]*?\*\//gu, " ")
@@ -61,7 +58,7 @@ function summarizeStatement(
   return collapsed.length > maxLength
     ? `${collapsed.slice(0, maxLength - 1)}…`
     : collapsed;
-}
+};
 
 export {
   formatCount,

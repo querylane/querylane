@@ -15,6 +15,7 @@ interface OverviewLiveData {
   activityPartialErrors: Status[] | undefined;
   activityPending: boolean;
   activityRefreshing: boolean;
+  activityUnavailable: string | undefined;
   activityUpdatedAt: number;
   connectionsMax: number | undefined;
   handleRangeChange: (rangeHours: number) => void;
@@ -27,6 +28,7 @@ interface OverviewLiveData {
   metricsRange: MetricRange;
   metricsRefreshing: boolean;
   metricsResponse: QueryMetricsResponse | undefined;
+  metricsUnavailable: string | undefined;
   previousMetricsResponse: QueryMetricsResponse | undefined;
 }
 
@@ -35,6 +37,7 @@ type DatabaseRow = ReturnType<typeof useDb>["databases"][number];
 type FormNotice = { message: string; variant: "error" | "success" } | null;
 
 interface RefetchableQuery {
+  isEnabled: boolean;
   refetch: () => Promise<unknown>;
 }
 

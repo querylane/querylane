@@ -116,7 +116,7 @@ const FALLBACK_ICON: CompletionIcon = {
   shapes: [{ cx: "12", cy: "12", r: "3", tag: "circle" }],
 };
 
-function appendShape(svg: SVGSVGElement, shape: IconShape) {
+const appendShape = (svg: SVGSVGElement, shape: IconShape) => {
   const element = document.createElementNS(SVG_NS, shape.tag);
 
   for (const [name, value] of Object.entries(shape)) {
@@ -126,9 +126,9 @@ function appendShape(svg: SVGSVGElement, shape: IconShape) {
   }
 
   svg.append(element);
-}
+};
 
-function renderCompletionIcon(completion: Completion) {
+const renderCompletionIcon = (completion: Completion) => {
   const icon = COMPLETION_ICONS[completion.type ?? ""] ?? FALLBACK_ICON;
   const svg = document.createElementNS(SVG_NS, "svg");
 
@@ -155,7 +155,7 @@ function renderCompletionIcon(completion: Completion) {
   }
 
   return svg;
-}
+};
 
 /** Replaces CodeMirror's text glyphs; pass with `icons: false`. */
 const completionIconOption = { position: 20, render: renderCompletionIcon };

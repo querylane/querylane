@@ -8,20 +8,20 @@ import {
   presentDatabaseOwnerOptions,
 } from "@/components/console-pages/instance/instance-database-filters";
 import type { DatabaseRow } from "@/components/console-pages/instance/page-types";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
 import { EmptyState } from "@/components/section-feedback/empty-state";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { DataTable } from "@/components/ui/tables/data-table/data-table";
 import { DataTableFilterToolbar } from "@/components/ui/tables/data-table/filter-toolbar";
 import type { DataTableFilterFacet } from "@/components/ui/tables/data-table/filter-types";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
+import { usePermissions } from "@/hooks/api/console";
 import type { useDb } from "@/lib/database/context-state";
-import {
-  type UrlTableSearchRoute,
-  useUrlTableSearch,
-} from "@/lib/routes/search-state";
+import type { UrlTableSearchRoute } from "@/lib/routes/search-state";
+import { useUrlTableSearch } from "@/lib/routes/search-state";
 import { handleAsyncAction } from "@/lib/ui-action";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const databaseColumns: DataTableColumnDef<DatabaseRow>[] = [
   {
@@ -93,23 +93,25 @@ const databaseColumns: DataTableColumnDef<DatabaseRow>[] = [
   },
 ];
 
-function InstanceDatabasesSectionHeader({ count }: { count: number | null }) {
-  return (
-    <div className="flex min-h-6 items-center gap-2">
-      <Database aria-hidden="true" className="size-4 text-muted-foreground" />
-      <h2 className="text-sm font-medium tracking-tight text-foreground">
-        Databases
-      </h2>
-      {count === null ? null : (
-        <span className="text-(length:--text-caption) text-muted-foreground tabular-nums">
-          {count}
-        </span>
-      )}
-    </div>
-  );
-}
+const InstanceDatabasesSectionHeader = ({
+  count,
+}: {
+  count: number | null;
+}) => (
+  <div className="flex min-h-6 items-center gap-2">
+    <Database aria-hidden="true" className="size-4 text-muted-foreground" />
+    <h2 className="text-sm font-medium tracking-tight text-foreground">
+      Databases
+    </h2>
+    {count === null ? null : (
+      <span className="text-(length:--text-caption) text-muted-foreground tabular-nums">
+        {count}
+      </span>
+    )}
+  </div>
+);
 
-function InstanceOverviewSection({
+const InstanceOverviewSection = ({
   databases,
   isUnavailable = false,
   navigateToDatabase,
@@ -123,13 +125,24 @@ function InstanceOverviewSection({
   queryState: ReturnType<typeof useDb>["queryStates"]["databases"];
   searchRoute: UrlTableSearchRoute;
   unavailableMessage?: string | undefined;
-}) {
+}) => {
   const [dbFilter, setDbFilter] = useUrlTableSearch(searchRoute);
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const [encodingFilters, setEncodingFilters] = useState<string[]>([]);
   const [ownerFilters, setOwnerFilters] = useState<string[]>([]);
-  const isUnavailableEmpty = isUnavailable && databases.length === 0;
-  const isLoading = !queryState.hasResolved;
+  const { unavailableReason } = usePermissions();
+
+  const unavailableDescription =
+    unavailableReason(Permission.CATALOG_READ, "Browsing databases") ??
+    (queryState.status === "error"
+      ? "Could not load databases. Refresh to try again."
+      : undefined);
+
+  const isUnavailableEmpty =
+    (isUnavailable || unavailableDescription !== undefined) &&
+    databases.length === 0;
+
+  const isLoading = queryState.isPending;
 
   const filteredDatabases = filterDatabasesByFacets({
     databases,
@@ -138,15 +151,17 @@ function InstanceOverviewSection({
     ownerFilters,
   });
 
-  function handleClearAll() {
-    handleAsyncAction(() => setDbFilter(""))();
+  const handleClearAll = () => {
+    handleAsyncAction(async () => {
+      await setDbFilter("");
+    })();
 
     setEncodingFilters([]);
 
     setKindFilters([]);
 
     setOwnerFilters([]);
-  }
+  };
 
   const databaseFacetFilters = [
     {
@@ -175,6 +190,7 @@ function InstanceOverviewSection({
     databasesContent = (
       <EmptyState
         description={
+          unavailableDescription ??
           unavailableMessage ??
           "Databases are unavailable while this instance is not connected."
         }
@@ -196,6 +212,12 @@ function InstanceOverviewSection({
       </AsyncSectionState>
     );
   } else {
+    const handleOpenDatabase = (database: DatabaseRow) => {
+      navigateToDatabase(database, {
+        overridePage: "database.overview",
+      });
+    };
+
     databasesContent = (
       <DataTable
         columns={databaseColumns}
@@ -204,11 +226,7 @@ function InstanceOverviewSection({
         filterColumn="name"
         filterValue={dbFilter}
         onFilterChange={handleAsyncAction(setDbFilter)}
-        onRowClick={(database) => {
-          navigateToDatabase(database, {
-            overridePage: "database.overview",
-          });
-        }}
+        onRowClick={handleOpenDatabase}
         tableKey="instance-databases"
         toolbarFilters={
           <DataTableFilterToolbar
@@ -235,6 +253,6 @@ function InstanceOverviewSection({
       {databasesContent}
     </section>
   );
-}
+};
 
 export { InstanceOverviewSection };

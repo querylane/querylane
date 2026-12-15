@@ -1,9 +1,9 @@
 let setupRequiredHandler: (() => void) | undefined;
 
-export function registerSetupRequiredHandler(handler: () => void) {
+export const registerSetupRequiredHandler = (handler: () => void) => {
   setupRequiredHandler = handler;
-}
+};
 
-export function markSetupRequired() {
+export const markSetupRequired = () => {
   setupRequiredHandler?.();
-}
+};

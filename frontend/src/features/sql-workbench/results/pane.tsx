@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import {
   Ban,
   CircleCheck,
@@ -8,21 +9,19 @@ import {
   Table2,
   Waypoints,
 } from "lucide-react";
+import { AppInlineError } from "@/components/shell/errors/error-view";
 import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
-import { AppInlineError } from "@/components/shell/errors/error-view";
+} from "@/components/ui/querylane/layout/tabs";
 import { canRetrySqlExecution } from "@/features/sql-workbench/execution/error";
 import type {
   SqlExecution,
   SqlExplain,
 } from "@/features/sql-workbench/execution/use-execution";
-import {
-  parseResultsTab,
-  type ResultsTab,
-} from "@/features/sql-workbench/results/active-tab";
+import type { ResultsTab } from "@/features/sql-workbench/results/active-tab";
+import { parseResultsTab } from "@/features/sql-workbench/results/active-tab";
 import { sqlResultColumnOptions } from "@/features/sql-workbench/results/columns";
 import {
   describeCommandOutcome,
@@ -35,10 +34,9 @@ import { PlanBody } from "@/features/sql-workbench/results/plan";
 import { ExecutionStatusLine } from "@/features/sql-workbench/results/status";
 import type { AppUiError } from "@/lib/errors/types";
 import { useListColumnSelection } from "@/lib/lists/columns";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function CommandResult({ execution }: { execution: SqlExecution }) {
+const CommandResult = ({ execution }: { execution: SqlExecution }) => {
   const outcome = describeCommandOutcome({
     commandTag: execution.stats?.commandTag,
     rowsAffected: execution.stats?.rowsAffected,
@@ -62,15 +60,15 @@ function CommandResult({ execution }: { execution: SqlExecution }) {
       </p>
     </div>
   );
-}
+};
 
-function ExecutionError({
+const ExecutionError = ({
   error,
   onRetry,
 }: {
   error: AppUiError;
   onRetry: () => Promise<unknown> | undefined;
-}) {
+}) => {
   const retryable = canRetrySqlExecution(error);
 
   return (
@@ -82,9 +80,9 @@ function ExecutionError({
       />
     </div>
   );
-}
+};
 
-function ResultsBody({
+const ResultsBody = ({
   columnSelection,
   execution,
   onRetry,
@@ -92,7 +90,7 @@ function ResultsBody({
   columnSelection: ReturnType<typeof useListColumnSelection>;
   execution: SqlExecution | undefined;
   onRetry: () => Promise<unknown> | undefined;
-}) {
+}) => {
   if (!execution) {
     return (
       <ResultsPlaceholder
@@ -153,9 +151,9 @@ function ResultsBody({
       title="No result set"
     />
   );
-}
+};
 
-function keyedNotices(notices: string[]) {
+const keyedNotices = (notices: string[]) => {
   const seen = new Map<string, number>();
 
   return notices.map((text) => {
@@ -165,15 +163,15 @@ function keyedNotices(notices: string[]) {
 
     return { key: `${occurrence}:${text}`, text };
   });
-}
+};
 
-function MessagesBody({
+const MessagesBody = ({
   execution,
   explain,
 }: {
   execution: SqlExecution | undefined;
   explain: SqlExplain | undefined;
-}) {
+}) => {
   const notices = keyedNotices([
     ...(execution?.notices ?? []),
     ...(explain?.notices ?? []),
@@ -201,9 +199,9 @@ function MessagesBody({
       ))}
     </ol>
   );
-}
+};
 
-function CountPill({ count }: { count: number }) {
+const CountPill = ({ count }: { count: number }) => {
   if (count === 0) {
     return null;
   }
@@ -213,9 +211,9 @@ function CountPill({ count }: { count: number }) {
       {count}
     </span>
   );
-}
+};
 
-function ResultsToolbar({
+const ResultsToolbar = ({
   activeTab,
   execution,
   messageCount,
@@ -225,15 +223,14 @@ function ResultsToolbar({
   execution: SqlExecution | undefined;
   messageCount: number;
   onTabChange: (tab: ResultsTab) => void;
-}) {
+}) => {
+  const changeTab = (value: unknown) => {
+    onTabChange(parseResultsTab(value));
+  };
+
   return (
     <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-border px-2">
-      <Tabs
-        onValueChange={(value) => {
-          onTabChange(parseResultsTab(value));
-        }}
-        value={activeTab}
-      >
+      <Tabs onValueChange={changeTab} value={activeTab}>
         <TabsList className="h-8" presentation="sql-results" variant="line">
           <TabsTrigger
             className="h-8"
@@ -269,9 +266,9 @@ function ResultsToolbar({
       </div>
     </div>
   );
-}
+};
 
-function SqlResultsPane({
+const SqlResultsPane = ({
   activeTab,
   execution,
   explain,
@@ -283,7 +280,7 @@ function SqlResultsPane({
   explain: SqlExplain | undefined;
   onRetry: () => Promise<unknown> | undefined;
   onTabChange: (tab: ResultsTab) => void;
-}) {
+}) => {
   const columnOptions = sqlResultColumnOptions(execution?.columns ?? []);
   const columnSelection = useListColumnSelection("sql-results", columnOptions);
 
@@ -319,6 +316,6 @@ function SqlResultsPane({
       {activeTab === "plan" ? <PlanBody explain={explain} /> : null}
     </section>
   );
-}
+};
 
 export { SqlResultsPane };

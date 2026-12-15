@@ -6,7 +6,7 @@ const HIDDEN = '[data-agent-hidden]:not([data-agent-hidden="false"])';
 
 const SECRET = '[data-agent-secret]:not([data-agent-secret="false"])';
 
-function publicText(element: HTMLElement) {
+const publicText = (element: HTMLElement) => {
   const walker = element.ownerDocument.createTreeWalker(
     element,
     NodeFilter.SHOW_TEXT
@@ -23,9 +23,9 @@ function publicText(element: HTMLElement) {
   }
 
   return text.join("").trim();
-}
+};
 
-function baseUiChoices(element: HTMLElement) {
+const baseUiChoices = (element: HTMLElement) => {
   const id = element.getAttribute("aria-controls");
 
   const popup =
@@ -36,33 +36,43 @@ function baseUiChoices(element: HTMLElement) {
   return [
     ...(popup?.querySelectorAll<HTMLElement>('[role="option"], [role="tab"]') ??
       []),
-  ].flatMap((item) =>
-    item.closest(`${HIDDEN},${SECRET}`)
-      ? []
-      : [
-          {
-            element: item,
-            value: choiceKey(encodedValue(item)),
-            rawValue: encodedValue(item),
-            label:
-              item.getAttribute("data-querylane-label") ?? publicText(item),
-            disabled:
-              item.getAttribute("aria-disabled") === "true" ||
-              item.matches(":disabled"),
-          },
-        ]
-  );
-}
+  ].flatMap((item) => {
+    if (item.closest(`${HIDDEN},${SECRET}`)) {
+      return [];
+    }
 
-function choiceKey(value: unknown) {
-  return typeof value === "string" ? value : (JSON.stringify(value) ?? "");
-}
+    const { querylaneLabel } = item.dataset;
+    const rawValue = encodedValue(item);
 
-function encodedValue(element: HTMLElement) {
-  const encoded = element.getAttribute("data-querylane-agent-value");
+    return [
+      {
+        element: item,
+        value: choiceKey(rawValue),
+        rawValue,
+        label: querylaneLabel ?? publicText(item),
+        disabled:
+          item.getAttribute("aria-disabled") === "true" ||
+          item.matches(":disabled"),
+      },
+    ];
+  });
+};
 
-  if (encoded === null) {
-    return undefined;
+const choiceKey = (value: unknown) => {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  const serialized: unknown = JSON.stringify(value);
+
+  return typeof serialized === "string" ? serialized : "";
+};
+
+const encodedValue = (element: HTMLElement) => {
+  const { querylaneAgentValue: encoded } = element.dataset;
+
+  if (encoded === undefined) {
+    return encoded;
   }
 
   try {
@@ -72,65 +82,55 @@ function encodedValue(element: HTMLElement) {
   } catch {
     return null;
   }
-}
+};
 
-function isSecret(element: HTMLElement) {
-  return (
-    Boolean(element.closest(SECRET)) ||
-    (element instanceof HTMLInputElement && element.type === "password")
-  );
-}
+const isSecret = (element: HTMLElement) =>
+  Boolean(element.closest(SECRET)) ||
+  (element instanceof HTMLInputElement && element.type === "password");
 
-function publicValue(element: HTMLElement) {
-  if (element.closest(HIDDEN)) {
-    return undefined;
-  }
-
+const publicValue = (element: HTMLElement) => {
   if (isSecret(element)) {
     return "[redacted]";
   }
 
-  let value: unknown = encodedValue(element);
-
-  if (
-    element instanceof HTMLInputElement ||
+  return element instanceof HTMLInputElement ||
     element instanceof HTMLTextAreaElement
-  ) {
-    ({ value } = element);
-  }
+    ? element.value
+    : encodedValue(element);
+};
 
-  return value;
-}
-
-function checkedState(element: HTMLElement) {
+const checkedState = (element: HTMLElement) => {
   const checked = element.getAttribute("aria-checked");
 
   return checked === "mixed" ? ("mixed" as const) : checked === "true";
-}
+};
 
-function baseUiState(element: HTMLElement) {
+const baseUiState = (element: HTMLElement) => {
+  const available = !element.closest(HIDDEN);
+  const { querylaneAgentReadonly } = element.dataset;
+
   return {
-    value: publicValue(element),
+    value: available ? publicValue(element) : undefined,
     checked: checkedState(element),
     open:
       element.getAttribute("aria-expanded") === "true" ||
-      element.hasAttribute("data-open"),
+      Object.hasOwn(element.dataset, "open"),
     disabled:
       element.matches(":disabled") ||
       element.getAttribute("aria-disabled") === "true" ||
       element.getAttribute("aria-readonly") === "true" ||
-      element.getAttribute("data-querylane-agent-readonly") === "true" ||
+      querylaneAgentReadonly === "true" ||
       ((element instanceof HTMLInputElement ||
         element instanceof HTMLTextAreaElement) &&
         element.readOnly),
     required:
       element.hasAttribute("required") ||
       element.getAttribute("aria-required") === "true",
-    available: !element.closest(HIDDEN),
+    available,
   };
-}
+};
 
-function requireBaseUiTarget(element: HTMLElement | undefined) {
+const requireBaseUiTarget = (element: HTMLElement | undefined) => {
   if (element?.isConnected !== true) {
     throw new Error("This Base UI control is no longer mounted.");
   }
@@ -142,9 +142,9 @@ function requireBaseUiTarget(element: HTMLElement | undefined) {
   }
 
   return element;
-}
+};
 
-function setBaseUiOpen(element: HTMLElement, open: unknown) {
+const setBaseUiOpen = (element: HTMLElement, open: unknown) => {
   requireBaseUiTarget(element);
 
   if (typeof open !== "boolean") {
@@ -162,12 +162,12 @@ function setBaseUiOpen(element: HTMLElement, open: unknown) {
       );
     }
   }
-}
+};
 
-function validateNativeValue(
+const validateNativeValue = (
   element: HTMLInputElement | HTMLTextAreaElement,
   requested: string
-) {
+) => {
   if (element instanceof HTMLInputElement) {
     const probe = element.ownerDocument.createElement("input");
 
@@ -187,12 +187,12 @@ function validateNativeValue(
       );
     }
   }
-}
+};
 
-async function setNativeBaseUiValue(
+const setNativeBaseUiValue = async (
   element: HTMLInputElement | HTMLTextAreaElement,
   value: unknown
-) {
+) => {
   if (typeof value !== "string" && typeof value !== "number") {
     throw new TypeError("Input value must be text or a number.");
   }
@@ -230,9 +230,9 @@ async function setNativeBaseUiValue(
   ) {
     throw new Error("The app refused the requested value.");
   }
-}
+};
 
-async function setBaseUiChecked(element: HTMLElement, checked: unknown) {
+const setBaseUiChecked = async (element: HTMLElement, checked: unknown) => {
   if (typeof checked !== "boolean") {
     throw new TypeError("Checked must be true or false.");
   }
@@ -254,9 +254,9 @@ async function setBaseUiChecked(element: HTMLElement, checked: unknown) {
   if (baseUiState(element).checked !== checked) {
     throw new Error("The app refused the checked state.");
   }
-}
+};
 
-function selectedTargets(element: HTMLElement, value: unknown) {
+const selectedTargets = (element: HTMLElement, value: unknown) => {
   const requested = isUnknownArray(value) ? value : [value];
   const choices = baseUiChoices(element);
 
@@ -281,13 +281,13 @@ function selectedTargets(element: HTMLElement, value: unknown) {
 
     return choice;
   });
-}
+};
 
-function selectionChanges(element: HTMLElement, value: unknown) {
+const selectionChanges = (element: HTMLElement, value: unknown) => {
   const targets = selectedTargets(element, value);
 
-  const multiple =
-    element.getAttribute("data-querylane-agent-multiple") === "true";
+  const { querylaneAgentMultiple } = element.dataset;
+  const multiple = querylaneAgentMultiple === "true";
 
   if (!multiple && targets.length !== 1) {
     throw new TypeError("Choose exactly one item for this control.");
@@ -318,9 +318,9 @@ function selectionChanges(element: HTMLElement, value: unknown) {
   }
 
   return changes;
-}
+};
 
-function selectionMatches(element: HTMLElement, expected: string[]) {
+const selectionMatches = (element: HTMLElement, expected: string[]) => {
   const actual = baseUiState(element).value;
 
   if (!isUnknownArray(actual)) {
@@ -333,13 +333,13 @@ function selectionMatches(element: HTMLElement, expected: string[]) {
     actual.length === keys.size &&
     actual.every((item) => keys.has(choiceKey(item)))
   );
-}
+};
 
-async function setBaseUiValue(
+const setBaseUiValue = async (
   element: HTMLElement,
   value: unknown,
   guard: () => void
-) {
+) => {
   requireBaseUiTarget(element);
 
   if (
@@ -363,33 +363,42 @@ async function setBaseUiValue(
 
   const changes = selectionChanges(element, value);
 
-  let applied = Promise.resolve();
+  const pending = changes.values();
 
-  for (const choice of changes) {
-    applied = applied.then(() => {
-      guard();
+  const applyNext = async () => {
+    const next = pending.next();
 
-      requireBaseUiTarget(choice.element);
+    if (next.done === true) {
+      return;
+    }
 
-      withSource("agent", () => {
-        choice.element.click();
-      });
+    guard();
 
-      return waitForNextFrame();
+    const { element: target } = next.value;
+
+    requireBaseUiTarget(target);
+
+    withSource("agent", () => {
+      target.click();
     });
-  }
 
-  await applied;
+    await waitForNextFrame();
+
+    await applyNext();
+  };
+
+  await applyNext();
 
   guard();
 
   if (!selectionMatches(element, expected)) {
     throw new Error("The app refused the requested selection.");
   }
-}
+};
 
 export {
   baseUiState,
+  choiceKey,
   requireBaseUiTarget,
   setBaseUiChecked,
   setBaseUiOpen,

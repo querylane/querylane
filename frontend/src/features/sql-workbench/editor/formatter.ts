@@ -1,7 +1,7 @@
 import { formatDialect, postgresql } from "sql-formatter";
 
 /** Pretty-prints SQL with PostgreSQL rules; returns the input when parsing fails. */
-function formatSqlText(text: string) {
+const formatSqlText = (text: string) => {
   try {
     return {
       ok: true,
@@ -16,6 +16,6 @@ function formatSqlText(text: string) {
   } catch {
     return { ok: false, text } satisfies { ok: boolean; text: string };
   }
-}
+};
 
 export { formatSqlText };

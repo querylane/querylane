@@ -1,4 +1,5 @@
 import {
+  create,
   createRegistry,
   fromBinary,
   fromJson,
@@ -7,7 +8,10 @@ import {
 import { base64Decode } from "@bufbuild/protobuf/wire";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, test } from "@rstest/core";
-import { file_google_rpc_error_details } from "@/protogen/google/rpc/error_details_pb";
+import {
+  ErrorInfoSchema,
+  file_google_rpc_error_details,
+} from "@/protogen/google/rpc/error_details_pb";
 import { StatusSchema } from "@/protogen/google/rpc/status_pb";
 import { extractConnectErrorContext } from "./connect-error-context";
 import { extractFieldViolations, formatConnectError } from "./format-error";
@@ -160,3 +164,25 @@ test("decodes populated Google Any details from an independent backend wire fixt
     unmappedDetails: [],
   });
 });
+
+test.each([
+  {
+    metadata: { requestId: "camel-case" },
+    expectedRequestId: "camel-case",
+  },
+  {
+    metadata: { request_id: "snake-case", requestId: "camel-case" },
+    expectedRequestId: "snake-case",
+  },
+])(
+  "reads the request ID from ErrorInfo metadata ($expectedRequestId)",
+  ({ metadata, expectedRequestId }) => {
+    const error = new ConnectError("invalid request", Code.InvalidArgument);
+
+    error.details = [
+      { desc: ErrorInfoSchema, value: create(ErrorInfoSchema, { metadata }) },
+    ];
+
+    expect(extractConnectErrorContext(error).requestId).toBe(expectedRequestId);
+  }
+);

@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
 import { dispatchBaseUiChange } from "@/lib/base-ui-change";
 
-function Input({
+const Input = ({
   className,
   type,
   onValueChange,
@@ -16,10 +16,31 @@ function Input({
   onValueChange?:
     | ((value: string, details: ChangeDetails<"input-change">) => void)
     | undefined;
-}) {
+}) => {
   const field = useFieldControl();
   const acceptedValueRef = useRef(props.value ?? props.defaultValue ?? "");
   const inputProps = { ...props, type, name: props.name ?? field?.name };
+
+  const handleValueChange = (
+    value: string,
+    details: InputPrimitive.ChangeEventDetails
+  ) => {
+    dispatchBaseUiChange(onValueChange, value, {
+      ...details,
+      reason: "input-change",
+    });
+
+    if (
+      details.isCanceled &&
+      details.event.target instanceof HTMLInputElement
+    ) {
+      details.event.target.value = String(
+        props.value ?? acceptedValueRef.current
+      );
+    } else {
+      acceptedValueRef.current = value;
+    }
+  };
 
   return (
     <BaseUiAgent kind="input">
@@ -29,28 +50,12 @@ function Input({
           className
         )}
         data-querylane-slot="input"
-        onValueChange={(value, details) => {
-          dispatchBaseUiChange(onValueChange, value, {
-            ...details,
-            reason: "input-change",
-          });
-
-          if (
-            details.isCanceled &&
-            details.event.target instanceof HTMLInputElement
-          ) {
-            details.event.target.value = String(
-              props.value ?? acceptedValueRef.current
-            );
-          } else {
-            acceptedValueRef.current = value;
-          }
-        }}
+        onValueChange={handleValueChange}
         {...(field ? field.props(inputProps) : inputProps)}
         disabled={props.disabled === true || field?.disabled === true}
       />
     </BaseUiAgent>
   );
-}
+};
 
 export { Input };

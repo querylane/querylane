@@ -1,14 +1,12 @@
 "use client";
 
 import { Search, TriangleExclamationPoint, X } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
 import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
-import {
-  CATEGORY_ORDER,
-  type CategoryKey,
-} from "@/features/data-explorer/catalog/categories";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { CATEGORY_ORDER } from "@/features/data-explorer/catalog/categories";
 import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
 import type {
   ResourceItem,
@@ -21,38 +19,37 @@ import type { CategoryPaginationState } from "./items";
 import { ObjectTreeList } from "./object-tree";
 import { SchemaLoadingRows } from "./row";
 
-function anySchemaNameMatches(schemas: SchemaSummary[], query: string) {
-  return (
-    query.trim().length > 0 &&
-    schemas.some((schema) => matchesQuery(schema.name, query))
-  );
-}
+const anySchemaNameMatches = (schemas: SchemaSummary[], query: string) =>
+  query.trim().length > 0 &&
+  schemas.some((schema) => matchesQuery(schema.name, query));
 
-function schemaEmptyMessage({
+const schemaEmptyMessage = ({
   schemaSelectionError,
   schemasLoading,
 }: {
   schemaSelectionError: unknown;
   schemasLoading: boolean;
-}) {
+}) => {
   if (schemasLoading) {
     return "Loading schemas…";
   }
 
-  if (Boolean(schemaSelectionError)) {
+  const couldNotSelectSchema = Boolean(schemaSelectionError);
+
+  if (couldNotSelectSchema) {
     return "Schema not found.";
   }
 
   return "No schemas";
-}
+};
 
-function hasVisibleCategoryResource({
+const hasVisibleCategoryResource = ({
   categoryPagination,
   itemsByCategory,
 }: {
   categoryPagination: Record<CategoryKey | "schemas", CategoryPaginationState>;
   itemsByCategory: Record<CategoryKey, ResourceItem[]> | null;
-}) {
+}) => {
   if (itemsByCategory === null) {
     return false;
   }
@@ -66,17 +63,16 @@ function hasVisibleCategoryResource({
       pagination.isFetchingNextPage
     );
   });
-}
+};
 
-function hasResourceLoadingState(
+const hasResourceLoadingState = (
   categoryPagination: Record<CategoryKey | "schemas", CategoryPaginationState>
-) {
-  return CATEGORY_ORDER.some(
+) =>
+  CATEGORY_ORDER.some(
     (category) => categoryPagination[category].isLoading === true
   );
-}
 
-function shouldShowSearchEmptyState({
+const shouldShowSearchEmptyState = ({
   activeSchema,
   hasResourceLoadError,
   hasResourceLoading,
@@ -90,18 +86,15 @@ function shouldShowSearchEmptyState({
   hasVisibleResource: boolean;
   itemsByCategory: Record<CategoryKey, ResourceItem[]> | null;
   query: string;
-}) {
-  return (
-    activeSchema !== null &&
-    itemsByCategory !== null &&
-    query.trim().length > 0 &&
-    !hasResourceLoadError &&
-    !hasResourceLoading &&
-    !hasVisibleResource
-  );
-}
+}) =>
+  activeSchema !== null &&
+  itemsByCategory !== null &&
+  query.trim().length > 0 &&
+  !hasResourceLoadError &&
+  !hasResourceLoading &&
+  !hasVisibleResource;
 
-function SchemaEmptyPanel({
+const SchemaEmptyPanel = ({
   activeSchema,
   schemaSelectionError,
   schemasLoading,
@@ -109,7 +102,7 @@ function SchemaEmptyPanel({
   activeSchema: SchemaSummary | null;
   schemaSelectionError: unknown;
   schemasLoading: boolean;
-}) {
+}) => {
   if (activeSchema) {
     return null;
   }
@@ -123,16 +116,14 @@ function SchemaEmptyPanel({
       {schemaEmptyMessage({ schemaSelectionError, schemasLoading })}
     </p>
   );
-}
+};
 
-function hasExplorerResourceLoadError(
+const hasExplorerResourceLoadError = (
   tablesError: unknown,
   viewsError: unknown
-) {
-  return tablesError !== null || viewsError !== null;
-}
+) => tablesError !== null || viewsError !== null;
 
-function SidebarResourceError({
+const SidebarResourceError = ({
   activeSchema,
   error,
   label,
@@ -142,7 +133,7 @@ function SidebarResourceError({
   error: unknown;
   label: string;
   onRetry: () => Promise<unknown>;
-}) {
+}) => {
   if (!(activeSchema && Boolean(error))) {
     return null;
   }
@@ -165,9 +156,9 @@ function SidebarResourceError({
       />
     </div>
   );
-}
+};
 
-function ExplorerSidebar({
+const ExplorerSidebar = ({
   activeSchema,
   expandedCategories,
   itemsByCategory,
@@ -213,7 +204,7 @@ function ExplorerSidebar({
   tablesError: unknown;
   tablesSyncNotice: ReturnType<typeof catalogSyncNotice>;
   viewsError: unknown;
-}) {
+}) => {
   const hasVisibleResource = hasVisibleCategoryResource({
     categoryPagination,
     itemsByCategory,
@@ -239,6 +230,10 @@ function ExplorerSidebar({
 
   const showObjectTree = schemas.length > 0 && !showSearchEmptyState;
 
+  const clearQuery = () => {
+    setQuery("");
+  };
+
   return (
     <aside
       aria-label="Database objects"
@@ -249,9 +244,7 @@ function ExplorerSidebar({
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="h-7"
-            onValueChange={(value) => {
-              setQuery(value);
-            }}
+            onValueChange={setQuery}
             placeholder="Filter…"
             presentation="search-clearable"
             value={query}
@@ -260,9 +253,7 @@ function ExplorerSidebar({
             <Button
               aria-label="Clear filter"
               className="absolute top-1/2 right-1.5 size-5 -translate-y-1/2"
-              onClick={() => {
-                setQuery("");
-              }}
+              onClick={clearQuery}
               presentation="unpadded"
               size="icon"
               variant="ghost"
@@ -324,6 +315,6 @@ function ExplorerSidebar({
       </div>
     </aside>
   );
-}
+};
 
 export { ExplorerSidebar };

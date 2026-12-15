@@ -5,7 +5,7 @@ import {
   PostgresConfigSchema,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-export function toPostgresConfig(values: {
+export const toPostgresConfig = (values: {
   database?: string | undefined;
   host?: string | undefined;
   password?: string | undefined;
@@ -13,8 +13,8 @@ export function toPostgresConfig(values: {
   sslMode?: PostgresConfig_SslMode | undefined;
   sslNegotiation?: PostgresConfig_SslNegotiation | undefined;
   username?: string | undefined;
-}) {
-  return createProto(PostgresConfigSchema, {
+}) =>
+  createProto(PostgresConfigSchema, {
     database: values.database ?? "",
     host: values.host ?? "",
     password: values.password ?? "",
@@ -24,4 +24,3 @@ export function toPostgresConfig(values: {
       values.sslNegotiation ?? PostgresConfig_SslNegotiation.POSTGRES,
     username: values.username ?? "",
   });
-}

@@ -4,38 +4,38 @@ import { useTransport } from "@connectrpc/connect-query";
 import { callUnaryMethod } from "@connectrpc/connect-query-core";
 import { useAsyncOptions } from "@ui-sdk/react/async-options";
 import { useFieldControl } from "@ui-sdk/react/field";
+import { cn } from "cn";
 import { Check, ChevronDown, Folder } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Command,
   CommandInput,
-} from "@/components/querylane-ui/overlays/command/command";
+} from "@/components/ui/querylane/overlays/command/command";
 import {
   CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@/components/querylane-ui/overlays/command/results";
-import { CommandStatus } from "@/components/querylane-ui/overlays/command/status";
+} from "@/components/ui/querylane/overlays/command/results";
+import { CommandStatus } from "@/components/ui/querylane/overlays/command/status";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/querylane-ui/overlays/popover";
+} from "@/components/ui/querylane/overlays/popover";
 import {
   quoteFilterValue,
   SERVER_FILTER_DEBOUNCE_MS,
 } from "@/lib/domain/aip-filter";
 import { buildDatabaseName } from "@/lib/resources/names";
-import { cn } from "@/lib/utils";
 import { listSchemas } from "@/protogen/querylane/console/v1alpha1/schema-SchemaService_connectquery";
 
 const SCHEMA_RESULT_LIMIT = 50;
 const INTERNAL_SCHEMA_PATTERN = /^pg_(?<capture1>toast|temp)/u;
 
-function SchemaOption({
+const SchemaOption = ({
   name,
   onSelect,
   selected,
@@ -43,15 +43,13 @@ function SchemaOption({
   name: string;
   onSelect: (name: string) => void;
   selected: boolean;
-}) {
+}) => {
+  const select = () => {
+    onSelect(name);
+  };
+
   return (
-    <CommandItem
-      onSelect={() => {
-        onSelect(name);
-      }}
-      title={name}
-      value={name}
-    >
+    <CommandItem onSelect={select} title={name} value={name}>
       <span className="min-w-0 flex-1 truncate">{name}</span>
       <Check
         aria-hidden="true"
@@ -59,9 +57,9 @@ function SchemaOption({
       />
     </CommandItem>
   );
-}
+};
 
-function SchemaResults({
+const SchemaResults = ({
   onChoose,
   schemas,
   searching,
@@ -75,9 +73,13 @@ function SchemaResults({
   }[];
   searching: boolean;
   value: string | undefined;
-}) {
+}) => {
   const userSchemas = schemas.filter((schema) => !schema.isSystemSchema);
   const systemSchemas = schemas.filter((schema) => schema.isSystemSchema);
+
+  const chooseDefault = () => {
+    onChoose(undefined);
+  };
 
   return (
     <>
@@ -85,9 +87,7 @@ function SchemaResults({
         <CommandGroup>
           <SchemaOption
             name="Default schema"
-            onSelect={() => {
-              onChoose(undefined);
-            }}
+            onSelect={chooseDefault}
             selected={value === undefined}
           />
         </CommandGroup>
@@ -124,7 +124,7 @@ function SchemaResults({
       ) : null}
     </>
   );
-}
+};
 
 interface SqlSchemaSelectProps {
   databaseId: string;
@@ -133,14 +133,14 @@ interface SqlSchemaSelectProps {
   value: string | undefined;
 }
 
-function SchemaSearch({
+const SchemaSearch = ({
   databaseId,
   instanceId,
   onChoose,
   value,
 }: Omit<SqlSchemaSelectProps, "onChange"> & {
   onChoose: SqlSchemaSelectProps["onChange"];
-}) {
+}) => {
   const transport = useTransport();
 
   const schemas = useAsyncOptions(
@@ -169,14 +169,13 @@ function SchemaSearch({
     { debounce: SERVER_FILTER_DEBOUNCE_MS, immediate: true }
   );
 
+  const { reload: handleRetrySearch, setQuery: handleQueryChange } = schemas;
   const resultLabel = schemas.items.length === 1 ? "schema" : "schemas";
 
   return (
     <Command
       filter={false}
-      onQueryChange={(next) => {
-        schemas.setQuery(next);
-      }}
+      onQueryChange={handleQueryChange}
       query={schemas.query}
       status={schemas.status}
     >
@@ -191,9 +190,7 @@ function SchemaSearch({
       {schemas.status === "error" ? (
         <div className="px-3 pb-2">
           <Button
-            onClick={() => {
-              schemas.reload();
-            }}
+            onClick={handleRetrySearch}
             size="sm"
             type="button"
             variant="outline"
@@ -224,24 +221,24 @@ function SchemaSearch({
       ) : null}
     </Command>
   );
-}
+};
 
-function SchemaPicker({
+const SchemaPicker = ({
   databaseId,
   field,
   instanceId,
   onChange,
   value,
-}: SqlSchemaSelectProps & { field: ReturnType<typeof useFieldControl> }) {
+}: SqlSchemaSelectProps & { field: ReturnType<typeof useFieldControl> }) => {
   const [open, setOpen] = useState(false);
   const disabled = field?.disabled === true;
   const controlProps = { "aria-label": "Default schema", name: field?.name };
 
-  function choose(next: string | undefined) {
+  const choose = (next: string | undefined) => {
     onChange(next);
 
     setOpen(false);
-  }
+  };
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -285,14 +282,14 @@ function SchemaPicker({
       </PopoverContent>
     </Popover>
   );
-}
+};
 
 /**
  * Picks the schema unqualified names resolve against for the active SQL tab.
  * Search is server-backed, not limited to the first catalog snapshot. A new
  * database or disabled field ends the popup session and aborts its work.
  */
-function SqlSchemaSelect(props: SqlSchemaSelectProps) {
+const SqlSchemaSelect = (props: SqlSchemaSelectProps) => {
   const field = useFieldControl();
   const parent = buildDatabaseName(props.instanceId, props.databaseId);
 
@@ -303,6 +300,6 @@ function SqlSchemaSelect(props: SqlSchemaSelectProps) {
       field={field}
     />
   );
-}
+};
 
 export { SqlSchemaSelect };

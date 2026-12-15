@@ -1,9 +1,9 @@
 import type { Completion } from "@codemirror/autocomplete";
 import type { SQLNamespace } from "@codemirror/lang-sql";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
 import {
   DEFAULT_SCHEMA,
   relationKey,
-  type SqlRelation,
 } from "@/features/sql-workbench/catalog/relation";
 import { isNonEmptyString } from "@/lib/value-guards";
 
@@ -53,15 +53,15 @@ const RESERVED_AFTER_KEYWORD = new Set([
   "values",
 ]);
 
-function unquoteIdentifier(identifier: string) {
+const unquoteIdentifier = (identifier: string) => {
   if (identifier.startsWith('"') && identifier.endsWith('"')) {
     return identifier.slice(1, -1).replaceAll('""', '"');
   }
 
   return identifier.toLowerCase();
-}
+};
 
-function indexRelations(relations: readonly SqlRelation[]) {
+const indexRelations = (relations: readonly SqlRelation[]) => {
   const bySchema = new Map<string, Set<string>>();
 
   for (const relation of relations) {
@@ -73,17 +73,19 @@ function indexRelations(relations: readonly SqlRelation[]) {
   }
 
   return bySchema;
-}
+};
 
-function resolveQualified(index: RelationIndex, schema: string, name: string) {
-  return index.get(schema)?.has(name) === true ? { name, schema } : null;
-}
+const resolveQualified = (
+  index: RelationIndex,
+  schema: string,
+  name: string
+) => (index.get(schema)?.has(name) === true ? { name, schema } : null);
 
-function resolveUnqualified(
+const resolveUnqualified = (
   index: RelationIndex,
   name: string,
   defaultSchema: string
-) {
+) => {
   if (index.get(defaultSchema)?.has(name) === true) {
     return { name, schema: defaultSchema } satisfies ReferencedRelation | null;
   }
@@ -95,13 +97,13 @@ function resolveUnqualified(
   }
 
   return null;
-}
+};
 
-function resolveReference(
+const resolveReference = (
   index: RelationIndex,
   match: RegExpExecArray,
   defaultSchema: string
-) {
+) => {
   const [, first = "", second] = match;
   const firstName = unquoteIdentifier(first);
 
@@ -114,7 +116,7 @@ function resolveReference(
   }
 
   return resolveUnqualified(index, firstName, defaultSchema);
-}
+};
 
 /**
  * Finds relation names mentioned after FROM/JOIN/UPDATE/INTO and resolves
@@ -122,11 +124,11 @@ function resolveReference(
  * (`public` unless chosen), then the first schema that has a relation with
  * that name.
  */
-function extractReferencedRelations(
+const extractReferencedRelations = (
   text: string,
   relations: readonly SqlRelation[],
   defaultSchema: string = DEFAULT_SCHEMA
-) {
+) => {
   const index = indexRelations(relations);
   const found = new Map<string, ReferencedRelation>();
 
@@ -143,34 +145,32 @@ function extractReferencedRelations(
   }
 
   return [...found.values()] satisfies ReferencedRelation[];
-}
+};
 
 /**
  * True when the text before the cursor is a relation reference in progress,
  * e.g. `FROM cr` or `JOIN crm.`; false once an alias or a space follows.
  */
-function isRelationPosition(textBeforeCursor: string) {
-  return RELATION_POSITION_PATTERN.test(textBeforeCursor);
-}
+const isRelationPosition = (textBeforeCursor: string) =>
+  RELATION_POSITION_PATTERN.test(textBeforeCursor);
 
-function columnCompletion(column: CompletionColumn) {
-  return {
+const columnCompletion = (column: CompletionColumn) =>
+  ({
     boost: COLUMN_BOOST,
     detail: column.type,
     label: column.name,
     type: column.isPrimaryKey ? "primary-key" : "column",
-  } satisfies Completion;
-}
+  }) satisfies Completion;
 
-function relationType(relation: SqlRelation) {
+const relationType = (relation: SqlRelation) => {
   if (relation.kind === "table") {
     return "table";
   }
 
   return relation.isMaterialized ? "materialized-view" : "view";
-}
+};
 
-function relationCompletion(relation: SqlRelation) {
+const relationCompletion = (relation: SqlRelation) => {
   const type = relationType(relation);
 
   return {
@@ -180,20 +180,20 @@ function relationCompletion(relation: SqlRelation) {
     label: relation.name,
     type,
   } satisfies Completion;
-}
+};
 
 /**
  * Builds the namespace consumed by `@codemirror/lang-sql`. Every schema maps
  * to its relations; relations keep their own completion (icon, kind, `.` to
  * continue) and list their columns once those have been fetched.
  */
-function buildCompletionNamespace({
+const buildCompletionNamespace = ({
   columns,
   relations,
 }: {
   columns: ReadonlyMap<string, readonly CompletionColumn[]>;
   relations: readonly SqlRelation[];
-}) {
+}) => {
   const namespace: Record<
     string,
     { children: Record<string, SQLNamespace>; self: Completion }
@@ -226,7 +226,7 @@ function buildCompletionNamespace({
   }
 
   return namespace satisfies SQLNamespace;
-}
+};
 
 export type { CompletionColumn, ReferencedRelation };
 

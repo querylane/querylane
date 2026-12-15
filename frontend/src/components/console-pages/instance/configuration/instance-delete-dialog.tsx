@@ -2,7 +2,6 @@
 
 import { Trash } from "lucide-react";
 import { useId, useState } from "react";
-import { InlineCode } from "@/components/querylane-ui/content/inline-code";
 import { Input } from "@/components/ui/forms/input";
 import {
   AlertDialogAction,
@@ -18,8 +17,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/overlays/alert-dialog/heading";
+import { InlineCode } from "@/components/ui/querylane/content/inline-code";
 
-export function InstanceDeleteDialog({
+export const InstanceDeleteDialog = ({
   instanceDisplayName,
   instanceResourceName,
   onConfirm,
@@ -33,22 +33,25 @@ export function InstanceDeleteDialog({
   onOpenChange: (open: boolean) => void;
   open: boolean;
   pending: boolean;
-}) {
+}) => {
   const confirmationInputId = useId();
   const [confirmationName, setConfirmationName] = useState("");
   const isConfirmed = confirmationName === instanceResourceName;
 
-  return (
-    <AlertDialog
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          setConfirmationName("");
-        }
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setConfirmationName("");
+    }
 
-        onOpenChange(nextOpen);
-      }}
-      open={open}
-    >
+    onOpenChange(nextOpen);
+  };
+
+  const handleConfirmationChange = (value: string) => {
+    setConfirmationName(value);
+  };
+
+  return (
+    <AlertDialog onOpenChange={handleDialogOpenChange} open={open}>
       <AlertDialogContent className="min-w-0 [overflow-wrap:anywhere] [&>*]:min-w-0">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete instance?</AlertDialogTitle>
@@ -67,9 +70,7 @@ export function InstanceDeleteDialog({
             autoComplete="off"
             disabled={pending}
             id={confirmationInputId}
-            onValueChange={(value) => {
-              setConfirmationName(value);
-            }}
+            onValueChange={handleConfirmationChange}
             value={confirmationName}
           />
         </div>
@@ -87,4 +88,4 @@ export function InstanceDeleteDialog({
       </AlertDialogContent>
     </AlertDialog>
   );
-}
+};

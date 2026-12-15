@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { SearchX } from "lucide-react";
 import {
   Empty,
@@ -5,8 +6,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/querylane-ui/content/empty";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/content/empty";
 
 interface SearchEmptyStateProps {
   className?: string;
@@ -19,26 +19,24 @@ interface SearchEmptyStateProps {
   resourceName?: string;
 }
 
-function SearchEmptyState({
+const SearchEmptyState = ({
   className,
   resourceName = "results",
   presentation = "search",
-}: SearchEmptyStateProps) {
-  return (
-    <Empty
-      className={cn("min-h-24", className)}
-      data-querylane-slot="search-empty-state"
-      presentation={presentation}
-    >
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <SearchX aria-hidden={true} />
-        </EmptyMedia>
-        <EmptyTitle>No {resourceName} found</EmptyTitle>
-        <EmptyDescription>Try a different search or filter.</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-}
+}: SearchEmptyStateProps) => (
+  <Empty
+    className={cn("min-h-24", className)}
+    data-querylane-slot="search-empty-state"
+    presentation={presentation}
+  >
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <SearchX aria-hidden={true} />
+      </EmptyMedia>
+      <EmptyTitle>No {resourceName} found</EmptyTitle>
+      <EmptyDescription>Try a different search or filter.</EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
 
 export { SearchEmptyState };

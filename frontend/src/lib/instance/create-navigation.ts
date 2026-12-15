@@ -18,7 +18,7 @@ type CreateInstanceSuccessTarget =
       to: "/";
     };
 
-function resolveCreateInstanceSuccessTarget({
+const resolveCreateInstanceSuccessTarget = ({
   databases,
   createdInstanceName,
   preferredDatabaseId,
@@ -26,7 +26,7 @@ function resolveCreateInstanceSuccessTarget({
   createdInstanceName: string | undefined;
   databases: DatabaseResource[];
   preferredDatabaseId: string;
-}) {
+}) => {
   const instanceId = parseResourceLeafId(createdInstanceName ?? "");
 
   if (!instanceId) {
@@ -55,7 +55,7 @@ function resolveCreateInstanceSuccessTarget({
     params: { databaseId, instanceId },
     to: "/instances/$instanceId/databases/$databaseId/explorer",
   } satisfies CreateInstanceSuccessTarget;
-}
+};
 
 export type { CreateInstanceSuccessTarget, DatabaseResource };
 

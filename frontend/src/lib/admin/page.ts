@@ -1,94 +1,48 @@
 "use client";
 
+import type { AdminPageId, AdminSelectionScope } from "./scope";
 import {
-  type AdminPageId,
-  type AdminSelectionScope,
+  ADMIN_PAGES,
   canRenderAdminPageAtScope,
   getDefaultAdminPageForScope,
   resolveRequestedAdminPageForScope,
 } from "./scope";
 
-function isRolesPath(pathname: string) {
-  return pathname.endsWith("/roles") || pathname.includes("/roles/");
-}
+const pageByRouteId = new Map<string, AdminPageId>([
+  ...Array.from(
+    ADMIN_PAGES.values(),
+    ({ id, to }) => [id === "database.overview" ? `${to}/` : to, id] as const
+  ),
+  ["/instances/$instanceId/", "instance.overview"],
+  ["/instances/$instanceId/roles/", "instance.roles"],
+  ["/instances/$instanceId/roles/$roleId", "instance.roles"],
+]);
 
-function isDatabasePath(segments: string[]) {
-  return segments[2] === "databases" && segments[3] !== undefined;
-}
+const resolveImplicitAdminPageFromRouteId = (routeId: string | undefined) =>
+  routeId === undefined ? undefined : pageByRouteId.get(routeId);
 
-function isInstanceAdminRoot(segments: string[]) {
-  return segments[2] === "admin" && segments[3] === undefined;
-}
+const resolveImplicitAdminPageFromPathname = (pathname: string) => {
+  const [root, instanceId, section, databaseId, page] = pathname
+    .split("/")
+    .filter(Boolean);
 
-const DATABASE_PAGE_BY_SEGMENT: Record<string, AdminPageId> = {
-  explorer: "database.explorer",
-  extensions: "database.extensions",
-  sql: "database.sql",
-  workbench: "database.workbench",
+  const inScope =
+    root === "instances" &&
+    instanceId !== undefined &&
+    !(section === "admin" && databaseId === undefined);
+
+  if (inScope && section === "databases" && databaseId !== undefined) {
+    const path = `/instances/$instanceId/databases/$databaseId/${page ?? ""}`;
+
+    return pageByRouteId.get(path) ?? "database.overview";
+  }
+
+  const path = `/instances/$instanceId/${section ?? ""}`;
+
+  return inScope ? (pageByRouteId.get(path) ?? "instance.overview") : undefined;
 };
 
-function resolveDatabasePageFromSegment(segment: string | undefined) {
-  return segment === undefined
-    ? "database.overview"
-    : (DATABASE_PAGE_BY_SEGMENT[segment] ?? "database.overview");
-}
-
-function resolveImplicitAdminPageFromPathname(pathname: string) {
-  const segments = pathname.split("/").filter(Boolean);
-
-  if (pathname.endsWith("/configuration")) {
-    return "instance.configuration";
-  }
-
-  if (pathname.endsWith("/activity")) {
-    return "instance.activity";
-  }
-
-  if (isRolesPath(pathname)) {
-    return "instance.roles";
-  }
-
-  if (isDatabasePath(segments)) {
-    return resolveDatabasePageFromSegment(segments[4]);
-  }
-
-  if (isInstanceAdminRoot(segments)) {
-    return undefined;
-  }
-
-  return pathname.includes("/instances/") ? "instance.overview" : undefined;
-}
-
-function resolveImplicitAdminPageFromRouteId(routeId: string | undefined) {
-  switch (routeId) {
-    case "/instances/$instanceId/activity":
-      return "instance.activity";
-    case "/instances/$instanceId/configuration":
-      return "instance.configuration";
-    case "/instances/$instanceId/roles":
-    case "/instances/$instanceId/roles/":
-    case "/instances/$instanceId/roles/$roleId":
-      return "instance.roles";
-    case "/instances/$instanceId/databases/$databaseId/explorer":
-      return "database.explorer";
-    case "/instances/$instanceId/databases/$databaseId/workbench":
-      return "database.workbench";
-    case "/instances/$instanceId/databases/$databaseId/extensions":
-      return "database.extensions";
-    case "/instances/$instanceId/databases/$databaseId/sql":
-      return "database.sql";
-    case "/instances/$instanceId/databases/$databaseId/":
-      return "database.overview";
-    case "/instances/$instanceId":
-    case "/instances/$instanceId/":
-      return "instance.overview";
-    case undefined:
-    default:
-      return undefined;
-  }
-}
-
-function resolveCurrentAdminPage({
+const resolveCurrentAdminPage = ({
   pathname,
   scope,
   value,
@@ -96,7 +50,7 @@ function resolveCurrentAdminPage({
   pathname: string;
   scope: AdminSelectionScope;
   value: unknown;
-}) {
+}) => {
   const requestedPage = resolveRequestedAdminPageForScope(value, scope);
 
   if (requestedPage) {
@@ -110,7 +64,7 @@ function resolveCurrentAdminPage({
   }
 
   return getDefaultAdminPageForScope(scope);
-}
+};
 
 export {
   resolveCurrentAdminPage,

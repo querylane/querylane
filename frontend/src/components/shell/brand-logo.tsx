@@ -29,11 +29,11 @@ type LogoProps = Omit<QuerylaneLogoProps, "variant"> & {
   logoStyle?: LogoStyle;
 };
 
-function Logo({
+const Logo = ({
   appearance = "auto",
   logoStyle = "boxed",
   ...props
-}: LogoProps) {
+}: LogoProps) => {
   const { resolvedTheme } = useTheme();
   const resolvedAppearance = appearance === "auto" ? resolvedTheme : appearance;
 
@@ -43,6 +43,6 @@ function Logo({
       variant={AUTO_VARIANTS[logoStyle][resolvedAppearance]}
     />
   );
-}
+};
 
 export { Logo };

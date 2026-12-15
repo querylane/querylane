@@ -2,14 +2,12 @@ import type { SortColumn } from "react-data-grid";
 
 type SortDirection = SortColumn["direction"];
 
-function clearColumnSort(
+const clearColumnSort = (
   sortColumns: readonly SortColumn[],
   columnKey: string
-) {
-  return sortColumns.filter((sort) => sort.columnKey !== columnKey);
-}
+) => sortColumns.filter((sort) => sort.columnKey !== columnKey);
 
-function setColumnSortDirection({
+const setColumnSortDirection = ({
   columnKey,
   direction,
   sortColumns,
@@ -17,7 +15,7 @@ function setColumnSortDirection({
   columnKey: string;
   direction: SortDirection;
   sortColumns: readonly SortColumn[];
-}) {
+}) => {
   const index = sortColumns.findIndex((sort) => sort.columnKey === columnKey);
 
   if (index === -1) {
@@ -29,9 +27,9 @@ function setColumnSortDirection({
   next[index] = { columnKey, direction };
 
   return next;
-}
+};
 
-function toggleColumnSortDirection({
+const toggleColumnSortDirection = ({
   columnKey,
   direction,
   sortColumns,
@@ -39,7 +37,7 @@ function toggleColumnSortDirection({
   columnKey: string;
   direction: SortDirection;
   sortColumns: readonly SortColumn[];
-}) {
+}) => {
   const current = sortColumns.find((sort) => sort.columnKey === columnKey);
 
   if (current?.direction === direction) {
@@ -47,6 +45,6 @@ function toggleColumnSortDirection({
   }
 
   return setColumnSortDirection({ columnKey, direction, sortColumns });
-}
+};
 
 export { toggleColumnSortDirection };

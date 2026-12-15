@@ -2,30 +2,30 @@ import {
   autovacuumEligibility,
   formatAutovacuumScore,
 } from "@/components/console-pages/instance/health/autovacuum-priorities-model";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import {
   TableCell,
   TableHead,
   TableRow,
-} from "@/components/querylane-ui/tables/cells";
+} from "@/components/ui/querylane/tables/cells";
 import {
   Table,
   TableBody,
   TableHeader,
-} from "@/components/querylane-ui/tables/table";
+} from "@/components/ui/querylane/tables/table";
 import type { AutovacuumPriorities } from "@/protogen/querylane/console/v1alpha1/database_pb";
 import { ObservationAvailability } from "@/protogen/querylane/console/v1alpha1/observation_pb";
 
-export function AutovacuumPrioritiesCard({
+export const AutovacuumPrioritiesCard = ({
   priorities,
 }: {
   priorities: AutovacuumPriorities | undefined;
-}) {
+}) => {
   if (
     !priorities ||
     priorities.availability === ObservationAvailability.UNSUPPORTED
@@ -93,4 +93,4 @@ export function AutovacuumPrioritiesCard({
       </CardContent>
     </Card>
   );
-}
+};

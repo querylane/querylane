@@ -2,37 +2,34 @@ import type { RowData } from "@tanstack/react-table";
 import { Search } from "lucide-react";
 import { RefreshControl } from "@/components/ui/buttons/refresh-control";
 import { Input } from "@/components/ui/forms/input";
+import { isNonEmptyString } from "@/lib/value-guards";
 import type { DataTableFilterProps, DataTableProps } from "./props";
 import type { DataTableInstance } from "./state";
 
-function filterText(value: unknown) {
-  return typeof value === "string" ? value : "";
-}
+const filterText = (value: unknown) => (typeof value === "string" ? value : "");
 
-function DataTableFilter({
+const DataTableFilter = ({
   onChange,
   placeholder = "Filter...",
   value,
-}: DataTableFilterProps) {
-  return (
-    <div className="relative w-52 max-w-full shrink-0">
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        aria-label={placeholder}
-        className="h-8 pl-8 text-sm"
-        name="table-filter"
-        onValueChange={onChange}
-        placeholder={placeholder}
-        value={value}
-      />
-    </div>
-  );
-}
+}: DataTableFilterProps) => (
+  <div className="relative w-52 max-w-full shrink-0">
+    <Search
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+    />
+    <Input
+      aria-label={placeholder}
+      className="h-8 pl-8 text-sm"
+      name="table-filter"
+      onValueChange={onChange}
+      placeholder={placeholder}
+      value={value}
+    />
+  </div>
+);
 
-function DataTableControls<Row extends RowData>({
+const DataTableControls = <Row extends RowData>({
   props,
   table,
   controlled,
@@ -40,7 +37,7 @@ function DataTableControls<Row extends RowData>({
   props: DataTableProps<Row>;
   table: DataTableInstance<Row>;
   controlled: boolean;
-}) {
+}) => {
   const {
     filterColumn,
     filterPlaceholder = "Filter…",
@@ -51,16 +48,25 @@ function DataTableControls<Row extends RowData>({
     toolbarFilters,
   } = props;
 
-  const quicksearch =
-    filterColumn !== undefined && filterColumn !== "" && !controlled ? (
-      <DataTableFilter
-        onChange={(value) =>
-          table.getColumn(filterColumn)?.setFilterValue(value)
-        }
-        placeholder={filterPlaceholder}
-        value={filterText(table.getColumn(filterColumn)?.getFilterValue())}
-      />
-    ) : null;
+  const hasQuicksearch = isNonEmptyString(filterColumn) && !controlled;
+
+  const quicksearchColumn = hasQuicksearch
+    ? table.getColumn(filterColumn)
+    : undefined;
+
+  const updateQuicksearch = (value: string) => {
+    if (hasQuicksearch) {
+      table.getColumn(filterColumn)?.setFilterValue(value);
+    }
+  };
+
+  const quicksearch = hasQuicksearch ? (
+    <DataTableFilter
+      onChange={updateQuicksearch}
+      placeholder={filterPlaceholder}
+      value={filterText(quicksearchColumn?.getFilterValue())}
+    />
+  ) : null;
 
   const showRefresh = onRefresh !== undefined && lastFetchedLabel !== undefined;
 
@@ -78,8 +84,10 @@ function DataTableControls<Row extends RowData>({
     ? renderToolbarFilters()
     : toolbarFilters;
 
+  const hasToolbarFilters = Boolean(toolbarFilterContent);
+
   const toolbarControls =
-    quicksearch !== null || Boolean(toolbarFilterContent) ? (
+    quicksearch !== null || hasToolbarFilters ? (
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {quicksearch}
         {toolbarFilterContent}
@@ -96,6 +104,6 @@ function DataTableControls<Row extends RowData>({
       </div>
     </div>
   ) : null;
-}
+};
 
 export { DataTableControls, DataTableFilter };

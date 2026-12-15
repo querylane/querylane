@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
+import { cn } from "cn";
+import type { LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   OverviewCard,
@@ -10,14 +12,13 @@ import type {
 } from "@/components/console-pages/layout/overview-kit-classes";
 import { TrendSparkline } from "@/components/console-pages/layout/stat-strip";
 import type { FormattedTrend } from "@/lib/metrics/trend";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 const MIN_SPARKLINE_POINTS = 2;
 
 const PERCENT = 100;
 
-function DeltaChip({
+const DeltaChip = ({
   polarity = "neutral",
   suffix,
   trend,
@@ -25,7 +26,7 @@ function DeltaChip({
   polarity?: DeltaPolarity;
   suffix?: string | undefined;
   trend: FormattedTrend;
-}) {
+}) => {
   let tone: "bad" | "good" | "neutral" = "neutral";
 
   if (trend.direction !== "flat" && polarity !== "neutral") {
@@ -55,32 +56,30 @@ function DeltaChip({
       ) : null}
     </span>
   );
-}
+};
 
-function StatusChip({
+const StatusChip = ({
   children,
   tone,
 }: {
   children: ReactNode;
   tone: StatusTone;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium",
-        tone === "ok" && "bg-success/10 text-success",
-        tone === "warning" &&
-          "bg-warning-500/10 text-warning-700 dark:text-warning-300",
-        tone === "error" && "bg-destructive/10 text-destructive",
-        tone === "muted" && "bg-muted text-muted-foreground"
-      )}
-    >
-      {children}
-    </span>
-  );
-}
+}) => (
+  <span
+    className={cn(
+      "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium",
+      tone === "ok" && "bg-success/10 text-success",
+      tone === "warning" &&
+        "bg-warning-500/10 text-warning-700 dark:text-warning-300",
+      tone === "error" && "bg-destructive/10 text-destructive",
+      tone === "muted" && "bg-muted text-muted-foreground"
+    )}
+  >
+    {children}
+  </span>
+);
 
-function InlineMeter({
+const InlineMeter = ({
   className,
   fillClassName = "bg-chart-1",
   max,
@@ -90,7 +89,7 @@ function InlineMeter({
   fillClassName?: string;
   max: number;
   value: number;
-}) {
+}) => {
   const share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
 
   return (
@@ -107,9 +106,9 @@ function InlineMeter({
       />
     </span>
   );
-}
+};
 
-function KpiTile({
+const KpiTile = ({
   caption,
   className,
   delta,
@@ -127,7 +126,10 @@ function KpiTile({
   notice?: ReactNode;
   sparklineValues?: number[] | undefined;
   value: ReactNode;
-}) {
+}) => {
+  const hasNotice = Boolean(notice);
+  const hasCaption = Boolean(caption);
+
   const hasSparkline =
     sparklineValues !== undefined &&
     sparklineValues.length >= MIN_SPARKLINE_POINTS &&
@@ -147,9 +149,9 @@ function KpiTile({
         </span>
         {delta}
       </OverviewCardBody>
-      {Boolean(notice) || Boolean(caption) ? (
+      {hasNotice || hasCaption ? (
         <OverviewCardBody>
-          {Boolean(notice) ? (
+          {hasNotice ? (
             <span className="text-xs leading-snug text-warning-600 dark:text-warning-400">
               {notice}
             </span>
@@ -168,21 +170,19 @@ function KpiTile({
       ) : null}
     </OverviewCard>
   );
-}
+};
 
-function ValueSkeleton({ className }: { className?: string }) {
-  return (
-    <span className="inline-flex h-7 items-center">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "block h-5 w-20 animate-pulse rounded-md bg-muted motion-reduce:animate-none",
-          className
-        )}
-      />
-      <span className="sr-only">Loading</span>
-    </span>
-  );
-}
+const ValueSkeleton = ({ className }: { className?: string }) => (
+  <span className="inline-flex h-7 items-center">
+    <span
+      aria-hidden="true"
+      className={cn(
+        "block h-5 w-20 animate-pulse rounded-md bg-muted motion-reduce:animate-none",
+        className
+      )}
+    />
+    <span className="sr-only">Loading</span>
+  </span>
+);
 
 export { DeltaChip, InlineMeter, KpiTile, StatusChip, ValueSkeleton };

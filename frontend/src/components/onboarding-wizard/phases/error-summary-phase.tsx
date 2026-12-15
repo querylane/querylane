@@ -6,9 +6,9 @@ import {
 } from "lucide-react";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
 import { AppInlineError } from "@/components/shell/errors/error-view";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import type { AppUiError } from "@/lib/errors/types";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
@@ -41,17 +41,15 @@ const STORAGE_FULL_PATTERNS = [
   /not enough (?:disk )?space/iu,
 ];
 
-function isLikelyConfigurationError(errorMessage: string) {
-  return CONFIG_ERROR_PATTERNS.some((pattern) => pattern.test(errorMessage));
-}
+const isLikelyConfigurationError = (errorMessage: string) =>
+  CONFIG_ERROR_PATTERNS.some((pattern) => pattern.test(errorMessage));
 
-function isStorageFullError(errorMessage: string) {
-  return STORAGE_FULL_PATTERNS.some((pattern) => pattern.test(errorMessage));
-}
+const isStorageFullError = (errorMessage: string) =>
+  STORAGE_FULL_PATTERNS.some((pattern) => pattern.test(errorMessage));
 
 type SetupErrorKind = "configuration" | "storage_full" | "transient";
 
-function classifySetupError(errorText: string) {
+const classifySetupError = (errorText: string) => {
   if (isStorageFullError(errorText)) {
     return "storage_full";
   }
@@ -61,12 +59,12 @@ function classifySetupError(errorText: string) {
   }
 
   return "transient";
-}
+};
 
-function presentStreamError(
+const presentStreamError = (
   streamError: AppUiError | null,
   errorKind: SetupErrorKind
-) {
+) => {
   if (!(streamError && errorKind === "storage_full")) {
     return streamError;
   }
@@ -78,9 +76,9 @@ function presentStreamError(
     summary: "Embedded PostgreSQL could not write its data.",
     title: "Storage full",
   } satisfies AppUiError | null;
-}
+};
 
-function buildSetupFailureDescription({
+const buildSetupFailureDescription = ({
   failedStepIndex,
   failedStepName,
   totalCount,
@@ -88,7 +86,7 @@ function buildSetupFailureDescription({
   failedStepIndex: number;
   failedStepName: string | undefined;
   totalCount: number;
-}) {
+}) => {
   if (!isNonEmptyString(failedStepName)) {
     return "Setup stopped before Querylane could finish configuring the metadata database. Review the error details below and retry when you're ready.";
   }
@@ -99,9 +97,9 @@ function buildSetupFailureDescription({
       : "";
 
   return `Setup failed during "${failedStepName}"${position}. Review the error details below.`;
-}
+};
 
-function SetupErrorHint({ errorKind }: { errorKind: SetupErrorKind }) {
+const SetupErrorHint = ({ errorKind }: { errorKind: SetupErrorKind }) => {
   if (errorKind === "storage_full") {
     return null;
   }
@@ -137,9 +135,9 @@ function SetupErrorHint({ errorKind }: { errorKind: SetupErrorKind }) {
       </div>
     </div>
   );
-}
+};
 
-function ErrorSummaryFooter({
+const ErrorSummaryFooter = ({
   clearStreamFailure,
   errorKind,
   goBackToMethodSelection,
@@ -151,17 +149,31 @@ function ErrorSummaryFooter({
   goBackToMethodSelection: () => void;
   goToConfigure: () => void;
   retry: () => void;
-}) {
+}) => {
+  const retryAfterPaint = async () => {
+    await waitForNextFrame();
+
+    retry();
+  };
+
+  const startOver = () => {
+    clearStreamFailure();
+
+    goBackToMethodSelection();
+  };
+
+  const reconfigure = () => {
+    clearStreamFailure();
+
+    goToConfigure();
+  };
+
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="flex items-center gap-2">
         <Button
           className="h-9"
-          onClick={() => {
-            clearStreamFailure();
-
-            goBackToMethodSelection();
-          }}
+          onClick={startOver}
           presentation="onboarding-secondary"
           variant="ghost"
         >
@@ -171,11 +183,7 @@ function ErrorSummaryFooter({
         {errorKind === "storage_full" ? null : (
           <Button
             className="h-9"
-            onClick={() => {
-              clearStreamFailure();
-
-              goToConfigure();
-            }}
+            onClick={reconfigure}
             presentation="onboarding-secondary"
             variant="ghost"
           >
@@ -187,19 +195,16 @@ function ErrorSummaryFooter({
       <RetryActionButton
         className="h-9"
         label="Retry"
-        onRetry={async () => {
-          await waitForNextFrame();
-          retry();
-        }}
+        onRetry={retryAfterPaint}
         pendingLabel="Retrying…"
         presentation="onboarding-primary"
         variant="default"
       />
     </div>
   );
-}
+};
 
-export function ErrorSummaryPhase() {
+export const ErrorSummaryPhase = () => {
   const goToConfigure = useOnboardingWizardStore(
     (state) => state.goToConfigure
   );
@@ -311,4 +316,4 @@ export function ErrorSummaryPhase() {
       </div>
     </WizardPage>
   );
-}
+};

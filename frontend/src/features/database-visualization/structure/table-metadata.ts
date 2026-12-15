@@ -1,16 +1,17 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { assertNever } from "@/lib/assert-never";
 import { parseResourceLeafId } from "@/lib/resources/parse";
+import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
   ConstraintType,
   PolicyCommand,
-  type Table,
   TableService,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { tableSchemaName } from "./catalog-rows";
+import type { QueryDataResult } from "./query-cache";
 import {
   objectIdentityKey,
-  type QueryDataResult,
   queryDataIdentityKey,
   rememberDerived,
 } from "./query-cache";
@@ -42,11 +43,10 @@ const inspectableTablesCache = new WeakMap<Table[], Table[]>();
 
 const structureTableRowsCache = new Map<string, StructureMapTable[]>();
 
-function createTableClient(transport: Transport) {
-  return createClient(TableService, transport);
-}
+const createTableClient = (transport: Transport) =>
+  createClient(TableService, transport);
 
-async function fetchTableMetadata(transport: Transport, parent: string) {
+const fetchTableMetadata = async (transport: Transport, parent: string) => {
   const client = createTableClient(transport);
 
   const [columns, constraints, indexes, policies, triggers] = await Promise.all(
@@ -66,50 +66,64 @@ async function fetchTableMetadata(transport: Transport, parent: string) {
     policies: policies.policies,
     triggers: triggers.triggers,
   } satisfies TableMetadataResponse;
-}
+};
 
-function constraintKind(type: ConstraintType) {
+const constraintKind = (type: ConstraintType) => {
   switch (type) {
-    case ConstraintType.PRIMARY_KEY:
+    case ConstraintType.PRIMARY_KEY: {
       return "primary_key";
-    case ConstraintType.UNIQUE:
+    }
+    case ConstraintType.UNIQUE: {
       return "unique";
-    case ConstraintType.FOREIGN_KEY:
+    }
+    case ConstraintType.FOREIGN_KEY: {
       return "foreign_key";
-    case ConstraintType.CHECK:
+    }
+    case ConstraintType.CHECK: {
       return "check";
-    case ConstraintType.EXCLUSION:
+    }
+    case ConstraintType.EXCLUSION: {
       return "exclusion";
-    case ConstraintType.UNSPECIFIED:
+    }
+    case ConstraintType.UNSPECIFIED: {
       return null;
-    default:
+    }
+    default: {
       return assertNever(type);
+    }
   }
-}
+};
 
-function policyCommandLabel(command: PolicyCommand) {
+const policyCommandLabel = (command: PolicyCommand) => {
   switch (command) {
-    case PolicyCommand.ALL:
+    case PolicyCommand.ALL: {
       return "ALL";
-    case PolicyCommand.SELECT:
+    }
+    case PolicyCommand.SELECT: {
       return "SELECT";
-    case PolicyCommand.INSERT:
+    }
+    case PolicyCommand.INSERT: {
       return "INSERT";
-    case PolicyCommand.UPDATE:
+    }
+    case PolicyCommand.UPDATE: {
       return "UPDATE";
-    case PolicyCommand.DELETE:
+    }
+    case PolicyCommand.DELETE: {
       return "DELETE";
-    case PolicyCommand.UNSPECIFIED:
+    }
+    case PolicyCommand.UNSPECIFIED: {
       return "POLICY";
-    default:
+    }
+    default: {
       return assertNever(command);
+    }
   }
-}
+};
 
-function mergeTableMetadata(
+const mergeTableMetadata = (
   table: Table,
   metadata: TableMetadataResponse | undefined
-) {
+) => {
   const schemaName = tableSchemaName(table);
 
   return {
@@ -163,9 +177,9 @@ function mergeTableMetadata(
         triggerName: trigger.triggerName,
       })) ?? [],
   } satisfies StructureMapTable;
-}
+};
 
-function inspectableTables(tables: Table[]) {
+const inspectableTables = (tables: Table[]) => {
   if (tables.length <= MAX_DETAIL_TABLES) {
     return tables;
   }
@@ -181,9 +195,9 @@ function inspectableTables(tables: Table[]) {
   inspectableTablesCache.set(tables, rows);
 
   return rows;
-}
+};
 
-function structureTableRows({
+const structureTableRows = ({
   detailQueries,
   detailTables,
   rawTables,
@@ -191,7 +205,7 @@ function structureTableRows({
   detailQueries: QueryDataResult<TableMetadataResponse>[];
   detailTables: Table[];
   rawTables: Table[];
-}) {
+}) => {
   if (rawTables.length === 0) {
     return EMPTY_STRUCTURE_TABLES;
   }
@@ -227,6 +241,6 @@ function structureTableRows({
   );
 
   return rememberDerived(structureTableRowsCache, key, rows);
-}
+};
 
 export { fetchTableMetadata, inspectableTables, structureTableRows };

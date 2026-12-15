@@ -4,11 +4,11 @@ import {
   formatYesNo,
   PERCENT_MULTIPLIER,
 } from "@/components/console-pages/instance/health/health-formatters";
-import {
-  type HealthRowDetail,
-  type HealthRowModel,
-  toneFromHealthCheckStatus,
+import type {
+  HealthRowDetail,
+  HealthRowModel,
 } from "@/components/console-pages/instance/health/health-status";
+import { toneFromHealthCheckStatus } from "@/components/console-pages/instance/health/health-status";
 import { unavailableRow } from "@/components/console-pages/instance/health/unavailable-row";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type {
@@ -17,10 +17,10 @@ import type {
   StatsAccessHealth,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-function buildConnectionActivityRow(
+const buildConnectionActivityRow = (
   activity: ConnectionActivityHealth | undefined,
   reason: string | undefined
-) {
+) => {
   if (!activity) {
     return unavailableRow({ id: "connections", label: "Connections", reason });
   }
@@ -62,9 +62,9 @@ function buildConnectionActivityRow(
     summary,
     tone: toneFromHealthCheckStatus(activity.status),
   } satisfies HealthRowModel;
-}
+};
 
-function statsAccessLevelLabel(statsAccess: StatsAccessHealth) {
+const statsAccessLevelLabel = (statsAccess: StatsAccessHealth) => {
   if (statsAccess.superuser) {
     return "superuser";
   }
@@ -78,12 +78,12 @@ function statsAccessLevelLabel(statsAccess: StatsAccessHealth) {
   }
 
   return "limited visibility";
-}
+};
 
-function buildStatsAccessRow(
+const buildStatsAccessRow = (
   statsAccess: StatsAccessHealth | undefined,
   reason: string | undefined
-) {
+) => {
   if (!statsAccess) {
     return unavailableRow({
       id: "stats-access",
@@ -122,9 +122,9 @@ function buildStatsAccessRow(
     summary,
     tone: toneFromHealthCheckStatus(statsAccess.status),
   } satisfies HealthRowModel;
-}
+};
 
-function pgStatStatementsSummary(pgss: PgStatStatementsHealth) {
+const pgStatStatementsSummary = (pgss: PgStatStatementsHealth) => {
   if (pgss.summary.trim()) {
     return pgss.summary.trim();
   }
@@ -142,12 +142,12 @@ function pgStatStatementsSummary(pgss: PgStatStatementsHealth) {
   }
 
   return "Installed but the view is not readable";
-}
+};
 
-function buildPgStatStatementsRow(
+const buildPgStatStatementsRow = (
   pgss: PgStatStatementsHealth | undefined,
   reason: string | undefined
-) {
+) => {
   if (!pgss) {
     return unavailableRow({
       id: "pg-stat-statements",
@@ -192,7 +192,7 @@ function buildPgStatStatementsRow(
     summary: pgStatStatementsSummary(pgss),
     tone: toneFromHealthCheckStatus(pgss.status),
   } satisfies HealthRowModel;
-}
+};
 
 export {
   buildConnectionActivityRow,

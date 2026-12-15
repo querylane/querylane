@@ -26,7 +26,7 @@ const DOLLAR_TAG_PATTERN = /^\$(?<capture1>[A-Za-z_][A-Za-z0-9_]*)?\$/u;
 const IDENTIFIER_CHAR_PATTERN = /[A-Za-z0-9_]/u;
 const WHITESPACE_PATTERN = /\s/u;
 
-function skipQuoted(text: string, start: number, quote: string) {
+const skipQuoted = (text: string, start: number, quote: string) => {
   let index = start + 1;
 
   while (index < text.length) {
@@ -44,9 +44,9 @@ function skipQuoted(text: string, start: number, quote: string) {
   }
 
   return text.length;
-}
+};
 
-function skipEscapeString(text: string, start: number) {
+const skipEscapeString = (text: string, start: number) => {
   let index = start + 1;
 
   while (index < text.length) {
@@ -72,15 +72,15 @@ function skipEscapeString(text: string, start: number) {
   }
 
   return text.length;
-}
+};
 
-function skipLineComment(text: string, start: number) {
+const skipLineComment = (text: string, start: number) => {
   const newline = text.indexOf("\n", start);
 
   return newline === -1 ? text.length : newline + 1;
-}
+};
 
-function skipBlockComment(text: string, start: number) {
+const skipBlockComment = (text: string, start: number) => {
   let depth = 1;
   let index = start + 2;
 
@@ -105,19 +105,18 @@ function skipBlockComment(text: string, start: number) {
   }
 
   return index;
-}
+};
 
-function skipDollarQuoted(text: string, start: number, tag: string) {
+const skipDollarQuoted = (text: string, start: number, tag: string) => {
   const end = text.indexOf(tag, start + tag.length);
 
   return end === -1 ? text.length : end + tag.length;
-}
+};
 
-function precededByIdentifierChar(text: string, index: number) {
-  return index > 0 && IDENTIFIER_CHAR_PATTERN.test(text.charAt(index - 1));
-}
+const precededByIdentifierChar = (text: string, index: number) =>
+  index > 0 && IDENTIFIER_CHAR_PATTERN.test(text.charAt(index - 1));
 
-function isEscapeStringStart(text: string, index: number) {
+const isEscapeStringStart = (text: string, index: number) => {
   const char = text.charAt(index);
 
   if (!(char === "E" || char === "e") || text.charAt(index + 1) !== "'") {
@@ -125,13 +124,12 @@ function isEscapeStringStart(text: string, index: number) {
   }
 
   return !precededByIdentifierChar(text, index);
-}
+};
 
-function isDollarQuoteStart(text: string, index: number) {
-  return text.charAt(index) === "$" && !precededByIdentifierChar(text, index);
-}
+const isDollarQuoteStart = (text: string, index: number) =>
+  text.charAt(index) === "$" && !precededByIdentifierChar(text, index);
 
-function isCommentStart(text: string, index: number) {
+const isCommentStart = (text: string, index: number) => {
   const char = text.charAt(index);
   const next = text.charAt(index + 1);
 
@@ -144,9 +142,9 @@ function isCommentStart(text: string, index: number) {
   }
 
   return null;
-}
+};
 
-function skipToken(text: string, index: number) {
+const skipToken = (text: string, index: number) => {
   const char = text.charAt(index);
 
   if (char === "'" || char === '"') {
@@ -176,9 +174,9 @@ function skipToken(text: string, index: number) {
   }
 
   return null;
-}
+};
 
-function trimmedRange(text: string, range: TextRange) {
+const trimmedRange = (text: string, range: TextRange) => {
   let { from, to } = range;
 
   while (from < to && WHITESPACE_PATTERN.test(text.charAt(from))) {
@@ -190,9 +188,9 @@ function trimmedRange(text: string, range: TextRange) {
   }
 
   return from < to ? { from, to } : null;
-}
+};
 
-function isCommentOnly(text: string) {
+const isCommentOnly = (text: string) => {
   let index = 0;
 
   while (index < text.length) {
@@ -220,9 +218,9 @@ function isCommentOnly(text: string) {
   }
 
   return true;
-}
+};
 
-function statementInRange(text: string, range: TextRange) {
+const statementInRange = (text: string, range: TextRange) => {
   const trimmed = trimmedRange(text, range);
 
   if (!trimmed) {
@@ -240,10 +238,10 @@ function statementInRange(text: string, range: TextRange) {
     text: statementText,
     to: trimmed.to,
   } satisfies SqlStatement | null;
-}
+};
 
 /** Splits `text` into statements at top-level semicolons. */
-function splitSqlStatements(text: string) {
+const splitSqlStatements = (text: string) => {
   const statements: SqlStatement[] = [];
   let statementStart = 0;
   let index = 0;
@@ -277,16 +275,16 @@ function splitSqlStatements(text: string) {
   pushRange(text.length);
 
   return statements;
-}
+};
 
 /**
  * Picks the statement the cursor is "in": the one whose range contains the
  * cursor, else the closest statement before it, else the first one.
  */
-function statementAtCursor(
+const statementAtCursor = (
   statements: readonly SqlStatement[],
   cursor: number
-) {
+) => {
   let candidate: SqlStatement | undefined;
 
   for (const statement of statements) {
@@ -302,7 +300,7 @@ function statementAtCursor(
   }
 
   return candidate ?? statements[0];
-}
+};
 
 /**
  * Resolves what "run" should execute: every statement inside a non-empty
@@ -310,7 +308,7 @@ function statementAtCursor(
  * so they run one at a time), otherwise the statement at the cursor. Returns
  * an empty list when there is nothing runnable.
  */
-function resolveRunnableStatements({
+const resolveRunnableStatements = ({
   cursor,
   selection,
   text,
@@ -318,7 +316,7 @@ function resolveRunnableStatements({
   cursor: number;
   selection?: TextRange | undefined;
   text: string;
-}) {
+}) => {
   if (selection && selection.from !== selection.to) {
     return splitSqlStatements(text.slice(selection.from, selection.to)).map(
       (selected) => ({
@@ -332,7 +330,7 @@ function resolveRunnableStatements({
   const statement = statementAtCursor(splitSqlStatements(text), cursor);
 
   return statement ? [statement] : [];
-}
+};
 
 export type { SqlStatement };
 

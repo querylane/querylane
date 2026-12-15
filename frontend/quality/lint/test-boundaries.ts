@@ -1,26 +1,21 @@
-import { matchesGlob } from "node:path";
+import nodePath from "node:path";
 import { collectedTests } from "../testing/test-patterns.ts";
-import { type Node, propertyName, type Rule } from "./syntax.ts";
+import type { Node, Rule } from "./syntax.ts";
+import { propertyName } from "./syntax.ts";
 import { projectPath, testFile, testSupport } from "./test-paths.ts";
 
 const runnerRegistrations = new Set(["test", "it", "describe"]);
 
-function isRunnerModule(source: string) {
-  return (
-    source === "@rstest/core" ||
-    source === "playwright/test" ||
-    source === "@playwright/test" ||
-    source.endsWith("/browser.test-utils")
-  );
-}
+const isRunnerModule = (source: string) =>
+  source === "@rstest/core" ||
+  source === "playwright/test" ||
+  source === "@playwright/test" ||
+  source.endsWith("/browser.test-utils");
 
-function importsRegistration(specifier: Node) {
-  return (
-    specifier.type === "ImportSpecifier" &&
-    specifier.importKind !== "type" &&
-    runnerRegistrations.has(propertyName(specifier.imported) ?? "")
-  );
-}
+const importsRegistration = (specifier: Node) =>
+  specifier.type === "ImportSpecifier" &&
+  specifier.importKind !== "type" &&
+  runnerRegistrations.has(propertyName(specifier.imported) ?? "");
 
 const testBoundaries: Rule = {
   meta: {
@@ -39,7 +34,11 @@ const testBoundaries: Rule = {
     if (testFile.test(file)) {
       return {
         Program: (node) => {
-          if (collectedTests.every((pattern) => !matchesGlob(file, pattern))) {
+          if (
+            collectedTests.every(
+              (pattern) => !nodePath.matchesGlob(file, pattern)
+            )
+          ) {
             context.report({ node, messageId: "uncollected" });
           }
         },
@@ -48,7 +47,7 @@ const testBoundaries: Rule = {
 
     const production = file.startsWith("src/") && !testSupport.test(file);
 
-    function checkSource(source: Node | null) {
+    const checkSource = (source: Node | null) => {
       if (
         production &&
         source?.type === "Literal" &&
@@ -57,7 +56,7 @@ const testBoundaries: Rule = {
       ) {
         context.report({ node: source, messageId: "dependency" });
       }
-    }
+    };
 
     return {
       ImportDeclaration: (node) => {

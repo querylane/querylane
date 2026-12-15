@@ -9,7 +9,7 @@ import { logger } from "@/lib/diagnostics";
 type RoutePrefetchClient = Pick<QueryClient, "query">;
 
 /** Start deferred data work; mounted Query observers own loading/error UI. */
-async function prefetchRouteQuery<
+const prefetchRouteQuery = async <
   QueryFnData,
   QueryError,
   QueryData,
@@ -23,7 +23,7 @@ async function prefetchRouteQuery<
     QueryData,
     PrefetchQueryKey
   >
-) {
+) => {
   try {
     await queryClient.query({
       ...options,
@@ -32,7 +32,7 @@ async function prefetchRouteQuery<
   } catch (error) {
     logger.warn("Route data prefetch failed", { error });
   }
-}
+};
 
 export type { RoutePrefetchClient };
 

@@ -25,15 +25,13 @@ import type {
   CreateInstanceFormErrors,
 } from "@/routes/new-instance-validation";
 
-function getCreateInstanceFieldErrorDescription(
+const getCreateInstanceFieldErrorDescription = (
   formErrors: CreateInstanceFormErrors,
   field: CreateInstanceFieldName,
   id: string
-) {
-  return isNonEmptyString(formErrors[field]) ? `${id}-error` : undefined;
-}
+) => (isNonEmptyString(formErrors[field]) ? `${id}-error` : undefined);
 
-function ConnectionStringFeedback({
+const ConnectionStringFeedback = ({
   error,
   errorId,
   warning,
@@ -41,7 +39,7 @@ function ConnectionStringFeedback({
   error: string | null;
   errorId: string;
   warning: string | null;
-}) {
+}) => {
   if (!((error ?? "") || isNonEmptyString(warning))) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -58,18 +56,15 @@ function ConnectionStringFeedback({
         </p>
       ) : null}
       {isNonEmptyString(warning) ? (
-        <p
-          className="text-sm text-warning-700 dark:text-warning-300"
-          role="status"
-        >
+        <output className="block text-sm text-warning-700 dark:text-warning-300">
           {warning}
-        </p>
+        </output>
       ) : null}
     </>
   );
-}
+};
 
-function CreateInstanceTextField({
+const CreateInstanceTextField = ({
   field,
   formErrors,
   formState,
@@ -87,7 +82,7 @@ function CreateInstanceTextField({
   placeholder?: string | undefined;
   type?: "number" | "password" | "text" | undefined;
   updateField: (field: CreateInstanceFieldName, value: string) => void;
-}) {
+}) => {
   const error = formErrors[field];
 
   const sharedProps = {
@@ -122,9 +117,9 @@ function CreateInstanceTextField({
       ) : null}
     </div>
   );
-}
+};
 
-function CreateInstanceConnectionFields({
+const CreateInstanceConnectionFields = ({
   formErrors,
   formState,
   updateField,
@@ -132,7 +127,7 @@ function CreateInstanceConnectionFields({
   formErrors: CreateInstanceFormErrors;
   formState: CreateInstanceFormState;
   updateField: (field: CreateInstanceFieldName, value: string) => void;
-}) {
+}) => {
   const connectionStringId = useId();
   const connectionStringErrorId = `${connectionStringId}-error`;
   const displayNameId = useId();
@@ -188,6 +183,18 @@ function CreateInstanceConnectionFields({
     setConnectionStringValue("");
   };
 
+  const applyOnEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      handleApplyConnectionString();
+    }
+  };
+
+  const changeConnectionString = (value: string) => {
+    setConnectionStringValue(value);
+
+    setConnectionStringError(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-4">
@@ -218,16 +225,8 @@ function CreateInstanceConnectionFields({
             }
             data-agent-secret={true}
             id={connectionStringId}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                handleApplyConnectionString();
-              }
-            }}
-            onValueChange={(value) => {
-              setConnectionStringValue(value);
-
-              setConnectionStringError(null);
-            }}
+            onKeyDown={applyOnEnter}
+            onValueChange={changeConnectionString}
             placeholder="postgres://user:password@host:5432/database?sslmode=require"
             value={connectionStringValue}
           />
@@ -313,9 +312,9 @@ function CreateInstanceConnectionFields({
       </div>
     </div>
   );
-}
+};
 
-function CreateInstanceSslModeField({
+const CreateInstanceSslModeField = ({
   formErrors,
   formState,
   updateField,
@@ -323,22 +322,21 @@ function CreateInstanceSslModeField({
   formErrors: CreateInstanceFormErrors;
   formState: CreateInstanceFormState;
   updateField: (field: CreateInstanceFieldName, value: string) => void;
-}) {
+}) => {
   const sslModeId = useId();
+
+  const changeSslMode = (value: CreateInstanceFormState["sslMode"] | null) => {
+    if (value) {
+      updateField("sslMode", value);
+    }
+  };
 
   return (
     <div className="space-y-2">
       <label className="text-sm" htmlFor={sslModeId}>
         SSL mode
       </label>
-      <Select
-        onValueChange={(value) => {
-          if (value) {
-            updateField("sslMode", value);
-          }
-        }}
-        value={formState.sslMode}
-      >
+      <Select onValueChange={changeSslMode} value={formState.sslMode}>
         <SelectTrigger
           aria-describedby={getCreateInstanceFieldErrorDescription(
             formErrors,
@@ -362,9 +360,9 @@ function CreateInstanceSslModeField({
       ) : null}
     </div>
   );
-}
+};
 
-function CreateInstanceSslNegotiationField({
+const CreateInstanceSslNegotiationField = ({
   formErrors,
   formState,
   updateField,
@@ -372,8 +370,16 @@ function CreateInstanceSslNegotiationField({
   formErrors: CreateInstanceFormErrors;
   formState: CreateInstanceFormState;
   updateField: (field: CreateInstanceFieldName, value: string) => void;
-}) {
+}) => {
   const sslNegotiationId = useId();
+
+  const changeSslNegotiation = (
+    value: CreateInstanceFormState["sslNegotiation"] | null
+  ) => {
+    if (value) {
+      updateField("sslNegotiation", value);
+    }
+  };
 
   return (
     <div className="space-y-2">
@@ -381,11 +387,7 @@ function CreateInstanceSslNegotiationField({
         SSL negotiation
       </label>
       <Select
-        onValueChange={(value) => {
-          if (value) {
-            updateField("sslNegotiation", value);
-          }
-        }}
+        onValueChange={changeSslNegotiation}
         value={formState.sslNegotiation}
       >
         <SelectTrigger
@@ -416,6 +418,6 @@ function CreateInstanceSslNegotiationField({
       ) : null}
     </div>
   );
-}
+};
 
 export { CreateInstanceConnectionFields };

@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { Tabs, TabsContent } from "@/components/querylane-ui/layout/tabs";
 import { buttonVariants } from "@/components/ui/buttons/variants";
+import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
+import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
 import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/column/columns-tab";
 import { ConstraintsTab } from "@/features/data-explorer/explorer-table-detail/constraints-tab";
 import { DefinitionTab } from "@/features/data-explorer/explorer-table-detail/definition/tab";
@@ -16,10 +17,8 @@ import { derivePartitionTabCount } from "@/features/data-explorer/explorer-table
 import { PartitionsTab } from "@/features/data-explorer/explorer-table-detail/partition/partitions-tab";
 import { PoliciesTab } from "@/features/data-explorer/explorer-table-detail/policy/policies-tab";
 import { TabSkeleton } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import {
-  isTableDetailTab,
-  type TableDetailTab,
-} from "@/features/data-explorer/explorer-table-detail/tab";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
 import { TriggersTab } from "@/features/data-explorer/explorer-table-detail/triggers-tab";
 import { formatRows } from "@/features/data-explorer/format-rows";
 import {
@@ -53,7 +52,7 @@ const TABLE_METADATA_QUERY_OPTIONS = {
   staleTime: QUERY_STALE_TIME.static,
 } as const;
 
-function TableDetailHeader({
+const TableDetailHeader = ({
   columnCount,
   lastFetchedLabel,
   schemaName,
@@ -65,7 +64,7 @@ function TableDetailHeader({
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
-}) {
+}) => {
   const typeLabel = table ? TABLE_TYPE_LABELS[table.tableType] : "";
 
   const rowsLabel = table
@@ -99,9 +98,9 @@ function TableDetailHeader({
       titlePrefix={`${schemaName}.`}
     />
   );
-}
+};
 
-function TableDetail({
+const TableDetail = ({
   databaseId,
   initialTab = "data",
   instanceId,
@@ -117,7 +116,7 @@ function TableDetail({
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
-}) {
+}) => {
   const resolvedUrlTab = isTableDetailTab(initialTab) ? initialTab : "data";
   const [activeTab, setActiveTab] = useState<TableDetailTab>(resolvedUrlTab);
   const deferredTab = useDeferredValue(activeTab);
@@ -130,7 +129,7 @@ function TableDetail({
     setActiveTab(resolvedUrlTab);
   }
 
-  function handleTabChange(next: string | null) {
+  const handleTabChange = (next: string | null) => {
     if (next === null || !isTableDetailTab(next)) {
       return;
     }
@@ -138,7 +137,7 @@ function TableDetail({
     setActiveTab(next);
 
     onTabChange?.(next);
-  }
+  };
 
   const tableResourceName = buildTableName({
     instanceId,
@@ -193,34 +192,36 @@ function TableDetail({
     constraintsQuery.data?.constraints
   );
 
-  function renderOpenReferencedTableLink(
+  const renderOpenReferencedTableLink = (
     targetTableName: string,
     onNavigate: () => void
-  ) {
+  ) => {
     const target = tryParseTableQualifiedName(targetTableName);
 
     if (!target) {
       return null;
     }
 
+    const searchForReferencedTable = (previous: DataExplorerSearch) => ({
+      ...previous,
+      category: "tables",
+      name: target.table,
+      schema: target.schema,
+      tab: undefined,
+    });
+
     return (
       <Link
         className={buttonVariants({ variant: "outline" })}
         onClick={onNavigate}
         params={{ databaseId, instanceId }}
-        search={(previous) => ({
-          ...previous,
-          category: "tables",
-          name: target.table,
-          schema: target.schema,
-          tab: undefined,
-        })}
+        search={searchForReferencedTable}
         to="/instances/$instanceId/databases/$databaseId/explorer"
       >
         Open table
       </Link>
     );
-  }
+  };
 
   const tabCounts: Record<TableDetailTab, number | undefined> = {
     columns: columnCount,
@@ -341,6 +342,6 @@ function TableDetail({
       )}
     </AuthorizedTableGrid>
   );
-}
+};
 
 export { TableDetail };

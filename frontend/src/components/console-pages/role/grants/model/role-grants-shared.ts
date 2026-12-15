@@ -1,7 +1,5 @@
-import {
-  GrantObjectType,
-  type ObjectGrant,
-} from "@/protogen/querylane/console/v1alpha1/role_pb";
+import type { ObjectGrant } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 interface GrantedObject {
   grantors: string[];
@@ -15,7 +13,7 @@ interface GrantedObject {
   schemaName: string;
 }
 
-function aggregateGrants(grants: ObjectGrant[]) {
+const aggregateGrants = (grants: ObjectGrant[]) => {
   const objects = new Map<string, GrantedObject>();
   const grantorsByObject = new Map<string, Set<string>>();
 
@@ -58,9 +56,9 @@ function aggregateGrants(grants: ObjectGrant[]) {
   }
 
   return [...objects.values()] satisfies GrantedObject[];
-}
+};
 
-function objectDisplayName(object: GrantedObject) {
+const objectDisplayName = (object: GrantedObject) => {
   if (object.objectType === GrantObjectType.SCHEMA) {
     return object.schemaName;
   }
@@ -70,14 +68,14 @@ function objectDisplayName(object: GrantedObject) {
   }
 
   return `${object.schemaName}.${object.objectName}`;
-}
+};
 
-function dedupePrivileges(
+const dedupePrivileges = (
   privileges: {
     grantable: boolean;
     name: string;
   }[]
-) {
+) => {
   const map = new Map<string, boolean>();
 
   for (const privilege of privileges) {
@@ -88,9 +86,9 @@ function dedupePrivileges(
   }
 
   return [...map.entries()].map(([name, grantable]) => ({ grantable, name }));
-}
+};
 
-function objectMatchesFilters({
+const objectMatchesFilters = ({
   object,
   needle,
   grantOnly,
@@ -100,7 +98,7 @@ function objectMatchesFilters({
   needle: string;
   grantOnly: boolean;
   activePrivs: string[];
-}) {
+}) => {
   if (needle && !objectDisplayName(object).toLowerCase().includes(needle)) {
     return false;
   }
@@ -116,7 +114,7 @@ function objectMatchesFilters({
   }
 
   return true;
-}
+};
 
 export type { GrantedObject };
 

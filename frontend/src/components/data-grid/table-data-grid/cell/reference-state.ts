@@ -4,16 +4,18 @@ import { getGridCell } from "@/components/data-grid/table-data-grid/cell/access"
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
 import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
 import { tryParseTableQualifiedName } from "@/lib/resources/parse";
+import type {
+  RowFilter,
+  TableCell,
+  TableResultColumn,
+  TableValue,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
-  type RowFilter,
   RowFilterGroup_Logic,
   RowFilterGroupSchema,
   RowFilterSchema,
   RowPredicate_Operator,
   RowPredicateSchema,
-  type TableCell,
-  type TableResultColumn,
-  type TableValue,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
 interface TableForeignKeyReference {
@@ -36,60 +38,56 @@ interface ForeignKeyReferencePreview {
   targetLabel: string;
 }
 
-function ignoreUnknownTableValueKind(value: never) {
+const ignoreUnknownTableValueKind = (value: never) => {
   Boolean(value);
-}
+};
 
-function tableCellValueToFilterValue(cell: TableCell | undefined) {
-  if (cell?.truncated === true) {
-    return undefined;
-  }
-
-  const value = cell?.value?.kind;
-
-  if (!value) {
-    return undefined;
-  }
+const tableCellValueToFilterValue = (cell: TableCell | undefined) => {
+  const sourceValue = cell?.truncated === true ? undefined : cell?.value;
+  const value = sourceValue?.kind;
 
   let filterValue: TableValue | undefined;
 
-  switch (value.case) {
+  switch (value?.case) {
     case undefined:
-    case "nullValue":
+    case "nullValue": {
       break;
+    }
     case "bytesValue":
-    case "doubleValue":
+    case "doubleValue": {
       if (value.case !== "doubleValue" || Number.isFinite(value.value)) {
-        filterValue = cell.value;
+        filterValue = sourceValue;
       }
 
       break;
+    }
     case "boolValue":
     case "int64Value":
     case "jsonValue":
     case "numericValue":
     case "stringValue":
-    case "timestampValue":
-      filterValue = cell.value;
+    case "timestampValue": {
+      filterValue = sourceValue;
 
       break;
-    default:
+    }
+    default: {
       ignoreUnknownTableValueKind(value);
+    }
   }
 
   return filterValue;
-}
+};
 
-function foreignKeyReferencesForColumn(
+const foreignKeyReferencesForColumn = (
   references: readonly TableForeignKeyReference[],
   columnName: string
-) {
-  return references.filter((reference) =>
+) =>
+  references.filter((reference) =>
     reference.sourceColumns.includes(columnName)
   );
-}
 
-function buildForeignKeyRequiredFilter({
+const buildForeignKeyRequiredFilter = ({
   reference,
   resultColumns,
   row,
@@ -97,7 +95,7 @@ function buildForeignKeyRequiredFilter({
   reference: TableForeignKeyReference;
   resultColumns: readonly TableResultColumn[];
   row: GridRow;
-}) {
+}) => {
   const children: RowFilter[] = [];
 
   const resultColumnsByName = Map.groupBy(
@@ -141,25 +139,21 @@ function buildForeignKeyRequiredFilter({
     );
   }
 
-  if (
-    children.length !== reference.sourceColumns.length ||
+  return children.length !== reference.sourceColumns.length ||
     children.length === 0
-  ) {
-    return undefined;
-  }
+    ? undefined
+    : create(RowFilterSchema, {
+        node: {
+          case: "group",
+          value: create(RowFilterGroupSchema, {
+            children,
+            logic: RowFilterGroup_Logic.AND,
+          }),
+        },
+      });
+};
 
-  return create(RowFilterSchema, {
-    node: {
-      case: "group",
-      value: create(RowFilterGroupSchema, {
-        children,
-        logic: RowFilterGroup_Logic.AND,
-      }),
-    },
-  });
-}
-
-function buildForeignKeyReferencePreview({
+const buildForeignKeyReferencePreview = ({
   reference,
   resultColumns,
   row,
@@ -169,51 +163,39 @@ function buildForeignKeyReferencePreview({
   resultColumns: readonly TableResultColumn[];
   row: GridRow;
   sourceColumn: string;
-}) {
+}) => {
   const resultColumn = resultColumns.find(
     (column) => column.columnName === sourceColumn
   );
 
-  if (!resultColumn) {
-    return undefined;
-  }
+  const target = resultColumn
+    ? tryParseTableQualifiedName(reference.targetTableName)
+    : undefined;
 
-  const target = tryParseTableQualifiedName(reference.targetTableName);
+  const formatted =
+    target && resultColumn
+      ? formatTableCell(getGridCell(row, resultColumn), resultColumn)
+      : undefined;
 
-  if (!target) {
-    return undefined;
-  }
+  const requiredFilter =
+    formatted &&
+    !formatted.isNull &&
+    !formatted.isTruncated &&
+    formatted.display.trim() !== ""
+      ? buildForeignKeyRequiredFilter({ reference, resultColumns, row })
+      : undefined;
 
-  const cell = getGridCell(row, resultColumn);
-  const formatted = formatTableCell(cell, resultColumn);
-
-  if (
-    formatted.isNull ||
-    formatted.isTruncated ||
-    formatted.display.trim() === ""
-  ) {
-    return undefined;
-  }
-
-  const requiredFilter = buildForeignKeyRequiredFilter({
-    reference,
-    resultColumns,
-    row,
-  });
-
-  if (!requiredFilter) {
-    return undefined;
-  }
-
-  return {
-    displayValue: formatted.display,
-    isComposite: reference.sourceColumns.length > 1,
-    reference,
-    requiredFilter,
-    sourceColumn,
-    targetLabel: `${target.schema}.${target.table}`,
-  } satisfies ForeignKeyReferencePreview | undefined;
-}
+  return requiredFilter && formatted && target
+    ? ({
+        displayValue: formatted.display,
+        isComposite: reference.sourceColumns.length > 1,
+        reference,
+        requiredFilter,
+        sourceColumn,
+        targetLabel: `${target.schema}.${target.table}`,
+      } satisfies ForeignKeyReferencePreview | undefined)
+    : undefined;
+};
 
 export type {
   ForeignKeyReferencePreview,

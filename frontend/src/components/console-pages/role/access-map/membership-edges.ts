@@ -1,16 +1,13 @@
-import {
-  mergeEdge,
-  type RolesAccessMapEdge,
-} from "@/components/console-pages/role/access-map/edge-records";
+import type { RolesAccessMapEdge } from "@/components/console-pages/role/access-map/edge-records";
+import { mergeEdge } from "@/components/console-pages/role/access-map/edge-records";
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { roleIdOf } from "@/lib/roles/members";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function membershipTargetRoleId(role: Role["memberOf"][number]) {
-  return role.role ? parseResourceLeafId(role.role) : role.roleName;
-}
+const membershipTargetRoleId = (role: Role["memberOf"][number]) =>
+  role.role ? parseResourceLeafId(role.role) : role.roleName;
 
-function addMembershipEdgesForRole({
+const addMembershipEdgesForRole = ({
   edgesById,
   role,
   roleNodeIds,
@@ -18,7 +15,7 @@ function addMembershipEdgesForRole({
   edgesById: Map<string, RolesAccessMapEdge>;
   role: Role;
   roleNodeIds: Set<string>;
-}) {
+}) => {
   const source = `role:${roleIdOf(role)}`;
 
   if (!roleNodeIds.has(source)) {
@@ -46,9 +43,9 @@ function addMembershipEdgesForRole({
       tone: "member",
     });
   }
-}
+};
 
-function addMembershipEdges({
+const addMembershipEdges = ({
   edgesById,
   roleNodeIds,
   roles,
@@ -56,10 +53,10 @@ function addMembershipEdges({
   edgesById: Map<string, RolesAccessMapEdge>;
   roleNodeIds: Set<string>;
   roles: Role[];
-}) {
+}) => {
   for (const role of roles) {
     addMembershipEdgesForRole({ edgesById, role, roleNodeIds });
   }
-}
+};
 
 export { addMembershipEdges };

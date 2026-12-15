@@ -21,13 +21,13 @@ const DENSE_EDGE_VISIBILITY = {
   public: true,
 } satisfies Record<RolesAccessMapEdgeTone, boolean>;
 
-function useAdaptiveEdgeVisibility({
+const useAdaptiveEdgeVisibility = ({
   isLoading,
   nodeCount,
 }: {
   isLoading: boolean;
   nodeCount: number;
-}) {
+}) => {
   const adaptiveVisibility =
     nodeCount >= DENSE_MAP_NODE_THRESHOLD
       ? DENSE_EDGE_VISIBILITY
@@ -44,13 +44,13 @@ function useAdaptiveEdgeVisibility({
     setEdgeVisibility(adaptiveVisibility);
   }
 
-  function toggleEdgeTone(tone: RolesAccessMapEdgeTone, visible: boolean) {
+  const toggleEdgeTone = (tone: RolesAccessMapEdgeTone, visible: boolean) => {
     setAwaitingInitialLoad(false);
 
     setEdgeVisibility((current) => ({ ...current, [tone]: visible }));
-  }
+  };
 
   return { edgeVisibility, toggleEdgeTone };
-}
+};
 
 export { useAdaptiveEdgeVisibility };

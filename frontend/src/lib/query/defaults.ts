@@ -12,13 +12,13 @@ const UNAVAILABLE_QUERY_RETRY_DELAY_MS = 2000;
 
 const UNAVAILABLE_QUERY_RETRY_LIMIT = 1;
 
-function shouldRetryQuery(failureCount: number, error: unknown) {
+const shouldRetryQuery = (failureCount: number, error: unknown) => {
   if (failureCount >= UNAVAILABLE_QUERY_RETRY_LIMIT) {
     return false;
   }
 
   return error instanceof ConnectError && error.code === Code.Unavailable;
-}
+};
 
 export const QUERY_STALE_TIME = {
   adminOps: 5000,

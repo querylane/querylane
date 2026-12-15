@@ -1,17 +1,16 @@
-import {
-  clone,
-  type DescField,
-  type DescMessage,
-  type DescOneof,
-  isMessage,
-  type MessageShape,
-  toJsonString,
+import type {
+  DescField,
+  DescMessage,
+  DescOneof,
+  Message,
+  MessageShape,
 } from "@bufbuild/protobuf";
+import { clone, isMessage, toJsonString } from "@bufbuild/protobuf";
 import type { FormValues } from "@/lib/core/field-model";
 import { isRecord, isUnknownArray } from "@/lib/value-guards";
 import { preserveTimestampSourcePrecision } from "./well-known/timestamp.js";
 
-function knownMessageValuesEqual({
+const knownMessageValuesEqual = ({
   desc,
   left,
   right,
@@ -21,7 +20,7 @@ function knownMessageValuesEqual({
   left: FormValues;
   right: FormValues;
   preserveTimestampPrecision: boolean;
-}) {
+}) => {
   if (!(isMessage(left, desc) && isMessage(right, desc))) {
     return false;
   }
@@ -44,7 +43,7 @@ function knownMessageValuesEqual({
   });
 
   return toJsonString(desc, comparable) === toJsonString(desc, right);
-}
+};
 
 interface RepeatedMatchContext {
   desc: DescMessage;
@@ -56,7 +55,7 @@ interface RepeatedMatchContext {
   targetValue: FormValues;
 }
 
-function uniqueRepeatedSourceIndex({
+const uniqueRepeatedSourceIndex = ({
   desc,
   targetValue,
   source,
@@ -64,7 +63,7 @@ function uniqueRepeatedSourceIndex({
   matchedSourceIndexes,
   matchedTargetIndexes,
   preserveTimestampPrecision,
-}: RepeatedMatchContext) {
+}: RepeatedMatchContext) => {
   const candidates = source.flatMap((value, candidateIndex) =>
     !matchedSourceIndexes.has(candidateIndex) &&
     isRecord(value) &&
@@ -79,14 +78,19 @@ function uniqueRepeatedSourceIndex({
   );
 
   if (candidates.length !== 1) {
-    return undefined;
+    return null;
   }
 
   const [index] = candidates;
-  const sourceValue = index === undefined ? undefined : source[index];
+
+  if (index === undefined) {
+    return null;
+  }
+
+  const sourceValue = source[index];
 
   if (!isRecord(sourceValue)) {
-    return undefined;
+    return null;
   }
 
   const competitors = target.filter(
@@ -101,10 +105,10 @@ function uniqueRepeatedSourceIndex({
       })
   );
 
-  return competitors.length === 1 ? index : undefined;
-}
+  return competitors.length === 1 ? index : null;
+};
 
-function preserveRepeatedMessageUnknownFields({
+const preserveRepeatedMessageUnknownFields = ({
   desc,
   target,
   source,
@@ -114,7 +118,7 @@ function preserveRepeatedMessageUnknownFields({
   target: unknown[];
   source: unknown[];
   preserveTimestampPrecision: boolean;
-}) {
+}) => {
   const matchedSourceIndexes = new Set<number>();
   const matchedTargetIndexes = new Set<number>();
 
@@ -133,7 +137,7 @@ function preserveRepeatedMessageUnknownFields({
       preserveTimestampPrecision,
     });
 
-    if (sourceIndex === undefined) {
+    if (sourceIndex === null) {
       continue;
     }
 
@@ -163,16 +167,16 @@ function preserveRepeatedMessageUnknownFields({
     matchedTargetIndexes,
     preserveTimestampPrecision,
   });
-}
+};
 
-function preservePositionalUnknownFields({
+const preservePositionalUnknownFields = ({
   desc,
   target,
   source,
   matchedSourceIndexes,
   matchedTargetIndexes,
   preserveTimestampPrecision,
-}: Omit<RepeatedMatchContext, "targetValue">) {
+}: Omit<RepeatedMatchContext, "targetValue">) => {
   if (target.length !== source.length) {
     return;
   }
@@ -196,9 +200,9 @@ function preservePositionalUnknownFields({
       preserveTimestampPrecision,
     });
   }
-}
+};
 
-function preserveMapUnknownFields({
+const preserveMapUnknownFields = ({
   desc,
   target,
   source,
@@ -208,7 +212,7 @@ function preserveMapUnknownFields({
   target: FormValues;
   source: FormValues;
   preserveTimestampPrecision: boolean;
-}) {
+}) => {
   for (const [key, targetValue] of Object.entries(target)) {
     const sourceValue = source[key];
 
@@ -221,9 +225,9 @@ function preserveMapUnknownFields({
       });
     }
   }
-}
+};
 
-function preserveFieldUnknownFields({
+const preserveFieldUnknownFields = ({
   field,
   target,
   source,
@@ -233,9 +237,9 @@ function preserveFieldUnknownFields({
   target: unknown;
   source: unknown;
   preserveTimestampPrecision: boolean;
-}) {
+}) => {
   switch (field.fieldKind) {
-    case "message":
+    case "message": {
       if (isRecord(target) && isRecord(source)) {
         preserveMessageUnknownFields({
           desc: field.message,
@@ -246,7 +250,8 @@ function preserveFieldUnknownFields({
       }
 
       return;
-    case "list":
+    }
+    case "list": {
       if (
         field.listKind === "message" &&
         isUnknownArray(target) &&
@@ -261,7 +266,8 @@ function preserveFieldUnknownFields({
       }
 
       return;
-    case "map":
+    }
+    case "map": {
       if (field.mapKind === "message" && isRecord(target) && isRecord(source)) {
         preserveMapUnknownFields({
           desc: field.message,
@@ -272,17 +278,20 @@ function preserveFieldUnknownFields({
       }
 
       break;
+    }
     case "enum":
-    case "scalar":
+    case "scalar": {
       break;
-    default:
+    }
+    default: {
       throw new TypeError(
         `Unsupported field: ${String(field satisfies never)}`
       );
+    }
   }
-}
+};
 
-function preserveOneofUnknownFields({
+const preserveOneofUnknownFields = ({
   member,
   target,
   source,
@@ -292,14 +301,15 @@ function preserveOneofUnknownFields({
   target: unknown;
   source: unknown;
   preserveTimestampPrecision: boolean;
-}) {
+}) => {
   if (!(isRecord(target) && isRecord(source))) {
     return;
   }
 
-  const targetCase = target["case"];
+  const { case: targetCase } = target;
+  const { case: sourceCase } = source;
 
-  if (typeof targetCase !== "string" || targetCase !== source["case"]) {
+  if (typeof targetCase !== "string" || targetCase !== sourceCase) {
     return;
   }
 
@@ -308,34 +318,39 @@ function preserveOneofUnknownFields({
   );
 
   if (field) {
+    const { value: targetValue } = target;
+    const { value: sourceValue } = source;
+
     preserveFieldUnknownFields({
       field,
-      target: target["value"],
-      source: source["value"],
+      target: targetValue,
+      source: sourceValue,
       preserveTimestampPrecision,
     });
   }
-}
+};
 
-function preserveMessageUnknownFields({
+type WireFormValues = FormValues & Pick<Message, "$unknown">;
+
+const preserveMessageUnknownFields = ({
   desc,
   target,
   source,
   preserveTimestampPrecision = false,
 }: {
   desc: DescMessage;
-  target: FormValues;
-  source: FormValues;
+  target: WireFormValues;
+  source: WireFormValues;
   preserveTimestampPrecision?: boolean;
-}) {
+}) => {
   if (preserveTimestampPrecision) {
     preserveTimestampSourcePrecision(target, source);
   }
 
-  const hasUnknownFields = Boolean(source["$unknown"]);
+  const { $unknown: unknownFields } = source;
 
-  if (hasUnknownFields) {
-    target["$unknown"] = structuredClone(source["$unknown"]);
+  if (unknownFields) {
+    target.$unknown = structuredClone(unknownFields);
   }
 
   for (const member of desc.members) {
@@ -357,13 +372,13 @@ function preserveMessageUnknownFields({
       preserveTimestampPrecision,
     });
   }
-}
+};
 
-function preserveProtoMessageSource<Desc extends DescMessage>(
+const preserveProtoMessageSource = <Desc extends DescMessage>(
   desc: Desc,
   target: MessageShape<Desc>,
   source?: MessageShape<Desc>
-) {
+) => {
   if (!source) {
     return target;
   }
@@ -373,6 +388,6 @@ function preserveProtoMessageSource<Desc extends DescMessage>(
   preserveMessageUnknownFields({ desc, target: message, source });
 
   return message;
-}
+};
 
 export { preserveMessageUnknownFields, preserveProtoMessageSource };

@@ -13,13 +13,13 @@ interface RolesAccessMapEdge {
   tone: RolesAccessMapEdgeTone;
 }
 
-function mergeEdge(input: {
+const mergeEdge = (input: {
   edgesById: Map<string, RolesAccessMapEdge>;
   privilege: string;
   source: string;
   target: string;
   tone: RolesAccessMapEdgeTone;
-}) {
+}) => {
   const id = `${input.source}->${input.target}:${input.tone}`;
   const existing = input.edgesById.get(id);
 
@@ -38,7 +38,7 @@ function mergeEdge(input: {
     target: input.target,
     tone: input.tone,
   });
-}
+};
 
 export type { RolesAccessMapEdge, RolesAccessMapEdgeTone };
 

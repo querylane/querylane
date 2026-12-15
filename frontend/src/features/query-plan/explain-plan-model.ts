@@ -60,25 +60,24 @@ const DETAIL_KEYS_TO_SKIP = new Set([
   ...SCAN_IO_KEYS,
 ]);
 
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === "object" && value !== null && !isUnknownArray(value);
-}
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === "object" && value !== null && !isUnknownArray(value);
 
-function numberField(record: JsonRecord, key: string) {
+const numberField = (record: JsonRecord, key: string) => {
   const value = record[key];
 
   return typeof value === "number" && Number.isFinite(value)
     ? value
     : undefined;
-}
+};
 
-function stringField(record: JsonRecord, key: string) {
+const stringField = (record: JsonRecord, key: string) => {
   const value = record[key];
 
   return isNonEmptyString(value) ? value : undefined;
-}
+};
 
-function formatDetailValue(value: unknown) {
+const formatDetailValue = (value: unknown) => {
   if (typeof value === "string") {
     return value;
   }
@@ -88,18 +87,17 @@ function formatDetailValue(value: unknown) {
   }
 
   return JSON.stringify(value);
-}
+};
 
-function buildDetails(record: JsonRecord) {
-  return Object.entries(record).flatMap(([label, value]) =>
+const buildDetails = (record: JsonRecord) =>
+  Object.entries(record).flatMap(([label, value]) =>
     DETAIL_KEYS_TO_SKIP.has(label)
       ? []
       : [{ label, value: formatDetailValue(value) }]
   );
-}
 
-function buildNode(record: JsonRecord, id: string) {
-  const rawChildren = record["Plans"];
+const buildNode = (record: JsonRecord, id: string) => {
+  const { Plans: rawChildren, Workers: workers } = record;
 
   const children: PlanNode[] = isUnknownArray(rawChildren)
     ? rawChildren.flatMap((child, index) =>
@@ -116,7 +114,7 @@ function buildNode(record: JsonRecord, id: string) {
     record["Node Type"] === "Gather" ||
     record["Node Type"] === "Gather Merge" ||
     (numberField(record, "Workers Planned") ?? 0) > 0 ||
-    (isUnknownArray(record["Workers"]) && record["Workers"].length > 0) ||
+    (isUnknownArray(workers) && workers.length > 0) ||
     children.some((child) => child.parallel === true);
 
   let exclusiveMs: number | undefined;
@@ -165,9 +163,9 @@ function buildNode(record: JsonRecord, id: string) {
     }),
     totalCost: numberField(record, "Total Cost"),
   } satisfies PlanNode;
-}
+};
 
-function parseExplainPlan(planJson: string) {
+const parseExplainPlan = (planJson: string) => {
   let parsed: unknown;
 
   try {
@@ -182,7 +180,7 @@ function parseExplainPlan(planJson: string) {
     return null;
   }
 
-  const planRecord = first["Plan"];
+  const { Plan: planRecord } = first;
 
   if (!isRecord(planRecord)) {
     return null;
@@ -203,18 +201,15 @@ function parseExplainPlan(planJson: string) {
     root,
     suppliedAdvice: stringField(first, "Supplied Plan Advice")?.trim(),
   } satisfies ExplainPlan | null;
-}
+};
 
 const flattenPlan: (node: PlanNode) => PlanNode[] = (node) =>
   [node, ...node.children.flatMap(flattenPlan)] satisfies PlanNode[];
 
-function planNodeTitle(node: PlanNode) {
-  return (
-    node.nodeType +
-    (isNonEmptyString(node.relationName) ? ` on ${node.relationName}` : "") +
-    (isNonEmptyString(node.indexName) ? ` using ${node.indexName}` : "")
-  );
-}
+const planNodeTitle = (node: PlanNode) =>
+  node.nodeType +
+  (isNonEmptyString(node.relationName) ? ` on ${node.relationName}` : "") +
+  (isNonEmptyString(node.indexName) ? ` using ${node.indexName}` : "");
 
 export type { ExplainPlan, PlanNode };
 

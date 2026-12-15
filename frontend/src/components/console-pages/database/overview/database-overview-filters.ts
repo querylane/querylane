@@ -20,11 +20,10 @@ const CATALOG_SCHEMA_KIND_OPTIONS = [
   { label: "System", value: "system" },
 ] as const satisfies FacetedFilterOption[];
 
-function catalogSchemaKindValue(schema: CatalogSchemaFacetRow) {
-  return schema.isSystemSchema ? "system" : "user";
-}
+const catalogSchemaKindValue = (schema: CatalogSchemaFacetRow) =>
+  schema.isSystemSchema ? "system" : "user";
 
-function presentCatalogSchemaKindOptions(schemas: CatalogSchemaFacetRow[]) {
+const presentCatalogSchemaKindOptions = (schemas: CatalogSchemaFacetRow[]) => {
   const presentKinds = new Set(
     schemas.map((value) => catalogSchemaKindValue(value))
   );
@@ -32,20 +31,19 @@ function presentCatalogSchemaKindOptions(schemas: CatalogSchemaFacetRow[]) {
   return CATALOG_SCHEMA_KIND_OPTIONS.filter((option) =>
     presentKinds.has(option.value)
   );
-}
+};
 
-function presentCatalogSchemaOwnerOptions(schemas: CatalogSchemaFacetRow[]) {
-  return uniqueSortedOptions(
+const presentCatalogSchemaOwnerOptions = (schemas: CatalogSchemaFacetRow[]) =>
+  uniqueSortedOptions(
     schemas.map((value) => ownerFilterValue(value)),
     ownerFilterLabel
   );
-}
 
-function filterCatalogSchemasByFacets<RowType extends CatalogSchemaFacetRow>({
+const filterCatalogSchemasByFacets = <RowType extends CatalogSchemaFacetRow>({
   kindFilters,
   ownerFilters,
   schemas,
-}: CatalogSchemaFacetFilters & { schemas: RowType[] }) {
+}: CatalogSchemaFacetFilters & { schemas: RowType[] }) => {
   const kindFilterSet = new Set(kindFilters);
   const ownerFilterSet = new Set(ownerFilters);
 
@@ -66,7 +64,7 @@ function filterCatalogSchemasByFacets<RowType extends CatalogSchemaFacetRow>({
 
     return true;
   });
-}
+};
 
 export type { CatalogSchemaFacetRow };
 

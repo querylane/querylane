@@ -1,30 +1,27 @@
 import { create } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
-import {
-  type ChunkedExportPayload,
-  createChunkedExportBuilder,
-} from "@/features/data-explorer/table-data/export/chunked";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
+import type { ChunkedExportPayload } from "@/features/data-explorer/table-data/export/chunked";
+import { createChunkedExportBuilder } from "@/features/data-explorer/table-data/export/chunked";
 import type { SelectedRow } from "@/features/data-explorer/table-data/export/columns";
-import {
-  type ExportFileDetails,
-  type ExportFormat,
-  getExportFileDetails,
+import type {
+  ExportFileDetails,
+  ExportFormat,
 } from "@/features/data-explorer/table-data/export/file-details";
+import { getExportFileDetails } from "@/features/data-explorer/table-data/export/file-details";
 import { assertNever } from "@/lib/assert-never";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type {
+  ReadRowsRequest,
+  StreamRowsResponse,
+  TableResultColumn,
+  TableResultRow,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   CellValueMode,
-  type ReadRowsRequest,
   StreamRowsRequestSchema,
-  type StreamRowsResponse,
   TableDataService,
-  type TableResultColumn,
-  type TableResultRow,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
-
-declare global {
-  interface Window extends WindowWithSaveFilePicker {}
-}
 
 const STREAM_ROWS_EXPORT_BATCH_SIZE = 1000;
 
@@ -66,18 +63,20 @@ interface FileSystemFileHandleLike {
   createWritable: () => Promise<FileSystemWritableFileStreamLike>;
 }
 
-interface WindowWithSaveFilePicker {
-  showSaveFilePicker?: (options: {
-    suggestedName: string;
-    types: {
-      accept: Record<string, string[]>;
-      description: string;
-    }[];
-  }) => Promise<FileSystemFileHandleLike>;
+declare global {
+  interface Window {
+    showSaveFilePicker?: (options: {
+      suggestedName: string;
+      types: {
+        accept: Record<string, string[]>;
+        description: string;
+      }[];
+    }) => Promise<FileSystemFileHandleLike>;
+  }
 }
 
-function buildStreamRowsExportRequest(request: ReadRowsRequest) {
-  return create(StreamRowsRequestSchema, {
+const buildStreamRowsExportRequest = (request: ReadRowsRequest) =>
+  create(StreamRowsRequestSchema, {
     batchSize: STREAM_ROWS_EXPORT_BATCH_SIZE,
     cellValueMode: CellValueMode.FULL,
     ...(request.filter ? { filter: request.filter } : {}),
@@ -85,17 +84,17 @@ function buildStreamRowsExportRequest(request: ReadRowsRequest) {
     orderBy: [...request.orderBy],
     selectedColumns: [...request.selectedColumns],
   });
-}
 
-function rowToSelectedRow(row: TableResultRow, columns: TableResultColumn[]) {
-  return {
+const rowToSelectedRow = (row: TableResultRow, columns: TableResultColumn[]) =>
+  ({
     cells: new Map(
       columns.map((column, index) => [column.columnName, row.values[index]])
     ),
-  } satisfies SelectedRow;
-}
+  }) satisfies SelectedRow;
 
-async function buildStreamRowsExportPayload(args: StreamRowsExportPayloadArgs) {
+const buildStreamRowsExportPayload = async (
+  args: StreamRowsExportPayloadArgs
+) => {
   try {
     return await buildStreamRowsExportPayloadUnsafe(args);
   } catch (error) {
@@ -103,37 +102,39 @@ async function buildStreamRowsExportPayload(args: StreamRowsExportPayloadArgs) {
 
     throw error;
   }
-}
+};
 
-async function abortFileSink(fileSink: ExportFileSink | undefined) {
+const abortFileSink = async (fileSink: ExportFileSink | undefined) => {
   try {
-    return await fileSink?.abort?.();
-  } catch {
-    return undefined;
-  }
-}
+    await fileSink?.abort?.();
 
-async function writeFileChunks(
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const writeFileChunks = async (
   fileSink: ExportFileSink | undefined,
   chunks: readonly BlobPart[]
-) {
+) => {
   if (!(fileSink && chunks.length > 0)) {
     return;
   }
 
   await fileSink.write(chunks);
-}
+};
 
-async function writeDrainedFileChunks(
+const writeDrainedFileChunks = async (
   fileSink: ExportFileSink | undefined,
   builder: ChunkedExportBuilder
-) {
+) => {
   if (!fileSink) {
     return;
   }
 
   await writeFileChunks(fileSink, builder.drainChunks());
-}
+};
 
 interface StreamExportState {
   builder: ChunkedExportBuilder | undefined;
@@ -143,7 +144,7 @@ interface StreamExportState {
   truncated: boolean;
 }
 
-async function processStreamRowsResponse({
+const processStreamRowsResponse = async ({
   exportFormat,
   fileSink,
   onProgress,
@@ -153,9 +154,9 @@ async function processStreamRowsResponse({
 }: Omit<StreamRowsExportPayloadArgs, "stream"> & {
   response: StreamRowsResponse;
   state: StreamExportState;
-}) {
+}) => {
   switch (response.event.case) {
-    case "metadata":
+    case "metadata": {
       state.columns = response.event.value.columns;
 
       state.builder = createChunkedExportBuilder(
@@ -167,6 +168,7 @@ async function processStreamRowsResponse({
       await writeDrainedFileChunks(fileSink, state.builder);
 
       break;
+    }
     case "batch": {
       const { builder, columns } = state;
 
@@ -188,27 +190,30 @@ async function processStreamRowsResponse({
 
       break;
     }
-    case "stats":
+    case "stats": {
       state.rowCount = response.event.value.rowCount;
       state.truncated = response.event.value.truncated;
 
       onProgress?.({ rowCount: state.rowCount, truncated: state.truncated });
 
       break;
-    case undefined:
+    }
+    case undefined: {
       break;
-    default:
+    }
+    default: {
       assertNever(response.event);
+    }
   }
-}
+};
 
-async function buildStreamRowsExportPayloadUnsafe({
+const buildStreamRowsExportPayloadUnsafe = async ({
   exportFormat,
   fileSink,
   onProgress,
   resourceName,
   stream,
-}: StreamRowsExportPayloadArgs) {
+}: StreamRowsExportPayloadArgs) => {
   const state: StreamExportState = {
     builder: undefined,
     columns: undefined,
@@ -263,19 +268,24 @@ async function buildStreamRowsExportPayloadUnsafe({
     savedToFile: false,
     truncated: state.truncated,
   } satisfies StreamRowsExportPayloadResult;
-}
+};
 
-async function createBrowserFileSink(details: ExportFileDetails) {
-  if (globalThis.window === undefined) {
-    return undefined;
-  }
+const browserFilePicker = (scope: {
+  window?: Pick<Window, "showSaveFilePicker"> | undefined;
+}) => scope.window?.showSaveFilePicker;
 
-  const { showSaveFilePicker: pickFile } = globalThis.window;
+const createBrowserFileSink = async (details: ExportFileDetails) => {
+  const pickFile = browserFilePicker(globalThis);
 
-  if (!pickFile) {
-    return undefined;
-  }
+  return typeof pickFile === "function"
+    ? await openBrowserFileSink(pickFile, details)
+    : undefined;
+};
 
+const openBrowserFileSink = async (
+  pickFile: NonNullable<Window["showSaveFilePicker"]>,
+  details: ExportFileDetails
+) => {
   const [acceptMimeType] = details.mimeType.split(";");
 
   const handle = await pickFile({
@@ -294,7 +304,7 @@ async function createBrowserFileSink(details: ExportFileDetails) {
 
   const writable = await handle.createWritable();
 
-  async function writeChunks(chunks: readonly BlobPart[], index = 0) {
+  const writeChunks = async (chunks: readonly BlobPart[], index = 0) => {
     const chunk = chunks[index];
 
     if (chunk === undefined) {
@@ -304,16 +314,20 @@ async function createBrowserFileSink(details: ExportFileDetails) {
     await writable.write(chunk);
 
     await writeChunks(chunks, index + 1);
-  }
+  };
 
   return {
-    abort: () => writable.abort?.(),
-    close: () => writable.close(),
+    abort: async () => {
+      await writable.abort?.();
+    },
+    close: async () => {
+      await writable.close();
+    },
     write: writeChunks,
   } satisfies ExportFileSink | undefined;
-}
+};
 
-async function exportStreamRows({
+const exportStreamRows = async ({
   exportFormat,
   onProgress,
   request,
@@ -325,7 +339,7 @@ async function exportStreamRows({
   request: ReadRowsRequest;
   signal?: AbortSignal | undefined;
   transport: Transport;
-}) {
+}) => {
   const streamRequest = buildStreamRowsExportRequest(request);
 
   const fileSink = await createBrowserFileSink(
@@ -346,7 +360,7 @@ async function exportStreamRows({
     resourceName: streamRequest.name,
     stream,
   });
-}
+};
 
 export type { StreamRowsExportPayloadResult, StreamRowsExportProgress };
 

@@ -1,23 +1,8 @@
 "use client";
 
-import { type RegisteredRouter, useRouter } from "@tanstack/react-router";
+import type { RegisteredRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Fragment } from "react";
-import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
-import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-} from "@/components/querylane-ui/sidebar/group";
-import {
-  SidebarContent,
-  SidebarSeparator,
-} from "@/components/querylane-ui/sidebar/layout";
-import {
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@/components/querylane-ui/sidebar/menu";
 import { SidebarDatabaseSelector } from "@/components/shell/workspace-sidebar/database-selector";
 import type { NavLinkProps } from "@/components/shell/workspace-sidebar/navigation";
 import type {
@@ -25,9 +10,25 @@ import type {
   NavSection,
 } from "@/components/shell/workspace-sidebar/navigation-items";
 import { renderNavLink } from "@/components/shell/workspace-sidebar/render-nav-link";
+import { OverflowTooltip } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+} from "@/components/ui/querylane/sidebar/group";
+import {
+  SidebarContent,
+  SidebarSeparator,
+} from "@/components/ui/querylane/sidebar/layout";
+import {
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/querylane/sidebar/menu";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function renderSidebarNavigationItem({
+const renderSidebarNavigationItem = ({
   item,
   linkProps,
   sectionTitle,
@@ -37,7 +38,7 @@ function renderSidebarNavigationItem({
   linkProps: Partial<Record<NavKey, NavLinkProps>>;
   sectionTitle: string;
   router: RegisteredRouter;
-}) {
+}) => {
   const itemLinkProps =
     item.isDisabled === true ? undefined : linkProps[item.key];
 
@@ -81,9 +82,9 @@ function renderSidebarNavigationItem({
       )}
     </SidebarMenuItem>
   );
-}
+};
 
-export function SidebarNavigationContent({
+export const SidebarNavigationContent = ({
   linkProps,
   nextStepHint,
   sections,
@@ -91,7 +92,7 @@ export function SidebarNavigationContent({
   linkProps: Partial<Record<NavKey, NavLinkProps>>;
   nextStepHint: string | null;
   sections: NavSection[];
-}) {
+}) => {
   const router = useRouter();
 
   return (
@@ -147,4 +148,4 @@ export function SidebarNavigationContent({
       )}
     </SidebarContent>
   );
-}
+};

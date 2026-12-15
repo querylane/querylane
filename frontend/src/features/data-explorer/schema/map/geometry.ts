@@ -46,11 +46,11 @@ interface SchemaMapHull {
   y: number;
 }
 
-function rowLabel(rowCount: bigint) {
+const rowLabel = (rowCount: bigint) => {
   const normalized = normalizeEstimatedRowCount(rowCount);
 
   return normalized > 0 ? formatRows(normalized) : "—";
-}
+};
 
 export type { SchemaMapHull, SchemaMapNode, SchemaMapViewNode };
 

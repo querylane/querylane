@@ -1,4 +1,7 @@
 import type { Page } from "playwright/test";
+import databaseLocale from "../fixtures/database-locale.fixture.json" with {
+  type: "json",
+};
 import { adminGrants } from "../fixtures/permissions.fixture";
 import { connectStreamResponse } from "../visual/connect-rpc.test-utils";
 import { mockRpc, mockRpcStream } from "./rpc-network.test-utils";
@@ -30,20 +33,20 @@ interface MockRole {
   roleName: string;
 }
 
-async function mockEmptyInstanceCatalog(page: Page) {
+const mockEmptyInstanceCatalog = async (page: Page) => {
   await mockRpc(page, "InstanceService/ListInstances", {
     instances: [],
     nextPageToken: "",
   });
-}
+};
 
-async function mockApiManagedConsoleConfig(page: Page) {
+const mockApiManagedConsoleConfig = async (page: Page) => {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
     effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 0, state: "STATE_NOT_CONFIGURED" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
-}
+};
 
 const sampleInstance = {
   config: {
@@ -72,8 +75,7 @@ const sampleReportingInstance = {
 };
 
 const sampleDatabase = {
-  characterSet: "UTF8",
-  collation: "en_US.UTF-8",
+  ...databaseLocale,
   displayName: "appdb",
   isSystemDatabase: false,
   name: "instances/production/databases/appdb",
@@ -115,7 +117,7 @@ const sampleRoles: MockRole[] = [
   },
 ];
 
-async function mockReadyOnboarding(page: Page) {
+const mockReadyOnboarding = async (page: Page) => {
   await mockRpc(page, "OnboardingService/GetOnboardingState", {
     appDatabaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     availableMethods: [],
@@ -124,35 +126,35 @@ async function mockReadyOnboarding(page: Page) {
     isConfigured: true,
     isHomeWritable: true,
   });
-}
+};
 
-async function mockApiManagedReadyConsole(page: Page) {
+const mockApiManagedReadyConsole = async (page: Page) => {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
     effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_API",
   });
-}
+};
 
-async function mockConfigManagedReadyConsole(page: Page) {
+const mockConfigManagedReadyConsole = async (page: Page) => {
   await mockRpc(page, "ConsoleService/GetConsoleConfig", {
     effectivePermissions: adminGrants,
     databaseStatus: { schemaVersion: 1, state: "STATE_READY" },
     instanceManagementMode: "INSTANCE_MANAGEMENT_MODE_CONFIG",
   });
-}
+};
 
-async function mockInstanceCatalog(page: Page, instances: unknown[]) {
+const mockInstanceCatalog = async (page: Page, instances: unknown[]) => {
   await mockRpc(page, "InstanceService/ListInstances", {
     instances,
     nextPageToken: "",
   });
-}
+};
 
-async function mockInstanceDetails(
+const mockInstanceDetails = async (
   page: Page,
   instance: Record<string, unknown> = sampleInstance
-) {
+) => {
   await mockRpc(page, "InstanceService/GetInstance", {
     instance,
     serverInfo: {
@@ -171,25 +173,25 @@ async function mockInstanceDetails(
       storage: { totalSizeBytes: "104857600" },
     },
   });
-}
+};
 
-async function mockDatabases(page: Page, databases: unknown[] = []) {
+const mockDatabases = async (page: Page, databases: unknown[] = []) => {
   await mockRpc(page, "DatabaseService/ListDatabases", {
     databases,
     nextPageToken: "",
   });
-}
+};
 
-async function mockDatabaseDetails(
+const mockDatabaseDetails = async (
   page: Page,
   database: Record<string, unknown> = sampleDatabase
-) {
+) => {
   await mockRpc(page, "DatabaseService/GetDatabase", {
     database,
   });
-}
+};
 
-async function mockOverviewSupportData(page: Page) {
+const mockOverviewSupportData = async (page: Page) => {
   await mockRpc(page, "MetricsService/QueryMetrics", {});
 
   await mockRpc(page, "InstanceService/CheckInstanceHealth", {});
@@ -203,23 +205,23 @@ async function mockOverviewSupportData(page: Page) {
   await mockRpcStream(page, "SQLService/ExecuteQuery", {
     respond: () => connectStreamResponse([]),
   });
-}
+};
 
-async function mockRoles(page: Page, roles: MockRole[] = sampleRoles) {
+const mockRoles = async (page: Page, roles: MockRole[] = sampleRoles) => {
   const body = { nextPageToken: "", roles };
 
   await mockRpc(page, "RoleService/ListRoles", body);
-}
+};
 
-async function mockReadyEmptyApp(page: Page) {
+const mockReadyEmptyApp = async (page: Page) => {
   await mockReadyOnboarding(page);
 
   await mockApiManagedReadyConsole(page);
 
   await mockInstanceCatalog(page, []);
-}
+};
 
-async function mockReadyAppWithInstance(page: Page) {
+const mockReadyAppWithInstance = async (page: Page) => {
   await mockReadyOnboarding(page);
 
   await mockApiManagedReadyConsole(page);
@@ -229,9 +231,9 @@ async function mockReadyAppWithInstance(page: Page) {
   await mockInstanceDetails(page, sampleInstance);
 
   await mockDatabases(page, [sampleDatabase]);
-}
+};
 
-async function mockReadyAppWithDeletableInstance(page: Page) {
+const mockReadyAppWithDeletableInstance = async (page: Page) => {
   await mockReadyOnboarding(page);
 
   await mockApiManagedReadyConsole(page);
@@ -241,7 +243,7 @@ async function mockReadyAppWithDeletableInstance(page: Page) {
   await mockInstanceDetails(page, sampleInstance);
 
   await mockDatabases(page, [sampleDatabase]);
-}
+};
 
 export {
   mockApiManagedConsoleConfig,

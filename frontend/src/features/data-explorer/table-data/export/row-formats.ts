@@ -17,7 +17,7 @@ const SQL_QUOTE_PATTERN = /'/gu;
 
 const SQL_IDENTIFIER_QUOTE_PATTERN = /"/gu;
 
-function escapeCsv(value: string, neutralizeFormula = true) {
+const escapeCsv = (value: string, neutralizeFormula = true) => {
   const safeValue =
     neutralizeFormula && CSV_FORMULA_PREFIX_PATTERN.test(value)
       ? `'${value}`
@@ -28,9 +28,9 @@ function escapeCsv(value: string, neutralizeFormula = true) {
   }
 
   return safeValue;
-}
+};
 
-function formatCsvRow(row: SelectedRow, keys: readonly string[]) {
+const formatCsvRow = (row: SelectedRow, keys: readonly string[]) => {
   const cells = keys.map((key) => {
     const raw = rawCellValue(row.cells.get(key));
 
@@ -40,13 +40,13 @@ function formatCsvRow(row: SelectedRow, keys: readonly string[]) {
   });
 
   return cells.join(",");
-}
+};
 
-function formatJsonRecord(
+const formatJsonRecord = (
   row: SelectedRow,
   columns: TableResultColumn[],
   keys: readonly string[]
-) {
+) => {
   const record: Record<string, string | boolean | null> = {};
 
   for (const [index, column] of columns.entries()) {
@@ -62,13 +62,12 @@ function formatJsonRecord(
   }
 
   return record;
-}
+};
 
-function quoteSqlIdentifier(identifier: string) {
-  return `"${identifier.replaceAll(SQL_IDENTIFIER_QUOTE_PATTERN, '""')}"`;
-}
+const quoteSqlIdentifier = (identifier: string) =>
+  `"${identifier.replaceAll(SQL_IDENTIFIER_QUOTE_PATTERN, '""')}"`;
 
-function formatSqlLiteral(cell: TableCell | undefined) {
+const formatSqlLiteral = (cell: TableCell | undefined) => {
   const raw = rawCellValue(cell);
 
   if (raw.kind === "null") {
@@ -84,15 +83,15 @@ function formatSqlLiteral(cell: TableCell | undefined) {
   }
 
   return `'${raw.text.replaceAll(SQL_QUOTE_PATTERN, "''")}'`;
-}
+};
 
-function formatSqlValueRow(row: SelectedRow, keys: readonly string[]) {
+const formatSqlValueRow = (row: SelectedRow, keys: readonly string[]) => {
   const literals = keys
     .map((key) => formatSqlLiteral(row.cells.get(key)))
     .join(", ");
 
   return `  (${literals})`;
-}
+};
 
 export {
   escapeCsv,

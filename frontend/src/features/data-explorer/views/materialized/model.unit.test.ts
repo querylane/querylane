@@ -1,18 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, test } from "@rstest/core";
 import { isConcurrentRefreshReady } from "@/features/data-explorer/views/materialized/model";
-import {
-  type TableIndex,
-  TableIndexSchema,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { TableIndex } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { TableIndexSchema } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function index(
+const index = (
   values: Partial<
     Pick<TableIndex, "hasExpression" | "isUnique" | "isValid" | "predicate">
   >
-) {
-  return create(TableIndexSchema, values);
-}
+) => create(TableIndexSchema, values);
 
 describe("isConcurrentRefreshReady", () => {
   test("requires a populated view and a valid plain unique index", () => {

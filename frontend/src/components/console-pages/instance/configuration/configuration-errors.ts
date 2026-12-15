@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  findFirstErrorMessage,
-  type InstanceProtoForm,
-} from "@/components/console-pages/instance/configuration/instance-config-protoform";
+import type { InstanceProtoForm } from "@/components/console-pages/instance/configuration/instance-config-protoform";
+import { findFirstErrorMessage } from "@/components/console-pages/instance/configuration/instance-config-protoform";
 import { formErrorMessages } from "@/features/new-instance/label-errors";
 import type { UseProtoFormReturn } from "@/hooks/use-proto-form/use-proto-form";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
@@ -36,28 +34,28 @@ interface InstanceConfigurationFieldErrors {
   username: string | undefined;
 }
 
-function focusInstanceConfigurationInvalidField(field: string) {
-  handleAsyncAction(() =>
-    waitForNextFrame().then(() => {
-      const fields = [
-        ...document.querySelectorAll<HTMLElement>(
-          "[data-instance-config-field]"
-        ),
-      ].filter((element) => element.dataset["instanceConfigField"] === field);
+const focusInstanceConfigurationInvalidField = (field: string) => {
+  handleAsyncAction(async () => {
+    await waitForNextFrame();
 
-      const target =
-        fields.find(
-          (element) => element.getAttribute("aria-invalid") === "true"
-        ) ?? fields[0];
+    const fields = [
+      ...document.querySelectorAll<HTMLElement>("[data-instance-config-field]"),
+    ].filter((element) => {
+      const { instanceConfigField } = element.dataset;
 
-      target?.focus();
+      return instanceConfigField === field;
+    });
 
-      return undefined;
-    })
-  )();
-}
+    const target =
+      fields.find(
+        (element) => element.getAttribute("aria-invalid") === "true"
+      ) ?? fields[0];
 
-function getInstanceSaveDisabledReason({
+    target?.focus();
+  })();
+};
+
+const getInstanceSaveDisabledReason = ({
   credentialKeyMissing,
   hasUnsavedChanges,
   needsReplacementPassword,
@@ -67,7 +65,7 @@ function getInstanceSaveDisabledReason({
   hasUnsavedChanges: boolean;
   needsReplacementPassword: boolean;
   pending: boolean;
-}) {
+}) => {
   if (credentialKeyMissing) {
     return "Configure QUERYLANE_INSTANCE_SECRET_KEY and restart Querylane before saving.";
   }
@@ -77,27 +75,29 @@ function getInstanceSaveDisabledReason({
   }
 
   return hasUnsavedChanges || pending ? null : "No changes to save.";
-}
+};
 
-function localErrorMessage(error: unknown, fallback: string) {
+const localErrorMessage = (error: unknown, fallback: string) => {
+  const hasLocalError =
+    error !== null &&
+    error !== undefined &&
+    error !== false &&
+    error !== "" &&
+    error !== 0;
+
   if (
-    error === null ||
-    error === undefined ||
-    error === false ||
-    error === "" ||
-    error === 0
+    error !== null &&
+    typeof error === "object" &&
+    "type" in error &&
+    error.type === "server"
   ) {
-    return undefined;
-  }
-
-  if (typeof error === "object" && "type" in error && error.type === "server") {
     return findFirstErrorMessage(error) ?? fallback;
   }
 
-  return fallback;
-}
+  return hasLocalError ? fallback : undefined;
+};
 
-function surfaceSaveError({
+const surfaceSaveError = ({
   error,
   form,
   onInvalidSave,
@@ -105,7 +105,7 @@ function surfaceSaveError({
   error: unknown;
   form: InstanceProtoForm;
   onInvalidSave: (message?: string) => void;
-}) {
+}) => {
   const serverOutcome = form.setServerErrors(error);
 
   if (serverOutcome.handled && serverOutcome.unmapped.length === 0) {
@@ -130,12 +130,12 @@ function surfaceSaveError({
   });
 
   onInvalidSave(uiError.message);
-}
+};
 
-function configurationFieldErrors(
+const configurationFieldErrors = (
   errors: UseProtoFormReturn<typeof InstanceSchema>["formState"]["errors"],
   labelsError: string | undefined
-) {
+) => {
   const fieldErrors = {
     database: localErrorMessage(
       errors.config?.database,
@@ -165,7 +165,7 @@ function configurationFieldErrors(
   };
 
   return fieldErrors;
-}
+};
 
 export type { InstanceConfigurationFieldErrors };
 

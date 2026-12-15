@@ -1,14 +1,16 @@
+import { cn } from "cn";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { RefObject } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   formatCount,
   formatPlanMs,
 } from "@/features/sql-workbench/display-format";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
-import { type PlanNode, planNodeTitle } from "./explain-plan-model";
-import { METRICS, type PlanMetric, planMetricValue } from "./metrics";
+import type { PlanNode } from "./explain-plan-model";
+import { planNodeTitle } from "./explain-plan-model";
+import type { PlanMetric } from "./metrics";
+import { METRICS, planMetricValue } from "./metrics";
 
 const LANE_WIDTH = 16;
 const ROW_HEIGHT = 44;
@@ -17,7 +19,7 @@ const PERCENT = 100;
 const DOT_RADIUS = 3;
 const SELECTED_DOT_RADIUS = 4;
 
-function MetricBar({
+const MetricBar = ({
   node,
   metric,
   maximum,
@@ -25,7 +27,7 @@ function MetricBar({
   node: PlanNode;
   metric: PlanMetric;
   maximum: number;
-}) {
+}) => {
   const value = planMetricValue(node, metric);
 
   const share =
@@ -57,9 +59,9 @@ function MetricBar({
       <span className="w-20 text-right">{label}</span>
     </div>
   );
-}
+};
 
-function TopologyRail({
+const TopologyRail = ({
   continuations,
   expanded,
   selected,
@@ -67,7 +69,7 @@ function TopologyRail({
   continuations: boolean[];
   expanded: boolean;
   selected: boolean;
-}) {
+}) => {
   const depth = continuations.length;
   const x = depth * LANE_WIDTH + LANE_WIDTH / 2;
   const center = ROW_HEIGHT / 2;
@@ -114,7 +116,7 @@ function TopologyRail({
       />
     </svg>
   );
-}
+};
 
 interface PlanRowsProps {
   collapsed: ReadonlySet<string>;
@@ -127,7 +129,7 @@ interface PlanRowsProps {
   selectedId: string;
 }
 
-function PlanRows(props: PlanRowsProps) {
+const PlanRows = (props: PlanRowsProps) => {
   const {
     node,
     continuations,
@@ -141,6 +143,14 @@ function PlanRows(props: PlanRowsProps) {
 
   const expanded = !collapsed.has(node.id) && node.children.length > 0;
   const title = planNodeTitle(node);
+
+  const toggleNode = () => {
+    onToggle(node);
+  };
+
+  const selectNode = () => {
+    onSelect(node);
+  };
 
   return (
     <>
@@ -163,9 +173,7 @@ function PlanRows(props: PlanRowsProps) {
                 aria-expanded={expanded}
                 aria-label={`${expanded ? "Collapse" : "Expand"} ${title} branch`}
                 className="shrink-0"
-                onClick={() => {
-                  onToggle(node);
-                }}
+                onClick={toggleNode}
                 presentation="muted"
                 size="icon-xs"
                 type="button"
@@ -180,9 +188,7 @@ function PlanRows(props: PlanRowsProps) {
               aria-description={`Inspect ${title}`}
               aria-pressed={node.id === selectedId}
               className="h-auto min-w-0 justify-start"
-              onClick={() => {
-                onSelect(node);
-              }}
+              onClick={selectNode}
               presentation="sql-plan-node"
               type="button"
               variant="ghost"
@@ -230,15 +236,15 @@ function PlanRows(props: PlanRowsProps) {
         : null}
     </>
   );
-}
+};
 
-function OperatorTree({
+const OperatorTree = ({
   rows,
   tableRef,
 }: {
   rows: Omit<PlanRowsProps, "continuations">;
   tableRef: RefObject<HTMLDivElement | null>;
-}) {
+}) => {
   const heading = METRICS.find((item) => item.value === rows.metric)?.heading;
 
   return (
@@ -271,6 +277,6 @@ function OperatorTree({
       </table>
     </div>
   );
-}
+};
 
 export { OperatorTree };

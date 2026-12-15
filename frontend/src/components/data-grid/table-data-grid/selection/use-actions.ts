@@ -7,8 +7,8 @@ import {
   writeClipboardDeferred,
 } from "@/components/data-grid/table-data-grid/cell/clipboard";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
+import type { CellSelectionBlocks } from "@/components/data-grid/table-data-grid/selection/blocks";
 import {
-  type CellSelectionBlocks,
   collectCellSelectionBlocks,
   countCellsNeedingFullValueInBlocks,
   formatCellSelectionBlocks,
@@ -27,9 +27,9 @@ import type { CellSelectionStore } from "@/components/data-grid/table-data-grid/
 import type { SelectedRow } from "@/features/data-explorer/table-data/export/columns";
 import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
 import { buildExport } from "@/features/data-explorer/table-data/export/selection-formatters";
+import type { FetchFullCell } from "@/features/data-explorer/table-data/full-cell-resolver";
 import {
   cellNeedsFullValue,
-  type FetchFullCell,
   resolveFullCell,
   resolveRowCells,
 } from "@/features/data-explorer/table-data/full-cell-resolver";
@@ -39,13 +39,11 @@ import type {
   TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-const noFullCellSource: FetchFullCell = () => Promise.resolve(undefined);
-
-function useSelectionActions({
+const useSelectionActions = ({
   cellSelectionStore,
   columns,
   dataColumnStart,
-  fetchFullCell = noFullCellSource,
+  fetchFullCell,
   resourceName,
   resultColumns,
   rows,
@@ -63,7 +61,7 @@ function useSelectionActions({
   rows: GridRow[];
   selectedRows: ReadonlySet<string>;
   setSelectedRows: (next: ReadonlySet<string>) => void;
-}) {
+}) => {
   const clearSelection = () => {
     setSelectedRows(new Set());
   };
@@ -71,21 +69,27 @@ function useSelectionActions({
   const selected = () =>
     collectSelectedRows({ resultColumns, rows, selectedRows });
 
-  const resolveSelectedRows = (selectedForExport: SelectedRow[]) =>
-    Promise.all(
+  const resolveSelectedRows = async (selectedForExport: SelectedRow[]) =>
+    await Promise.all(
       selectedForExport.map(async (row) => ({
         cells: await resolveRowCells(row.cells, fetchFullCell),
       }))
     );
 
-  const resolveCellSelectionBlocks = (blocks: CellSelectionBlocks) =>
-    Promise.all(
-      blocks.map((block) =>
-        Promise.all(
-          block.map((row) =>
-            Promise.all(row.map((cell) => resolveFullCell(cell, fetchFullCell)))
+  const resolveCellSelectionBlocks = async (blocks: CellSelectionBlocks) =>
+    await Promise.all(
+      blocks.map(
+        async (block) =>
+          await Promise.all(
+            block.map(
+              async (row) =>
+                await Promise.all(
+                  row.map(
+                    async (cell) => await resolveFullCell(cell, fetchFullCell)
+                  )
+                )
+            )
           )
-        )
       )
     );
 
@@ -142,14 +146,10 @@ function useSelectionActions({
       return null;
     }
 
-    return {
-      rows:
-        pendingFetches > 0
-          ? resolveSelectedRows(selectedForExport)
-          : Promise.resolve(selectedForExport),
-    } satisfies {
-      rows: Promise<SelectedRow[]>;
-    } | null;
+    return async () =>
+      pendingFetches > 0
+        ? await resolveSelectedRows(selectedForExport)
+        : selectedForExport;
   };
 
   const buildSelectionExport = (
@@ -227,14 +227,14 @@ function useSelectionActions({
       });
     },
     handleCopySelection: (exportFormat: ExportFormat) => {
-      const pending = selectionForFullExport();
+      const getRows = selectionForFullExport();
 
-      if (pending === null) {
+      if (getRows === null) {
         return;
       }
 
       writeClipboardDeferred(async () => {
-        const result = buildSelectionExport(exportFormat, await pending.rows);
+        const result = buildSelectionExport(exportFormat, await getRows());
 
         if (!result.ok) {
           reportTruncatedExport(result);
@@ -246,34 +246,36 @@ function useSelectionActions({
       });
     },
     handleExportSelection: (exportFormat: ExportFormat) => {
-      const pending = selectionForFullExport();
+      const getRows = selectionForFullExport();
 
-      if (pending === null) {
+      if (getRows === null) {
         return;
       }
 
-      pending.rows
-        .then((exportRows) => {
-          const result = buildSelectionExport(exportFormat, exportRows);
+      const exportFullSelection = async () => {
+        const exportRows = await getRows();
 
-          if (!result.ok) {
-            reportTruncatedExport(result);
+        const result = buildSelectionExport(exportFormat, exportRows);
 
-            return undefined;
-          }
+        if (!result.ok) {
+          reportTruncatedExport(result);
 
-          downloadBlob(
-            result.payload.filename,
-            result.payload.contents,
-            result.payload.mimeType
-          );
+          return;
+        }
 
-          return undefined;
-        })
-        .catch(() => toast.error("Couldn't fetch full values for the export"));
+        downloadBlob(
+          result.payload.filename,
+          result.payload.contents,
+          result.payload.mimeType
+        );
+      };
+
+      exportFullSelection().catch(() =>
+        toast.error("Couldn't fetch full values for the export")
+      );
     },
   };
-}
+};
 
 type SelectionActions = ReturnType<typeof useSelectionActions>;
 

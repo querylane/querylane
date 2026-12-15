@@ -1,23 +1,23 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { LockKeyhole } from "lucide-react";
 import { observationAvailabilityLabel } from "@/components/console-pages/instance/health/pg19-observation";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import {
   TableCell,
   TableHead,
   TableRow,
-} from "@/components/querylane-ui/tables/cells";
+} from "@/components/ui/querylane/tables/cells";
 import {
   Table,
   TableBody,
   TableHeader,
-} from "@/components/querylane-ui/tables/table";
+} from "@/components/ui/querylane/tables/table";
 import { formatInsightMs } from "@/lib/query/insights";
 import type {
   LockStatistics,
@@ -25,7 +25,9 @@ import type {
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ObservationAvailability } from "@/protogen/querylane/console/v1alpha1/observation_pb";
 
-function formatLockStatisticsReset(reset: LockTypeStatistics["statsResetAt"]) {
+const formatLockStatisticsReset = (
+  reset: LockTypeStatistics["statsResetAt"]
+) => {
   if (!reset) {
     return "Unknown";
   }
@@ -37,9 +39,9 @@ function formatLockStatisticsReset(reset: LockTypeStatistics["statsResetAt"]) {
   } catch {
     return "Unknown";
   }
-}
+};
 
-function LockStatisticsTable({ rows }: { rows: LockTypeStatistics[] }) {
+const LockStatisticsTable = ({ rows }: { rows: LockTypeStatistics[] }) => {
   if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -82,13 +84,13 @@ function LockStatisticsTable({ rows }: { rows: LockTypeStatistics[] }) {
       </TableBody>
     </Table>
   );
-}
+};
 
-function Pg19LockStatisticsCard({
+const Pg19LockStatisticsCard = ({
   statistics,
 }: {
   statistics: LockStatistics | undefined;
-}) {
+}) => {
   if (
     !statistics ||
     statistics.availability === ObservationAvailability.UNSUPPORTED
@@ -129,6 +131,6 @@ function Pg19LockStatisticsCard({
       </CardContent>
     </Card>
   );
-}
+};
 
 export { Pg19LockStatisticsCard };

@@ -1,14 +1,14 @@
+import { cn } from "cn";
 import { Check, Circle, LoaderCircle, X } from "lucide-react";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { SetupProgressEvent } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import {
-  type SetupProgressEvent,
   SetupStep,
   StepState,
 } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 
-function getStepDescription(stepId: SetupStep) {
+const getStepDescription = (stepId: SetupStep) => {
   if (stepId === SetupStep.STARTING_EMBEDDED) {
     return "Booting the managed PostgreSQL runtime and preparing its data path.";
   }
@@ -38,9 +38,9 @@ function getStepDescription(stepId: SetupStep) {
   }
 
   return "Processing this setup step.";
-}
+};
 
-function getStepStateLabel(state: StepState) {
+const getStepStateLabel = (state: StepState) => {
   if (state === StepState.SUCCEEDED) {
     return "Completed";
   }
@@ -54,9 +54,9 @@ function getStepStateLabel(state: StepState) {
   }
 
   return "Pending";
-}
+};
 
-function StepStateIcon({ state }: { state: StepState }) {
+const StepStateIcon = ({ state }: { state: StepState }) => {
   if (state === StepState.SUCCEEDED) {
     return (
       <span className="flex size-8 items-center justify-center rounded-full border border-positive-400/45 bg-positive-500/14 text-positive-300">
@@ -89,9 +89,9 @@ function StepStateIcon({ state }: { state: StepState }) {
       <Circle aria-hidden="true" className="size-4 fill-current" />
     </span>
   );
-}
+};
 
-function StepStateBadge({ state }: { state: StepState }) {
+const StepStateBadge = ({ state }: { state: StepState }) => {
   if (state === StepState.SUCCEEDED) {
     return <Badge presentation="onboarding-complete">Done</Badge>;
   }
@@ -117,9 +117,9 @@ function StepStateBadge({ state }: { state: StepState }) {
       Pending
     </Badge>
   );
-}
+};
 
-function getStepDetail(event: SetupProgressEvent) {
+const getStepDetail = (event: SetupProgressEvent) => {
   if (event.error) {
     return event.error;
   }
@@ -129,15 +129,15 @@ function getStepDetail(event: SetupProgressEvent) {
   }
 
   return null;
-}
+};
 
-function ProgressStepItem({
+const ProgressStepItem = ({
   connector,
   event,
 }: {
   connector: "none" | "pending" | "succeeded";
   event: SetupProgressEvent;
-}) {
+}) => {
   const detail = getStepDetail(event);
 
   return (
@@ -175,12 +175,12 @@ function ProgressStepItem({
       </div>
     </li>
   );
-}
+};
 
-function getConnector(
+const getConnector = (
   event: SetupProgressEvent,
   nextEvent: SetupProgressEvent | undefined
-) {
+) => {
   if (!nextEvent) {
     return "none" as const;
   }
@@ -189,9 +189,13 @@ function getConnector(
     nextEvent.state === StepState.SUCCEEDED
     ? ("succeeded" as const)
     : ("pending" as const);
-}
+};
 
-export function ProgressStepList({ events }: { events: SetupProgressEvent[] }) {
+export const ProgressStepList = ({
+  events,
+}: {
+  events: SetupProgressEvent[];
+}) => {
   if (events.length === 0) {
     return (
       <div className="rounded-xl border border-white/10 bg-white/3 p-4 text-sm text-white/55">
@@ -211,4 +215,4 @@ export function ProgressStepList({ events }: { events: SetupProgressEvent[] }) {
       ))}
     </ol>
   );
-}
+};

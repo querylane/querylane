@@ -41,12 +41,12 @@ import { SERVER_FILTER_DEBOUNCE_MS } from "@/lib/domain/aip-filter";
 import { buildOwnedFilter } from "@/lib/domain/role-filter";
 import type { RoleKind } from "@/lib/roles/kinds";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  GrantObjectType,
-  type OwnedObject,
-} from "@/protogen/querylane/console/v1alpha1/role_pb";
+import type { OwnedObject } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function OwnedObjectCell({ object }: { object: OwnedObject }) {
+const getOwnedObjectKind = (object: OwnedObject) => object.objectType;
+
+const OwnedObjectCell = ({ object }: { object: OwnedObject }) => {
   const meta =
     GRANT_OBJECT_META[object.objectType] ??
     GRANT_OBJECT_META[GrantObjectType.UNSPECIFIED];
@@ -67,9 +67,9 @@ function OwnedObjectCell({ object }: { object: OwnedObject }) {
       </span>
     </span>
   );
-}
+};
 
-function ownedTableFilter(activeKind: string, search: string) {
+const ownedTableFilter = (activeKind: string, search: string) => {
   const activeObjectType = OWNED_TYPE_ORDER.find(
     (type) => slugForObjectType(type) === activeKind
   );
@@ -85,7 +85,7 @@ function ownedTableFilter(activeKind: string, search: string) {
   return isNonEmptyString(filter)
     ? ({ filter, source: "owned" } satisfies RoleGrantsTableFilter)
     : null;
-}
+};
 
 const ownedColumns: DataTableColumnDef<OwnedObject>[] = [
   {
@@ -108,7 +108,7 @@ const ownedColumns: DataTableColumnDef<OwnedObject>[] = [
   },
 ];
 
-function OwnedObjectsTable({
+const OwnedObjectsTable = ({
   facetObjects,
   objects,
   onTableFilterChange,
@@ -120,7 +120,7 @@ function OwnedObjectsTable({
   onTableFilterChange?: SetRoleGrantsTableFilter | undefined;
   partial: boolean;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   const [activeKind, setActiveKind] = useState("all");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SERVER_FILTER_DEBOUNCE_MS);
@@ -169,7 +169,7 @@ function OwnedObjectsTable({
           facetData={facetObjects}
           filterColumnId="object"
           initialSorting={[{ desc: false, id: "object" }]}
-          kindOf={(object) => object.objectType}
+          kindOf={getOwnedObjectKind}
           onClearAll={handleClearAll}
           onKindChange={handleKindChange}
           onSearchChange={handleSearchChange}
@@ -181,9 +181,9 @@ function OwnedObjectsTable({
       </RoleGrantsTableStatus>
     </section>
   );
-}
+};
 
-function OwnsDescription({
+const OwnsDescription = ({
   databaseName,
   isEmpty,
   isSuper,
@@ -195,7 +195,7 @@ function OwnsDescription({
   isSuper: boolean;
   partial: boolean;
   roleName: string;
-}) {
+}) => {
   if (isSuper) {
     return "Superuser bypasses ownership checks anyway; the list below is informational.";
   }
@@ -223,10 +223,10 @@ function OwnsDescription({
       every privilege on each, none of which appears in the direct grants.
     </>
   );
-}
+};
 
-function schemasWithCreateGrant(directGrants: GrantedObject[]) {
-  return directGrants.flatMap((object) => {
+const schemasWithCreateGrant = (directGrants: GrantedObject[]) =>
+  directGrants.flatMap((object) => {
     const canCreate = object.privileges.some(
       (privilege) => privilege.name === "CREATE"
     );
@@ -235,9 +235,8 @@ function schemasWithCreateGrant(directGrants: GrantedObject[]) {
       ? [object.schemaName || object.objectName]
       : [];
   });
-}
 
-function OwnedObjectsContent({
+const OwnedObjectsContent = ({
   databaseName,
   isEmpty,
   onTableFilterChange,
@@ -251,7 +250,7 @@ function OwnedObjectsContent({
   ownedObjects: OwnedObject[];
   partial: boolean;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   if (!isEmpty) {
     return (
       <OwnedObjectsTable
@@ -278,9 +277,9 @@ function OwnedObjectsContent({
       )}
     </GrantsEmptyState>
   );
-}
+};
 
-function OwnsGrantsView({
+const OwnsGrantsView = ({
   databaseName,
   directGrants,
   kind,
@@ -298,7 +297,7 @@ function OwnsGrantsView({
   partial: boolean;
   roleName: string;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   const isSuper = kind === "super";
   const isEmpty = ownedObjects.length === 0;
   const createInSchemas = schemasWithCreateGrant(directGrants);
@@ -349,6 +348,6 @@ function OwnsGrantsView({
       </div>
     </div>
   );
-}
+};
 
 export { OwnsGrantsView };

@@ -12,17 +12,15 @@ const FOREIGN_KEY_TRIGGER_NAME = "Open customer_id reference 214";
 
 const FIXED_NOW = new Date("2026-08-12T09:15:00Z");
 
-function pageContent(page: Page) {
-  return page.getByRole("main").last();
-}
+const pageContent = (page: Page) => page.getByRole("main").last();
 
-async function openOrdersGrid(page: Page) {
+const openOrdersGrid = async (page: Page) => {
   await page.clock.setFixedTime(FIXED_NOW);
 
   await page.goto(DATA_GRID_TABLE_URL);
 
   await expect(page.getByText("arun.patel@example.com")).toBeVisible();
-}
+};
 
 test.describe("data explorer table route", () => {
   test("failed page loads keep prior rows visibly stale", async ({ page }) => {

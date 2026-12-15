@@ -1,26 +1,22 @@
-import {
-  createRegistry,
-  type DescMessage,
-  isMessage,
-  type MessageShape,
-  type MessageValidType,
+import type {
+  DescMessage,
+  MessageShape,
+  MessageValidType,
 } from "@bufbuild/protobuf";
+import { createRegistry, isMessage } from "@bufbuild/protobuf";
 import { usedTypes } from "@bufbuild/protobuf/reflect";
-import {
-  createValidator,
-  type ValidatorOptions,
-  type Violation,
-} from "@bufbuild/protovalidate";
+import type { ValidatorOptions, Violation } from "@bufbuild/protovalidate";
+import { createValidator } from "@bufbuild/protovalidate";
 import type { StandardSchemaV1 } from "@/lib/core/standard-schema";
 import type { ProtoformMessageFormatter } from "../core/messages.js";
 import { humanizeValidationError } from "./humanize-validation-error.js";
 
-function appendViolationSegment(
+const appendViolationSegment = (
   path: PropertyKey[],
   segment: Violation["field"][number]
-) {
+) => {
   switch (segment.kind) {
-    case "field":
+    case "field": {
       if (segment.oneof) {
         path.push(segment.oneof.localName, "value");
       } else {
@@ -28,15 +24,18 @@ function appendViolationSegment(
       }
 
       break;
-    case "oneof":
+    }
+    case "oneof": {
       path.push(segment.localName);
 
       break;
-    case "list_sub":
+    }
+    case "list_sub": {
       path.push(segment.index);
 
       break;
-    case "map_sub":
+    }
+    case "map_sub": {
       path.push(
         typeof segment.key === "string" || typeof segment.key === "number"
           ? segment.key
@@ -44,21 +43,24 @@ function appendViolationSegment(
       );
 
       break;
-    case "extension":
+    }
+    case "extension": {
       path.push(`[${segment.typeName}]`);
 
       break;
-    default:
+    }
+    default: {
       throw new TypeError(
         `Unsupported violation path segment: ${String(segment satisfies never)}`
       );
+    }
   }
-}
+};
 
-function violationToIssue(
+const violationToIssue = (
   violation: Violation,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const path: PropertyKey[] = [];
 
   for (const segment of violation.field) {
@@ -68,14 +70,14 @@ function violationToIssue(
   const message = humanizeValidationError(violation.message, formatter);
 
   return path.length > 0 ? { message, path } : { message };
-}
+};
 
-export function createDescriptorAwareStandardSchema<Desc extends DescMessage>(
+export const createDescriptorAwareStandardSchema = <Desc extends DescMessage>(
   desc: Desc,
   options?: ValidatorOptions & {
     formatMessage?: ProtoformMessageFormatter | undefined;
   }
-) {
+) => {
   const { formatMessage, ...validatorOptions } = options ?? {};
 
   const registry = createRegistry(
@@ -100,22 +102,26 @@ export function createDescriptorAwareStandardSchema<Desc extends DescMessage>(
         const result = validator.validate(desc, value);
 
         switch (result.kind) {
-          case "valid":
+          case "valid": {
             return { value: result.message };
-          case "invalid":
+          }
+          case "invalid": {
             return {
               issues: result.violations.map((violation) =>
                 violationToIssue(violation, formatMessage)
               ),
             };
-          case "error":
+          }
+          case "error": {
             return { issues: [{ message: result.error.message }] };
-          default:
+          }
+          default: {
             return result satisfies never;
+          }
         }
       },
       vendor: "protoform",
       version: 1,
     },
   } satisfies StandardSchemaV1<MessageShape<Desc>, MessageValidType<Desc>>;
-}
+};

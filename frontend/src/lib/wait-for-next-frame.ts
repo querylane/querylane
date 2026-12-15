@@ -1,6 +1,6 @@
-export function waitForNextFrame() {
-  if (globalThis.window === undefined) {
-    return Promise.resolve();
+export const waitForNextFrame = async () => {
+  if (!("window" in globalThis)) {
+    return;
   }
 
   const frame: PromiseWithResolvers<void> = Promise.withResolvers();
@@ -9,5 +9,5 @@ export function waitForNextFrame() {
     frame.resolve();
   });
 
-  return frame.promise;
-}
+  await frame.promise;
+};

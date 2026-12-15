@@ -14,7 +14,8 @@ import {
   historyKeymap,
   indentWithTab,
 } from "@codemirror/commands";
-import { PostgreSQL, type SQLNamespace } from "@codemirror/lang-sql";
+import type { SQLNamespace } from "@codemirror/lang-sql";
+import { PostgreSQL } from "@codemirror/lang-sql";
 import {
   bracketMatching,
   indentOnInput,
@@ -33,17 +34,12 @@ import {
   placeholder as placeholderExtension,
   rectangularSelection,
 } from "@codemirror/view";
-import {
-  type Ref,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import type { Ref } from "react";
+import { useEffect, useImperativeHandle, useRef } from "react";
 import { DEFAULT_SCHEMA } from "@/features/sql-workbench/catalog/relation";
 import { completionIconOption } from "@/features/sql-workbench/editor/completion/icons";
+import type { CompletionCatalog } from "@/features/sql-workbench/editor/completion/sources";
 import {
-  type CompletionCatalog,
   catalogSource,
   contextualSource,
   EMPTY_SCOPE,
@@ -57,6 +53,7 @@ import {
   sqlLinter,
 } from "@/features/sql-workbench/editor/validation/linter";
 import type { SqlValidator } from "@/features/sql-workbench/editor/validation/use-validator";
+import { useMountResource } from "@/hooks/use-mount-resource";
 
 interface SqlEditorProps {
   ariaLabel: string;
@@ -86,32 +83,29 @@ interface EditorCallbacks {
   onRunCurrent: () => void;
 }
 
-function createCompartments() {
-  return {
-    attributes: new Compartment(),
-    placeholder: new Compartment(),
-  };
-}
+const createCompartments = () => ({
+  attributes: new Compartment(),
+  placeholder: new Compartment(),
+});
 
-function contentAttributes(ariaLabel: string) {
-  return EditorView.contentAttributes.of({
+const contentAttributes = (ariaLabel: string) =>
+  EditorView.contentAttributes.of({
     "aria-label": ariaLabel,
     "aria-multiline": "true",
     tabindex: "0",
     role: "textbox",
   });
-}
 
-function sqlLanguage(catalogRef: { readonly current: CompletionCatalog }) {
+const sqlLanguage = (catalogRef: { readonly current: CompletionCatalog }) => {
   const { language } = PostgreSQL;
 
   return new LanguageSupport(language, [
     language.data.of({ autocomplete: catalogSource(catalogRef) }),
     language.data.of({ autocomplete: contextualSource(catalogRef) }),
   ]);
-}
+};
 
-function SqlEditor({
+const SqlEditor = ({
   ariaLabel,
   completionScope,
   defaultSchema = DEFAULT_SCHEMA,
@@ -124,7 +118,7 @@ function SqlEditor({
   schema,
   validate,
   value,
-}: SqlEditorProps) {
+}: SqlEditorProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
 
@@ -143,10 +137,10 @@ function SqlEditor({
     scope: completionScope ?? EMPTY_SCOPE,
   });
 
-  const [compartments] = useState(createCompartments);
+  const compartments = useMountResource(createCompartments);
   const initialPropsRef = useRef({ ariaLabel, placeholder, value });
 
-  useEffect(function keepCallbacksCurrent() {
+  const keepCallbacksCurrent = function keepCallbacksCurrent() {
     callbacksRef.current = { onChange, onFormat, onRunAll, onRunCurrent };
 
     validateRef.current = validate;
@@ -156,7 +150,9 @@ function SqlEditor({
       namespace: schema,
       scope: completionScope ?? EMPTY_SCOPE,
     };
-  });
+  };
+
+  useEffect(keepCallbacksCurrent);
 
   useImperativeHandle(ref, () => ({
     getRunTarget: () => {
@@ -213,14 +209,10 @@ function SqlEditor({
     },
   }));
 
-  useEffect(
-    function mountEditor() {
-      const host = hostRef.current;
+  const mountEditor = function mountEditor() {
+    const host = hostRef.current;
 
-      if (!host) {
-        return undefined;
-      }
-
+    if (host) {
       const runKeymap = keymap.of([
         {
           key: "Mod-Enter",
@@ -303,68 +295,63 @@ function SqlEditor({
         ],
       });
 
-      const view = new EditorView({ parent: host, state });
+      viewRef.current = new EditorView({ parent: host, state });
+    }
 
-      viewRef.current = view;
+    return () => {
+      viewRef.current?.destroy();
 
-      return (() => {
-        view.destroy();
+      viewRef.current = null;
+    };
+  };
 
-        viewRef.current = null;
-      }) satisfies (() => void) | undefined;
-    },
-    [compartments]
-  );
+  useEffect(mountEditor, [compartments]);
 
-  useEffect(
-    function syncAriaLabel() {
-      viewRef.current?.dispatch({
-        effects: compartments.attributes.reconfigure(
-          contentAttributes(ariaLabel)
-        ),
-      });
-    },
-    [ariaLabel, compartments]
-  );
+  const syncAriaLabel = function syncAriaLabel() {
+    viewRef.current?.dispatch({
+      effects: compartments.attributes.reconfigure(
+        contentAttributes(ariaLabel)
+      ),
+    });
+  };
 
-  useEffect(
-    function syncPlaceholder() {
-      viewRef.current?.dispatch({
-        effects: compartments.placeholder.reconfigure(
-          placeholderExtension(placeholder ?? "")
-        ),
-      });
-    },
-    [placeholder, compartments]
-  );
+  useEffect(syncAriaLabel, [ariaLabel, compartments]);
+
+  const syncPlaceholder = function syncPlaceholder() {
+    viewRef.current?.dispatch({
+      effects: compartments.placeholder.reconfigure(
+        placeholderExtension(placeholder ?? "")
+      ),
+    });
+  };
+
+  useEffect(syncPlaceholder, [placeholder, compartments]);
 
   const lintScope = validate?.scopeKey;
 
-  useEffect(
-    function relintOnScopeChange() {
-      if (lintScope === undefined) {
-        return;
-      }
+  const relintOnScopeChange = function relintOnScopeChange() {
+    if (lintScope === undefined) {
+      return;
+    }
 
-      viewRef.current?.dispatch({ effects: refreshSqlLint.of(null) });
-    },
-    [lintScope]
-  );
+    viewRef.current?.dispatch({ effects: refreshSqlLint.of(null) });
+  };
 
-  useEffect(
-    function syncExternalValue() {
-      const view = viewRef.current;
+  useEffect(relintOnScopeChange, [lintScope]);
 
-      if (!view || view.state.doc.toString() === value) {
-        return;
-      }
+  const syncExternalValue = function syncExternalValue() {
+    const view = viewRef.current;
 
-      view.dispatch({
-        changes: { from: 0, insert: value, to: view.state.doc.length },
-      });
-    },
-    [value]
-  );
+    if (!view || view.state.doc.toString() === value) {
+      return;
+    }
+
+    view.dispatch({
+      changes: { from: 0, insert: value, to: view.state.doc.length },
+    });
+  };
+
+  useEffect(syncExternalValue, [value]);
 
   return (
     <div
@@ -374,6 +361,6 @@ function SqlEditor({
       ref={hostRef}
     />
   );
-}
+};
 
 export { SqlEditor };

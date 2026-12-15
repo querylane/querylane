@@ -17,7 +17,7 @@ interface SchemaMapEdge {
   tone: SchemaMapTone;
 }
 
-function edgesForTable({
+const edgesForTable = ({
   constraints,
   nodeById,
   schemaTone,
@@ -27,7 +27,7 @@ function edgesForTable({
   nodeById: Map<string, SchemaMapNode>;
   schemaTone: Map<string, SchemaMapTone>;
   table: ReturnType<typeof tableInfo>;
-}) {
+}) => {
   const source = nodeById.get(table.id);
 
   if (!source) {
@@ -58,9 +58,9 @@ function edgesForTable({
   }
 
   return edges;
-}
+};
 
-function buildEdges({
+const buildEdges = ({
   constraintsByTable,
   nodeById,
   schemaTone,
@@ -70,8 +70,8 @@ function buildEdges({
   nodeById: Map<string, SchemaMapNode>;
   schemaTone: Map<string, SchemaMapTone>;
   tableInfos: ReturnType<typeof tableInfo>[];
-}) {
-  return tableInfos.flatMap((table) =>
+}) =>
+  tableInfos.flatMap((table) =>
     edgesForTable({
       constraints: constraintsByTable[table.id] ?? [],
       nodeById,
@@ -79,9 +79,8 @@ function buildEdges({
       table,
     })
   );
-}
 
-function edgeForConstraint({
+const edgeForConstraint = ({
   constraint,
   source,
   target,
@@ -91,7 +90,7 @@ function edgeForConstraint({
   source: SchemaMapNode;
   target: SchemaMapNode;
   tone: SchemaMapTone;
-}) {
+}) => {
   const sourceColumnName = constraint.columnNames[0] ?? "";
   const targetColumnName = constraint.referencedColumnNames[0] ?? "id";
   const sourceY = edgeAnchorY(source, sourceColumnName);
@@ -117,9 +116,9 @@ function edgeForConstraint({
     toLabel: `${target.name}.${targetColumnName}`,
     tone,
   } satisfies SchemaMapEdge;
-}
+};
 
-function edgeAnchorY(node: SchemaMapNode, columnName: string) {
+const edgeAnchorY = (node: SchemaMapNode, columnName: string) => {
   const columnIndex = node.columns.findIndex(
     (column) => column.name === columnName
   );
@@ -135,7 +134,7 @@ function edgeAnchorY(node: SchemaMapNode, columnName: string) {
   }
 
   return node.y + node.height / 2;
-}
+};
 
 export type { SchemaMapEdge };
 

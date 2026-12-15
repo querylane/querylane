@@ -1,19 +1,17 @@
-import { Badge } from "@/components/querylane-ui/content/badge";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function shouldShowUnpopulatedStatus(
+const shouldShowUnpopulatedStatus = (
   isMaterialized: boolean,
   isPopulated: boolean
-) {
-  return isMaterialized && !isPopulated;
-}
+) => isMaterialized && !isPopulated;
 
 /**
  * Kind badge for a catalog object (table or view), shared by the database
  * overview and the explorer schema page. Materialization is taken strictly
  * from the caller — never inferred.
  */
-export function CatalogKindBadge({
+export const CatalogKindBadge = ({
   isMaterialized = false,
   isPopulated = true,
   isSystem,
@@ -25,7 +23,7 @@ export function CatalogKindBadge({
   isSystem: boolean;
   kind: "table" | "view";
   tableType?: Table_TableType | undefined;
-}) {
+}) => {
   let label = "TABLE";
   let variant: "default" | "secondary" | "outline" = "secondary";
 
@@ -62,4 +60,4 @@ export function CatalogKindBadge({
       ) : null}
     </span>
   );
-}
+};

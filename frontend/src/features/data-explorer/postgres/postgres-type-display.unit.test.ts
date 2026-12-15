@@ -6,18 +6,17 @@ import {
   DataType,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function column(
+const column = (
   rawType: string,
   dataType: DataType,
   characterMaximumLength = 0
-) {
-  return create(ColumnSchema, {
+) =>
+  create(ColumnSchema, {
     characterMaximumLength,
     columnName: "value",
     dataType,
     rawType,
   });
-}
 
 test("describes PostgreSQL 19 unsigned integers and database aliases", () => {
   const unsigned = describePostgresType(column("oid8", DataType.INTEGER));

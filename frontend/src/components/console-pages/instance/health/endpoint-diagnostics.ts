@@ -1,7 +1,5 @@
-import {
-  DEFAULT_POSTGRES_PORT,
-  type InstanceRecord,
-} from "@/components/console-pages/instance/configuration/instance-record";
+import type { InstanceRecord } from "@/components/console-pages/instance/configuration/instance-record";
+import { DEFAULT_POSTGRES_PORT } from "@/components/console-pages/instance/configuration/instance-record";
 import type {
   HealthRowDetail,
   HealthRowModel,
@@ -15,14 +13,14 @@ import {
   PostgresConfig_SslNegotiation,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-function instanceEndpoint(instance: InstanceRecord) {
+const instanceEndpoint = (instance: InstanceRecord) => {
   const host = instance.config?.host ?? instance.displayName;
   const port = instance.config?.port ?? DEFAULT_POSTGRES_PORT;
 
   return `${host}:${port}`;
-}
+};
 
-function buildConnectedEndpointRow(instance: InstanceRecord) {
+const buildConnectedEndpointRow = (instance: InstanceRecord) => {
   const rawSslMode =
     instance.config?.sslMode ?? PostgresConfig_SslMode.UNSPECIFIED;
 
@@ -48,9 +46,9 @@ function buildConnectedEndpointRow(instance: InstanceRecord) {
       : `${instanceEndpoint(instance)} · TLS ${sslMode} · credentials accepted`,
     tone: tlsDisabled ? "warning" : "ok",
   } satisfies HealthRowModel;
-}
+};
 
-function buildTlsConfigRow(config: PostgresConfig | undefined) {
+const buildTlsConfigRow = (config: PostgresConfig | undefined) => {
   const sslMode = config?.sslMode ?? PostgresConfig_SslMode.UNSPECIFIED;
   const mode = formatSslMode(sslMode);
 
@@ -103,15 +101,15 @@ function buildTlsConfigRow(config: PostgresConfig | undefined) {
     summary: `${mode} · may fall back to plaintext`,
     tone: "muted",
   } satisfies HealthRowModel;
-}
+};
 
-function buildDisconnectedDiagnosticRows({
+const buildDisconnectedDiagnosticRows = ({
   connectionStatus,
   instance,
 }: {
   connectionStatus: DbConnectionStatus;
   instance: InstanceRecord;
-}) {
+}) => {
   const endpoint = instanceEndpoint(instance);
   const connectionError = instance.connectionError.trim();
 
@@ -170,6 +168,6 @@ function buildDisconnectedDiagnosticRows({
     },
     buildTlsConfigRow(instance.config),
   ] satisfies HealthRowModel[];
-}
+};
 
 export { buildConnectedEndpointRow, buildDisconnectedDiagnosticRows };

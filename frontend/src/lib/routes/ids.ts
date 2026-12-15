@@ -8,15 +8,15 @@ interface RouteIds {
   instanceId?: string;
 }
 
-function decodePathSegment(segment: string) {
+const decodePathSegment = (segment: string) => {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
-}
+};
 
-function parseRouteIdsFromPathname(pathname: string) {
+const parseRouteIdsFromPathname = (pathname: string) => {
   const segments = pathname.split("/").filter(Boolean);
 
   if (segments[0] !== "instances") {
@@ -46,14 +46,14 @@ function parseRouteIdsFromPathname(pathname: string) {
   routeIds.databaseId = decodePathSegment(databaseId);
 
   return routeIds;
-}
+};
 
-function useCurrentRouteIds() {
+const useCurrentRouteIds = () => {
   const pathname = useLocation({
     select: (location) => location.pathname,
   });
 
   return parseRouteIdsFromPathname(pathname);
-}
+};
 
 export { parseRouteIdsFromPathname, useCurrentRouteIds };

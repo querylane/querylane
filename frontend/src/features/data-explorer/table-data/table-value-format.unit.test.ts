@@ -1,31 +1,28 @@
 import { create } from "@bufbuild/protobuf";
 import { NullValue } from "@bufbuild/protobuf/wkt";
 import { describe, expect, test } from "@rstest/core";
-import {
-  type FormattedCell,
-  formatTableCell,
-} from "@/features/data-explorer/table-data/table-value-format";
+import type { FormattedCell } from "@/features/data-explorer/table-data/table-value-format";
+import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
+import type { TableValue } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   TableCellSchema,
   TableResultColumnSchema,
-  type TableValue,
   TableValueSchema,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function column(dataType = DataType.STRING, rawType = "text") {
-  return create(TableResultColumnSchema, {
+const column = (dataType = DataType.STRING, rawType = "text") =>
+  create(TableResultColumnSchema, {
     columnName: "value",
     dataType,
     rawType,
   });
-}
 
-function cell(
+const cell = (
   kind: TableValue["kind"],
   options: { fullSizeBytes?: bigint; truncated?: boolean } = {}
-) {
-  return create(TableCellSchema, {
+) =>
+  create(TableCellSchema, {
     ...(options.fullSizeBytes === undefined
       ? {}
       : { fullSizeBytes: options.fullSizeBytes }),
@@ -34,7 +31,6 @@ function cell(
       : { truncated: options.truncated }),
     value: create(TableValueSchema, { kind }),
   });
-}
 
 describe("formatTableCell", () => {
   test("treats missing and explicit null cells as SQL NULL", () => {

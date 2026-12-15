@@ -1,65 +1,61 @@
+import { cn } from "cn";
 import { RefreshCw } from "lucide-react";
 import { ActivityStateBadge } from "@/components/console-pages/instance/activity/activity-summary";
 import type { ActivitySessionRow } from "@/components/console-pages/instance/activity/activity-view-types";
 import { presentSessionTimeline } from "@/components/console-pages/instance/activity/session-presentation";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { WarningBadge } from "@/components/querylane-ui/feedback/warning-badge";
+import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { WarningBadge } from "@/components/ui/querylane/feedback/warning-badge";
 import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
-import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
+} from "@/components/ui/querylane/overlays/sheet/layout";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function InspectorSectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h3>
-  );
-}
+const InspectorSectionTitle = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+    {children}
+  </h3>
+);
 
-function SessionTimelineList({ row }: { row: ActivitySessionRow }) {
-  return (
-    <ol className="ml-1 space-y-2.5 border-l border-border pl-4">
-      {presentSessionTimeline(row).map((item) => (
-        <li
-          className="relative flex items-baseline justify-between gap-3"
-          key={item.label}
+const SessionTimelineList = ({ row }: { row: ActivitySessionRow }) => (
+  <ol className="ml-1 space-y-2.5 border-l border-border pl-4">
+    {presentSessionTimeline(row).map((item) => (
+      <li
+        className="relative flex items-baseline justify-between gap-3"
+        key={item.label}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 -left-[20.5px] size-2 -translate-y-1/2 rounded-full bg-popover"
         >
           <span
-            aria-hidden="true"
-            className="absolute top-1/2 -left-[20.5px] size-2 -translate-y-1/2 rounded-full bg-popover"
-          >
-            <span
-              className={cn(
-                "block size-full rounded-full",
-                item.hot ? "bg-warning-500" : "bg-border"
-              )}
-            />
-          </span>
-          <span className="text-sm text-muted-foreground">{item.label}</span>
-          <span
             className={cn(
-              "font-mono text-sm tabular-nums",
-              item.muted && "text-muted-foreground",
-              item.hot && "text-warning-700 dark:text-warning-300"
+              "block size-full rounded-full",
+              item.hot ? "bg-warning-500" : "bg-border"
             )}
-          >
-            {item.value}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+          />
+        </span>
+        <span className="text-sm text-muted-foreground">{item.label}</span>
+        <span
+          className={cn(
+            "font-mono text-sm tabular-nums",
+            item.muted && "text-muted-foreground",
+            item.hot && "text-warning-700 dark:text-warning-300"
+          )}
+        >
+          {item.value}
+        </span>
+      </li>
+    ))}
+  </ol>
+);
 
-function SessionPeerCard({
+const SessionPeerCard = ({
   caption,
   onSelect,
   row,
@@ -67,7 +63,11 @@ function SessionPeerCard({
   caption: string;
   onSelect: (pid: number) => void;
   row: ActivitySessionRow;
-}) {
+}) => {
+  const handleSelectSession = () => {
+    onSelect(row.pid);
+  };
+
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -79,9 +79,7 @@ function SessionPeerCard({
         </span>
         <Button
           className="ml-auto"
-          onClick={() => {
-            onSelect(row.pid);
-          }}
+          onClick={handleSelectSession}
           size="xs"
           variant="outline"
         >
@@ -98,9 +96,9 @@ function SessionPeerCard({
       </div>
     </div>
   );
-}
+};
 
-function SessionWaitEvent({ row }: { row: ActivitySessionRow }) {
+const SessionWaitEvent = ({ row }: { row: ActivitySessionRow }) => {
   if (row.wait.length === 0) {
     return null;
   }
@@ -115,9 +113,9 @@ function SessionWaitEvent({ row }: { row: ActivitySessionRow }) {
       ) : null}
     </div>
   );
-}
+};
 
-function SessionBlocker({
+const SessionBlocker = ({
   blocker,
   onSelectSession,
   row,
@@ -125,7 +123,7 @@ function SessionBlocker({
   blocker: ActivitySessionRow | null;
   onSelectSession: (pid: number) => void;
   row: ActivitySessionRow;
-}) {
+}) => {
   if (row.blockedByPid === 0) {
     return null;
   }
@@ -145,15 +143,15 @@ function SessionBlocker({
       Blocked by PID {row.blockedByPid}, which is not in the session sample.
     </div>
   );
-}
+};
 
-function BlockedSessions({
+const BlockedSessions = ({
   onSelectSession,
   victims,
 }: {
   onSelectSession: (pid: number) => void;
   victims: ActivitySessionRow[];
-}) {
+}) => {
   if (victims.length === 0) {
     return null;
   }
@@ -174,9 +172,9 @@ function BlockedSessions({
       ))}
     </div>
   );
-}
+};
 
-function SessionWaitSection({
+const SessionWaitSection = ({
   onSelectSession,
   row,
   rows,
@@ -184,7 +182,7 @@ function SessionWaitSection({
   onSelectSession: (pid: number) => void;
   row: ActivitySessionRow;
   rows: ActivitySessionRow[];
-}) {
+}) => {
   const blocker =
     row.blockedByPid > 0
       ? (rows.find((peer) => peer.pid === row.blockedByPid) ?? null)
@@ -208,9 +206,9 @@ function SessionWaitSection({
       <BlockedSessions onSelectSession={onSelectSession} victims={victims} />
     </section>
   );
-}
+};
 
-function SessionInspector({
+const SessionInspector = ({
   onRefresh,
   onSelectSession,
   refreshing,
@@ -222,7 +220,7 @@ function SessionInspector({
   refreshing: boolean;
   row: ActivitySessionRow;
   rows: ActivitySessionRow[];
-}) {
+}) => {
   const isSpinning = useMinimumSpin(refreshing);
 
   return (
@@ -276,6 +274,6 @@ function SessionInspector({
       </div>
     </>
   );
-}
+};
 
 export { SessionInspector };

@@ -49,7 +49,7 @@ interface FieldViolationExtractionResult<FieldName extends string> {
   generalErrors: string[];
 }
 
-function recordFieldViolation<FieldName extends string>({
+const recordFieldViolation = <FieldName extends string>({
   fieldErrors,
   generalErrors,
   mapField,
@@ -59,7 +59,7 @@ function recordFieldViolation<FieldName extends string>({
   generalErrors: string[];
   mapField: (field: string) => FieldName | null;
   violation: { description: string; field: string };
-}) {
+}) => {
   const formField = mapField(violation.field);
   const description = violation.description || "Invalid value.";
 
@@ -74,9 +74,9 @@ function recordFieldViolation<FieldName extends string>({
   generalErrors.push(
     violation.field ? `${violation.field}: ${description}` : description
   );
-}
+};
 
-function extractBadRequestFieldViolations<FieldName extends string>({
+const extractBadRequestFieldViolations = <FieldName extends string>({
   error,
   focusOrder,
   mapField,
@@ -84,7 +84,7 @@ function extractBadRequestFieldViolations<FieldName extends string>({
   error: unknown;
   focusOrder: readonly FieldName[];
   mapField: (field: string) => FieldName | null;
-}) {
+}) => {
   const fieldErrors: Partial<Record<FieldName, string>> = {};
   const generalErrors: string[] = [];
   const connectError = ConnectError.from(error);
@@ -101,9 +101,9 @@ function extractBadRequestFieldViolations<FieldName extends string>({
       focusOrder.find((field) => Boolean(fieldErrors[field])) ?? null,
     generalErrors,
   } satisfies FieldViolationExtractionResult<FieldName>;
-}
+};
 
-function mapViolationFieldToFormField(field: string) {
+const mapViolationFieldToFormField = (field: string) => {
   const path = field.replace(RESOURCE_BODY_PREFIX_PATTERN, "");
 
   if (path === "display_name" || path === "displayName") {
@@ -123,7 +123,7 @@ function mapViolationFieldToFormField(field: string) {
   }
 
   return CONFIG_FIELD_BY_PATH[path] ?? null;
-}
+};
 
 interface CreateInstanceFieldViolationResult {
   fieldErrors: CreateInstanceFormErrors;
@@ -136,7 +136,7 @@ interface CreateInstanceFieldViolationResult {
  * onto per-field form errors. Violations that do not correspond to a form
  * field are left for the caller's inline notice.
  */
-function extractCreateInstanceFieldViolations(error: unknown) {
+const extractCreateInstanceFieldViolations = (error: unknown) => {
   const result =
     extractBadRequestFieldViolations<CreateInstanceInvalidFieldName>({
       error,
@@ -149,7 +149,7 @@ function extractCreateInstanceFieldViolations(error: unknown) {
     firstInvalidField: result.firstInvalidField,
     generalErrors: result.generalErrors,
   } satisfies CreateInstanceFieldViolationResult;
-}
+};
 
 export type { CreateInstanceFieldViolationResult };
 

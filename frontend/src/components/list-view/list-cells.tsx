@@ -1,13 +1,12 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Fragment } from "react";
 
-function ListCells({
+const ListCells = ({
   order,
   cells,
 }: {
   order: readonly string[];
   cells: Record<string, ReactNode>;
-}) {
-  return order.map((id) => <Fragment key={id}>{cells[id]}</Fragment>);
-}
+}) => order.map((id) => <Fragment key={id}>{cells[id]}</Fragment>);
 
 export { ListCells };

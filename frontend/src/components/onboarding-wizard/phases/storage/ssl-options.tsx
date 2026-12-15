@@ -7,17 +7,17 @@ import {
   SslNegotiationSelectItems,
   SslNegotiationSelectValue,
 } from "@/components/instance-connection/ssl-negotiation-select";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
-import { SelectTrigger } from "@/components/querylane-ui/forms/select/select";
+import { Select } from "@/components/ui/forms/select/select";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
+import { SelectTrigger } from "@/components/ui/querylane/forms/select/select";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/querylane-ui/layout/collapsible";
-import { Select } from "@/components/ui/forms/select/select";
+} from "@/components/ui/querylane/layout/collapsible";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-export function InternalStorageSslOptions({
+export const InternalStorageSslOptions = ({
   contentId,
   modeId,
   onOpenChange,
@@ -37,7 +37,23 @@ export function InternalStorageSslOptions({
   sslModeValue: string;
   sslNegotiationId: string;
   sslNegotiationValue: string;
-}) {
+}) => {
+  const changeSslMode = (nextValue: string | null) => {
+    if (!isNonEmptyString(nextValue)) {
+      return;
+    }
+
+    onSslModeChange(nextValue);
+  };
+
+  const changeNegotiation = (nextValue: string | null) => {
+    if (!isNonEmptyString(nextValue)) {
+      return;
+    }
+
+    onSslNegotiationChange(nextValue);
+  };
+
   return (
     <Collapsible onOpenChange={onOpenChange} open={open}>
       <div className="relative space-y-3 rounded-xl border border-white/10 bg-white/3 px-5 py-4">
@@ -53,16 +69,7 @@ export function InternalStorageSslOptions({
           Advanced
           <ChevronRight className="size-3.5 shrink-0 transition-transform group-aria-expanded/advanced-connection:rotate-90" />
         </CollapsibleTrigger>
-        <Select
-          onValueChange={(nextValue) => {
-            if (!isNonEmptyString(nextValue)) {
-              return;
-            }
-
-            onSslModeChange(nextValue);
-          }}
-          value={sslModeValue}
-        >
+        <Select onValueChange={changeSslMode} value={sslModeValue}>
           <SelectTrigger
             className="w-full [&_svg]:size-4"
             id={modeId}
@@ -93,13 +100,7 @@ export function InternalStorageSslOptions({
                   SSL negotiation
                 </label>
                 <Select
-                  onValueChange={(nextValue) => {
-                    if (!isNonEmptyString(nextValue)) {
-                      return;
-                    }
-
-                    onSslNegotiationChange(nextValue);
-                  }}
+                  onValueChange={changeNegotiation}
                   value={sslNegotiationValue}
                 >
                   <SelectTrigger
@@ -126,4 +127,4 @@ export function InternalStorageSslOptions({
       </div>
     </Collapsible>
   );
-}
+};

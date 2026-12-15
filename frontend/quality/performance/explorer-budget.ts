@@ -11,7 +11,7 @@ const measurement = z.object({
   payloadGzipBytes: z.int().positive(),
 });
 
-function explorerBudgets(attachments: TestResult["attachments"]) {
+const explorerBudgets = (attachments: TestResult["attachments"]) => {
   const [sample, extra] = attachments.filter(
     ({ name }) => name === EXPLORER_MEASUREMENT
   );
@@ -23,7 +23,7 @@ function explorerBudgets(attachments: TestResult["attachments"]) {
   }
 
   const { readyMs, payloadGzipBytes } = measurement.parse(
-    JSON.parse(sample.body.toString("utf8"))
+    JSON.parse(sample.body.toString("utf-8"))
   );
 
   return [
@@ -33,12 +33,12 @@ function explorerBudgets(attachments: TestResult["attachments"]) {
       payloadGzipBytes
     ),
   ];
-}
+};
 
-function verifyExplorerBudgets(
+const verifyExplorerBudgets = (
   samples: TestResult["attachments"][],
   required: boolean
-) {
+) => {
   if (required && samples.length === 0) {
     console.error("Missing required Data Explorer benchmark");
 
@@ -58,6 +58,6 @@ function verifyExplorerBudgets(
 
     return false;
   }
-}
+};
 
 export { verifyExplorerBudgets };

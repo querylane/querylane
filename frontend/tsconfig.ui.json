@@ -8,7 +8,7 @@
     "moduleResolution": "Bundler",
     "moduleDetection": "force",
     "jsx": "react-jsx",
-    "types": [],
+    "types": ["@rsbuild/core/types"],
     "paths": {
       "@/*": ["./src/*"]
     },

@@ -1,19 +1,20 @@
 import type { RoleMapKindVisibility } from "@/components/console-pages/role/access-map/role-visibility";
+import type { InstanceRolesSearch } from "@/lib/instance/roles-search";
 import {
-  type InstanceRolesSearch,
   isInstanceRolesTab,
   isInstanceRolesType,
 } from "@/lib/instance/roles-search";
-import { deriveRoleKind, type RoleKind } from "@/lib/roles/kinds";
+import type { RoleKind } from "@/lib/roles/kinds";
+import { deriveRoleKind } from "@/lib/roles/kinds";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 type KindFilter = "all" | RoleKind;
 
-function normalizeRolesNavigateSearch(previous: {
+const normalizeRolesNavigateSearch = (previous: {
   q?: unknown;
   tab?: unknown;
   type?: unknown;
-}) {
+}) => {
   const q = typeof previous.q === "string" ? previous.q : undefined;
   const tab = typeof previous.tab === "string" ? previous.tab : undefined;
   const type = typeof previous.type === "string" ? previous.type : undefined;
@@ -23,7 +24,7 @@ function normalizeRolesNavigateSearch(previous: {
     tab: isInstanceRolesTab(tab) ? tab : undefined,
     type: isInstanceRolesType(type) ? type : undefined,
   } satisfies InstanceRolesSearch;
-}
+};
 
 const DEFAULT_ROLE_MAP_KIND_VISIBILITY = {
   builtin: false,
@@ -44,10 +45,10 @@ const ROLE_TYPE_FILTERS: {
   { id: "builtin", label: "Built-in" },
 ];
 
-function roleMapVisibilityForType(
+const roleMapVisibilityForType = (
   type: RoleKind | undefined,
   showBuiltInRoles: boolean
-) {
+) => {
   if (type === undefined) {
     return {
       ...DEFAULT_ROLE_MAP_KIND_VISIBILITY,
@@ -62,13 +63,13 @@ function roleMapVisibilityForType(
     repl: type === "repl",
     super: type === "super",
   } satisfies RoleMapKindVisibility;
-}
+};
 
-function roleMatchesTableFilters(
+const roleMatchesTableFilters = (
   role: Role,
   query: string,
   type: RoleKind | undefined
-) {
+) => {
   const normalizedQuery = query.trim().toLowerCase();
 
   return (
@@ -76,7 +77,7 @@ function roleMatchesTableFilters(
       role.roleName.toLowerCase().includes(normalizedQuery)) &&
     (type === undefined || deriveRoleKind(role) === type)
   );
-}
+};
 
 export type { KindFilter };
 

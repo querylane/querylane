@@ -1,59 +1,46 @@
 import { Check, LoaderCircle, Unplug, X } from "lucide-react";
+import type { ReactElement } from "react";
 import type { ConnectionTestStatus } from "@/components/onboarding-wizard/hooks/use-connection-test";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 
-function getTestButtonIcon(status: ConnectionTestStatus) {
-  switch (status) {
-    case "testing":
-      return (
-        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-      );
-    case "success":
-      return <Check className="size-4 text-positive-400" />;
-    case "error":
-      return <X className="size-4 text-negative-400" />;
-    case "idle":
-    default:
-      return <Unplug className="size-4" />;
-  }
-}
+const testButtonState = {
+  idle: { icon: <Unplug className="size-4" />, label: "Test connection" },
+  testing: {
+    icon: (
+      <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+    ),
+    label: "Testing…",
+  },
+  success: {
+    icon: <Check className="size-4 text-positive-400" />,
+    label: "Connected",
+  },
+  error: {
+    icon: <X className="size-4 text-negative-400" />,
+    label: "Test failed",
+  },
+} satisfies Record<ConnectionTestStatus, { icon: ReactElement; label: string }>;
 
-function getTestButtonLabel(status: ConnectionTestStatus) {
-  switch (status) {
-    case "testing":
-      return "Testing…";
-    case "success":
-      return "Connected";
-    case "error":
-      return "Test failed";
-    case "idle":
-    default:
-      return "Test connection";
-  }
-}
-
-export function ConnectionTestButton({
+export const ConnectionTestButton = ({
   onClick,
   status,
 }: {
   onClick: () => void;
   status: ConnectionTestStatus;
-}) {
-  return (
-    <Button
-      className="h-9"
-      disabled={status === "testing"}
-      onClick={onClick}
-      presentation="onboarding-back"
-      variant="ghost"
-    >
-      <span className="shrink-0">{getTestButtonIcon(status)}</span>
-      {getTestButtonLabel(status)}
-    </Button>
-  );
-}
+}) => (
+  <Button
+    className="h-9"
+    disabled={status === "testing"}
+    onClick={onClick}
+    presentation="onboarding-back"
+    variant="ghost"
+  >
+    <span className="shrink-0">{testButtonState[status].icon}</span>
+    {testButtonState[status].label}
+  </Button>
+);
 
-export function ConnectionTestResult({
+export const ConnectionTestResult = ({
   errorMessage,
   isCurrentConfigVerified,
   status,
@@ -61,7 +48,7 @@ export function ConnectionTestResult({
   errorMessage: string | null;
   isCurrentConfigVerified: boolean;
   status: ConnectionTestStatus;
-}) {
+}) => {
   if (status === "success" && isCurrentConfigVerified) {
     return (
       <div className="rounded-xl border border-positive-400/25 bg-positive-500/8 px-4 py-3 text-sm text-positive-100/92">
@@ -95,4 +82,4 @@ export function ConnectionTestResult({
   }
 
   return null;
-}
+};

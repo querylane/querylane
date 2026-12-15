@@ -1,6 +1,7 @@
 import { TransportProvider } from "@connectrpc/connect-query";
 import { expect, test } from "@rstest/core";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import {
   Field,
   FieldDescription,
@@ -22,17 +23,25 @@ const DEFAULT_SCHEMA_NAME = /^Default schema/u;
 const SEARCH_NAME = "Search schemas…";
 const { listSchemas } = SchemaService.method;
 
-function picker({
+const SchemaPickerFixture = ({
   databaseId = "appdb",
   disabled = false,
   invalid = false,
-  onChange = () => undefined,
+  onChange,
 }: {
   databaseId?: string;
   disabled?: boolean;
   invalid?: boolean;
   onChange?: (schema: string | undefined) => void;
-} = {}) {
+}) => {
+  const [value, setValue] = useState<string | undefined>();
+
+  const select = (next: string | undefined) => {
+    setValue(next);
+
+    onChange?.(next);
+  };
+
   return (
     <TransportProvider transport={transport}>
       <Field disabled={disabled} invalid={invalid} name="schema">
@@ -43,31 +52,33 @@ function picker({
         <SqlSchemaSelect
           databaseId={databaseId}
           instanceId="production"
-          onChange={onChange}
-          value={undefined}
+          onChange={select}
+          value={value}
         />
       </Field>
     </TransportProvider>
   );
-}
+};
 
-function openPicker() {
+const picker = (
+  props: React.ComponentProps<typeof SchemaPickerFixture> = {}
+) => <SchemaPickerFixture {...props} />;
+
+const openPicker = () => {
   fireEvent.click(screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME }));
-}
+};
 
-function changeSearch(value: string) {
+const changeSearch = (value: string) => {
   fireEvent.input(screen.getByRole("combobox", { name: SEARCH_NAME }), {
     target: { value },
   });
-}
+};
 
-function schema(displayName: string) {
-  return {
-    schemas: [{ displayName, name: `schemas/${displayName}` }],
-  };
-}
+const schema = (displayName: string) => ({
+  schemas: [{ displayName, name: `schemas/${displayName}` }],
+});
 
-function createPendingSession() {
+const createPendingSession = () => {
   const started = Promise.withResolvers<string>();
   const aborted: PromiseWithResolvers<void> = Promise.withResolvers();
   const response = Promise.withResolvers<ReturnType<typeof schema>>();
@@ -76,7 +87,7 @@ function createPendingSession() {
     aborted: aborted.promise,
     respond: response.resolve,
     started: started.promise,
-    handle(input: string, request: Request) {
+    async handle(input: string, request: Request) {
       request.signal.addEventListener(
         "abort",
         () => {
@@ -87,10 +98,10 @@ function createPendingSession() {
 
       started.resolve(input);
 
-      return response.promise;
+      return await response.promise;
     },
   };
-}
+};
 
 test("the schema control inherits its field label, description, invalid and disabled states", () => {
   render(picker({ disabled: true, invalid: true }));
@@ -177,12 +188,12 @@ test("retrying a failed schema search preserves its query and picks the result",
 
   expect(
     consumeObservedConsoleError(
-      (error) =>
-        error instanceof UnexpectedResponseError &&
-        error.info.kind === "server" &&
-        error.info.status === unavailableStatus &&
-        error.info.url === url &&
-        error.info.bodySnippet === unavailablePage
+      (value) =>
+        value instanceof UnexpectedResponseError &&
+        value.info.kind === "server" &&
+        value.info.status === unavailableStatus &&
+        value.info.url === url &&
+        value.info.bodySnippet === unavailablePage
     )
   ).toBe(true);
 
@@ -190,6 +201,11 @@ test("retrying a failed schema search preserves its query and picks the result",
 
   fireEvent.click(await screen.findByRole("option", { name: "sales" }));
 
+  expect(
+    screen.getByRole("button", { name: DEFAULT_SCHEMA_NAME }).textContent
+  ).toBe("sales");
+
+  expect(screen.queryByRole("combobox", { name: SEARCH_NAME })).toBeNull();
   expect(selected).toEqual(["sales"]);
   expect(filters).toEqual(["", 'name:"sales"', 'name:"sales"']);
 });
@@ -199,8 +215,10 @@ test("new search text cancels the previous HTTP request and shows only the new r
   const latest = createPendingSession();
 
   registerRpcHandlers(
-    unaryRpc(listSchemas, (input, request) =>
-      (input.filter ? latest : old).handle(input.filter, request)
+    unaryRpc(
+      listSchemas,
+      async (input, request) =>
+        await (input.filter ? latest : old).handle(input.filter, request)
     )
   );
 
@@ -240,7 +258,7 @@ test("closing, disabling, changing database and unmounting cancel popup requests
   let nextSession = 0;
 
   registerRpcHandlers(
-    unaryRpc(listSchemas, (input, request) => {
+    unaryRpc(listSchemas, async (input, request) => {
       const session = sessions[nextSession];
 
       if (session === undefined) {
@@ -249,7 +267,7 @@ test("closing, disabling, changing database and unmounting cancel popup requests
 
       nextSession += 1;
 
-      return session.handle(input.parent, request);
+      return await session.handle(input.parent, request);
     })
   );
 

@@ -22,11 +22,11 @@ type ExportResult =
   | { ok: true; payload: ExportPayload }
   | { ok: false; reason: "truncated"; truncatedRowCount: number };
 
-function formatRowsAsCsv(
+const formatRowsAsCsv = (
   rows: SelectedRow[],
   columns: TableResultColumn[],
   resourceName: string
-) {
+) => {
   const { table } = parseTableQualifiedName(resourceName);
 
   const header = columns
@@ -45,13 +45,13 @@ function formatRowsAsCsv(
     filename: buildFilename(table, "csv"),
     mimeType: "text/csv;charset=utf-8",
   } satisfies ExportPayload;
-}
+};
 
-function formatRowsAsJson(
+const formatRowsAsJson = (
   rows: SelectedRow[],
   columns: TableResultColumn[],
   resourceName: string
-) {
+) => {
   const { table } = parseTableQualifiedName(resourceName);
   const keys = resultColumnKeys(columns);
   const records = rows.map((row) => formatJsonRecord(row, columns, keys));
@@ -61,13 +61,13 @@ function formatRowsAsJson(
     filename: buildFilename(table, "json"),
     mimeType: "application/json",
   } satisfies ExportPayload;
-}
+};
 
-function formatRowsAsSql(
+const formatRowsAsSql = (
   rows: SelectedRow[],
   columns: TableResultColumn[],
   resourceName: string
-) {
+) => {
   const { schema, table } = parseTableQualifiedName(resourceName);
   const qualified = `${quoteSqlIdentifier(schema)}.${quoteSqlIdentifier(table)}`;
 
@@ -95,9 +95,9 @@ function formatRowsAsSql(
     filename: buildFilename(table, "sql"),
     mimeType: "application/sql",
   } satisfies ExportPayload;
-}
+};
 
-function buildExport({
+const buildExport = ({
   exportFormat,
   rows,
   columns,
@@ -107,7 +107,7 @@ function buildExport({
   rows: SelectedRow[];
   columns: TableResultColumn[];
   resourceName: string;
-}) {
+}) => {
   const truncatedRowCount = countRowsWithTruncatedCells(
     rows,
     resultColumnKeys(columns)
@@ -124,24 +124,28 @@ function buildExport({
   let payload: ExportPayload;
 
   switch (exportFormat) {
-    case "csv":
+    case "csv": {
       payload = formatRowsAsCsv(rows, columns, resourceName);
 
       break;
-    case "json":
+    }
+    case "json": {
       payload = formatRowsAsJson(rows, columns, resourceName);
 
       break;
-    case "sql":
+    }
+    case "sql": {
       payload = formatRowsAsSql(rows, columns, resourceName);
 
       break;
-    default:
+    }
+    default: {
       payload = formatRowsAsCsv(rows, columns, resourceName);
+    }
   }
 
   return { ok: true, payload } satisfies ExportResult;
-}
+};
 
 export type { ExportPayload, ExportResult };
 

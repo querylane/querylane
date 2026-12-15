@@ -7,9 +7,9 @@ import type {
   SqlWorkbenchState,
   SqlWorkspace,
 } from "@/features/sql-workbench/workspace/records";
+import type { PersistedSqlWorkbench } from "@/features/sql-workbench/workspace/storage";
 import {
   debouncedLocalStorage,
-  type PersistedSqlWorkbench,
   STORAGE_KEY,
 } from "@/features/sql-workbench/workspace/storage";
 import { captureException } from "@/lib/diagnostics";
@@ -25,7 +25,7 @@ const ID_RANDOM_START = 2;
 
 const ID_RANDOM_END = 10;
 
-function generateId() {
+const generateId = () => {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
   }
@@ -35,26 +35,24 @@ function generateId() {
     .slice(ID_RANDOM_START, ID_RANDOM_END);
 
   return `${Date.now().toString(ID_RADIX)}-${random}`;
-}
+};
 
-function scopeKey(instanceId: string, databaseId: string) {
-  return `${instanceId}/${databaseId}`;
-}
+const scopeKey = (instanceId: string, databaseId: string) =>
+  `${instanceId}/${databaseId}`;
 
-function createTab(
+const createTab = (
   title: string,
   overrides: Partial<Pick<SqlTab, "savedQueryId" | "text" | "title">> = {}
-) {
-  return {
+) =>
+  ({
     createdAt: Date.now(),
     id: generateId(),
     text: "",
     title,
     ...overrides,
-  } satisfies SqlTab;
-}
+  }) satisfies SqlTab;
 
-function defaultWorkspace() {
+const defaultWorkspace = () => {
   const tab = createTab(`${DEFAULT_TAB_TITLE_PREFIX} 1`);
 
   return {
@@ -62,26 +60,26 @@ function defaultWorkspace() {
     nextTabNumber: 2,
     tabs: [tab],
   } satisfies SqlWorkspace;
-}
+};
 
-function workspaceFor(workspaces: Record<string, SqlWorkspace>, scope: string) {
-  return workspaces[scope] ?? defaultWorkspace();
-}
+const workspaceFor = (
+  workspaces: Record<string, SqlWorkspace>,
+  scope: string
+) => workspaces[scope] ?? defaultWorkspace();
 
-function withWorkspace(
+const withWorkspace = (
   state: SqlWorkbenchState,
   scope: string,
   update: (workspace: SqlWorkspace) => SqlWorkspace
-) {
-  return {
+) =>
+  ({
     workspaces: {
       ...state.workspaces,
       [scope]: update(workspaceFor(state.workspaces, scope)),
     },
-  } satisfies Pick<SqlWorkbenchState, "workspaces">;
-}
+  }) satisfies Pick<SqlWorkbenchState, "workspaces">;
 
-function nextActiveTabAfterClose({
+const nextActiveTabAfterClose = ({
   activeTabId,
   closedIndex,
   closedTabId,
@@ -91,7 +89,7 @@ function nextActiveTabAfterClose({
   closedIndex: number;
   closedTabId: string;
   tabs: SqlTab[];
-}) {
+}) => {
   if (activeTabId !== closedTabId) {
     return activeTabId;
   }
@@ -99,7 +97,7 @@ function nextActiveTabAfterClose({
   const neighbour = tabs[Math.min(closedIndex, tabs.length - 1)];
 
   return neighbour?.id ?? activeTabId;
-}
+};
 
 const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
   persist(
@@ -193,36 +191,36 @@ const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
           (candidate) => candidate.id === id
         );
 
-        if (!query) {
-          return undefined;
-        }
+        const openQuery = (saved: SavedQuery) => {
+          const workspace = workspaceFor(get().workspaces, scope);
 
-        const workspace = workspaceFor(get().workspaces, scope);
+          const existing = workspace.tabs.find(
+            (tab) => tab.savedQueryId === id && tab.text === saved.statement
+          );
 
-        const existing = workspace.tabs.find(
-          (tab) => tab.savedQueryId === id && tab.text === query.statement
-        );
+          if (existing) {
+            get().setActiveTab(scope, existing.id);
 
-        if (existing) {
-          get().setActiveTab(scope, existing.id);
+            return existing.id;
+          }
 
-          return existing.id;
-        }
+          const created = createTab(saved.name, {
+            savedQueryId: id,
+            text: saved.statement,
+          });
 
-        const created = createTab(query.name, {
-          savedQueryId: id,
-          text: query.statement,
-        });
+          set((state) =>
+            withWorkspace(state, scope, (current) => ({
+              ...current,
+              activeTabId: created.id,
+              tabs: [...current.tabs, created],
+            }))
+          );
 
-        set((state) =>
-          withWorkspace(state, scope, (current) => ({
-            ...current,
-            activeTabId: created.id,
-            tabs: [...current.tabs, created],
-          }))
-        );
+          return created.id;
+        };
 
-        return created.id;
+        return query && openQuery(query);
       },
       recordHistory: (scope, entry) => {
         set((state) => ({

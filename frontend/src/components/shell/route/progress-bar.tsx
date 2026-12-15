@@ -4,7 +4,7 @@ import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 const ROUTE_PROGRESS_DELAY_MS = 200;
 const ROUTE_PROGRESS_MIN_DURATION_MS = 400;
 
-export function RouteProgressBar() {
+export const RouteProgressBar = () => {
   const isLoading = useRouterState({
     select: (state) => state.isLoading,
   });
@@ -28,4 +28,4 @@ export function RouteProgressBar() {
       <output className="sr-only">{visible ? "Loading page" : ""}</output>
     </>
   );
-}
+};

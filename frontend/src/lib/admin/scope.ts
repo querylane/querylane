@@ -1,108 +1,99 @@
 "use client";
 
-/**
- * Canonical admin page identifiers.
- *
- * The URL pathname is canonical for the current page + required resource scope.
- * The `page` search-param remains as a legacy compatibility override for
- * older deep links and redirects back to the canonical route.
- */
-type AdminPageId =
-  | "instance.overview"
-  | "instance.activity"
-  | "instance.roles"
-  | "instance.configuration"
-  | "database.overview"
-  | "database.extensions"
-  | "database.explorer"
-  | "database.sql"
-  | "database.workbench";
+import type { FileRoutesByTo } from "@/routeTree.gen";
 
-type AdminSelectionScope = "none" | "instance" | "database";
+const routes = [
+  { id: "instance.overview", scope: "instance", to: "/instances/$instanceId" },
+  {
+    id: "instance.activity",
+    scope: "instance",
+    to: "/instances/$instanceId/activity",
+  },
+  {
+    id: "instance.configuration",
+    scope: "instance",
+    to: "/instances/$instanceId/configuration",
+  },
+  {
+    id: "instance.roles",
+    scope: "instance",
+    to: "/instances/$instanceId/roles",
+  },
+  {
+    id: "database.overview",
+    scope: "database",
+    to: "/instances/$instanceId/databases/$databaseId",
+  },
+  {
+    id: "database.explorer",
+    scope: "database",
+    to: "/instances/$instanceId/databases/$databaseId/explorer",
+  },
+  {
+    id: "database.extensions",
+    scope: "database",
+    to: "/instances/$instanceId/databases/$databaseId/extensions",
+  },
+  {
+    id: "database.sql",
+    scope: "database",
+    to: "/instances/$instanceId/databases/$databaseId/sql",
+  },
+  {
+    id: "database.workbench",
+    scope: "database",
+    to: "/instances/$instanceId/databases/$databaseId/workbench",
+  },
+] as const satisfies readonly {
+  id: string;
+  scope: "instance" | "database";
+  to: keyof FileRoutesByTo;
+}[];
 
-const ADMIN_PAGE_IDS: readonly AdminPageId[] = [
-  "instance.overview",
-  "instance.activity",
-  "instance.roles",
-  "instance.configuration",
-  "database.overview",
-  "database.extensions",
-  "database.explorer",
-  "database.sql",
-  "database.workbench",
-] as const;
+type AdminPage = (typeof routes)[number];
 
-const ADMIN_PAGE_MIN_SCOPE: Record<
-  AdminPageId,
-  Exclude<AdminSelectionScope, "none">
-> = {
-  "database.explorer": "database",
-  "database.extensions": "database",
-  "database.overview": "database",
-  "database.sql": "database",
-  "database.workbench": "database",
-  "instance.activity": "instance",
-  "instance.configuration": "instance",
-  "instance.overview": "instance",
-  "instance.roles": "instance",
-};
+type AdminPageId = AdminPage["id"];
 
-function isValidAdminPageId(value: string): value is AdminPageId {
-  return (ADMIN_PAGE_IDS as readonly string[]).includes(value);
-}
+type AdminSelectionScope = "none" | AdminPage["scope"];
 
-function parseAdminPageId(value: unknown) {
-  return typeof value === "string" && isValidAdminPageId(value)
-    ? value
-    : undefined;
-}
+const ADMIN_PAGES: ReadonlyMap<string, AdminPage> = new Map(
+  routes.map((page) => [page.id, page])
+);
 
-const SCOPE_RANKS: Record<string, number> = {
-  database: 2,
-  instance: 1,
-};
+const defaultPage = {
+  none: undefined,
+  instance: "instance.overview",
+  database: "database.overview",
+} as const satisfies Record<AdminSelectionScope, AdminPageId | undefined>;
 
-function getScopeRank(scope: AdminSelectionScope) {
-  return SCOPE_RANKS[scope] ?? 0;
-}
+const getDefaultAdminPageForScope = (scope: AdminSelectionScope) =>
+  defaultPage[scope];
 
-function canRenderAdminPageAtScope(
+const canRenderAdminPageAtScope = (
   page: AdminPageId,
   scope: AdminSelectionScope
-) {
-  return getScopeRank(scope) >= getScopeRank(ADMIN_PAGE_MIN_SCOPE[page]);
-}
+) =>
+  scope === "database" ||
+  (scope === "instance" && ADMIN_PAGES.get(page)?.scope === "instance");
 
-function getDefaultAdminPageForScope(scope: AdminSelectionScope) {
-  switch (scope) {
-    case "instance":
-      return "instance.overview";
-    case "database":
-      return "database.overview";
-    case "none":
-    default:
-      return undefined;
-  }
-}
-
-function resolveRequestedAdminPageForScope(
+const resolveRequestedAdminPageForScope = (
   value: unknown,
   scope: AdminSelectionScope
-) {
-  const requestedPage = parseAdminPageId(value);
+) => {
+  const requested =
+    typeof value === "string" ? ADMIN_PAGES.get(value) : undefined;
 
-  if (!requestedPage) {
-    return undefined;
+  if (!requested || canRenderAdminPageAtScope(requested.id, scope)) {
+    return requested?.id;
   }
 
-  return canRenderAdminPageAtScope(requestedPage, scope)
-    ? requestedPage
-    : getDefaultAdminPageForScope(scope);
-}
+  return getDefaultAdminPageForScope(scope);
+};
 
 export type { AdminPageId, AdminSelectionScope };
 
 export {
+  ADMIN_PAGES,
   canRenderAdminPageAtScope,
   getDefaultAdminPageForScope,
   resolveRequestedAdminPageForScope,

@@ -6,29 +6,27 @@ import { isNonEmptyString } from "@/lib/value-guards";
  * Copy for a result grid that has columns but no rows. Nothing while rows may
  * still arrive.
  */
-function gridEmptyState({
+const gridEmptyState = ({
   rowCount,
   status,
 }: {
   rowCount: number;
   status: "cancelled" | "error" | "idle" | "running" | "success";
-}) {
-  if (rowCount > 0 || status === "running") {
-    return undefined;
-  }
+}) => {
+  const emptyMessage: GridEmptyMessage =
+    status === "cancelled"
+      ? {
+          description:
+            "The statement was cancelled before PostgreSQL sent a row.",
+          title: "No rows received",
+        }
+      : {
+          description: "The statement ran and matched nothing.",
+          title: "No rows returned",
+        };
 
-  if (status === "cancelled") {
-    return {
-      description: "The statement was cancelled before PostgreSQL sent a row.",
-      title: "No rows received",
-    } satisfies GridEmptyMessage | undefined;
-  }
-
-  return {
-    description: "The statement ran and matched nothing.",
-    title: "No rows returned",
-  } satisfies GridEmptyMessage | undefined;
-}
+  return rowCount > 0 || status === "running" ? undefined : emptyMessage;
+};
 
 const SESSION_STATE_TAGS = new Set([
   "DEALLOCATE",
@@ -56,13 +54,13 @@ interface CommandOutcome {
  * Describes a statement that completed without a result set: SET, DO, CALL,
  * CREATE TEMP TABLE, and in a future write mode INSERT/UPDATE/DELETE.
  */
-function describeCommandOutcome({
+const describeCommandOutcome = ({
   commandTag,
   rowsAffected,
 }: {
   commandTag: string | undefined;
   rowsAffected: number | undefined;
-}) {
+}) => {
   const tag =
     isNonEmptyString(commandTag) && commandTag.length > 0 ? commandTag : null;
 
@@ -90,7 +88,7 @@ function describeCommandOutcome({
     tag,
     title: tag ?? "Statement completed",
   } satisfies CommandOutcome;
-}
+};
 
 export type { CommandOutcome };
 

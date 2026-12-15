@@ -55,7 +55,7 @@ const REPLICA_COLUMNS: DataTableColumnDef<Replica>[] = [
   },
 ];
 
-export function ReplicasSection() {
+export const ReplicasSection = () => {
   const { data, error, isPending, refetch } = useListReplicasQuery();
   const replicas = data?.replicas ?? [];
 
@@ -86,4 +86,4 @@ export function ReplicasSection() {
       )}
     </SectionCard>
   );
-}
+};

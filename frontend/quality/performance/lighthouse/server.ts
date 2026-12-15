@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import {
-  createServer,
-  type IncomingHttpHeaders,
-  type IncomingMessage,
-  type ServerResponse,
+import type {
+  IncomingHttpHeaders,
+  IncomingMessage,
+  ServerResponse,
 } from "node:http";
-import { join, normalize, resolve, sep } from "node:path";
+import { createServer } from "node:http";
+import nodePath from "node:path";
 import { env } from "node:process";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { isNonEmptyString } from "../../../src/lib/value-guards";
@@ -17,9 +17,9 @@ const DEFAULT_PORT = 4173;
 const MAX_PORT = 65_535;
 const DECIMAL_PORT = /^\d+$/u;
 
-const FRONTEND_ROOT = join(import.meta.dirname, "../../..");
+const FRONTEND_ROOT = nodePath.join(import.meta.dirname, "../../..");
 
-const DEFAULT_DIST_DIR = join(FRONTEND_ROOT, "dist");
+const DEFAULT_DIST_DIR = nodePath.join(FRONTEND_ROOT, "dist");
 
 const HTTP_NOT_FOUND = 404;
 
@@ -47,7 +47,7 @@ interface StaticBodyCacheEntry {
 
 const staticBodyCache = new Map<string, StaticBodyCacheEntry>();
 
-function contentTypeFor(filePath: string) {
+const contentTypeFor = (filePath: string) => {
   if (filePath.endsWith(".html")) {
     return "text/html; charset=utf-8";
   }
@@ -77,28 +77,27 @@ function contentTypeFor(filePath: string) {
   }
 
   return "application/octet-stream";
-}
+};
 
-function resolveDistFilePath(distDir: string, pathname: string) {
+const resolveDistFilePath = (distDir: string, pathname: string) => {
   const decodedPathname = decodeURIComponent(pathname);
 
-  const normalizedPathname = normalize(decodedPathname).replace(
-    LEADING_SLASH_PATTERN,
-    ""
-  );
+  const normalizedPathname = nodePath
+    .normalize(decodedPathname)
+    .replace(LEADING_SLASH_PATTERN, "");
 
   const relativePath = normalizedPathname || "index.html";
-  const resolvedDistDir = resolve(distDir);
-  const filePath = resolve(resolvedDistDir, relativePath);
+  const resolvedDistDir = nodePath.resolve(distDir);
+  const filePath = nodePath.resolve(resolvedDistDir, relativePath);
 
   const insideDistDir =
     filePath === resolvedDistDir ||
-    filePath.startsWith(`${resolvedDistDir}${sep}`);
+    filePath.startsWith(`${resolvedDistDir}${nodePath.sep}`);
 
   return insideDistDir ? filePath : null;
-}
+};
 
-function shouldServeSpaFallback(request: Request) {
+const shouldServeSpaFallback = (request: Request) => {
   if (!(request.method === "GET" || request.method === "HEAD")) {
     return false;
   }
@@ -107,25 +106,25 @@ function shouldServeSpaFallback(request: Request) {
   const { pathname } = new URL(request.url);
 
   return acceptHeader.includes("text/html") || !pathname.includes(".");
-}
+};
 
-function acceptsContentEncoding(request: Request, encoding: "br" | "gzip") {
+const acceptsContentEncoding = (request: Request, encoding: "br" | "gzip") => {
   const acceptEncoding = request.headers.get("accept-encoding") ?? "";
 
   return acceptEncoding
     .split(",")
     .some((value) => value.trim().toLowerCase().split(";").at(0) === encoding);
-}
+};
 
-function isCompressibleContentType(contentType: string) {
+const isCompressibleContentType = (contentType: string) => {
   const normalizedContentType = contentType.toLowerCase();
 
   return COMPRESSIBLE_CONTENT_TYPE_PREFIXES.some((prefix) =>
     normalizedContentType.startsWith(prefix)
   );
-}
+};
 
-function createStaticBodyCacheEntry(filePath: string) {
+const createStaticBodyCacheEntry = (filePath: string) => {
   const sourceBody = readFileSync(filePath);
 
   if (!isCompressibleContentType(contentTypeFor(filePath))) {
@@ -137,9 +136,9 @@ function createStaticBodyCacheEntry(filePath: string) {
     gzipBody: gzipSync(sourceBody),
     sourceBody,
   };
-}
+};
 
-function getStaticBodyCacheEntry(filePath: string) {
+const getStaticBodyCacheEntry = (filePath: string) => {
   const cachedEntry = staticBodyCache.get(filePath);
 
   if (cachedEntry) {
@@ -151,15 +150,15 @@ function getStaticBodyCacheEntry(filePath: string) {
   staticBodyCache.set(filePath, entry);
 
   return entry;
-}
+};
 
-function encodedStaticBody({
+const encodedStaticBody = ({
   filePath,
   request,
 }: {
   filePath: string;
   request: Request;
-}) {
+}) => {
   const entry = getStaticBodyCacheEntry(filePath);
 
   if (acceptsContentEncoding(request, "br") && entry.brotliBody) {
@@ -177,23 +176,22 @@ function encodedStaticBody({
   }
 
   return { body: entry.sourceBody, contentEncoding: null };
-}
+};
 
-function responseBodyInit(body: Buffer) {
+const responseBodyInit = (body: Buffer) => {
   const copy = new Uint8Array(body.byteLength);
 
   copy.set(body);
 
   return copy.buffer;
-}
+};
 
-function cacheControlForPathname(pathname: string) {
-  return pathname.startsWith("/static/")
+const cacheControlForPathname = (pathname: string) =>
+  pathname.startsWith("/static/")
     ? IMMUTABLE_STATIC_CACHE_CONTROL
     : NO_CACHE_CONTROL;
-}
 
-function createStaticFileResponse({
+const createStaticFileResponse = ({
   cachePathname,
   filePath,
   request,
@@ -201,7 +199,7 @@ function createStaticFileResponse({
   cachePathname: string;
   filePath: string;
   request: Request;
-}) {
+}) => {
   const contentType = contentTypeFor(filePath);
 
   const { body, contentEncoding } = encodedStaticBody({
@@ -225,15 +223,15 @@ function createStaticFileResponse({
     request.method === "HEAD" ? null : responseBodyInit(body),
     { headers }
   );
-}
+};
 
-function createStaticResponse(request: Request, distDir = DEFAULT_DIST_DIR) {
-  if (!(request.method === "GET" || request.method === "HEAD")) {
-    return undefined;
-  }
-
+const createStaticResponse = (request: Request, distDir = DEFAULT_DIST_DIR) => {
+  const readable = request.method === "GET" || request.method === "HEAD";
   const { pathname } = new URL(request.url);
-  const filePath = resolveDistFilePath(distDir, pathname);
+
+  const filePath = readable
+    ? resolveDistFilePath(distDir, pathname)
+    : undefined;
 
   if (isNonEmptyString(filePath) && existsSync(filePath)) {
     return createStaticFileResponse({
@@ -243,24 +241,21 @@ function createStaticResponse(request: Request, distDir = DEFAULT_DIST_DIR) {
     });
   }
 
-  if (!shouldServeSpaFallback(request)) {
-    return undefined;
-  }
+  const indexPath = nodePath.join(distDir, "index.html");
 
-  const indexPath = join(distDir, "index.html");
+  return readable && shouldServeSpaFallback(request) && existsSync(indexPath)
+    ? createStaticFileResponse({
+        cachePathname: "/index.html",
+        filePath: indexPath,
+        request,
+      })
+    : undefined;
+};
 
-  if (!existsSync(indexPath)) {
-    return undefined;
-  }
-
-  return createStaticFileResponse({
-    cachePathname: "/index.html",
-    filePath: indexPath,
-    request,
-  });
-}
-
-function handleLighthouseRequest(request: Request, distDir = DEFAULT_DIST_DIR) {
+const handleLighthouseRequest = (
+  request: Request,
+  distDir = DEFAULT_DIST_DIR
+) => {
   const mockResponse = createLighthouseMockResponse(request);
 
   if (mockResponse) {
@@ -280,9 +275,9 @@ function handleLighthouseRequest(request: Request, distDir = DEFAULT_DIST_DIR) {
     },
     { headers: JSON_HEADERS, status: HTTP_NOT_FOUND }
   );
-}
+};
 
-function primeStaticResponseCache(distDir = DEFAULT_DIST_DIR) {
+const primeStaticResponseCache = (distDir = DEFAULT_DIST_DIR) => {
   if (!existsSync(distDir)) {
     return;
   }
@@ -290,7 +285,7 @@ function primeStaticResponseCache(distDir = DEFAULT_DIST_DIR) {
   const entries = readdirSync(distDir, { withFileTypes: true });
 
   for (const entry of entries) {
-    const entryPath = join(distDir, entry.name);
+    const entryPath = nodePath.join(distDir, entry.name);
 
     if (entry.isDirectory()) {
       if (entry.name === "lighthouse") {
@@ -306,9 +301,9 @@ function primeStaticResponseCache(distDir = DEFAULT_DIST_DIR) {
       getStaticBodyCacheEntry(entryPath);
     }
   }
-}
+};
 
-function readPort() {
+const readPort = () => {
   const { PORT: runtimePort } = env;
   const rawPort = runtimePort?.trim();
 
@@ -321,9 +316,9 @@ function readPort() {
   return Number.isSafeInteger(port) && port >= 0 && port <= MAX_PORT
     ? port
     : DEFAULT_PORT;
-}
+};
 
-function headersFromIncoming(headers: IncomingHttpHeaders) {
+const headersFromIncoming = (headers: IncomingHttpHeaders) => {
   const requestHeaders = new Headers();
 
   for (const [key, value] of Object.entries(headers)) {
@@ -341,9 +336,9 @@ function headersFromIncoming(headers: IncomingHttpHeaders) {
   }
 
   return requestHeaders;
-}
+};
 
-function startLighthouseMockServer() {
+const startLighthouseMockServer = () => {
   const port = readPort();
   const hostname = "127.0.0.1";
 
@@ -353,12 +348,14 @@ function startLighthouseMockServer() {
     sendLighthouseResponse(incomingRequest, outgoingResponse, {
       hostname,
       port,
-    }).catch((error: unknown) => {
+    }).catch((requestError: unknown) => {
       outgoingResponse.writeHead(HTTP_INTERNAL_SERVER_ERROR, {
         "Content-Type": "text/plain",
       });
 
-      outgoingResponse.end(error instanceof Error ? error.message : "Error");
+      outgoingResponse.end(
+        requestError instanceof Error ? requestError.message : "Error"
+      );
     });
   });
 
@@ -367,13 +364,13 @@ function startLighthouseMockServer() {
   });
 
   return server;
-}
+};
 
-async function sendLighthouseResponse(
+const sendLighthouseResponse = async (
   incomingRequest: IncomingMessage,
   outgoingResponse: ServerResponse,
   { hostname, port }: { hostname: string; port: number }
-) {
+) => {
   try {
     incomingRequest.resume();
 
@@ -401,7 +398,7 @@ async function sendLighthouseResponse(
 
     outgoingResponse.end(error instanceof Error ? error.message : "Error");
   }
-}
+};
 
 if (import.meta.main) {
   startLighthouseMockServer();

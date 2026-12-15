@@ -1,6 +1,6 @@
 export type ConnectionStatus = "connected" | "disconnected" | "error";
 
-export function getConnectionStatusClass(status: ConnectionStatus) {
+export const getConnectionStatusClass = (status: ConnectionStatus) => {
   if (status === "connected") {
     return "bg-success";
   }
@@ -10,9 +10,9 @@ export function getConnectionStatusClass(status: ConnectionStatus) {
   }
 
   return "bg-muted-foreground/50";
-}
+};
 
-export function getDisabledReason(status?: ConnectionStatus) {
+export const getDisabledReason = (status?: ConnectionStatus) => {
   if (status === "connected") {
     return null;
   }
@@ -21,5 +21,7 @@ export function getDisabledReason(status?: ConnectionStatus) {
     return "Connection error";
   }
 
-  return "Instance is offline";
-}
+  return status === "disconnected"
+    ? "Instance is offline"
+    : "The instance connection couldn't be verified.";
+};

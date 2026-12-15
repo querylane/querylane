@@ -17,21 +17,18 @@ type RegisterAfterEach = (callback: () => void) => void;
 
 const stateKey = Symbol.for("querylane.test.console-issue-guard");
 
-function isConsoleIssueGuardState(
+const isConsoleIssueGuardState = (
   value: unknown
-): value is ConsoleIssueGuardState {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "afterEachInstalled" in value &&
-    "installed" in value &&
-    "issues" in value &&
-    "originalError" in value &&
-    "originalWarn" in value
-  );
-}
+): value is ConsoleIssueGuardState =>
+  typeof value === "object" &&
+  value !== null &&
+  "afterEachInstalled" in value &&
+  "installed" in value &&
+  "issues" in value &&
+  "originalError" in value &&
+  "originalWarn" in value;
 
-function getTestConsole() {
+const getTestConsole = () => {
   const testConsole = Reflect.get(globalThis, "console");
 
   if (
@@ -44,9 +41,9 @@ function getTestConsole() {
   }
 
   throw new Error("Expected the test environment to provide a global console.");
-}
+};
 
-function getConsoleIssueGuardState() {
+const getConsoleIssueGuardState = () => {
   const existingState: unknown = Reflect.get(globalThis, stateKey);
 
   if (isConsoleIssueGuardState(existingState)) {
@@ -66,9 +63,9 @@ function getConsoleIssueGuardState() {
   Reflect.set(globalThis, stateKey, state);
 
   return state;
-}
+};
 
-function formatConsoleArgument(argument: unknown) {
+const formatConsoleArgument = (argument: unknown) => {
   if (argument instanceof Error) {
     return argument.stack ?? `${argument.name}: ${argument.message}`;
   }
@@ -77,14 +74,14 @@ function formatConsoleArgument(argument: unknown) {
     return argument;
   }
 
-  const serialized = JSON.stringify(argument);
+  const serialized: unknown = JSON.stringify(argument);
 
-  return serialized ?? String(argument);
-}
+  return typeof serialized === "string" ? serialized : String(argument);
+};
 
-function formatUnexpectedConsoleIssues(
+const formatUnexpectedConsoleIssues = (
   issues: readonly UnexpectedConsoleIssue[]
-) {
+) => {
   const formattedIssues = issues.map(
     ({ args, level }) =>
       `console.${level}: ${args.map((value) => formatConsoleArgument(value)).join(" ")}`
@@ -95,11 +92,11 @@ function formatUnexpectedConsoleIssues(
     "Assert deliberate console output in the specific test without replacing console behavior.",
     ...formattedIssues,
   ].join("\n");
-}
+};
 
-function consumeObservedConsoleError(
+const consumeObservedConsoleError = (
   match: string | ((value: unknown) => boolean)
-) {
+) => {
   const { issues } = getConsoleIssueGuardState();
 
   const index = issues.findIndex(
@@ -116,12 +113,12 @@ function consumeObservedConsoleError(
   issues.splice(index, 1);
 
   return true;
-}
+};
 
-function installUnexpectedConsoleIssueGuard(
+const installUnexpectedConsoleIssueGuard = (
   registerAfterEach: RegisterAfterEach,
   registerAfterAll: RegisterAfterEach
-) {
+) => {
   const state = getConsoleIssueGuardState();
 
   if (!state.installed) {
@@ -148,22 +145,22 @@ function installUnexpectedConsoleIssueGuard(
 
   state.afterEachInstalled = true;
 
-  function assertNoUnexpectedConsoleIssues() {
+  const assertNoUnexpectedConsoleIssues = () => {
     const issues = state.issues.splice(0);
 
     if (issues.length > 0) {
       throw new Error(formatUnexpectedConsoleIssues(issues));
     }
-  }
+  };
 
   registerAfterEach(assertNoUnexpectedConsoleIssues);
 
   registerAfterAll(assertNoUnexpectedConsoleIssues);
-}
+};
 
-function reportTestRuntimeError(error: unknown) {
+const reportTestRuntimeError = (error: unknown) => {
   getTestConsole().error(error);
-}
+};
 
 export type { RegisterAfterEach, UnexpectedConsoleIssue };
 

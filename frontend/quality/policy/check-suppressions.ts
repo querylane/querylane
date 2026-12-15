@@ -1,5 +1,6 @@
-import { type Dirent, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import type { Dirent } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import nodePath from "node:path";
 import { cwd, exit } from "node:process";
 
 const SUCCESS_EXIT_CODE = 0;
@@ -125,25 +126,21 @@ interface SuppressionViolation {
   pattern: string;
 }
 
-function hasTextExtension(path: string) {
-  return TEXT_EXTENSIONS.has(EXTENSION_PATTERN.exec(path)?.[0] ?? "");
-}
+const hasTextExtension = (path: string) =>
+  TEXT_EXTENSIONS.has(EXTENSION_PATTERN.exec(path)?.[0] ?? "");
 
-function allowsSuppression(path: string) {
-  return (
-    ALLOWED_SUPPRESSION_FILES.has(path) ||
-    ALLOWED_SUPPRESSION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))
-  );
-}
+const allowsSuppression = (path: string) =>
+  ALLOWED_SUPPRESSION_FILES.has(path) ||
+  ALLOWED_SUPPRESSION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 
-function listTextFiles(root: string) {
+const listTextFiles = (root: string) => {
   const files: string[] = [];
   const symbolicLinks: string[] = [];
 
   const reservedDirectories: string[] = [];
 
-  function visit(entry: Dirent, directory: string) {
-    const path = join(directory, entry.name);
+  const visit = (entry: Dirent, directory: string) => {
+    const path = nodePath.join(directory, entry.name);
 
     if (entry.isDirectory()) {
       visitDirectory(path, directory, entry.name);
@@ -155,9 +152,9 @@ function listTextFiles(root: string) {
     ) {
       files.push(path);
     }
-  }
+  };
 
-  function visitDirectory(path: string, parent: string, name: string) {
+  const visitDirectory = (path: string, parent: string, name: string) => {
     if (ARTIFACT_DIRECTORIES.has(name)) {
       if (parent !== root) {
         reservedDirectories.push(path);
@@ -167,29 +164,29 @@ function listTextFiles(root: string) {
     }
 
     walk(path);
-  }
+  };
 
-  function walk(directory: string) {
+  const walk = (directory: string) => {
     const entries = readdirSync(directory, { withFileTypes: true });
 
     for (const entry of entries) {
       visit(entry, directory);
     }
-  }
+  };
 
   walk(root);
 
   return { files, reservedDirectories, symbolicLinks };
-}
+};
 
-function inspectFiles(projectRoot: string, files: readonly string[]) {
+const inspectFiles = (projectRoot: string, files: readonly string[]) => {
   const violations: SuppressionViolation[] = [];
 
   for (const absolutePath of files) {
-    const path = relative(projectRoot, absolutePath);
+    const path = nodePath.relative(projectRoot, absolutePath);
 
     if (allowsSuppression(path)) {
-      const header = readFileSync(absolutePath, "utf8")
+      const header = readFileSync(absolutePath, "utf-8")
         .split("\n")
         .slice(0, PROTOBUF_HEADER_LINES)
         .join("\n");
@@ -212,14 +209,17 @@ function inspectFiles(projectRoot: string, files: readonly string[]) {
 
     violations.push(
       ...findCoverageViolations(path),
-      ...findFileSuppressionViolations(path, readFileSync(absolutePath, "utf8"))
+      ...findFileSuppressionViolations(
+        path,
+        readFileSync(absolutePath, "utf-8")
+      )
     );
   }
 
   return violations;
-}
+};
 
-function findCoverageViolations(path: string) {
+const findCoverageViolations = (path: string) => {
   const violations: SuppressionViolation[] = [];
 
   if (GENERATED_FILE_PATTERN.test(path) && path !== "src/routeTree.gen.ts") {
@@ -230,11 +230,14 @@ function findCoverageViolations(path: string) {
     });
   }
 
-  if (QUALITY_IGNORE_NAMES.has(basename(path))) {
+  if (QUALITY_IGNORE_NAMES.has(nodePath.basename(path))) {
     violations.push({ path, line: 1, pattern: "quality ignore file" });
   }
 
-  if (TOOL_CONFIG_NAMES.has(basename(path)) && dirname(path) !== ".") {
+  if (
+    TOOL_CONFIG_NAMES.has(nodePath.basename(path)) &&
+    nodePath.dirname(path) !== "."
+  ) {
     violations.push({
       path,
       line: 1,
@@ -243,9 +246,9 @@ function findCoverageViolations(path: string) {
   }
 
   return violations;
-}
+};
 
-function findFileSuppressionViolations(path: string, contents: string) {
+const findFileSuppressionViolations = (path: string, contents: string) => {
   const violations: SuppressionViolation[] = [];
   const lines = contents.split("\n");
 
@@ -271,28 +274,28 @@ function findFileSuppressionViolations(path: string, contents: string) {
   }
 
   return violations;
-}
+};
 
-function findSuppressionViolations(projectRoot: string) {
+const findSuppressionViolations = (projectRoot: string) => {
   const { files, reservedDirectories, symbolicLinks } =
     listTextFiles(projectRoot);
 
   return [
     ...inspectFiles(projectRoot, files),
     ...reservedDirectories.map((path) => ({
-      path: relative(projectRoot, path),
+      path: nodePath.relative(projectRoot, path),
       line: 1,
       pattern: "reserved artifact directory nested in source",
     })),
     ...symbolicLinks.map((path) => ({
-      path: relative(projectRoot, path),
+      path: nodePath.relative(projectRoot, path),
       line: 1,
       pattern: "symbolic link outside dependency artifacts",
     })),
   ];
-}
+};
 
-function runSuppressionCheck() {
+const runSuppressionCheck = () => {
   const violations = findSuppressionViolations(cwd());
 
   if (violations.length === 0) {
@@ -310,7 +313,7 @@ function runSuppressionCheck() {
   }
 
   return FAILURE_EXIT_CODE;
-}
+};
 
 if (import.meta.main) {
   exit(runSuppressionCheck());

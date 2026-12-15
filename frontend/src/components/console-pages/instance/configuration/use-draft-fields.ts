@@ -1,18 +1,21 @@
-import { announce, type ChangeDetails, type ChangeSource } from "@ui-sdk/core";
+import type { ChangeDetails, ChangeSource } from "@ui-sdk/core";
+import { announce } from "@ui-sdk/core";
 import { withSource } from "@ui-sdk/core/observe";
 import { usePrimitive } from "@ui-sdk/react/primitive";
 import { useState } from "react";
 import type { InstanceProtoForm } from "@/components/console-pages/instance/configuration/instance-config-protoform";
+import type {
+  DraftKey,
+  InstanceDraftValue,
+} from "@/features/agent-drafts/instance-draft";
 import {
   agentDraftChangeError,
-  type DraftKey,
-  type InstanceDraftValue,
   instanceDraft,
 } from "@/features/agent-drafts/instance-draft";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import { toSslMode, toSslNegotiation } from "@/lib/postgres/ssl/enums";
 
-function useDraftFields({
+const useDraftFields = ({
   draftValue,
   form,
   isReadOnly,
@@ -24,14 +27,14 @@ function useDraftFields({
   isReadOnly: boolean;
   onLabelsChange: (labels: InstanceDraftValue["labels"]) => void;
   pending: boolean;
-}) {
+}) => {
   const [draftRefusal, setDraftRefusal] = useState<string | null>(null);
 
-  function allowDraftChange(
+  const allowDraftChange = (
     key: DraftKey,
     value: unknown,
     details: Pick<ChangeDetails, "source" | "cancel">
-  ) {
+  ) => {
     let reason: string | null = null;
 
     if (details.source === "agent") {
@@ -55,7 +58,7 @@ function useDraftFields({
     setDraftRefusal(null);
 
     return true;
-  }
+  };
 
   const draft = usePrimitive(instanceDraft, {
     ...draftValue,
@@ -95,36 +98,40 @@ function useDraftFields({
     },
   });
 
-  function changeDraftField(
+  const changeDraftField = (
     key: DraftKey,
     value: unknown,
     source: ChangeSource
-  ) {
-    return withSource(source, () => {
+  ) =>
+    withSource(source, () => {
       switch (key) {
-        case "displayName":
+        case "displayName": {
           return draft.api.setDisplayName(value);
-        case "labels":
+        }
+        case "labels": {
           return draft.api.setLabels(value);
-        case "sslMode":
+        }
+        case "sslMode": {
           return draft.api.setSslMode(value);
-        case "sslNegotiation":
+        }
+        case "sslNegotiation": {
           return draft.api.setSslNegotiation(value);
-        default:
+        }
+        default: {
           return false;
+        }
       }
     });
-  }
 
-  function onReviewUnavailable() {
+  const onReviewUnavailable = () => {
     setDraftRefusal(
       "Draft review is unavailable. Agent access was disabled; existing fields have not been saved. Reload to try again."
     );
 
     useAgentAccessStore.getState().setEnabled(false);
-  }
+  };
 
   return { changeDraftField, draft, draftRefusal, onReviewUnavailable };
-}
+};
 
 export { useDraftFields };

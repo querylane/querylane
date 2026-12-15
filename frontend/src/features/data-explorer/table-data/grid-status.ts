@@ -15,12 +15,12 @@ interface BuildGridStatusItemsArgs {
   rowsReturned: number;
 }
 
-function buildGridStatusItems({
+const buildGridStatusItems = ({
   hasNext,
   limits,
   pageSize,
   rowsReturned,
-}: BuildGridStatusItemsArgs) {
+}: BuildGridStatusItemsArgs) => {
   const items: GridStatusItem[] = [];
 
   if (isResponseCapped({ hasNext, limits, pageSize, rowsReturned })) {
@@ -33,14 +33,14 @@ function buildGridStatusItems({
   }
 
   return items;
-}
+};
 
-function isResponseCapped({
+const isResponseCapped = ({
   hasNext,
   limits,
   pageSize,
   rowsReturned,
-}: BuildGridStatusItemsArgs) {
+}: BuildGridStatusItemsArgs) => {
   if (hasNext && rowsReturned < pageSize) {
     return true;
   }
@@ -50,7 +50,7 @@ function isResponseCapped({
   }
 
   return limits.effectiveResponseBytes >= limits.maxResponseBytes;
-}
+};
 
 export type { GridStatusId, GridStatusItem };
 

@@ -1,8 +1,10 @@
 "use client";
 
 import { useTransport } from "@connectrpc/connect-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -13,29 +15,27 @@ import {
   Play,
   TextCursorInput,
 } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { highlightMatch } from "@/features/data-explorer/catalog/search-match";
 import { MaterializedViewIcon } from "@/features/data-explorer/objects/icons";
+import type { RelationColumn } from "@/features/sql-workbench/catalog/columns-query";
 import { relationColumnsQueryOptions } from "@/features/sql-workbench/catalog/columns-query";
 import {
   qualifiedRelationName,
   quoteIdentifier,
 } from "@/features/sql-workbench/catalog/identifiers";
 import { LoadingRows } from "@/features/sql-workbench/catalog/loading-rows";
-import {
-  relationKey,
-  type SqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { relationKey } from "@/features/sql-workbench/catalog/relation";
 import type { CatalogSchemaNode } from "@/features/sql-workbench/catalog/tree";
 import { SQL_WORKBENCH_ERROR_CONTEXT } from "@/features/sql-workbench/execution/error";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
-import { cn } from "@/lib/utils";
 
 const EXPLORER_ROUTE =
   "/instances/$instanceId/databases/$databaseId/explorer" as const;
@@ -57,15 +57,15 @@ interface CatalogRailActions {
   onQueryRelation: (relation: SqlRelation) => void;
 }
 
-function relationIcon(relation: SqlRelation) {
+const relationIcon = (relation: SqlRelation) => {
   if (relation.kind === "table") {
     return Grid3x3;
   }
 
   return relation.isMaterialized ? MaterializedViewIcon : Eye;
-}
+};
 
-function RelationLabel({
+const RelationLabel = ({
   icon: Icon,
   name,
   query,
@@ -73,32 +73,36 @@ function RelationLabel({
   icon: ReturnType<typeof relationIcon>;
   name: string;
   query: string;
-}) {
-  return (
-    <>
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-left">
-        {highlightMatch(name, query)}
-      </span>
-    </>
-  );
-}
+}) => (
+  <>
+    <Icon className="size-4 shrink-0 text-muted-foreground" />
+    <span className="min-w-0 flex-1 truncate text-left">
+      {highlightMatch(name, query)}
+    </span>
+  </>
+);
 
-function InsertAction({
+const InsertAction = ({
+  identifier,
   label,
   onInsert,
 }: {
-  label: string;
-  onInsert: () => void;
-}) {
+  identifier: string;
+  label?: string;
+  onInsert: CatalogRailActions["onInsert"];
+}) => {
+  const insert = () => {
+    onInsert(identifier);
+  };
+
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
-            aria-label={label}
+            aria-label={label ?? `Insert ${identifier} at the cursor`}
             className="size-6"
-            onClick={onInsert}
+            onClick={insert}
             presentation="muted"
             size="icon-xs"
             variant="ghost"
@@ -110,21 +114,21 @@ function InsertAction({
       <TooltipContent side="top">Insert at the cursor</TooltipContent>
     </Tooltip>
   );
-}
+};
 
 const ROW_ACTIONS_CLASS =
   "absolute inset-y-0 right-1 flex items-center bg-sidebar opacity-0 pointer-coarse:opacity-100 transition-opacity focus-within:opacity-100";
 
-function RelationColumns({
+const RelationColumns = ({
   actions,
   relation,
 }: {
   actions: CatalogRailActions;
   relation: SqlRelation;
-}) {
+}) => {
   const transport = useTransport();
 
-  const columns = useQuery(
+  const columns: UseQueryResult<RelationColumn[]> = useQuery(
     relationColumnsQueryOptions(transport, {
       databaseId: actions.databaseId,
       instanceId: actions.instanceId,
@@ -133,6 +137,10 @@ function RelationColumns({
       schema: relation.schema,
     })
   );
+
+  const handleRetryColumns = async () => await columns.refetch();
+
+  const { onInsert: handleInsert } = actions;
 
   if (columns.isPending) {
     return (
@@ -150,7 +158,7 @@ function RelationColumns({
             columns.error,
             SQL_WORKBENCH_ERROR_CONTEXT
           )}
-          onRetry={() => columns.refetch()}
+          onRetry={handleRetryColumns}
         />
       </div>
     );
@@ -174,10 +182,9 @@ function RelationColumns({
           >
             <span className="absolute inset-y-0 left-2 flex items-center opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
               <InsertAction
+                identifier={identifier}
                 label={`Insert ${column.name} at the cursor`}
-                onInsert={() => {
-                  actions.onInsert(identifier);
-                }}
+                onInsert={handleInsert}
               />
             </span>
             {column.isPrimaryKey ? (
@@ -197,9 +204,9 @@ function RelationColumns({
       })}
     </ul>
   );
-}
+};
 
-function RelationRow({
+const RelationRow = ({
   actions,
   expanded,
   onToggle,
@@ -208,13 +215,22 @@ function RelationRow({
 }: {
   actions: CatalogRailActions;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (key: string) => void;
   query: string;
   relation: SqlRelation;
-}) {
+}) => {
+  const { onInsert: handleInsert } = actions;
   const Icon = relationIcon(relation);
   const qualified = qualifiedRelationName(relation, actions.defaultSchema);
   const expandable = relation.kind === "table" || relation.isMaterialized;
+
+  const toggle = () => {
+    onToggle(relationKey(relation));
+  };
+
+  const queryRelation = () => {
+    actions.onQueryRelation(relation);
+  };
 
   return (
     <li>
@@ -223,7 +239,7 @@ function RelationRow({
           <Button
             aria-expanded={expanded}
             className="h-[26px] min-w-0 flex-1 justify-start"
-            onClick={onToggle}
+            onClick={toggle}
             presentation="sql-relation-row"
             variant="ghost"
           >
@@ -248,21 +264,14 @@ function RelationRow({
             "group-focus-within/row:opacity-100 group-hover/row:opacity-100"
           )}
         >
-          <InsertAction
-            label={`Insert ${qualified} at the cursor`}
-            onInsert={() => {
-              actions.onInsert(qualified);
-            }}
-          />
+          <InsertAction identifier={qualified} onInsert={handleInsert} />
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   aria-label={`Query ${qualified}`}
                   className="size-6"
-                  onClick={() => {
-                    actions.onQueryRelation(relation);
-                  }}
+                  onClick={queryRelation}
                   presentation="muted"
                   size="icon-xs"
                   variant="ghost"
@@ -312,9 +321,9 @@ function RelationRow({
       ) : null}
     </li>
   );
-}
+};
 
-function SchemaSection({
+const SchemaSection = ({
   actions,
   expanded,
   expandedRelations,
@@ -326,18 +335,22 @@ function SchemaSection({
   actions: CatalogRailActions;
   expanded: boolean;
   expandedRelations: ReadonlySet<string>;
-  onToggle: () => void;
+  onToggle: (schemaId: string) => void;
   onToggleRelation: (key: string) => void;
   query: string;
   schema: CatalogSchemaNode;
-}) {
+}) => {
+  const toggle = () => {
+    onToggle(schema.id);
+  };
+
   return (
     <li>
       <Button
         aria-expanded={expanded}
         className="h-7 w-full justify-start"
         data-active={expanded}
-        onClick={onToggle}
+        onClick={toggle}
         presentation="tree-row"
         title={schema.id}
         variant="ghost"
@@ -376,9 +389,7 @@ function SchemaSection({
                 actions={actions}
                 expanded={expandedRelations.has(key)}
                 key={key}
-                onToggle={() => {
-                  onToggleRelation(key);
-                }}
+                onToggle={onToggleRelation}
                 query={query}
                 relation={relation}
               />
@@ -388,6 +399,6 @@ function SchemaSection({
       ) : null}
     </li>
   );
-}
+};
 
 export { SchemaSection };

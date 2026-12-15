@@ -13,12 +13,12 @@ export type JobExecutionStatus = "error" | "ok" | "pending" | "running";
  * an older success, a success means healthy, neither means the runner has
  * not completed a run for this target yet.
  */
-export function deriveJobExecutionStatus(
+export const deriveJobExecutionStatus = (
   execution: Pick<
     AdminRunnerExecution,
     "lastError" | "lastSuccessAt" | "leaseHeld"
   >
-) {
+) => {
   if (execution.leaseHeld) {
     return "running";
   }
@@ -32,19 +32,19 @@ export function deriveJobExecutionStatus(
   }
 
   return "pending";
-}
+};
 
-export function shortReplicaId(replicaId: string) {
+export const shortReplicaId = (replicaId: string) => {
   if (replicaId.length <= SHORT_REPLICA_ID_LENGTH) {
     return replicaId;
   }
 
   return replicaId.slice(-SHORT_REPLICA_ID_LENGTH);
-}
+};
 
-export function formatRelativeTimestamp(
+export const formatRelativeTimestamp = (
   timestamp: { seconds?: bigint; nanos?: number } | null | undefined
-) {
+) => {
   if (!timestamp) {
     return "—";
   }
@@ -62,4 +62,4 @@ export function formatRelativeTimestamp(
   } catch {
     return "—";
   }
-}
+};

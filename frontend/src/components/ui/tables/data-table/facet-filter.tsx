@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
+import { cn } from "cn";
 import { Check, ListFilter, SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/buttons/button";
@@ -16,18 +17,17 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/overlays/dropdown-menu/items";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
-import { cn } from "@/lib/utils";
 
 import type { FacetedFilterOption } from "./facet-types";
 
 const MAX_INLINE_BADGES = 2;
 const SEARCH_MIN_OPTIONS = 6;
 
-function nextFacetSelection(
+const nextFacetSelection = (
   selected: Set<string>,
   value: string,
   singleSelect: boolean | undefined
-) {
+) => {
   if (singleSelect === true) {
     return selected.has(value) ? [] : [value];
   }
@@ -41,9 +41,9 @@ function nextFacetSelection(
   }
 
   return [...next];
-}
+};
 
-function FacetOption({
+const FacetOption = ({
   option,
   isSelected,
   onToggle,
@@ -51,16 +51,18 @@ function FacetOption({
   option: FacetedFilterOption;
   isSelected: boolean;
   onToggle: (value: string) => void;
-}) {
+}) => {
+  const toggleOption = () => {
+    onToggle(option.value);
+  };
+
   return (
     <BaseUiAgent kind="checkbox">
       <Menu.CheckboxItem
         checked={isSelected}
         className="relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-highlighted:text-foreground"
         label={option.label}
-        onCheckedChange={() => {
-          onToggle(option.value);
-        }}
+        onCheckedChange={toggleOption}
       >
         <div
           aria-hidden="true"
@@ -86,23 +88,22 @@ function FacetOption({
       </Menu.CheckboxItem>
     </BaseUiAgent>
   );
-}
+};
 
-function FacetSearchScope({
+const FacetSearchScope = ({
   enabled,
   children,
 }: {
   enabled: boolean;
-  children: React.ReactNode;
-}) {
-  return enabled ? (
+  children: React.JSX.Element;
+}) =>
+  enabled ? (
     <Menu.FilterProvider autoHighlight={true}>{children}</Menu.FilterProvider>
   ) : (
     children
   );
-}
 
-function DataTableFacetedFilter({
+const DataTableFacetedFilter = ({
   emptyText = "No options found.",
   onSelectedValuesChange,
   options,
@@ -118,7 +119,7 @@ function DataTableFacetedFilter({
   selectedValues: string[];
   singleSelect?: boolean | undefined;
   title: string;
-}) {
+}) => {
   const showSearch = options.length > SEARCH_MIN_OPTIONS;
   const [open, setOpen] = useState(false);
   const selected = new Set(selectedValues);
@@ -133,6 +134,10 @@ function DataTableFacetedFilter({
 
   const toggle = (value: string) => {
     onSelectedValuesChange(nextFacetSelection(selected, value, singleSelect));
+  };
+
+  const clearFilter = () => {
+    onSelectedValuesChange([]);
   };
 
   const menu = (
@@ -238,9 +243,7 @@ function DataTableFacetedFilter({
               <Menu.Group>
                 <DropdownMenuItem
                   className="justify-center text-center"
-                  onClick={() => {
-                    onSelectedValuesChange([]);
-                  }}
+                  onClick={clearFilter}
                 >
                   Clear filter
                 </DropdownMenuItem>
@@ -253,6 +256,6 @@ function DataTableFacetedFilter({
   );
 
   return <FacetSearchScope enabled={showSearch}>{menu}</FacetSearchScope>;
-}
+};
 
 export { DataTableFacetedFilter };

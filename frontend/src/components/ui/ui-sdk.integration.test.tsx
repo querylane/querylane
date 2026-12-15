@@ -17,7 +17,7 @@ import {
 const agent = createAgent();
 const APPLE_NAME = /Apple/u;
 
-function ControlledInput() {
+const ControlledInput = () => {
   const [value, setValue] = useState("");
 
   return (
@@ -26,7 +26,7 @@ function ControlledInput() {
       <output aria-label="Current name">{value}</output>
     </>
   );
-}
+};
 
 test("ui sdk input updates React state on native input and agent changes", async () => {
   render(<ControlledInput />);
@@ -53,9 +53,9 @@ test("ui sdk input updates React state on native input and agent changes", async
 test("ui sdk button invokes the application action", async () => {
   let applied = 0;
 
-  function handlePress() {
+  const handlePress = () => {
     applied += 1;
-  }
+  };
 
   render(
     <Button onClick={handlePress} type="button">

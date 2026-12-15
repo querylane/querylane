@@ -1,18 +1,20 @@
 "use client";
 
-import { anyUnpack } from "@bufbuild/protobuf/wkt";
+import { cn } from "cn";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
+import { useRef, useState } from "react";
 import {
   CardShell,
   MetricUnavailableNotice,
 } from "@/components/console-pages/database/query-insights/insight-card";
 import { QueryDetailPanel } from "@/components/console-pages/database/query-insights/query-detail";
+import type { IndexedQueryRuntimeInsight } from "@/components/console-pages/database/query-insights/query-filtering";
 import { indexQueries } from "@/components/console-pages/database/query-insights/query-filtering";
+import type { QuerySelection } from "@/components/console-pages/database/query-insights/query-selection";
 import {
   createQuerySelection,
   findSelectedQuery,
-  type QuerySelection,
 } from "@/components/console-pages/database/query-insights/query-selection";
 import {
   SequentialScanHotspotsCard,
@@ -20,13 +22,12 @@ import {
 } from "@/components/console-pages/database/query-insights/table-metrics";
 import { TopQueriesCard } from "@/components/console-pages/database/query-insights/top-queries";
 import { AutovacuumPrioritiesCard } from "@/components/console-pages/instance/health/autovacuum-priorities-card";
+import { partialErrorMetadata } from "@/components/console-pages/layout/partial-error-metadata";
 import { EmptyState } from "@/components/section-feedback/empty-state";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { useGetDatabaseQueryInsightsQuery } from "@/hooks/api/database/insights";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { buildDatabaseName } from "@/lib/resources/names";
-import { cn } from "@/lib/utils";
-import { ErrorInfoSchema } from "@/protogen/google/rpc/error_details_pb";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import type { DatabaseQueryInsights } from "@/protogen/querylane/console/v1alpha1/database_pb";
 
@@ -34,20 +35,12 @@ type QueryInsightMetric = "query_stats" | "table_stats";
 
 type QueryInsightPartialErrors = Partial<Record<QueryInsightMetric, Status>>;
 
-function getQueryInsightPartialErrors(partialErrors: Status[]) {
+const getQueryInsightPartialErrors = (partialErrors: Status[]) => {
   const errors: QueryInsightPartialErrors = {};
 
   for (const partialError of partialErrors) {
     for (const detail of partialError.details) {
-      let errorInfo: ReturnType<typeof anyUnpack<typeof ErrorInfoSchema>>;
-
-      try {
-        errorInfo = anyUnpack(detail, ErrorInfoSchema);
-      } catch {
-        errorInfo = undefined;
-      }
-
-      const metric = errorInfo?.metadata["metric"];
+      const { metric } = partialErrorMetadata(detail);
 
       if (metric === "query_stats" || metric === "table_stats") {
         errors[metric] = partialError;
@@ -56,35 +49,33 @@ function getQueryInsightPartialErrors(partialErrors: Status[]) {
   }
 
   return errors;
-}
+};
 
-function focusQueryDetailOnSmallScreens(
+const focusQueryDetailOnSmallScreens = (
   panelRef: RefObject<HTMLElement | null>
-) {
+) => {
   if (!globalThis.matchMedia?.("(max-width: 1023px)").matches) {
     return;
   }
 
-  globalThis.requestAnimationFrame(function focusQueryDetail() {
+  globalThis.requestAnimationFrame(() => {
     panelRef.current?.focus({ preventScroll: true });
 
     panelRef.current?.scrollIntoView({ block: "start" });
   });
-}
+};
 
-function QueryInsightsEmptyState() {
-  return (
-    <div className="rounded-xl border border-border bg-card p-8">
-      <EmptyState
-        description="Query insights need pg_stat_statements or PostgreSQL table statistics. Install the extension or grant stats access, then refresh this page."
-        icon={ChartNoAxesColumnIncreasing}
-        title="No query insights yet"
-      />
-    </div>
-  );
-}
+const QueryInsightsEmptyState = () => (
+  <div className="rounded-xl border border-border bg-card p-8">
+    <EmptyState
+      description="Query insights need pg_stat_statements or PostgreSQL table statistics. Install the extension or grant stats access, then refresh this page."
+      icon={ChartNoAxesColumnIncreasing}
+      title="No query insights yet"
+    />
+  </div>
+);
 
-function QueryInsightsContent({
+const QueryInsightsContent = ({
   insights,
   onRetry,
   partialErrors,
@@ -92,7 +83,7 @@ function QueryInsightsContent({
   insights: DatabaseQueryInsights;
   onRetry: () => Promise<unknown>;
   partialErrors: QueryInsightPartialErrors;
-}) {
+}) => {
   const [selectedQuerySelection, setSelectedQuerySelection] =
     useState<QuerySelection | null>(() => {
       const [firstQuery] = indexQueries(insights.topQueries);
@@ -122,6 +113,24 @@ function QueryInsightsContent({
     return <QueryInsightsEmptyState />;
   }
 
+  const handleSelectQuery = (query: IndexedQueryRuntimeInsight | null) => {
+    if (query) {
+      setSelectedQuerySelection(
+        createQuerySelection(query, insights.topQueries)
+      );
+
+      focusQueryDetailOnSmallScreens(detailPanelRef);
+
+      return;
+    }
+
+    setSelectedQuerySelection(null);
+  };
+
+  const handleCloseQuery = () => {
+    setSelectedQuerySelection(null);
+  };
+
   return (
     <div
       className={cn(
@@ -133,19 +142,7 @@ function QueryInsightsContent({
         <TopQueriesCard
           insights={insights}
           onRetry={onRetry}
-          onSelectQuery={(query) => {
-            if (query) {
-              setSelectedQuerySelection(
-                createQuerySelection(query, insights.topQueries)
-              );
-
-              focusQueryDetailOnSmallScreens(detailPanelRef);
-
-              return;
-            }
-
-            setSelectedQuerySelection(null);
-          }}
+          onSelectQuery={handleSelectQuery}
           partialError={partialErrors.query_stats}
           selectedQueryKey={selectedQueryKey}
         />
@@ -153,9 +150,7 @@ function QueryInsightsContent({
       <AutovacuumPrioritiesCard priorities={insights.autovacuumPriorities} />
       <QueryDetailPanel
         className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
-        onClose={() => {
-          setSelectedQuerySelection(null);
-        }}
+        onClose={handleCloseQuery}
         panelRef={detailPanelRef}
         query={selectedQuery}
       />
@@ -181,53 +176,49 @@ function QueryInsightsContent({
       </div>
     </div>
   );
-}
+};
 
-function DatabaseQueryInsightsError({
+const DatabaseQueryInsightsError = ({
   error,
   onRetry,
 }: {
   error: unknown;
   onRetry: () => Promise<unknown>;
-}) {
-  return (
-    <AppInlineError
-      error={normalizeAppUiError(error, {
-        action: "load_query_insights",
-        area: "console.database.query-insights",
-        endpoint: "DatabaseQueryInsights",
-        source: "query",
-        surface: "inline",
-      })}
-      onRetry={onRetry}
-    />
-  );
-}
+}) => (
+  <AppInlineError
+    error={normalizeAppUiError(error, {
+      action: "load_query_insights",
+      area: "console.database.query-insights",
+      endpoint: "DatabaseQueryInsights",
+      source: "query",
+      surface: "inline",
+    })}
+    onRetry={onRetry}
+  />
+);
 
-function DatabaseInsightsLoadingState() {
-  return (
-    <div className="grid gap-4">
-      <div className="space-y-2">
-        <div className="h-7 w-48 rounded bg-muted" />
-        <div className="h-4 w-96 max-w-full rounded bg-muted" />
-      </div>
-      <div className="h-80 rounded-xl border bg-card" />
-      <div className="grid gap-4 xl:grid-cols-2">
-        <div className="h-48 rounded-xl border bg-card" />
-        <div className="h-48 rounded-xl border bg-card" />
-      </div>
-      <span className="sr-only">Loading query insights</span>
+const DatabaseInsightsLoadingState = () => (
+  <div className="grid gap-4">
+    <div className="space-y-2">
+      <div className="h-7 w-48 rounded bg-muted" />
+      <div className="h-4 w-96 max-w-full rounded bg-muted" />
     </div>
-  );
-}
+    <div className="h-80 rounded-xl border bg-card" />
+    <div className="grid gap-4 xl:grid-cols-2">
+      <div className="h-48 rounded-xl border bg-card" />
+      <div className="h-48 rounded-xl border bg-card" />
+    </div>
+    <span className="sr-only">Loading query insights</span>
+  </div>
+);
 
-function DatabaseQueryInsightsContent({
+const DatabaseQueryInsightsContent = ({
   databaseId,
   instanceId,
 }: {
   databaseId: string;
   instanceId: string;
-}) {
+}) => {
   const databaseName = buildDatabaseName(instanceId, databaseId);
 
   const queryInsightsQuery = useGetDatabaseQueryInsightsQuery(
@@ -244,7 +235,8 @@ function DatabaseQueryInsightsContent({
     queryInsightsQuery.data?.partialErrors ?? []
   );
 
-  const handleRetryQueryInsights = () => queryInsightsQuery.refetch();
+  const { refetch: handleRetryQueryInsights } = queryInsightsQuery;
+
   let drawerContent: ReactNode;
 
   if (insights) {
@@ -276,6 +268,6 @@ function DatabaseQueryInsightsContent({
   }
 
   return drawerContent;
-}
+};
 
 export { DatabaseQueryInsightsContent };

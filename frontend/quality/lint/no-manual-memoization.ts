@@ -1,20 +1,15 @@
-import {
-  accessedName,
-  type Context,
-  type Node,
-  propertyName,
-  type Rule,
-} from "./syntax.ts";
+import type { Context, Node, Rule } from "./syntax.ts";
+import { accessedName, propertyName } from "./syntax.ts";
 
 const memoNames = new Set(["memo", "useMemo", "useCallback"]);
 
-function isMemoAccess(node: Node, computed: boolean) {
+const isMemoAccess = (node: Node, computed: boolean) => {
   const name = accessedName(node, computed);
 
   return (computed && name === undefined) || memoNames.has(name ?? "");
-}
+};
 
-function namespaceDefinition(node: Node, context: Context, seen: Set<Node>) {
+const namespaceDefinition = (node: Node, context: Context, seen: Set<Node>) => {
   if (node.type !== "Identifier") {
     return false;
   }
@@ -50,7 +45,7 @@ function namespaceDefinition(node: Node, context: Context, seen: Set<Node>) {
   }
 
   return false;
-}
+};
 
 const isReactNamespace: (
   node: Node,

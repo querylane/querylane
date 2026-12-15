@@ -7,22 +7,27 @@ type ConcurrentRefreshReadiness =
   | "standard"
   | "unavailable";
 
-function refreshReadinessLabel(readiness: ConcurrentRefreshReadiness) {
+const refreshReadinessLabel = (readiness: ConcurrentRefreshReadiness) => {
   switch (readiness) {
-    case "checking":
+    case "checking": {
       return "Checking…";
-    case "ready":
+    }
+    case "ready": {
       return "Concurrent ready";
-    case "standard":
+    }
+    case "standard": {
       return "Standard only";
-    case "unavailable":
+    }
+    case "unavailable": {
       return "Unavailable";
-    default:
+    }
+    default: {
       return readiness satisfies never;
+    }
   }
-}
+};
 
-function getConcurrentRefreshReadiness({
+const getConcurrentRefreshReadiness = ({
   indexes,
   indexesError,
   indexesLoaded,
@@ -32,7 +37,7 @@ function getConcurrentRefreshReadiness({
   indexesError: boolean;
   indexesLoaded: boolean;
   isPopulated: boolean;
-}) {
+}) => {
   if (indexesError) {
     return "unavailable" as const;
   }
@@ -49,7 +54,7 @@ function getConcurrentRefreshReadiness({
     : "standard";
 
   return readiness;
-}
+};
 
 export type { ConcurrentRefreshReadiness };
 

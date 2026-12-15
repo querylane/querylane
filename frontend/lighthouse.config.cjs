@@ -29,7 +29,7 @@ const DEFAULT_LIGHTHOUSE_RUNS = 3;
 const MIN_LIGHTHOUSE_RUNS = 1;
 const DECIMAL_RUNS = /^\d+$/u;
 
-function readLighthouseRuns() {
+const readLighthouseRuns = () => {
   const rawRuns = runtimeEnv.get("LIGHTHOUSE_RUNS")?.trim();
 
   if (!(typeof rawRuns === "string" && DECIMAL_RUNS.test(rawRuns))) {
@@ -41,9 +41,9 @@ function readLighthouseRuns() {
   return Number.isSafeInteger(runs)
     ? Math.max(MIN_LIGHTHOUSE_RUNS, runs)
     : DEFAULT_LIGHTHOUSE_RUNS;
-}
+};
 
-function readUploadConfig() {
+const readUploadConfig = () => {
   const uploadTarget = runtimeEnv.get("LIGHTHOUSE_UPLOAD_TARGET")?.trim();
 
   if (uploadTarget === PUBLIC_UPLOAD_TARGET) {
@@ -55,14 +55,12 @@ function readUploadConfig() {
     reportFilenamePattern: `%%HOSTNAME%%-%%PATHNAME%%-%%DATETIME%%-lhci-${cliVersion}.report.%%EXTENSION%%`,
     target: FILESYSTEM_UPLOAD_TARGET,
   };
-}
+};
 
-function required(thresholdName = "minScore", threshold = 1) {
-  return [
-    "error",
-    { aggregationMethod: "median-run", [thresholdName]: threshold },
-  ];
-}
+const required = (thresholdName = "minScore", threshold = 1) => [
+  "error",
+  { aggregationMethod: "median-run", [thresholdName]: threshold },
+];
 
 const MAXIMUM_NUMERIC_VALUES = {
   "cumulative-layout-shift": 0.01,

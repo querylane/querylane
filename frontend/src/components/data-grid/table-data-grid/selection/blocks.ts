@@ -2,14 +2,10 @@ import type { Column } from "react-data-grid";
 import { getGridCell } from "@/components/data-grid/table-data-grid/cell/access";
 import { isGridActionColumnKey } from "@/components/data-grid/table-data-grid/columns/action-columns";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
-import {
-  type CellSelectionClipboardField,
-  formatCellSelectionForClipboard,
-} from "@/components/data-grid/table-data-grid/selection/clipboard-format";
-import {
-  type CellSelectionRange,
-  getCellSelectionBounds,
-} from "@/components/data-grid/table-data-grid/selection/range";
+import type { CellSelectionClipboardField } from "@/components/data-grid/table-data-grid/selection/clipboard-format";
+import { formatCellSelectionForClipboard } from "@/components/data-grid/table-data-grid/selection/clipboard-format";
+import type { CellSelectionRange } from "@/components/data-grid/table-data-grid/selection/range";
+import { getCellSelectionBounds } from "@/components/data-grid/table-data-grid/selection/range";
 import type { CellSelectionStore } from "@/components/data-grid/table-data-grid/selection/store";
 import { formatCellForClipboard } from "@/features/data-explorer/table-data/export/cell-value";
 import { cellNeedsFullValue } from "@/features/data-explorer/table-data/full-cell-resolver";
@@ -28,7 +24,7 @@ const NON_FORMULA_CELL_VALUE_CASES: ReadonlySet<string> = new Set([
 
 type CellSelectionBlocks = (TableCell | undefined)[][][];
 
-function getDisplayedDataColumnKeys(columns: Column<GridRow>[]) {
+const getDisplayedDataColumnKeys = (columns: Column<GridRow>[]) => {
   const dataColumns = columns.filter(
     (column) => !isGridActionColumnKey(column.key)
   );
@@ -40,9 +36,9 @@ function getDisplayedDataColumnKeys(columns: Column<GridRow>[]) {
     ),
     ...dataColumns.filter((column) => column.frozen === "end"),
   ].map((column) => column.key);
-}
+};
 
-function collectCellSelectionBlocks({
+const collectCellSelectionBlocks = ({
   cellSelectionStore,
   dataColumnKeys,
   dataColumnStart,
@@ -54,7 +50,7 @@ function collectCellSelectionBlocks({
   dataColumnStart: number;
   resultColumns: TableResultColumn[];
   rows: GridRow[];
-}) {
+}) => {
   const resultColumnByName = new Map(
     resultColumns.map((column) => [column.columnName, column])
   );
@@ -81,9 +77,9 @@ function collectCellSelectionBlocks({
   }
 
   return blocks;
-}
+};
 
-function collectCellSelectionBlock({
+const collectCellSelectionBlock = ({
   dataColumnKeys,
   dataColumnStart,
   lastColumnIndex,
@@ -99,7 +95,7 @@ function collectCellSelectionBlock({
   range: CellSelectionRange;
   resultColumnByName: Map<string, TableResultColumn>;
   rows: GridRow[];
-}) {
+}) => {
   const bounds = getCellSelectionBounds(range);
 
   const selectedRows = rows.slice(
@@ -128,9 +124,9 @@ function collectCellSelectionBlock({
         : getGridCell(row, resultColumn);
     })
   );
-}
+};
 
-function countCellsNeedingFullValueInBlocks(blocks: CellSelectionBlocks) {
+const countCellsNeedingFullValueInBlocks = (blocks: CellSelectionBlocks) => {
   let count = 0;
 
   for (const block of blocks) {
@@ -144,10 +140,10 @@ function countCellsNeedingFullValueInBlocks(blocks: CellSelectionBlocks) {
   }
 
   return count;
-}
+};
 
-function formatCellSelectionBlocks(blocks: CellSelectionBlocks) {
-  return formatCellSelectionForClipboard(
+const formatCellSelectionBlocks = (blocks: CellSelectionBlocks) =>
+  formatCellSelectionForClipboard(
     blocks.map((block) =>
       block.map((row) =>
         row.map(
@@ -162,7 +158,6 @@ function formatCellSelectionBlocks(blocks: CellSelectionBlocks) {
       )
     )
   );
-}
 
 export type { CellSelectionBlocks };
 

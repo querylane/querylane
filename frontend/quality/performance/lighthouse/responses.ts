@@ -1,3 +1,6 @@
+import databaseLocale from "../../../e2e/fixtures/database-locale.fixture.json" with {
+  type: "json",
+};
 import { isNonEmptyString } from "../../../src/lib/value-guards";
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
@@ -18,8 +21,7 @@ const sampleInstance = {
 };
 
 const sampleDatabase = {
-  characterSet: "UTF8",
-  collation: "en_US.UTF-8",
+  ...databaseLocale,
   displayName: "appdb",
   isSystemDatabase: false,
   name: "instances/production/databases/appdb",
@@ -243,46 +245,28 @@ const serializedMockResponses = new Map(
   )
 );
 
-function findLighthouseMockBody(url: string) {
-  let pathname: string;
+const findLighthouseMockBody = (url: string) => {
+  const [servicePath, methodName] =
+    URL.parse(url)
+      ?.pathname.split("/")
+      .filter(Boolean)
+      .slice(-MOCK_RPC_PATH_SEGMENT_COUNT) ?? [];
 
-  try {
-    ({ pathname } = new URL(url));
-  } catch {
-    return undefined;
-  }
+  const serviceName = servicePath?.split(".").at(-1);
 
-  const [servicePath, methodName] = pathname
-    .split("/")
-    .filter(Boolean)
-    .slice(-MOCK_RPC_PATH_SEGMENT_COUNT);
+  return isNonEmptyString(serviceName) && isNonEmptyString(methodName)
+    ? serializedMockResponses.get(`${serviceName}/${methodName}`)
+    : undefined;
+};
 
-  if (!(isNonEmptyString(servicePath) && isNonEmptyString(methodName))) {
-    return undefined;
-  }
+const createLighthouseMockResponse = (request: Request) => {
+  const body =
+    request.method === "POST" ? findLighthouseMockBody(request.url) : undefined;
 
-  const serviceName = servicePath.split(".").at(-1);
-
-  if (!isNonEmptyString(serviceName)) {
-    return undefined;
-  }
-
-  return serializedMockResponses.get(`${serviceName}/${methodName}`);
-}
-
-function createLighthouseMockResponse(request: Request) {
-  if (request.method !== "POST") {
-    return undefined;
-  }
-
-  const body = findLighthouseMockBody(request.url);
-
-  if (body === undefined) {
-    return undefined;
-  }
-
-  return new Response(body, { headers: JSON_HEADERS });
-}
+  return body === undefined
+    ? undefined
+    : new Response(body, { headers: JSON_HEADERS });
+};
 
 export {
   createLighthouseMockResponse,

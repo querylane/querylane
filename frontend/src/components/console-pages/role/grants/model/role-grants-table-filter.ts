@@ -26,15 +26,14 @@ interface RoleGrantsQueryScope {
   roleId: string;
 }
 
-function selectRoleGrantsTableSlice(
+const selectRoleGrantsTableSlice = (
   tableSlice: RoleGrantsTableSlice | undefined,
   source: RoleGrantsTableSource,
   filter: string | undefined
-) {
-  return tableSlice?.source === source && tableSlice.filter === filter
+) =>
+  tableSlice?.source === source && tableSlice.filter === filter
     ? tableSlice
     : undefined;
-}
 
 export type {
   RoleGrantsQueryScope,

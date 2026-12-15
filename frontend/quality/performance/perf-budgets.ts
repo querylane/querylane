@@ -50,11 +50,10 @@ interface PerformanceBudgetResult {
   unit: PerformanceMetricUnit;
 }
 
-function isPerformanceMetricName(
+const isPerformanceMetricName = (
   value: string
-): value is PerformanceMetricName {
-  return Object.hasOwn(FRONTEND_PERF_BUDGETS, value);
-}
+): value is PerformanceMetricName =>
+  Object.hasOwn(FRONTEND_PERF_BUDGETS, value);
 
 const evaluatePerformanceBudget: (
   metric: PerformanceMetricName,
@@ -71,21 +70,21 @@ const evaluatePerformanceBudget: (
   };
 };
 
-function formatBudgetValue(value: number, unit: PerformanceMetricUnit) {
+const formatBudgetValue = (value: number, unit: PerformanceMetricUnit) => {
   if (unit === "bytes") {
     return `${(value / BYTES_PER_KIB).toFixed(1)} KiB (${value} B)`;
   }
 
   return `${Math.ceil(value)} ms`;
-}
+};
 
-function formatPerformanceBudgetResult(result: PerformanceBudgetResult) {
+const formatPerformanceBudgetResult = (result: PerformanceBudgetResult) => {
   const comparison = result.ok ? "<=" : ">";
 
   return `${result.label}: ${formatBudgetValue(result.actual, result.unit)} ${comparison} ${formatBudgetValue(result.budget, result.unit)}`;
-}
+};
 
-function runPerformanceBudgetCli() {
+const runPerformanceBudgetCli = () => {
   const [metric, measurement] = process.argv.slice(2);
   const actual = Number(measurement);
 
@@ -109,7 +108,7 @@ function runPerformanceBudgetCli() {
   console.log(formatPerformanceBudgetResult(result));
 
   return result.ok ? SUCCESS_EXIT_CODE : FAILURE_EXIT_CODE;
-}
+};
 
 if (import.meta.main) {
   process.exitCode = runPerformanceBudgetCli();

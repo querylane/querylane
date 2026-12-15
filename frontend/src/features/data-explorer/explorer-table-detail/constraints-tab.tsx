@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Badge } from "@/components/querylane-ui/content/badge";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
 import { presentConstraintKindOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
@@ -26,19 +26,16 @@ const KEY_CONSTRAINT_TYPES = new Set<ConstraintType>([
   ConstraintType.UNIQUE,
 ]);
 
-function isKeyConstraint(constraint: TableConstraint) {
-  return KEY_CONSTRAINT_TYPES.has(constraint.type);
-}
+const isKeyConstraint = (constraint: TableConstraint) =>
+  KEY_CONSTRAINT_TYPES.has(constraint.type);
 
-function isForeignKeyConstraint(constraint: TableConstraint) {
-  return constraint.type === ConstraintType.FOREIGN_KEY;
-}
+const isForeignKeyConstraint = (constraint: TableConstraint) =>
+  constraint.type === ConstraintType.FOREIGN_KEY;
 
-function formatConstraintColumns(columnNames: string[]) {
-  return columnNames.length > 0 ? columnNames.join(", ") : "—";
-}
+const formatConstraintColumns = (columnNames: string[]) =>
+  columnNames.length > 0 ? columnNames.join(", ") : "—";
 
-function parseReferencedTableTarget(referencedTable: string) {
+const parseReferencedTableTarget = (referencedTable: string) => {
   if (!referencedTable) {
     return null;
   }
@@ -50,9 +47,9 @@ function parseReferencedTableTarget(referencedTable: string) {
   } catch {
     return null;
   }
-}
+};
 
-function ReferencedTableTarget({
+const ReferencedTableTarget = ({
   databaseId,
   instanceId,
   referencedTable,
@@ -60,7 +57,7 @@ function ReferencedTableTarget({
   databaseId: string;
   instanceId: string;
   referencedTable: string;
-}) {
+}) => {
   const target = parseReferencedTableTarget(referencedTable);
 
   if (!target) {
@@ -86,15 +83,15 @@ function ReferencedTableTarget({
       <span aria-hidden="true"> ↗</span>
     </Link>
   );
-}
+};
 
-function ConstraintBadge({
+const ConstraintBadge = ({
   children,
   tone = "secondary",
 }: {
   children: React.ReactNode;
   tone?: "ghost" | "outline" | "secondary" | "warning" | undefined;
-}) {
+}) => {
   const badgeTone = tone === "ghost" ? "ghost" : "default";
 
   return (
@@ -107,13 +104,13 @@ function ConstraintBadge({
       {children}
     </Badge>
   );
-}
+};
 
-function ConstraintDefinitionCell({
+const ConstraintDefinitionCell = ({
   constraint,
 }: {
   constraint: TableConstraint;
-}) {
+}) => {
   const definition =
     constraint.definition ||
     `${CONSTRAINT_TYPE_LABELS[constraint.type]} (${formatConstraintColumns(constraint.columnNames)})`;
@@ -123,34 +120,32 @@ function ConstraintDefinitionCell({
       {definition}
     </span>
   );
-}
+};
 
-function orderConstraintsByKind(constraints: TableConstraint[]) {
-  return [
-    ...constraints.filter((value) => isKeyConstraint(value)),
-    ...constraints.filter((value) => isForeignKeyConstraint(value)),
-    ...constraints.filter(
-      (constraint) => constraint.type === ConstraintType.CHECK
-    ),
-    ...constraints.filter(
-      (constraint) =>
-        !(
-          isKeyConstraint(constraint) ||
-          isForeignKeyConstraint(constraint) ||
-          constraint.type === ConstraintType.CHECK
-        )
-    ),
-  ];
-}
+const orderConstraintsByKind = (constraints: TableConstraint[]) => [
+  ...constraints.filter((value) => isKeyConstraint(value)),
+  ...constraints.filter((value) => isForeignKeyConstraint(value)),
+  ...constraints.filter(
+    (constraint) => constraint.type === ConstraintType.CHECK
+  ),
+  ...constraints.filter(
+    (constraint) =>
+      !(
+        isKeyConstraint(constraint) ||
+        isForeignKeyConstraint(constraint) ||
+        constraint.type === ConstraintType.CHECK
+      )
+  ),
+];
 
-function buildConstraintInventoryColumns({
+const buildConstraintInventoryColumns = ({
   databaseId,
   instanceId,
 }: {
   databaseId: string;
   instanceId: string;
-}) {
-  return [
+}) =>
+  [
     {
       accessorFn: (row) => row.constraintName,
       cell: ({ row }) => (
@@ -223,9 +218,8 @@ function buildConstraintInventoryColumns({
       },
     },
   ] satisfies DataTableColumnDef<TableConstraint>[];
-}
 
-function ConstraintsTab({
+const ConstraintsTab = ({
   databaseId,
   instanceId,
   query,
@@ -233,7 +227,7 @@ function ConstraintsTab({
   databaseId: string;
   instanceId: string;
   query: ReturnType<typeof useListTableConstraintsQuery>;
-}) {
+}) => {
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([query]);
 
@@ -291,6 +285,6 @@ function ConstraintsTab({
       toolbar={toolbar}
     />
   );
-}
+};
 
 export { ConstraintsTab };

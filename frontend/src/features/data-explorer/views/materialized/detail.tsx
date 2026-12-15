@@ -13,11 +13,15 @@ import { getConcurrentRefreshReadiness } from "./readiness";
 import { MaterializedViewSurface } from "./surface";
 import type { MaterializedViewTab } from "./tabs";
 
+const collectViewDependencies = <Dependency,>(
+  data: { pages: { viewDependencies: Dependency[] }[] } | undefined
+) => data?.pages.flatMap((page) => page.viewDependencies);
+
 const MATERIALIZED_METADATA_QUERY_OPTIONS = {
   staleTime: QUERY_STALE_TIME.static,
 } as const;
 
-function MaterializedViewDetail({
+const MaterializedViewDetail = ({
   databaseId,
   instanceId,
   schemaName,
@@ -29,7 +33,7 @@ function MaterializedViewDetail({
   schemaName: string | undefined;
   view: View;
   viewName: string;
-}) {
+}) => {
   const [activeTab, setActiveTab] = useState<MaterializedViewTab>("data");
   const relationInput = { parent: view.name };
 
@@ -64,9 +68,7 @@ function MaterializedViewDetail({
     viewName,
   });
 
-  const dependencies = dependenciesQuery.data?.pages.flatMap(
-    (page) => page.viewDependencies
-  );
+  const dependencies = collectViewDependencies(dependenciesQuery.data);
 
   const tabCounts: Record<MaterializedViewTab, number | undefined> = {
     columns: columnsQuery.data?.columns.length,
@@ -109,6 +111,6 @@ function MaterializedViewDetail({
       {({ grid }) => <MaterializedViewSurface {...surfaceProps} grid={grid} />}
     </AuthorizedTableGrid>
   );
-}
+};
 
 export { MaterializedViewDetail };

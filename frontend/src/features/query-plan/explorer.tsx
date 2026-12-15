@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
+} from "@/components/ui/querylane/layout/tabs";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
-import { DialogTitle } from "@/components/querylane-ui/overlays/dialog/layout";
-import {
-  type ExplainPlan,
-  flattenPlan,
-  type PlanNode,
-} from "./explain-plan-model";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
+import { DialogTitle } from "@/components/ui/querylane/overlays/dialog/layout";
+import type { ExplainPlan, PlanNode } from "./explain-plan-model";
+import { flattenPlan } from "./explain-plan-model";
 import { PlanMetricControls } from "./metric-controls";
+import type { PlanMetric } from "./metrics";
 import {
   defaultPlanMetric,
   largestMetricNode,
-  type PlanMetric,
   planMetricValue,
 } from "./metrics";
 import { PlanBody } from "./plan-body";
@@ -29,7 +26,7 @@ import { PlanSearch } from "./plan-search";
 
 const LARGE_PLAN_SIZE = 40;
 
-function PlanExplorer({
+const PlanExplorer = ({
   analyze,
   plan,
   rawPlan,
@@ -37,7 +34,7 @@ function PlanExplorer({
   analyze: boolean;
   plan: ExplainPlan;
   rawPlan: string;
-}) {
+}) => {
   const nodes = flattenPlan(plan.root);
   const initialMetric = defaultPlanMetric(nodes, analyze);
 
@@ -65,23 +62,22 @@ function PlanExplorer({
   const tableRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
 
-  useEffect(
-    function revealSelectedNode() {
-      const layout = layoutRef.current;
+  const revealSelectedNode = function revealSelectedNode() {
+    const layout = layoutRef.current;
 
-      const stacked =
-        layout && getComputedStyle(layout).flexDirection === "column";
+    const stacked =
+      layout && getComputedStyle(layout).flexDirection === "column";
 
-      if (selection.inspect && stacked === true) {
-        layout.querySelector("aside")?.scrollIntoView({ block: "nearest" });
-      } else if (mode === "tree") {
-        tableRef.current
-          ?.querySelector(`[data-plan-node="${selection.id}"]`)
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
-    },
-    [selection, mode]
-  );
+    if (selection.inspect && stacked === true) {
+      layout.querySelector("aside")?.scrollIntoView({ block: "nearest" });
+    } else if (mode === "tree") {
+      tableRef.current
+        ?.querySelector(`[data-plan-node="${selection.id}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+
+  useEffect(revealSelectedNode, [selection, mode]);
 
   const selected = nodes.find((node) => node.id === selection.id) ?? plan.root;
 
@@ -90,15 +86,15 @@ function PlanExplorer({
     ...nodes.map((node) => planMetricValue(node, metric) ?? 0)
   );
 
-  function selectNode(node: PlanNode) {
+  const selectNode = (node: PlanNode) => {
     setSelection({ id: node.id, inspect: true });
 
     setCollapsed(
       new Set([...collapsed].filter((id) => !node.id.startsWith(`${id}.`)))
     );
-  }
+  };
 
-  function toggleNode(node: PlanNode) {
+  const toggleNode = (node: PlanNode) => {
     const next = new Set(collapsed);
 
     if (next.has(node.id)) {
@@ -112,26 +108,35 @@ function PlanExplorer({
     }
 
     setCollapsed(next);
-  }
+  };
+
+  const changeMode = (value: string | null) => {
+    if (value === null) {
+      return;
+    }
+
+    setMode(value);
+
+    setSelection({ id: selection.id, inspect: false });
+
+    layoutRef.current?.scrollTo({ top: 0, left: 0 });
+  };
+
+  const focusPlan = () => {
+    setFocused(true);
+  };
+
+  const showJson = () => {
+    setMode("raw");
+  };
 
   const content = (
     <Tabs
-      aria-label="Query plan"
       className="@container flex min-h-0 flex-1 flex-col"
       data-agent-hidden={true}
-      onValueChange={(value: string | null) => {
-        if (value === null) {
-          return;
-        }
-
-        setMode(value);
-
-        setSelection({ id: selection.id, inspect: false });
-
-        layoutRef.current?.scrollTo({ top: 0, left: 0 });
-      }}
+      onValueChange={changeMode}
       presentation="flush"
-      role="region"
+      render={<section aria-label="Query plan" />}
       value={mode}
     >
       {!focused && <h2 className="sr-only">Query plan</h2>}
@@ -164,9 +169,7 @@ function PlanExplorer({
           </span>
         ) : (
           <Button
-            onClick={() => {
-              setFocused(true);
-            }}
+            onClick={focusPlan}
             presentation="compact"
             ref={focusButtonRef}
             size="xs"
@@ -202,9 +205,7 @@ function PlanExplorer({
         <PlanBody
           layoutRef={layoutRef}
           mode={mode}
-          onViewJson={() => {
-            setMode("raw");
-          }}
+          onViewJson={showJson}
           plan={plan}
           rawPlan={rawPlan}
           rows={{
@@ -224,12 +225,14 @@ function PlanExplorer({
     </Tabs>
   );
 
+  const restoreFocus = () => focusButtonRef.current;
+
   return (
     <Dialog onOpenChange={setFocused} open={focused}>
       {!focused && content}
       <DialogContent
         data-agent-hidden={true}
-        finalFocus={() => focusButtonRef.current}
+        finalFocus={restoreFocus}
         presentation="query-plan"
       >
         <DialogTitle className="sr-only">Query plan</DialogTitle>
@@ -237,6 +240,6 @@ function PlanExplorer({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
 export { PlanExplorer };

@@ -5,7 +5,7 @@ import { mockReadyEmptyApp } from "./querylane-rpc.fixture";
 const SCRIPT_CSP = "script-src 'self'; object-src 'none'; base-uri 'self'";
 const PRIMARY_FONT = /\/sans-core\.[\w]+\.woff2$/u;
 
-async function holdReact(page: Page) {
+const holdReact = async (page: Page) => {
   const gate: PromiseWithResolvers<void> = Promise.withResolvers();
   const errors: string[] = [];
 
@@ -22,8 +22,9 @@ async function holdReact(page: Page) {
   await page.addInitScript(() => {
     const observer = new MutationObserver(() => {
       if (document.querySelector("#root")) {
-        document.documentElement.dataset["themeAtBody"] =
-          document.documentElement.className;
+        const { className, dataset } = document.documentElement;
+
+        Object.assign(dataset, { themeAtBody: className });
 
         observer.disconnect();
       }
@@ -60,7 +61,7 @@ async function holdReact(page: Page) {
   });
 
   return { errors, release: gate.resolve };
-}
+};
 
 test("startup preloads the primary font and retains the saved theme after React mounts", async ({
   page,
@@ -95,7 +96,7 @@ test("startup preloads the primary font and retains the saved theme after React 
 
     await expect(preloads).toHaveAttribute("crossorigin", "");
 
-    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(async () => await document.fonts.ready);
 
     const href = await preloads.getAttribute("href");
 

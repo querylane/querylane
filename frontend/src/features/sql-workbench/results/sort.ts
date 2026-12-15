@@ -23,21 +23,21 @@ const SPECIAL_NUMERIC_RANK: Record<string, number> = {
   NaN: 2,
 };
 
-function decimalParts(value: string) {
+const decimalParts = (value: string) => {
   const groups = DECIMAL.exec(value)?.groups;
 
   if (!groups) {
     return null;
   }
 
-  const integer = groups["integer"] ?? "";
-  const digits = integer + (groups["fraction"] ?? "");
+  const { exponent: exponentText, fraction = "", integer = "", sign } = groups;
+  const digits = integer + fraction;
 
   if (digits.length === 0) {
     return null;
   }
 
-  const exponent = Number(groups["exponent"] ?? 0);
+  const exponent = Number(exponentText ?? 0);
 
   if (!Number.isSafeInteger(exponent)) {
     return null;
@@ -46,19 +46,19 @@ function decimalParts(value: string) {
   const significant = digits.replace(LEADING_ZEROES, "");
 
   return {
-    negative: significant.length > 0 && groups["sign"] === "-",
+    negative: significant.length > 0 && sign === "-",
     magnitude:
       significant.length === 0
         ? 0
         : integer.length - (digits.length - significant.length) + exponent,
     digits: significant.replace(TRAILING_ZEROES, "") || "0",
   };
-}
+};
 
-function compareMagnitude(
+const compareMagnitude = (
   a: NonNullable<ReturnType<typeof decimalParts>>,
   b: NonNullable<ReturnType<typeof decimalParts>>
-) {
+) => {
   if (a.digits === "0" && b.digits !== "0") {
     return -1;
   }
@@ -73,9 +73,9 @@ function compareMagnitude(
     a.magnitude - b.magnitude ||
     comparePrimitive(a.digits.padEnd(length, "0"), b.digits.padEnd(length, "0"))
   );
-}
+};
 
-function compareDecimal(left: string, right: string) {
+const compareDecimal = (left: string, right: string) => {
   const a = decimalParts(left);
   const b = decimalParts(right);
 
@@ -93,19 +93,19 @@ function compareDecimal(left: string, right: string) {
   const compared = compareMagnitude(a, b);
 
   return a.negative ? -compared : compared;
-}
+};
 
-function cellValue(cell: TableCell | undefined) {
+const cellValue = (cell: TableCell | undefined) => {
   const value = cell?.value?.kind;
 
   return value?.case === "nullValue" || value?.case === undefined
     ? undefined
     : value;
-}
+};
 
 type CellValue = NonNullable<ReturnType<typeof cellValue>>;
 
-function compareBytes(a: Uint8Array, b: Uint8Array) {
+const compareBytes = (a: Uint8Array, b: Uint8Array) => {
   for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
     const compared = (a[i] ?? 0) - (b[i] ?? 0);
 
@@ -115,9 +115,9 @@ function compareBytes(a: Uint8Array, b: Uint8Array) {
   }
 
   return a.length - b.length;
-}
+};
 
-function temporalParts(value: string) {
+const temporalParts = (value: string) => {
   let timestamp = value;
 
   if (DATE.test(value)) {
@@ -133,11 +133,11 @@ function temporalParts(value: string) {
   try {
     return fromJson(TimestampSchema, timestamp);
   } catch {
-    return undefined;
+    return null;
   }
-}
+};
 
-function compareTemporal(left: string, right: string) {
+const compareTemporal = (left: string, right: string) => {
   const a = temporalParts(left);
   const b = temporalParts(right);
 
@@ -153,9 +153,9 @@ function compareTemporal(left: string, right: string) {
   }
 
   return left.localeCompare(right, "en", { numeric: true });
-}
+};
 
-function compareRawValues(a: CellValue["value"], b: CellValue["value"]) {
+const compareRawValues = (a: CellValue["value"], b: CellValue["value"]) => {
   if (a instanceof Uint8Array && b instanceof Uint8Array) {
     return compareBytes(a, b);
   }
@@ -169,9 +169,9 @@ function compareRawValues(a: CellValue["value"], b: CellValue["value"]) {
   }
 
   return comparePrimitive(a, b);
-}
+};
 
-function compareCellValues(a: CellValue, b: CellValue) {
+const compareCellValues = (a: CellValue, b: CellValue) => {
   if (a.case === "timestampValue" && b.case === "timestampValue") {
     return compareTemporal(a.value, b.value);
   }
@@ -188,13 +188,13 @@ function compareCellValues(a: CellValue, b: CellValue) {
   }
 
   return compareRawValues(a.value, b.value);
-}
+};
 
-function compareCells(
+const compareCells = (
   left: TableCell | undefined,
   right: TableCell | undefined,
   descending: boolean
-) {
+) => {
   const a = cellValue(left);
   const b = cellValue(right);
 
@@ -213,13 +213,13 @@ function compareCells(
   const compared = compareCellValues(a, b);
 
   return descending ? -compared : compared;
-}
+};
 
-function sortSqlResultRows(
+const sortSqlResultRows = (
   rows: readonly TableResultRow[],
   columns: readonly TableResultColumn[],
   sorting: readonly ListSort[]
-) {
+) => {
   const indexes = new Map(
     columns.map((column, index) => [column.columnName, index])
   );
@@ -246,6 +246,6 @@ function sortSqlResultRows(
 
     return 0;
   });
-}
+};
 
 export { sortSqlResultRows };

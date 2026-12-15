@@ -1,13 +1,13 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight, Database, ShieldOff } from "lucide-react";
 import type { ComponentType } from "react";
 import { SectionCard } from "@/components/console-pages/layout/console-layout";
 import type { Section } from "@/components/console-pages/role/detail/role-detail-model";
 import { DatabaseSelect } from "@/components/console-pages/role/grants/grants-header";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface AccessSourceRow {
@@ -21,8 +21,8 @@ interface AccessSourceRow {
   tone: "danger" | "active";
 }
 
-function accessIconClassName(row: AccessSourceRow) {
-  return cn(
+const accessIconClassName = (row: AccessSourceRow) =>
+  cn(
     "flex size-8 shrink-0 items-center justify-center rounded-md",
     row.active &&
       row.tone === "danger" &&
@@ -32,15 +32,14 @@ function accessIconClassName(row: AccessSourceRow) {
       "bg-positive-500/15 text-positive-600 dark:text-positive-400",
     !row.active && "bg-muted text-muted-foreground/40"
   );
-}
 
-function AccessSummaryRow({
+const AccessSummaryRow = ({
   onJump,
   row,
 }: {
   onJump: (section: Section) => void;
   row: AccessSourceRow;
-}) {
+}) => {
   const { icon: Icon, jump } = row;
 
   const activePresentation =
@@ -90,12 +89,14 @@ function AccessSummaryRow({
   );
 
   if (jump) {
+    const handleJumpToSection = () => {
+      onJump(jump.section);
+    };
+
     return (
       <Button
         className="group flex h-auto w-full cursor-pointer items-center justify-start text-left"
-        onClick={() => {
-          onJump(jump.section);
-        }}
+        onClick={handleJumpToSection}
         presentation={
           row.active ? "access-summary-active" : "access-summary-inactive"
         }
@@ -108,9 +109,9 @@ function AccessSummaryRow({
   }
 
   return <div className={base}>{inner}</div>;
-}
+};
 
-function ScopeGroup({
+const ScopeGroup = ({
   label,
   onJump,
   rows,
@@ -118,7 +119,7 @@ function ScopeGroup({
   label: React.ReactNode;
   onJump: (section: Section) => void;
   rows: AccessSourceRow[];
-}) {
+}) => {
   if (rows.length === 0) {
     return null;
   }
@@ -133,9 +134,9 @@ function ScopeGroup({
       ))}
     </div>
   );
-}
+};
 
-function AccessSummary({
+const AccessSummary = ({
   databaseName,
   databases,
   onJump,
@@ -154,7 +155,7 @@ function AccessSummary({
   rlsNote: string | null;
   rows: AccessSourceRow[];
   selectedDatabaseId: string | undefined;
-}) {
+}) => {
   const clusterRows = rows.filter((row) => row.scope === "cluster");
   const databaseRows = rows.filter((row) => row.scope === "database");
 
@@ -203,6 +204,6 @@ function AccessSummary({
       ) : null}
     </SectionCard>
   );
-}
+};
 
 export { AccessSummary };

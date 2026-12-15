@@ -23,11 +23,11 @@ import {
 import { DatabaseSelect } from "@/components/console-pages/role/grants/grants-header";
 import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { GrantGroups } from "@/components/console-pages/role/grants/role-grants-groups";
-import { Card } from "@/components/querylane-ui/content/card/card";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
 import { EmptyState } from "@/components/section-feedback/empty-state";
 import { Badge } from "@/components/ui/content/badge";
 import { ItemGroup } from "@/components/ui/content/item/item";
+import { Card } from "@/components/ui/querylane/content/card/card";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import type { PredefinedRoleInfo } from "@/lib/roles/predefined";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
@@ -38,7 +38,7 @@ interface BuiltinParent {
   summary: string | null;
 }
 
-function BuiltinPowersCard({
+const BuiltinPowersCard = ({
   builtinInfo,
   instanceId,
   parents,
@@ -46,7 +46,7 @@ function BuiltinPowersCard({
   builtinInfo: PredefinedRoleInfo | null;
   instanceId: string;
   parents: BuiltinParent[];
-}) {
+}) => {
   const builtinCapabilities = builtinInfo?.implicit ?? [];
 
   return (
@@ -177,9 +177,9 @@ function BuiltinPowersCard({
       </div>
     </Card>
   );
-}
+};
 
-function BuiltinMembersCard({
+const BuiltinMembersCard = ({
   instanceId,
   members,
   roleName,
@@ -187,7 +187,7 @@ function BuiltinMembersCard({
   instanceId: string;
   members: RelatedRole[];
   roleName: string;
-}) {
+}) => {
   const isDatabaseOwner = roleName === "pg_database_owner";
   let body: React.ReactNode;
 
@@ -235,9 +235,9 @@ function BuiltinMembersCard({
       {body}
     </SectionCard>
   );
-}
+};
 
-function BuiltinExtraGrantsCard({
+const BuiltinExtraGrantsCard = ({
   databaseName,
   databases,
   error,
@@ -258,7 +258,9 @@ function BuiltinExtraGrantsCard({
   onSelectDatabase: (value: string) => void;
   roleName: string;
   selectedDatabaseId: string | undefined;
-}) {
+}) => {
+  const hasError = Boolean(error);
+
   let body: React.ReactNode;
 
   if (isPending) {
@@ -271,7 +273,7 @@ function BuiltinExtraGrantsCard({
         title="No databases"
       />
     );
-  } else if (Boolean(error)) {
+  } else if (hasError) {
     body = (
       <p className="text-sm text-destructive">
         Could not load grants for{" "}
@@ -308,9 +310,9 @@ function BuiltinExtraGrantsCard({
       {body}
     </SectionCard>
   );
-}
+};
 
-function BuiltinAttributesCard({ role }: { role: Role }) {
+const BuiltinAttributesCard = ({ role }: { role: Role }) => {
   const caps = capabilities(role.attributes);
 
   return (
@@ -325,9 +327,9 @@ function BuiltinAttributesCard({ role }: { role: Role }) {
       </div>
     </SectionCard>
   );
-}
+};
 
-function BuiltinManageCard({ role }: { role: Role }) {
+const BuiltinManageCard = ({ role }: { role: Role }) => {
   const sql = `GRANT ${role.roleName} TO your_role;\nREVOKE ${role.roleName} FROM your_role;`;
 
   return (
@@ -338,9 +340,9 @@ function BuiltinManageCard({ role }: { role: Role }) {
       <SqlCodeBlock sql={sql} />
     </SectionCard>
   );
-}
+};
 
-function BuiltinRoleBody({
+const BuiltinRoleBody = ({
   builtinInfo,
   databaseName,
   databases,
@@ -369,50 +371,48 @@ function BuiltinRoleBody({
   parents: BuiltinParent[];
   role: Role;
   selectedDatabaseId: string | undefined;
-}) {
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <KpiCard
-          label="Members"
-          sub={members.length === 1 ? "role holds this" : "roles hold this"}
-          value={members.length}
-        />
-        <KpiCard
-          label="Inherits"
-          sub={parents.length > 0 ? "built-in roles" : "standalone"}
-          value={parents.length}
-        />
-        <KpiCard
-          label="Introduced"
-          sub="PostgreSQL version"
-          value={builtinInfo?.since ?? "Built-in"}
-        />
-      </div>
-      <BuiltinPowersCard
-        builtinInfo={builtinInfo}
-        instanceId={instanceId}
-        parents={parents}
+}) => (
+  <>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <KpiCard
+        label="Members"
+        sub={members.length === 1 ? "role holds this" : "roles hold this"}
+        value={members.length}
       />
-      <BuiltinMembersCard
-        instanceId={instanceId}
-        members={members}
-        roleName={role.roleName}
+      <KpiCard
+        label="Inherits"
+        sub={parents.length > 0 ? "built-in roles" : "standalone"}
+        value={parents.length}
       />
-      <BuiltinExtraGrantsCard
-        databaseName={databaseName}
-        databases={databases}
-        error={grantsError}
-        isPending={grantsPending}
-        objects={grantObjects}
-        onSelectDatabase={onSelectDatabase}
-        roleName={role.roleName}
-        selectedDatabaseId={selectedDatabaseId}
+      <KpiCard
+        label="Introduced"
+        sub="PostgreSQL version"
+        value={builtinInfo?.since ?? "Built-in"}
       />
-      <BuiltinAttributesCard role={role} />
-      <BuiltinManageCard role={role} />
-    </>
-  );
-}
+    </div>
+    <BuiltinPowersCard
+      builtinInfo={builtinInfo}
+      instanceId={instanceId}
+      parents={parents}
+    />
+    <BuiltinMembersCard
+      instanceId={instanceId}
+      members={members}
+      roleName={role.roleName}
+    />
+    <BuiltinExtraGrantsCard
+      databaseName={databaseName}
+      databases={databases}
+      error={grantsError}
+      isPending={grantsPending}
+      objects={grantObjects}
+      onSelectDatabase={onSelectDatabase}
+      roleName={role.roleName}
+      selectedDatabaseId={selectedDatabaseId}
+    />
+    <BuiltinAttributesCard role={role} />
+    <BuiltinManageCard role={role} />
+  </>
+);
 
 export { BuiltinRoleBody };

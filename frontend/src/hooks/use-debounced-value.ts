@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
 
-function useDebouncedValue<T>(value: T, delayMs: number) {
+const useDebouncedValue = <T>(value: T, delayMs: number) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
 
-  useEffect(
-    function updateDebouncedValue() {
-      const timeoutId = globalThis.window.setTimeout(() => {
-        setDebouncedValue(value);
-      }, delayMs);
+  const updateDebouncedValue = function updateDebouncedValue() {
+    const timeoutId = globalThis.window.setTimeout(() => {
+      setDebouncedValue(value);
+    }, delayMs);
 
-      return () => {
-        globalThis.window.clearTimeout(timeoutId);
-      };
-    },
-    [delayMs, value]
-  );
+    return () => {
+      globalThis.window.clearTimeout(timeoutId);
+    };
+  };
+
+  useEffect(updateDebouncedValue, [delayMs, value]);
 
   return debouncedValue;
-}
+};
 
 export { useDebouncedValue };

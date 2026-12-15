@@ -31,11 +31,9 @@ const FLOW_DIMENSIONS = {
   }
 >;
 
-function flowDimensions(density: FlowCanvasDensity) {
-  return FLOW_DIMENSIONS[density];
-}
+const flowDimensions = (density: FlowCanvasDensity) => FLOW_DIMENSIONS[density];
 
-function nodeHeight(node: VisualizationNode, density: FlowCanvasDensity) {
+const nodeHeight = (node: VisualizationNode, density: FlowCanvasDensity) => {
   const dimensions = flowDimensions(density);
 
   return (
@@ -43,7 +41,7 @@ function nodeHeight(node: VisualizationNode, density: FlowCanvasDensity) {
     Math.min(node.data.lines.length, dimensions.maxVisibleLines) *
       dimensions.lineHeight
   );
-}
+};
 
 export type { FlowCanvasDensity };
 

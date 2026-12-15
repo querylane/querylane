@@ -1,16 +1,13 @@
 import type { ComponentProps, RefObject } from "react";
-import {
-  type ExplainPlan,
-  flattenPlan,
-  type PlanNode,
-} from "./explain-plan-model";
+import type { ExplainPlan, PlanNode } from "./explain-plan-model";
+import { flattenPlan } from "./explain-plan-model";
 import { OperatorTree } from "./operator-tree";
 import { PlanMap } from "./plan-map";
 import { PlanNodeInspector } from "./plan-node-inspector";
 import { PlanTiming } from "./plan-timing";
 import { RawPlan } from "./raw-plan";
 
-function PlanBody({
+const PlanBody = ({
   plan,
   mode,
   rawPlan,
@@ -30,7 +27,7 @@ function PlanBody({
   onViewJson: () => void;
   layoutRef: RefObject<HTMLDivElement | null>;
   tableRef: RefObject<HTMLDivElement | null>;
-}) {
+}) => {
   if (mode === "raw") {
     return (
       <div className="min-h-0 flex-1 overflow-auto">
@@ -58,9 +55,9 @@ function PlanBody({
       />
     </div>
   );
-}
+};
 
-function PlanVisualization({
+const PlanVisualization = ({
   mode,
   plan,
   rows,
@@ -72,7 +69,7 @@ function PlanVisualization({
   rows: ComponentProps<typeof OperatorTree>["rows"];
   selection: { id: string; inspect: boolean };
   tableRef: RefObject<HTMLDivElement | null>;
-}) {
+}) => {
   const { onSelect: handleSelect } = rows;
 
   if (mode === "timing") {
@@ -97,6 +94,6 @@ function PlanVisualization({
   }
 
   return <OperatorTree rows={rows} tableRef={tableRef} />;
-}
+};
 
 export { PlanBody };

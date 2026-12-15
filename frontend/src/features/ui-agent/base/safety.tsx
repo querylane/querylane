@@ -1,13 +1,37 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { BaseUiAnchorContext } from "./anchor";
+import type { BaseUiSafetyProps } from "./safety-context";
 import {
   BaseUiModalContext,
   BaseUiSafetyContext,
-  type BaseUiSafetyProps,
   useBaseUiSafety,
 } from "./safety-context";
 
-function BaseUiSafetyBoundary({
+const observeSafetyMarkers = (element: HTMLElement, update: () => void) => {
+  const observer = new MutationObserver(update);
+
+  for (
+    let ancestor: HTMLElement | null = element;
+    ancestor;
+    ancestor = ancestor.parentElement
+  ) {
+    observer.observe(ancestor, {
+      attributes: true,
+      attributeFilter: [
+        "data-agent-hidden",
+        "data-agent-secret",
+        "data-agent-confirm",
+      ],
+    });
+  }
+
+  return () => {
+    observer.disconnect();
+  };
+};
+
+const BaseUiSafetyBoundary = ({
   markers,
   modal = false,
   children,
@@ -15,7 +39,7 @@ function BaseUiSafetyBoundary({
   markers: unknown;
   modal?: boolean;
   children: ReactNode;
-}) {
+}) => {
   const inherited = useBaseUiSafety(markers);
   const [anchorSafety, setAnchorSafety] = useState<BaseUiSafetyProps>({});
 
@@ -28,59 +52,46 @@ function BaseUiSafetyBoundary({
       inherited["data-agent-confirm"] ?? anchorSafety["data-agent-confirm"],
   };
 
-  function registerAnchor(element: HTMLElement | null) {
-    if (element?.hasAttribute("aria-expanded") !== true) {
-      return undefined;
-    }
+  const watchAnchor = (element: HTMLElement) => {
+    const update = () => {
+      const { agentConfirm } =
+        element.parentElement?.closest<HTMLElement>("[data-agent-confirm]")
+          ?.dataset ?? {};
 
-    function update() {
       const next = {
         "data-agent-hidden":
           Boolean(
-            element?.parentElement?.closest(
+            element.parentElement?.closest(
               '[data-agent-hidden]:not([data-agent-hidden="false"])'
             )
           ) || undefined,
         "data-agent-secret":
           Boolean(
-            element?.parentElement?.closest(
+            element.parentElement?.closest(
               '[data-agent-secret]:not([data-agent-secret="false"])'
             )
           ) || undefined,
-        "data-agent-confirm":
-          element?.parentElement
-            ?.closest("[data-agent-confirm]")
-            ?.getAttribute("data-agent-confirm") ?? undefined,
+        "data-agent-confirm": agentConfirm,
       };
 
       setAnchorSafety((current) =>
-        JSON.stringify(current) === JSON.stringify(next) ? current : next
+        current["data-agent-confirm"] === next["data-agent-confirm"] &&
+        current["data-agent-hidden"] === next["data-agent-hidden"] &&
+        current["data-agent-secret"] === next["data-agent-secret"]
+          ? current
+          : next
       );
-    }
+    };
 
     update();
 
-    const observer = new MutationObserver(update);
+    return observeSafetyMarkers(element, update);
+  };
 
-    for (
-      let ancestor: HTMLElement | null = element;
-      ancestor;
-      ancestor = ancestor.parentElement
-    ) {
-      observer.observe(ancestor, {
-        attributes: true,
-        attributeFilter: [
-          "data-agent-hidden",
-          "data-agent-secret",
-          "data-agent-confirm",
-        ],
-      });
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }
+  const registerAnchor = (element: HTMLElement | null) =>
+    element?.hasAttribute("aria-expanded") === true
+      ? watchAnchor(element)
+      : undefined;
 
   return (
     <BaseUiAnchorContext value={registerAnchor}>
@@ -89,6 +100,6 @@ function BaseUiSafetyBoundary({
       </BaseUiModalContext>
     </BaseUiAnchorContext>
   );
-}
+};
 
 export { BaseUiSafetyBoundary };

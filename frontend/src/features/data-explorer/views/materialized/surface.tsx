@@ -1,12 +1,13 @@
 import { CircleCheck, Rows3, TriangleExclamationPoint } from "lucide-react";
 import type { ReactNode } from "react";
+import { createElement, Fragment } from "react";
+import { EmptyStatePanel } from "@/components/section-feedback/empty-state-panel";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/feedback/alert";
-import { Tabs, TabsContent } from "@/components/querylane-ui/layout/tabs";
-import { EmptyStatePanel } from "@/components/section-feedback/empty-state-panel";
+} from "@/components/ui/querylane/feedback/alert";
+import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
 import { ColumnsTab } from "@/features/data-explorer/explorer-table-detail/column/columns-tab";
 import { IndexesTab } from "@/features/data-explorer/explorer-table-detail/indexes-tab";
 import { formatRows } from "@/features/data-explorer/format-rows";
@@ -34,18 +35,14 @@ import { DependenciesTab } from "./dependencies";
 import type { ConcurrentRefreshReadiness } from "./readiness";
 import { refreshReadinessLabel } from "./readiness";
 import { MaterializedRefreshControl } from "./refresh-control";
+import type { MaterializedViewTab } from "./tabs";
+import { isMaterializedViewTab, MATERIALIZED_VIEW_TABS } from "./tabs";
 
-import {
-  isMaterializedViewTab,
-  MATERIALIZED_VIEW_TABS,
-  type MaterializedViewTab,
-} from "./tabs";
-
-function ConcurrentReadinessAlert({
+const ConcurrentReadinessAlert = ({
   readiness,
 }: {
   readiness: ConcurrentRefreshReadiness;
-}) {
+}) => {
   if (readiness === "checking" || readiness === "unavailable") {
     return null;
   }
@@ -73,9 +70,9 @@ function ConcurrentReadinessAlert({
       </AlertDescription>
     </Alert>
   );
-}
+};
 
-function MaterializedViewHeader({
+const MaterializedViewHeader = ({
   indexCount,
   indexesLoaded,
   readiness,
@@ -89,53 +86,45 @@ function MaterializedViewHeader({
   schemaName: string | undefined;
   view: View;
   viewName: string;
-}) {
-  return (
-    <ViewHeader
-      actions={
-        <MaterializedRefreshControl
-          name={view.name}
-          readiness={readiness}
-          viewName={viewName}
+}) => (
+  <ViewHeader
+    actions={
+      <MaterializedRefreshControl
+        name={view.name}
+        readiness={readiness}
+        viewName={viewName}
+      />
+    }
+    schemaName={schemaName}
+    stats={
+      <>
+        <HeaderStat
+          label="Rows"
+          value={`≈${formatRows(normalizeEstimatedRowCount(view.rowCount))}`}
         />
-      }
-      schemaName={schemaName}
-      stats={
-        <>
-          <HeaderStat
-            label="Rows"
-            value={`≈${formatRows(normalizeEstimatedRowCount(view.rowCount))}`}
-          />
-          <HeaderStat label="Size" value={formatBytes(view.sizeBytes)} />
-          <HeaderStat
-            label="Populated"
-            value={view.isPopulated ? "Yes" : "No"}
-          />
-          <HeaderStat
-            label="Indexes"
-            value={indexesLoaded ? indexCount.toLocaleString() : "—"}
-          />
-          <HeaderStat
-            label="Refresh"
-            value={refreshReadinessLabel(readiness)}
-          />
-        </>
-      }
-      view={view}
-      viewName={viewName}
-    />
-  );
-}
+        <HeaderStat label="Size" value={formatBytes(view.sizeBytes)} />
+        <HeaderStat label="Populated" value={view.isPopulated ? "Yes" : "No"} />
+        <HeaderStat
+          label="Indexes"
+          value={indexesLoaded ? indexCount.toLocaleString() : "—"}
+        />
+        <HeaderStat label="Refresh" value={refreshReadinessLabel(readiness)} />
+      </>
+    }
+    view={view}
+    viewName={viewName}
+  />
+);
 
-function MaterializedDataPanel({
+const MaterializedDataPanel = ({
   grid,
   isPopulated,
 }: {
   grid: ReactNode;
   isPopulated: boolean;
-}) {
+}) => {
   if (isPopulated) {
-    return grid;
+    return createElement(Fragment, null, grid);
   }
 
   return (
@@ -147,9 +136,9 @@ function MaterializedDataPanel({
       />
     </div>
   );
-}
+};
 
-function MaterializedViewTabs({
+const MaterializedViewTabs = ({
   activeTab,
   columnsQuery,
   constraintsQuery,
@@ -181,19 +170,21 @@ function MaterializedViewTabs({
   tabCounts: Record<MaterializedViewTab, number | undefined>;
   view: View;
   viewName: string;
-}) {
+}) => {
+  const changeMaterializedViewTab = (value: string | null) => {
+    if (value === null) {
+      return;
+    }
+
+    if (isMaterializedViewTab(value)) {
+      onTabChange(value);
+    }
+  };
+
   return (
     <Tabs
       className="min-h-0 w-full min-w-0 flex-1 flex-col"
-      onValueChange={(value: string | null) => {
-        if (value === null) {
-          return;
-        }
-
-        if (isMaterializedViewTab(value)) {
-          onTabChange(value);
-        }
-      }}
+      onValueChange={changeMaterializedViewTab}
       presentation="flush"
       value={activeTab}
     >
@@ -246,9 +237,9 @@ function MaterializedViewTabs({
       </TabsContent>
     </Tabs>
   );
-}
+};
 
-function MaterializedViewSurface({
+const MaterializedViewSurface = ({
   activeTab,
   columnsQuery,
   constraintsQuery,
@@ -282,36 +273,34 @@ function MaterializedViewSurface({
   tabCounts: Record<MaterializedViewTab, number | undefined>;
   view: View;
   viewName: string;
-}) {
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <MaterializedViewHeader
-        indexCount={indexes.length}
-        indexesLoaded={indexesQuery.data !== undefined}
-        readiness={readiness}
-        schemaName={schemaName}
-        view={view}
-        viewName={viewName}
-      />
-      <MaterializedViewTabs
-        activeTab={activeTab}
-        columnsQuery={columnsQuery}
-        constraintsQuery={constraintsQuery}
-        copyableDefinition={copyableDefinition}
-        databaseId={databaseId}
-        dependenciesQuery={dependenciesQuery}
-        grid={grid}
-        indexesQuery={indexesQuery}
-        instanceId={instanceId}
-        onTabChange={onTabChange}
-        readiness={readiness}
-        schemaName={schemaName}
-        tabCounts={tabCounts}
-        view={view}
-        viewName={viewName}
-      />
-    </div>
-  );
-}
+}) => (
+  <div className="flex h-full min-h-0 flex-col">
+    <MaterializedViewHeader
+      indexCount={indexes.length}
+      indexesLoaded={indexesQuery.data !== undefined}
+      readiness={readiness}
+      schemaName={schemaName}
+      view={view}
+      viewName={viewName}
+    />
+    <MaterializedViewTabs
+      activeTab={activeTab}
+      columnsQuery={columnsQuery}
+      constraintsQuery={constraintsQuery}
+      copyableDefinition={copyableDefinition}
+      databaseId={databaseId}
+      dependenciesQuery={dependenciesQuery}
+      grid={grid}
+      indexesQuery={indexesQuery}
+      instanceId={instanceId}
+      onTabChange={onTabChange}
+      readiness={readiness}
+      schemaName={schemaName}
+      tabCounts={tabCounts}
+      view={view}
+      viewName={viewName}
+    />
+  </div>
+);
 
 export { MaterializedViewSurface };

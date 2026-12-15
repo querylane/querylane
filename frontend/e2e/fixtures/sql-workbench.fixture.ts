@@ -18,66 +18,63 @@ const SHIPMENT_ROWS = [
   ["ML-2026-048296", "Pacific Crest Shipping", "2026-07-08"],
 ];
 
-function workbenchQueryResponses({
+const workbenchQueryResponses = ({
   notices = ["using index shipments_status_idx"],
   truncated = false,
 }: {
   notices?: string[];
   truncated?: boolean;
-} = {}) {
-  return [
-    create(ExecuteQueryResponseSchema, {
-      result: {
-        case: "columnMetadata",
-        value: {
-          columns: ["ref", "carrier", "eta"].map((columnName) => ({
-            columnName,
-            dataType: columnName === "eta" ? DataType.DATE : DataType.STRING,
-            rawType: columnName === "eta" ? "DATE" : "TEXT",
-          })),
-        },
+} = {}) => [
+  create(ExecuteQueryResponseSchema, {
+    result: {
+      case: "columnMetadata",
+      value: {
+        columns: ["ref", "carrier", "eta"].map((columnName) => ({
+          columnName,
+          dataType: columnName === "eta" ? DataType.DATE : DataType.STRING,
+          rawType: columnName === "eta" ? "DATE" : "TEXT",
+        })),
       },
-    }),
-    create(ExecuteQueryResponseSchema, {
-      result: {
-        case: "rowBatch",
-        value: {
-          rows: SHIPMENT_ROWS.map((values, index) =>
-            create(TableResultRowSchema, {
-              rowKey: `row-${index + 1}`,
-              values: values.map((value) =>
-                create(TableCellSchema, {
-                  value: { kind: { case: "stringValue", value } },
-                })
-              ),
-            })
-          ),
-        },
+    },
+  }),
+  create(ExecuteQueryResponseSchema, {
+    result: {
+      case: "rowBatch",
+      value: {
+        rows: SHIPMENT_ROWS.map((values, index) =>
+          create(TableResultRowSchema, {
+            rowKey: `row-${index + 1}`,
+            values: values.map((value) =>
+              create(TableCellSchema, {
+                value: { kind: { case: "stringValue", value } },
+              })
+            ),
+          })
+        ),
       },
-    }),
-    create(ExecuteQueryResponseSchema, {
-      result: {
-        case: "stats",
-        value: {
-          latency: durationFromMs(QUERY_LATENCY_MS),
-          notices,
-          rowCount: BigInt(SHIPMENT_ROWS.length),
-          truncated,
-        },
+    },
+  }),
+  create(ExecuteQueryResponseSchema, {
+    result: {
+      case: "stats",
+      value: {
+        latency: durationFromMs(QUERY_LATENCY_MS),
+        notices,
+        rowCount: BigInt(SHIPMENT_ROWS.length),
+        truncated,
       },
-    }),
-  ];
-}
+    },
+  }),
+];
 
-function workbenchQueryMessages(
+const workbenchQueryMessages = (
   options?: Parameters<typeof workbenchQueryResponses>[0]
-) {
-  return workbenchQueryResponses(options).map((message) =>
+) =>
+  workbenchQueryResponses(options).map((message) =>
     toJson(ExecuteQueryResponseSchema, message)
   );
-}
 
-async function readWorkbenchExecution(request: Request) {
+const readWorkbenchExecution = async (request: Request) => {
   const frame = new Uint8Array(
     await request.arrayBuffer(),
     CONNECT_ENVELOPE_HEADER_BYTES
@@ -87,6 +84,6 @@ async function readWorkbenchExecution(request: Request) {
     ExecuteQueryRequestSchema,
     new TextDecoder().decode(frame)
   );
-}
+};
 
 export { readWorkbenchExecution, workbenchQueryMessages };

@@ -3,7 +3,7 @@ import { observeTask } from "@/lib/background-task";
 import { captureException } from "@/lib/diagnostics";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 
-function reportActionError(error: unknown) {
+const reportActionError = (error: unknown) => {
   const uiError = normalizeAppUiError(error, {
     area: "ui-action",
     surface: "toast",
@@ -12,13 +12,13 @@ function reportActionError(error: unknown) {
   toast.error(uiError.title, { description: uiError.summary });
 
   captureException(error);
-}
+};
 
 /** Adapt async UI callbacks without discarding failures or exposing raw errors. */
-function handleAsyncAction<Args extends unknown[]>(
+const handleAsyncAction = <Args extends unknown[]>(
   action: (...args: Args) => Promise<unknown> | undefined
-) {
-  return ((...args) => {
+) =>
+  ((...args) => {
     try {
       const result = action(...args);
 
@@ -28,15 +28,12 @@ function handleAsyncAction<Args extends unknown[]>(
     } catch (error) {
       reportActionError(error);
     }
+  }) satisfies (...args: Args) => void;
 
-    return undefined;
-  }) satisfies (...args: Args) => undefined;
-}
-
-async function runPendingAction(
+const runPendingAction = async (
   setPending: (pending: boolean) => void,
   action: () => Promise<void>
-) {
+) => {
   setPending(true);
 
   try {
@@ -44,6 +41,6 @@ async function runPendingAction(
   } finally {
     setPending(false);
   }
-}
+};
 
 export { handleAsyncAction, runPendingAction };

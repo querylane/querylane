@@ -6,9 +6,8 @@ const EM_DASH = "—";
 
 type LoadedFacetState = Exclude<FacetState, "idle">;
 
-function loadedFacetState(state: FacetState) {
-  return state === "idle" ? "loading" : state;
-}
+const loadedFacetState = (state: FacetState) =>
+  state === "idle" ? "loading" : state;
 
 export type { LoadedFacetState };
 

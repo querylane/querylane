@@ -2,7 +2,28 @@
 
 import { useEffect, useRef } from "react";
 
-function CategoryInfiniteScrollSentinel({
+const observeSentinel = (
+  element: HTMLElement,
+  root: Element | null,
+  onLoadMore: () => void
+) => {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        onLoadMore();
+      }
+    },
+    { root }
+  );
+
+  observer.observe(element);
+
+  return () => {
+    observer.disconnect();
+  };
+};
+
+const CategoryInfiniteScrollSentinel = ({
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
@@ -12,38 +33,23 @@ function CategoryInfiniteScrollSentinel({
   isFetchingNextPage: boolean;
   onLoadMore: () => void;
   scrollRoot?: Element | null;
-}) {
+}) => {
   const ref = useRef<HTMLDivElement | null>(null);
 
-  useEffect(
-    function loadMoreWhenVisible() {
-      const element = ref.current;
+  const loadMoreWhenVisible = function loadMoreWhenVisible() {
+    const element = ref.current;
 
-      if (!(element && hasNextPage) || isFetchingNextPage) {
-        return undefined;
-      }
+    return element && hasNextPage && !isFetchingNextPage && scrollRoot !== null
+      ? observeSentinel(element, scrollRoot ?? null, onLoadMore)
+      : undefined;
+  };
 
-      if (scrollRoot === null) {
-        return undefined;
-      }
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            onLoadMore();
-          }
-        },
-        { root: scrollRoot ?? null }
-      );
-
-      observer.observe(element);
-
-      return (() => {
-        observer.disconnect();
-      }) satisfies (() => void) | undefined;
-    },
-    [hasNextPage, isFetchingNextPage, onLoadMore, scrollRoot]
-  );
+  useEffect(loadMoreWhenVisible, [
+    hasNextPage,
+    isFetchingNextPage,
+    onLoadMore,
+    scrollRoot,
+  ]);
 
   if (!(hasNextPage || isFetchingNextPage)) {
     return null;
@@ -57,6 +63,6 @@ function CategoryInfiniteScrollSentinel({
       {isFetchingNextPage ? "Loading more…" : "Scroll for more"}
     </div>
   );
-}
+};
 
 export { CategoryInfiniteScrollSentinel };

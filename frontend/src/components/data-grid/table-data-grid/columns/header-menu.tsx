@@ -9,28 +9,28 @@ import {
 } from "lucide-react";
 import type { MouseEvent, PointerEvent } from "react";
 import { useId, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { DropdownMenuCheckboxItem } from "@/components/querylane-ui/overlays/dropdown-menu/choices";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/querylane-ui/overlays/dropdown-menu/dropdown-menu";
-import {
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/querylane-ui/overlays/dropdown-menu/items";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { DropdownMenuCheckboxItem } from "@/components/ui/querylane/overlays/dropdown-menu/choices";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/querylane/overlays/dropdown-menu/dropdown-menu";
+import {
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/querylane/overlays/dropdown-menu/items";
 
-function stopHeaderClick(event: MouseEvent | PointerEvent) {
+const stopHeaderClick = (event: MouseEvent | PointerEvent) => {
   event.stopPropagation();
-}
+};
 
 interface ColumnHeaderMenuProps {
   canHide: boolean;
@@ -46,13 +46,13 @@ interface ColumnHeaderMenuProps {
   sortDirection?: "ASC" | "DESC" | undefined;
 }
 
-function HideColumnItem({
+const HideColumnItem = ({
   canHide,
   onHide,
 }: {
   canHide: boolean;
   onHide: () => void;
-}) {
+}) => {
   const hideDisabledReasonId = useId();
 
   return (
@@ -84,9 +84,9 @@ function HideColumnItem({
       </span>
     </>
   );
-}
+};
 
-function ColumnHeaderMenu({
+const ColumnHeaderMenu = ({
   canHide,
   columnName,
   columnRawType,
@@ -97,20 +97,20 @@ function ColumnHeaderMenu({
   onSortDesc,
   onToggleFreeze,
   sortDirection,
-}: ColumnHeaderMenuProps) {
+}: ColumnHeaderMenuProps) => {
   const [open, setOpen] = useState(false);
 
-  function handleSortAsc() {
+  const handleSortAsc = () => {
     onSortAsc();
 
     setOpen(false);
-  }
+  };
 
-  function handleSortDesc() {
+  const handleSortDesc = () => {
     onSortDesc();
 
     setOpen(false);
-  }
+  };
 
   return (
     <DropdownMenu onOpenChange={setOpen} open={open}>
@@ -176,6 +176,6 @@ function ColumnHeaderMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+};
 
 export { ColumnHeaderMenu };

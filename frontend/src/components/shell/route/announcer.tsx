@@ -3,7 +3,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function databasePageName(segments: string[]) {
+const databasePageName = (segments: string[]) => {
   if (!isNonEmptyString(segments[3])) {
     return "Instance overview";
   }
@@ -21,9 +21,9 @@ function databasePageName(segments: string[]) {
   }
 
   return "Database overview";
-}
+};
 
-function instancePageName(segments: string[]) {
+const instancePageName = (segments: string[]) => {
   const { 2: sub } = segments;
 
   if (!isNonEmptyString(sub)) {
@@ -43,31 +43,38 @@ function instancePageName(segments: string[]) {
   }
 
   return "Querylane";
-}
+};
 
-function pathnameToPageName(pathname: string) {
+const pathnameToPageName = (pathname: string) => {
   if (pathname === "/" || pathname === "") {
     return "Home";
   }
 
   const segments = pathname.split("/").filter(Boolean);
 
-  switch (segments[0]) {
-    case "setup":
-      return "Setup";
-    case "new-instance":
-      return "New instance";
-    case "access-denied":
-      return "Access denied";
-    case "instances":
-      return instancePageName(segments);
-    case undefined:
-    default:
-      return "Querylane";
-  }
-}
+  const [resource] = segments;
 
-export function RouteAnnouncer() {
+  switch (resource ?? "") {
+    case "setup": {
+      return "Setup";
+    }
+    case "new-instance": {
+      return "New instance";
+    }
+    case "access-denied": {
+      return "Access denied";
+    }
+    case "instances": {
+      return instancePageName(segments);
+    }
+
+    default: {
+      return "Querylane";
+    }
+  }
+};
+
+export const RouteAnnouncer = () => {
   const pathname = useLocation({ select: (location) => location.pathname });
   const announcement = pathnameToPageName(pathname);
 
@@ -76,4 +83,4 @@ export function RouteAnnouncer() {
       {announcement}
     </output>
   );
-}
+};

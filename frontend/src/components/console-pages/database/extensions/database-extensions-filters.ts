@@ -10,24 +10,20 @@ interface ExtensionFilters {
   status: ExtensionStatusFilter;
 }
 
-function matchesStatus(
+const matchesStatus = (
   extension: PresentedExtension,
   status: ExtensionStatusFilter
-) {
-  return status === "All" || extension.statusFilter === status;
-}
+) => status === "All" || extension.statusFilter === status;
 
-function matchesCategory(
+const matchesCategory = (
   extension: PresentedExtension,
   category: ExtensionCategoryFilter
-) {
-  return category === "All" || extension.category === category;
-}
+) => category === "All" || extension.category === category;
 
-function filterPresentedExtensions(
+const filterPresentedExtensions = (
   extensions: PresentedExtension[],
   filters: ExtensionFilters
-) {
+) => {
   const search = filters.search.trim().toLowerCase();
 
   return extensions.filter(
@@ -36,9 +32,9 @@ function filterPresentedExtensions(
       matchesCategory(extension, filters.category) &&
       (search === "" || extension.searchText.includes(search))
   );
-}
+};
 
-function extensionInventorySummary(extensions: PresentedExtension[]) {
+const extensionInventorySummary = (extensions: PresentedExtension[]) => {
   const installed = extensions.filter(
     (extension) => extension.statusFilter === "installed"
   ).length;
@@ -46,9 +42,9 @@ function extensionInventorySummary(extensions: PresentedExtension[]) {
   const available = extensions.length - installed;
 
   return `${installed} installed \u00B7 ${available} available on this server`;
-}
+};
 
-function extensionCategoryOptions(extensions: PresentedExtension[]) {
+const extensionCategoryOptions = (extensions: PresentedExtension[]) => {
   const categories = new Set<string>();
 
   for (const extension of extensions) {
@@ -60,7 +56,7 @@ function extensionCategoryOptions(extensions: PresentedExtension[]) {
   return [...categories]
     .toSorted((left, right) => left.localeCompare(right))
     .map((category) => ({ label: category, value: category }));
-}
+};
 
 export type { ExtensionCategoryFilter };
 

@@ -20,31 +20,27 @@ const RSTEST_PROJECT_NAMES = {
   unit: "unit",
 } as const;
 
-function createQuerylaneRstestBuildConfig() {
-  return {
-    performance: {
-      buildCache: true,
+const createQuerylaneRstestBuildConfig = () => ({
+  performance: {
+    buildCache: true,
+  },
+  plugins: [pluginReact({ reactCompiler: false })],
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
-    plugins: [pluginReact({ reactCompiler: false })],
-    resolve: {
-      alias: {
-        "@": path.resolve(import.meta.dirname, "./src"),
-      },
-    },
-  };
-}
+  },
+});
 
-function createQuerylaneRstestDomConfig() {
-  return {
-    ...createQuerylaneRstestBuildConfig(),
-    pool: RSTEST_DOM_POOL,
-    setupFiles: ["./rstest.setup.ts"],
-    testEnvironment: {
-      name: "happy-dom" as const,
-      prebundle: true,
-    },
-  };
-}
+const createQuerylaneRstestDomConfig = () => ({
+  ...createQuerylaneRstestBuildConfig(),
+  pool: RSTEST_DOM_POOL,
+  setupFiles: ["./rstest.setup.ts"],
+  testEnvironment: {
+    name: "happy-dom" as const,
+    prebundle: true,
+  },
+});
 
 export {
   createQuerylaneRstestBuildConfig,

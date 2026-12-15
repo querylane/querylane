@@ -10,7 +10,7 @@ const DATABASE_OVERVIEW_URL = "/instances/production/databases/appdb";
 const DATA_EXPLORER_URL_RE =
   /\/instances\/production\/databases\/appdb\/explorer/u;
 
-function isScriptOrStyleResponse(response: Response) {
+const isScriptOrStyleResponse = (response: Response) => {
   if (!response.ok()) {
     return false;
   }
@@ -18,13 +18,13 @@ function isScriptOrStyleResponse(response: Response) {
   const { pathname } = new URL(response.url());
 
   return pathname.endsWith(".js") || pathname.endsWith(".css");
-}
+};
 
 const isAsset = (request: Request) =>
   request.resourceType() === "script" ||
   request.resourceType() === "stylesheet";
 
-function createAssetPayloadRecorder(page: Page) {
+const createAssetPayloadRecorder = (page: Page) => {
   const pending = new Set<Request>();
   let idle: PromiseWithResolvers<void> | undefined;
   const assets: Response[] = [];
@@ -71,7 +71,7 @@ function createAssetPayloadRecorder(page: Page) {
 
   page.on("response", handleResponse);
 
-  async function drain() {
+  const drain = async () => {
     if (idle) {
       await idle.promise;
     }
@@ -80,10 +80,12 @@ function createAssetPayloadRecorder(page: Page) {
       throw new AggregateError(failures, "Asset payload measurement failed");
     }
 
-    const bodies = await Promise.all(assets.map((response) => response.body()));
+    const bodies = await Promise.all(
+      assets.map(async (response) => await response.body())
+    );
 
     return bodies.reduce((total, body) => total + gzipSync(body).byteLength, 0);
-  }
+  };
 
   return {
     drain,
@@ -106,7 +108,7 @@ function createAssetPayloadRecorder(page: Page) {
       }
     },
   };
-}
+};
 
 test.use({
   trace: {

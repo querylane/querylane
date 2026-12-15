@@ -1,11 +1,10 @@
 "use client";
 
+import type { Rect, VirtualItem } from "@tanstack/virtual-core";
 import {
   elementScroll,
   observeElementOffset,
   observeElementRect,
-  type Rect,
-  type VirtualItem,
   Virtualizer,
 } from "@tanstack/virtual-core";
 import { useEffect, useLayoutEffect, useReducer } from "react";
@@ -31,13 +30,13 @@ const RESOURCE_LIST_INITIAL_RECT = { height: 420, width: 300 } satisfies Rect;
 const useIsomorphicLayoutEffect =
   typeof document === "undefined" ? useEffect : useLayoutEffect;
 
-function useResourceListVirtualizer({
+const useResourceListVirtualizer = ({
   items,
   scrollElement,
 }: {
   items: VirtualResourceListItem[];
   scrollElement: HTMLDivElement | null;
-}) {
+}) => {
   const [virtualizerState, rerender] = useReducer(
     (state: { virtualizer: Virtualizer<HTMLDivElement, Element> }) => ({
       ...state,
@@ -94,21 +93,20 @@ function useResourceListVirtualizer({
     totalSize: number;
     virtualItems: VirtualItem[];
   };
-}
+};
 
-function readResourceVirtualItems(
+const readResourceVirtualItems = (
   state: { virtualizer: Virtualizer<HTMLDivElement, Element> },
   items: readonly VirtualResourceListItem[]
-) {
-  return state.virtualizer
+) =>
+  state.virtualizer
     .getVirtualItems()
     .filter((item) => items[item.index] !== undefined);
-}
 
-function observeResourceListRect(
+const observeResourceListRect = (
   instance: Virtualizer<HTMLDivElement, Element>,
-  callback: (rect: Rect) => void
-) {
+  onRectChange: (rect: Rect) => void
+) => {
   let lastHeight: number | null = null;
 
   return observeElementRect(instance, (rect) => {
@@ -121,43 +119,50 @@ function observeResourceListRect(
 
     lastHeight = height;
 
-    callback({
+    onRectChange({
       height,
       width: RESOURCE_LIST_INITIAL_RECT.width,
     });
   });
-}
+};
 
-function estimateResourceListItemSize(
+const estimateResourceListItemSize = (
   item: VirtualResourceListItem | undefined
-) {
+) => {
   if (!item) {
     return RESOURCE_LIST_FALLBACK_ITEM_SIZE;
   }
 
   switch (item.kind) {
-    case "category":
+    case "category": {
       return RESOURCE_LIST_CATEGORY_ITEM_SIZE;
-    case "resource":
+    }
+    case "resource": {
       return RESOURCE_LIST_RESOURCE_ITEM_SIZE;
+    }
     case "sentinel":
-    case "schemas-sentinel":
+    case "schemas-sentinel": {
       return RESOURCE_LIST_SENTINEL_ITEM_SIZE;
-    case "schema":
+    }
+    case "schema": {
       return RESOURCE_LIST_SCHEMA_ITEM_SIZE;
-    case "loading":
+    }
+    case "loading": {
       return RESOURCE_LIST_LOADING_ITEM_SIZE;
-    case "empty":
+    }
+    case "empty": {
       return RESOURCE_LIST_EMPTY_ITEM_SIZE;
-    default:
+    }
+    default: {
       return assertNeverVirtualResourceListItem(item);
+    }
   }
-}
+};
 
-function getResourceListItemKey(
+const getResourceListItemKey = (
   items: VirtualResourceListItem[],
   index: number
-) {
+) => {
   const item = items[index];
 
   if (!item) {
@@ -165,6 +170,6 @@ function getResourceListItemKey(
   }
 
   return item.key;
-}
+};
 
 export { useResourceListVirtualizer };

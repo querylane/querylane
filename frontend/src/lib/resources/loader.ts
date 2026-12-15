@@ -26,11 +26,11 @@ interface ResourceLoader<T = unknown> {
   retry: () => Promise<unknown>;
 }
 
-export function createResourceLoader<T>(query: QueryLike<T>, area: string) {
+export const createResourceLoader = <T>(query: QueryLike<T>, area: string) => {
   const hasData = query.data !== null && query.data !== undefined;
 
-  const retry = () =>
-    query.refetch().catch((error: unknown) => {
+  const retry = async () =>
+    await query.refetch().catch((error: unknown) => {
       handleQueryActionError(error, { action: "retry", area });
     });
 
@@ -49,4 +49,4 @@ export function createResourceLoader<T>(query: QueryLike<T>, area: string) {
     },
     retry,
   } satisfies ResourceLoader<T>;
-}
+};

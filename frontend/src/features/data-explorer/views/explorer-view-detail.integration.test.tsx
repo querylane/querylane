@@ -60,7 +60,8 @@ test("both materialized-view refresh modes stay visible to humans but cannot be 
   );
 
   const agent = createAgent({
-    allow: (action, { signal }) => requestAgentApproval(action, signal),
+    allow: async (action, { signal }) =>
+      await requestAgentApproval(action, signal),
   });
 
   const { wrapper, queryClient } = createQueryWrapper();

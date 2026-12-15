@@ -54,6 +54,8 @@ test.each([
       await aborted.promise;
     });
 
-    expect(result.current.explains["tab"]?.status).toBe(expected);
+    const { tab } = result.current.explains;
+
+    expect(tab?.status).toBe(expected);
   }
 );

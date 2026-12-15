@@ -14,10 +14,11 @@ interface QueryErrorResult {
   label: string;
 }
 
-export function collectQueryErrors(...queries: QueryErrorDescriptor[]) {
-  return queries.flatMap(({ endpoint, label, query }) =>
-    Boolean(query.error) ? [{ endpoint, error: query.error, label }] : []
-  );
-}
+export const collectQueryErrors = (...queries: QueryErrorDescriptor[]) =>
+  queries.flatMap(({ endpoint, label, query }) => {
+    const failed = Boolean(query.error);
+
+    return failed ? [{ endpoint, error: query.error, label }] : [];
+  });
 
 export type { QueryErrorResult };

@@ -1,13 +1,14 @@
+import { cn } from "cn";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
-import { SelectTrigger } from "@/components/querylane-ui/forms/select/select";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { Select, SelectValue } from "@/components/ui/forms/select/select";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
+import { SelectTrigger } from "@/components/ui/querylane/forms/select/select";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import { DataTableFilter } from "@/components/ui/tables/data-table/filter";
 import { filterPoliciesByMode } from "@/features/data-explorer/explorer-table-detail/inventory-filters";
 import { presentPolicyModeOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
@@ -18,10 +19,10 @@ import {
   policyModeLabel,
   policyModePresentation,
 } from "@/features/data-explorer/explorer-table-detail/policy/model";
+import type { PolicyPageSize } from "@/features/data-explorer/explorer-table-detail/policy/pagination";
 import {
   isPolicyPageSize,
   POLICY_PAGE_SIZE_OPTIONS,
-  type PolicyPageSize,
 } from "@/features/data-explorer/explorer-table-detail/policy/pagination";
 import { deriveRlsPreview } from "@/features/data-explorer/explorer-table-detail/policy/preview";
 import {
@@ -36,12 +37,11 @@ import {
   pageIndexForPageSizeChange,
 } from "@/lib/pagination";
 import { formatPolicyCommand } from "@/lib/protobuf-enums";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { TablePolicy } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
   PolicyCommand,
   PolicyMode,
-  type TablePolicy,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
 const PREVIEW_POLICY_COMMANDS: PolicyCommand[] = [
@@ -51,95 +51,89 @@ const PREVIEW_POLICY_COMMANDS: PolicyCommand[] = [
   PolicyCommand.DELETE,
 ];
 
-function PolicyExpression({ expression }: { expression: string }) {
-  return (
-    <SqlCodeBlock
-      className="mt-1"
-      copyable={false}
-      sql={expression}
-      variant="compact"
-    />
-  );
-}
+const PolicyExpression = ({ expression }: { expression: string }) => (
+  <SqlCodeBlock
+    className="mt-1"
+    copyable={false}
+    sql={expression}
+    variant="compact"
+  />
+);
 
-function PolicyCard({ policy }: { policy: TablePolicy }) {
-  return (
-    <article className="rounded-lg border bg-card p-3 shadow-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-mono text-sm font-semibold">{policy.policyName}</h2>
-        <Badge className="h-[18px]" presentation="identifier" variant="outline">
-          FOR {formatPolicyCommand(policy.command)}
-        </Badge>
-        <Badge
-          className="h-[18px]"
-          presentation={policyModePresentation(policy.mode)}
-          variant="secondary"
-        >
-          {policyModeLabel(policy.mode)}
-        </Badge>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">
-          TO {formatPolicyRoles(policy)}
-        </span>
+const PolicyCard = ({ policy }: { policy: TablePolicy }) => (
+  <article className="rounded-lg border bg-card p-3 shadow-xs">
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="font-mono text-sm font-semibold">{policy.policyName}</h2>
+      <Badge className="h-[18px]" presentation="identifier" variant="outline">
+        FOR {formatPolicyCommand(policy.command)}
+      </Badge>
+      <Badge
+        className="h-[18px]"
+        presentation={policyModePresentation(policy.mode)}
+        variant="secondary"
+      >
+        {policyModeLabel(policy.mode)}
+      </Badge>
+      <span className="ml-auto font-mono text-xs text-muted-foreground">
+        TO {formatPolicyRoles(policy)}
+      </span>
+    </div>
+    {policy.usingExpression ? (
+      <div className="mt-3">
+        <div className="font-semibold tracking-wider text-(length:--text-micro) text-muted-foreground uppercase">
+          USING
+        </div>
+        <PolicyExpression expression={policy.usingExpression} />
       </div>
-      {policy.usingExpression ? (
-        <div className="mt-3">
-          <div className="font-semibold tracking-wider text-(length:--text-micro) text-muted-foreground uppercase">
-            USING
-          </div>
-          <PolicyExpression expression={policy.usingExpression} />
+    ) : null}
+    {policy.checkExpression ? (
+      <div className="mt-2">
+        <div className="font-semibold tracking-wider text-(length:--text-micro) text-muted-foreground uppercase">
+          WITH CHECK
         </div>
-      ) : null}
-      {policy.checkExpression ? (
-        <div className="mt-2">
-          <div className="font-semibold tracking-wider text-(length:--text-micro) text-muted-foreground uppercase">
-            WITH CHECK
-          </div>
-          <PolicyExpression expression={policy.checkExpression} />
-        </div>
-      ) : null}
-    </article>
-  );
-}
+        <PolicyExpression expression={policy.checkExpression} />
+      </div>
+    ) : null}
+  </article>
+);
 
-function RlsCombinationGuide() {
-  return (
-    <section className="rounded-lg border bg-card p-4 shadow-xs">
-      <h2 className="text-sm font-semibold">How the server combines these</h2>
-      <ol className="mt-3 flex list-none flex-col gap-2 pl-0 text-sm leading-relaxed text-muted-foreground">
-        <li>
-          <span className="font-medium text-foreground">1 · Grants first.</span>{" "}
-          A role with no SELECT grant sees nothing; RLS never even runs.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">
-            2 · PERMISSIVE policies OR together.
-          </span>{" "}
-          A row is visible if any one matches.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">
-            3 · RESTRICTIVE policies AND on top.
-          </span>{" "}
-          Every one must also pass.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">
-            4 · No matching policy = zero rows.
-          </span>{" "}
-          RLS is default-deny, not default-allow.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">
-            5 · Owner and BYPASSRLS skip it
-          </span>{" "}
-          unless FORCE ROW LEVEL SECURITY is set.
-        </li>
-      </ol>
-    </section>
-  );
-}
+const RlsCombinationGuide = () => (
+  <section className="rounded-lg border bg-card p-4 shadow-xs">
+    <h2 className="text-sm font-semibold">How the server combines these</h2>
+    <ol className="mt-3 flex list-none flex-col gap-2 pl-0 text-sm leading-relaxed text-muted-foreground">
+      <li>
+        <span className="font-medium text-foreground">1 · Grants first.</span> A
+        role with no SELECT grant sees nothing; RLS never even runs.
+      </li>
+      <li>
+        <span className="font-medium text-foreground">
+          2 · PERMISSIVE policies OR together.
+        </span>{" "}
+        A row is visible if any one matches.
+      </li>
+      <li>
+        <span className="font-medium text-foreground">
+          3 · RESTRICTIVE policies AND on top.
+        </span>{" "}
+        Every one must also pass.
+      </li>
+      <li>
+        <span className="font-medium text-foreground">
+          4 · No matching policy = zero rows.
+        </span>{" "}
+        RLS is default-deny, not default-allow.
+      </li>
+      <li>
+        <span className="font-medium text-foreground">
+          5 · Owner and BYPASSRLS skip it
+        </span>{" "}
+        unless FORCE ROW LEVEL SECURITY is set.
+      </li>
+    </ol>
+  </section>
+);
 
-function RlsPreview({ policies }: { policies: TablePolicy[] }) {
+const RlsPreview = ({ policies }: { policies: TablePolicy[] }) => {
   const roleOptions = collectPolicyRoles(policies);
   const [selectedRole, setSelectedRole] = useState(roleOptions[0] ?? "public");
   const [selectedCommand, setSelectedCommand] = useState(PolicyCommand.SELECT);
@@ -158,13 +152,13 @@ function RlsPreview({ policies }: { policies: TablePolicy[] }) {
     role: activeRole,
   });
 
-  function handleRoleChange(value: string | null) {
+  const handleRoleChange = (value: string | null) => {
     if (isNonEmptyString(value)) {
       setSelectedRole(value);
     }
-  }
+  };
 
-  function handleCommandChange(value: string | null) {
+  const handleCommandChange = (value: string | null) => {
     const command = PREVIEW_POLICY_COMMANDS.find(
       (candidate) => String(candidate) === value
     );
@@ -172,7 +166,7 @@ function RlsPreview({ policies }: { policies: TablePolicy[] }) {
     if (command !== undefined) {
       setSelectedCommand(command);
     }
-  }
+  };
 
   return (
     <section className="rounded-lg border bg-card p-4 shadow-xs">
@@ -264,13 +258,13 @@ function RlsPreview({ policies }: { policies: TablePolicy[] }) {
       </div>
     </section>
   );
-}
+};
 
-function PoliciesTab({
+const PoliciesTab = ({
   query,
 }: {
   query: ReturnType<typeof useListTablePoliciesQuery>;
-}) {
+}) => {
   const [policySearch, setPolicySearch] = useState("");
   const [modeFilters, setModeFilters] = useState<string[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
@@ -330,17 +324,45 @@ function PoliciesTab({
     visiblePolicies.length
   );
 
-  function handlePolicySearchChange(nextSearch: string) {
+  const handlePolicySearchChange = (nextSearch: string) => {
     setPageIndex(0);
 
     setPolicySearch(nextSearch);
-  }
+  };
 
-  function handlePolicyModeFiltersChange(nextModeFilters: string[]) {
+  const handlePolicyModeFiltersChange = (nextModeFilters: string[]) => {
     setPageIndex(0);
 
     setModeFilters(nextModeFilters);
-  }
+  };
+
+  const changePolicyPageSize = (nextValue: string | null) => {
+    if (typeof nextValue !== "string") {
+      return;
+    }
+
+    const nextPageSize = Number(nextValue);
+
+    if (isPolicyPageSize(nextPageSize)) {
+      setPageIndex(
+        pageIndexForPageSizeChange({
+          nextPageSize,
+          pageIndex: currentPageIndex,
+          pageSize,
+        })
+      );
+
+      setPageSize(nextPageSize);
+    }
+  };
+
+  const previousPolicyPage = () => {
+    setPageIndex(Math.max(0, currentPageIndex - 1));
+  };
+
+  const nextPolicyPage = () => {
+    setPageIndex(Math.min(pageCount - 1, currentPageIndex + 1));
+  };
 
   return (
     <div className="flex flex-col gap-3" data-querylane-slot="policies-tab">
@@ -395,28 +417,7 @@ function PoliciesTab({
         className="m-0 flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2 border-0 p-0 text-xs text-muted-foreground"
       >
         <span className="text-xs">Rows per page</span>
-        <Select
-          onValueChange={(nextValue) => {
-            if (typeof nextValue !== "string") {
-              return;
-            }
-
-            const nextPageSize = Number(nextValue);
-
-            if (isPolicyPageSize(nextPageSize)) {
-              setPageIndex(
-                pageIndexForPageSizeChange({
-                  nextPageSize,
-                  pageIndex: currentPageIndex,
-                  pageSize,
-                })
-              );
-
-              setPageSize(nextPageSize);
-            }
-          }}
-          value={String(pageSize)}
-        >
+        <Select onValueChange={changePolicyPageSize} value={String(pageSize)}>
           <SelectTrigger
             aria-label="Rows per page"
             className="h-7 w-16"
@@ -438,15 +439,10 @@ function PoliciesTab({
               Showing {firstPolicy}–{lastPolicy} of {visiblePolicies.length}{" "}
               policies
             </span>
-            <span
-              aria-atomic="true"
-              aria-live="polite"
-              className="sr-only"
-              role="status"
-            >
+            <output aria-atomic="true" aria-live="polite" className="sr-only">
               Showing {firstPolicy}–{lastPolicy} of {visiblePolicies.length}{" "}
               policies. Page {currentPageIndex + 1} of {pageCount}.
-            </span>
+            </output>
           </>
         ) : null}
         <nav aria-label="Policy pages" className="flex items-center gap-2">
@@ -454,9 +450,7 @@ function PoliciesTab({
             aria-label="Previous policies page"
             className="size-7"
             disabled={currentPageIndex === 0}
-            onClick={() => {
-              setPageIndex(Math.max(0, currentPageIndex - 1));
-            }}
+            onClick={previousPolicyPage}
             presentation="unpadded"
             size="sm"
             type="button"
@@ -471,9 +465,7 @@ function PoliciesTab({
             aria-label="Next policies page"
             className="size-7"
             disabled={currentPageIndex >= pageCount - 1}
-            onClick={() => {
-              setPageIndex(Math.min(pageCount - 1, currentPageIndex + 1));
-            }}
+            onClick={nextPolicyPage}
             presentation="unpadded"
             size="sm"
             type="button"
@@ -489,6 +481,6 @@ function PoliciesTab({
       </div>
     </div>
   );
-}
+};
 
 export { PoliciesTab };

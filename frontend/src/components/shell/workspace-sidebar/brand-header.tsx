@@ -2,13 +2,13 @@
 
 import { useShortcutHint } from "@ui-sdk/react/shortcuts";
 import { Search } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { useCommandPalette } from "@/components/querylane-ui/command-palette/context";
-import { SidebarTrigger } from "@/components/querylane-ui/sidebar/controls";
 import { Logo } from "@/components/shell/brand-logo";
+import { useCommandPalette } from "@/components/shell/command-palette/context";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { SidebarTrigger } from "@/components/ui/querylane/sidebar/controls";
 import { useDb } from "@/lib/database/context-state";
 
-function SidebarSearchButton() {
+const SidebarSearchButton = () => {
   const { openPalette } = useCommandPalette();
   const shortcut = useShortcutHint("mod+k");
 
@@ -35,10 +35,16 @@ function SidebarSearchButton() {
       </span>
     </Button>
   );
-}
+};
 
-export function SidebarBrandHeader() {
+export const SidebarBrandHeader = () => {
   const { navigateToInstance, selectedInstance } = useDb();
+
+  const goToOverview = () => {
+    if (selectedInstance) {
+      navigateToInstance(selectedInstance);
+    }
+  };
 
   return (
     <div className="flex flex-col">
@@ -47,11 +53,7 @@ export function SidebarBrandHeader() {
           aria-description="Go to instance overview"
           className="size-auto min-w-0 shrink"
           disabled={!selectedInstance}
-          onClick={() => {
-            if (selectedInstance) {
-              navigateToInstance(selectedInstance);
-            }
-          }}
+          onClick={goToOverview}
           presentation="compact-group"
           type="button"
           variant="ghost"
@@ -72,4 +74,4 @@ export function SidebarBrandHeader() {
       </div>
     </div>
   );
-}
+};

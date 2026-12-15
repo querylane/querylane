@@ -19,15 +19,14 @@ interface IssuePathCursor {
   stop: boolean;
 }
 
-function issuePathKey(
+const issuePathKey = (
   segment: StandardSchemaV1.PathSegment | PropertyKey | undefined
-) {
-  return segment !== null && typeof segment === "object" && "key" in segment
+) =>
+  segment !== null && typeof segment === "object" && "key" in segment
     ? segment.key
     : segment;
-}
 
-function normalizeMapIssuePath({
+const normalizeMapIssuePath = ({
   field,
   path,
   values,
@@ -37,14 +36,22 @@ function normalizeMapIssuePath({
   path: IssuePath;
   values: FormValues;
   cursor: IssuePathCursor;
-}) {
+}) => {
   const key = issuePathKey(path[cursor.index + 1]);
   const entries = values[field.localName];
   const mapEntries = isUnknownArray(entries) ? entries : [];
 
   const mapIndex =
     typeof key === "string"
-      ? mapEntries.findIndex((entry) => isRecord(entry) && entry["key"] === key)
+      ? mapEntries.findIndex((entry) => {
+          if (!isRecord(entry)) {
+            return false;
+          }
+
+          const { key: entryKey } = entry;
+
+          return entryKey === key;
+        })
       : -1;
 
   if (
@@ -73,9 +80,9 @@ function normalizeMapIssuePath({
   }
 
   cursor.stop = true;
-}
+};
 
-function normalizeMessageIssuePath({
+const normalizeMessageIssuePath = ({
   field,
   path,
   values,
@@ -85,7 +92,7 @@ function normalizeMessageIssuePath({
   path: IssuePath;
   values: FormValues;
   cursor: IssuePathCursor;
-}) {
+}) => {
   if (
     isWrapperDesc(field.message) ||
     usesSpecialFormRepresentation(field.message.typeName)
@@ -110,9 +117,9 @@ function normalizeMessageIssuePath({
   }
 
   cursor.desc = field.message;
-}
+};
 
-function advanceIssuePath({
+const advanceIssuePath = ({
   path,
   values,
   cursor,
@@ -120,7 +127,7 @@ function advanceIssuePath({
   path: IssuePath;
   values: FormValues;
   cursor: IssuePathCursor;
-}) {
+}) => {
   const key = issuePathKey(path[cursor.index]);
 
   if (typeof key === "number") {
@@ -150,9 +157,9 @@ function advanceIssuePath({
   }
 
   advanceFieldIssuePath({ field, path, values, cursor });
-}
+};
 
-function advanceFieldIssuePath({
+const advanceFieldIssuePath = ({
   field,
   path,
   values,
@@ -162,7 +169,7 @@ function advanceFieldIssuePath({
   path: IssuePath;
   values: FormValues;
   cursor: IssuePathCursor;
-}) {
+}) => {
   if (field.fieldKind === "map") {
     normalizeMapIssuePath({ field, path, values, cursor });
 
@@ -179,13 +186,13 @@ function advanceFieldIssuePath({
   }
 
   cursor.desc = undefined;
-}
+};
 
-function normalizeIssuePath(
+const normalizeIssuePath = (
   desc: DescMessage,
   issue: SchemaIssue,
   values: FormValues
-) {
+) => {
   const cursor: IssuePathCursor = {
     desc,
     normalized: [],
@@ -200,7 +207,7 @@ function normalizeIssuePath(
   }
 
   return cursor.normalized;
-}
+};
 
 interface NormalizedProtoIssue {
   message: string;

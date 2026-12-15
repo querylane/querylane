@@ -113,8 +113,9 @@ test("an unavailable instance cannot starve other instances or the meta database
 
   const client = createClient(SchemaService, transport);
 
-  const inFlight = Array.from({ length: 4 }, () =>
-    client.listSchemas({ parent: primary })
+  const inFlight = Array.from(
+    { length: 4 },
+    async () => await client.listSchemas({ parent: primary })
   );
 
   const controller = new AbortController();
@@ -124,7 +125,7 @@ test("an unavailable instance cannot starve other instances or the meta database
     { signal: controller.signal }
   );
 
-  const outcome = queued.catch((error: unknown) => error);
+  const outcome = queued.catch((queueError: unknown) => queueError);
 
   try {
     await allAdmitted.promise;

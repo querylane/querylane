@@ -6,17 +6,15 @@ import { mockReadyEmptyApp } from "../journeys/querylane-rpc.fixture";
 
 const ADVANCED_CONNECTION_OPTIONS_RE = /Advanced connection options/u;
 
-function onboardingPanel(page: Page) {
-  return page.getByTestId("onboarding-panel");
-}
+const onboardingPanel = (page: Page) => page.getByTestId("onboarding-panel");
 
-async function openSetupMethod(page: Page, method: string, heading: string) {
+const openSetupMethod = async (page: Page, method: string, heading: string) => {
   await mockOnboardingRequiredScenario(page);
 
   await page.goto(`/setup?method=${method}`);
 
   await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-}
+};
 
 test.describe("setup wizard configure phases", () => {
   test("UI-configured path shows advanced SSL negotiation options", async ({
@@ -50,7 +48,7 @@ test.describe("setup wizard configure phases", () => {
   });
 });
 
-async function openCreateInstance(page: Page) {
+const openCreateInstance = async (page: Page) => {
   await mockReadyEmptyApp(page);
 
   await page.goto("/new-instance");
@@ -58,11 +56,10 @@ async function openCreateInstance(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Postgres server to manage" })
   ).toBeVisible();
-}
+};
 
-function createInstanceForm(page: Page) {
-  return page.getByTestId("create-instance-page");
-}
+const createInstanceForm = (page: Page) =>
+  page.getByTestId("create-instance-page");
 
 test.describe("create instance form", () => {
   test("DSN-prefilled advanced fields stay readable", async ({ page }) => {

@@ -3,17 +3,16 @@ import { ruleY } from "@tanstack/charts/rule";
 import { text } from "@tanstack/charts/text";
 import type { ChartThreshold } from "@/components/charts/chart-context";
 
-function thresholdColor(tone: ChartThreshold["tone"]) {
-  return tone === "critical"
+const thresholdColor = (tone: ChartThreshold["tone"]) =>
+  tone === "critical"
     ? "var(--color-destructive)"
     : "var(--color-muted-foreground)";
-}
 
-export function buildThresholdMarks(
+export const buildThresholdMarks = (
   thresholds: ChartThreshold[] | undefined,
   endTime: Date,
   dashPattern: string
-) {
+) => {
   const thresholdRules = (thresholds ?? []).map((threshold) =>
     decorative(
       ruleY([threshold.value], {
@@ -54,4 +53,4 @@ export function buildThresholdMarks(
   );
 
   return [...thresholdRules, ...thresholdLabels];
-}
+};

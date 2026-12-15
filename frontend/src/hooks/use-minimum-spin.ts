@@ -10,7 +10,7 @@ const MIN_SPIN_DURATION_MS = 500;
  * to suppress flashes of short-lived loading states — this shows immediately
  * and holds.
  */
-function useMinimumSpin(active: boolean) {
+const useMinimumSpin = (active: boolean) => {
   const [cycle, setCycle] = useState({
     active,
     holding: active,
@@ -27,24 +27,22 @@ function useMinimumSpin(active: boolean) {
 
   const { sequence } = cycle;
 
-  useEffect(
-    function expireMinimumSpin() {
-      if (sequence === 0) {
-        return undefined;
-      }
+  const expireMinimumSpin = function expireMinimumSpin() {
+    const timer =
+      sequence === 0
+        ? undefined
+        : globalThis.setTimeout(() => {
+            setCycle((current) => ({ ...current, holding: false }));
+          }, MIN_SPIN_DURATION_MS);
 
-      const timer = globalThis.setTimeout(() => {
-        setCycle((current) => ({ ...current, holding: false }));
-      }, MIN_SPIN_DURATION_MS);
+    return () => {
+      globalThis.clearTimeout(timer);
+    };
+  };
 
-      return (() => {
-        globalThis.clearTimeout(timer);
-      }) satisfies (() => void) | undefined;
-    },
-    [sequence]
-  );
+  useEffect(expireMinimumSpin, [sequence]);
 
   return active || cycle.holding;
-}
+};
 
 export { useMinimumSpin };

@@ -1,16 +1,14 @@
-import { Handle, type NodeProps } from "@xyflow/react";
+import type { NodeProps } from "@xyflow/react";
+import { Handle } from "@xyflow/react";
+import { cn } from "cn";
 import { ExternalLink } from "lucide-react";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { VisualizationNode } from "../graph-model";
-import { type FlowCanvasDensity, flowDimensions } from "./geometry";
-
-import {
-  type FlowNode,
-  flowSourcePosition,
-  flowTargetPosition,
-} from "./react-flow-graph";
+import type { FlowCanvasDensity } from "./geometry";
+import { flowDimensions } from "./geometry";
+import type { FlowNode } from "./react-flow-graph";
+import { flowSourcePosition, flowTargetPosition } from "./react-flow-graph";
 
 const NODE_KIND_CLASS = {
   capability: "border-negative-500/35 bg-negative-500/5",
@@ -30,7 +28,7 @@ const NODE_KIND_CLASS = {
   view: "border-cyan-500/35 bg-cyan-500/5",
 } satisfies Record<VisualizationNode["kind"], string>;
 
-function flowNodeClass({
+const flowNodeClass = ({
   density,
   kind,
   selected,
@@ -38,8 +36,8 @@ function flowNodeClass({
   density: FlowCanvasDensity;
   kind: VisualizationNode["kind"];
   selected: boolean;
-}) {
-  return cn(
+}) =>
+  cn(
     "border bg-card text-card-foreground shadow-sm transition-colors",
     density === "compact"
       ? "w-[176px] rounded-lg p-2"
@@ -47,9 +45,8 @@ function flowNodeClass({
     selected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
     NODE_KIND_CLASS[kind]
   );
-}
 
-function VisualizationGraphNode({ data }: NodeProps<FlowNode>) {
+const VisualizationGraphNode = ({ data }: NodeProps<FlowNode>) => {
   const { maxVisibleLines } = flowDimensions(data.density);
   const extraCount = Math.max(0, data.lines.length - maxVisibleLines);
   const visibleLines = data.lines.slice(0, maxVisibleLines);
@@ -135,6 +132,6 @@ function VisualizationGraphNode({ data }: NodeProps<FlowNode>) {
       <Handle className="opacity-0" position={sourcePosition} type="source" />
     </div>
   );
-}
+};
 
 export { VisualizationGraphNode };

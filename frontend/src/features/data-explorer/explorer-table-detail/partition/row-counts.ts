@@ -16,7 +16,7 @@ const MILLION = 1_000_000;
 
 const BILLION = 1_000_000_000;
 
-function summarizePartitionDisplayRows(rows: PartitionDisplayRow[]) {
+const summarizePartitionDisplayRows = (rows: PartitionDisplayRow[]) => {
   const totalRows = rows.reduce((sum, row) => sum + row.estimatedRows, 0);
   const totalSize = rows.reduce((sum, row) => sum + row.sizeBytes, 0);
 
@@ -24,9 +24,9 @@ function summarizePartitionDisplayRows(rows: PartitionDisplayRow[]) {
     totalRowsLabel: totalRows > 0 ? formatPartitionTotalRows(totalRows) : "—",
     totalSizeLabel: totalSize > 0 ? formatBytes(totalSize) : "—",
   } satisfies PartitionRowsSummary;
-}
+};
 
-function formatPartitionRows(value: number) {
+const formatPartitionRows = (value: number) => {
   if (value < THOUSAND) {
     return String(Math.round(value));
   }
@@ -47,9 +47,9 @@ function formatPartitionRows(value: number) {
   }
 
   return `${(value / BILLION).toFixed(1).replace(TRAILING_ZERO_DECIMAL, "")}B`;
-}
+};
 
-function formatPartitionTotalRows(value: number) {
+const formatPartitionTotalRows = (value: number) => {
   if (value < MILLION) {
     return formatPartitionRows(value);
   }
@@ -61,7 +61,7 @@ function formatPartitionTotalRows(value: number) {
   }
 
   return `${(value / BILLION).toFixed(1)}B`;
-}
+};
 
 export type { PartitionRowsSummary };
 

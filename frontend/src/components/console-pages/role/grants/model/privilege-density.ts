@@ -23,10 +23,10 @@ const GRANT_VOCAB: Partial<Record<GrantObjectType, string[]>> = {
   [GrantObjectType.LARGE_OBJECT]: ["SELECT", "UPDATE"],
 };
 
-function addObjectPrivilegeCounts(
+const addObjectPrivilegeCounts = (
   counts: Record<string, number>,
   object: GrantedObject
-) {
+) => {
   const seen = new Set<string>();
 
   for (const privilege of object.privileges) {
@@ -40,9 +40,9 @@ function addObjectPrivilegeCounts(
       counts[privilege.name] = (counts[privilege.name] ?? 0) + 1;
     }
   }
-}
+};
 
-function columnsFor(type: GrantObjectType, objects: GrantedObject[]) {
+const columnsFor = (type: GrantObjectType, objects: GrantedObject[]) => {
   const columns = [...(GRANT_VOCAB[type] ?? [])];
   const columnSet = new Set(columns);
 
@@ -57,9 +57,9 @@ function columnsFor(type: GrantObjectType, objects: GrantedObject[]) {
   }
 
   return columns;
-}
+};
 
-function densityCounts(objects: GrantedObject[], columns: string[]) {
+const densityCounts = (objects: GrantedObject[], columns: string[]) => {
   const counts = Object.fromEntries(columns.map((column) => [column, 0]));
 
   for (const object of objects) {
@@ -67,11 +67,11 @@ function densityCounts(objects: GrantedObject[], columns: string[]) {
   }
 
   return counts;
-}
+};
 
 type PillState = "held" | "full" | "partial" | "none";
 
-function densityState(count: number, total: number) {
+const densityState = (count: number, total: number) => {
   if (count === 0) {
     return "none";
   }
@@ -81,7 +81,7 @@ function densityState(count: number, total: number) {
   }
 
   return "partial";
-}
+};
 
 export type { PillState };
 

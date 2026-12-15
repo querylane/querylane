@@ -1,18 +1,18 @@
 "use client";
 
+import { cn } from "cn";
 import { TriangleExclamationPoint } from "lucide-react";
 import type { catalogSyncNotice } from "@/features/data-explorer/use-data-explorer-state";
-import { cn } from "@/lib/utils";
 
 type CatalogSyncNoticeModel = NonNullable<ReturnType<typeof catalogSyncNotice>>;
 
-function CatalogSyncNotice({
+const CatalogSyncNotice = ({
   notice,
   surface,
 }: {
   notice: CatalogSyncNoticeModel;
   surface: "detail" | "sidebar";
-}) {
+}) => {
   const role = notice.tone === "warning" ? "alert" : "status";
 
   if (surface === "detail") {
@@ -48,6 +48,6 @@ function CatalogSyncNotice({
       <span>{notice.message}</span>
     </div>
   );
-}
+};
 
 export { CatalogSyncNotice };

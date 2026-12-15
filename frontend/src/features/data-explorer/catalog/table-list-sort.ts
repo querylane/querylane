@@ -14,22 +14,25 @@ const TABLE_LIST_SORT_ITEMS = [
   value: TableListSort;
 }[];
 
-function isTableListSort(value: string): value is TableListSort {
-  return TABLE_LIST_SORT_VALUES.has(value);
-}
+const isTableListSort = (value: string): value is TableListSort =>
+  TABLE_LIST_SORT_VALUES.has(value);
 
-function tableListSortToOrderBy(sort: TableListSort) {
+const tableListSortToOrderBy = (sort: TableListSort) => {
   switch (sort) {
-    case "name-asc":
+    case "name-asc": {
       return "name asc";
-    case "size-desc":
+    }
+    case "size-desc": {
       return "size_bytes desc, name asc";
-    case "size-asc":
+    }
+    case "size-asc": {
       return "size_bytes asc, name asc";
-    default:
+    }
+    default: {
       return sort satisfies never;
+    }
   }
-}
+};
 
 export type { TableListSort };
 

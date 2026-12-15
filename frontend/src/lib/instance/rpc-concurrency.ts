@@ -15,14 +15,15 @@ const INSTANCE_SCOPED_SERVICE_TYPE_NAMES: ReadonlySet<string> = new Set([
 
 const INSTANCE_RESOURCE_NAME_PATTERN = /^instances\/[^/]+/u;
 
-function extractInstanceScopeKey(message: unknown) {
+const extractInstanceScopeKey = (message: unknown) => {
   if (typeof message !== "object" || message === null) {
     return null;
   }
 
-  const fields = message as { name?: unknown; parent?: unknown };
+  const name = "name" in message ? message.name : undefined;
+  const parent = "parent" in message ? message.parent : undefined;
 
-  for (const value of [fields.name, fields.parent]) {
+  for (const value of [name, parent]) {
     if (typeof value === "string") {
       const match = INSTANCE_RESOURCE_NAME_PATTERN.exec(value);
 
@@ -33,13 +34,13 @@ function extractInstanceScopeKey(message: unknown) {
   }
 
   return null;
-}
+};
 
 interface KeyedRpcSemaphore {
   acquire: (key: string, signal?: AbortSignal) => Promise<() => void>;
 }
 
-function abortError(reason: unknown) {
+const abortError = (reason: unknown) => {
   if (reason instanceof Error) {
     return reason;
   }
@@ -52,29 +53,29 @@ function abortError(reason: unknown) {
   error.name = "AbortError";
 
   return error;
-}
+};
 
-function createKeyedRpcSemaphore(limit: number) {
+const createKeyedRpcSemaphore = (limit: number) => {
   const activeCounts = new Map<string, number>();
   const queues = new Map<string, Set<() => void>>();
 
-  function occupySlot(key: string) {
+  const occupySlot = (key: string) => {
     activeCounts.set(key, (activeCounts.get(key) ?? 0) + 1);
-  }
+  };
 
-  function removeWaiter(
+  const removeWaiter = (
     key: string,
     queue: Set<() => void>,
     grant: () => void
-  ) {
+  ) => {
     queue.delete(grant);
 
     if (queue.size === 0) {
       queues.delete(key);
     }
-  }
+  };
 
-  function dispatchNext(key: string) {
+  const dispatchNext = (key: string) => {
     const queue = queues.get(key);
 
     if (!queue) {
@@ -90,9 +91,9 @@ function createKeyedRpcSemaphore(limit: number) {
 
       grant();
     }
-  }
+  };
 
-  function releaseSlot(key: string) {
+  const releaseSlot = (key: string) => {
     const count = activeCounts.get(key) ?? 0;
 
     if (count <= 1) {
@@ -102,37 +103,37 @@ function createKeyedRpcSemaphore(limit: number) {
     }
 
     dispatchNext(key);
-  }
+  };
 
-  function acquire(key: string, signal?: AbortSignal) {
+  const acquire = async (key: string, signal?: AbortSignal) => {
     if (signal?.aborted === true) {
-      return Promise.reject(abortError(signal.reason));
+      throw abortError(signal.reason);
     }
 
     if ((activeCounts.get(key) ?? 0) < limit) {
       occupySlot(key);
 
-      return Promise.resolve(() => {
+      return () => {
         releaseSlot(key);
-      });
+      };
     }
 
     const waiting = Promise.withResolvers<() => void>();
     const queue = queues.get(key) ?? new Set<() => void>();
 
-    function grant() {
+    const grant = () => {
       signal?.removeEventListener("abort", onAbort);
 
       waiting.resolve(() => {
         releaseSlot(key);
       });
-    }
+    };
 
-    function onAbort() {
+    const onAbort = () => {
       removeWaiter(key, queue, grant);
 
       waiting.reject(abortError(signal?.reason));
-    }
+    };
 
     queue.add(grant);
 
@@ -140,13 +141,13 @@ function createKeyedRpcSemaphore(limit: number) {
 
     signal?.addEventListener("abort", onAbort, { once: true });
 
-    return waiting.promise;
-  }
+    return await waiting.promise;
+  };
 
   return { acquire } satisfies KeyedRpcSemaphore;
-}
+};
 
-function createInstanceRpcConcurrencyInterceptor() {
+const createInstanceRpcConcurrencyInterceptor = () => {
   const semaphore = createKeyedRpcSemaphore(INSTANCE_RPC_CONCURRENCY_LIMIT);
 
   return ((next) => async (req) => {
@@ -172,6 +173,6 @@ function createInstanceRpcConcurrencyInterceptor() {
       release();
     }
   }) satisfies Interceptor;
-}
+};
 
 export { createInstanceRpcConcurrencyInterceptor };

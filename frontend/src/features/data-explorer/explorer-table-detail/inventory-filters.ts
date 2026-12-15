@@ -8,7 +8,7 @@ import type {
 
 type TriggerStateFilter = "disabled" | "enabled";
 
-function filterIndexesByMethod(indexes: TableIndex[], methods: string[]) {
+const filterIndexesByMethod = (indexes: TableIndex[], methods: string[]) => {
   if (methods.length === 0) {
     return indexes;
   }
@@ -18,9 +18,9 @@ function filterIndexesByMethod(indexes: TableIndex[], methods: string[]) {
   return indexes.filter((index) =>
     methodSet.has(normalizeIndexMethod(index.method))
   );
-}
+};
 
-function filterPoliciesByMode(policies: TablePolicy[], modes: PolicyMode[]) {
+const filterPoliciesByMode = (policies: TablePolicy[], modes: PolicyMode[]) => {
   if (modes.length === 0) {
     return policies;
   }
@@ -28,12 +28,12 @@ function filterPoliciesByMode(policies: TablePolicy[], modes: PolicyMode[]) {
   const modeSet = new Set(modes);
 
   return policies.filter((policy) => modeSet.has(policy.mode));
-}
+};
 
-function filterTableTriggers(
+const filterTableTriggers = (
   triggers: TableTrigger[],
   filters: { search: string; states: TriggerStateFilter[] }
-) {
+) => {
   const search = filters.search.trim().toLowerCase();
   const stateSet = new Set(filters.states);
 
@@ -50,7 +50,7 @@ function filterTableTriggers(
 
     return stateSet.has(state);
   });
-}
+};
 
 export type { TriggerStateFilter };
 

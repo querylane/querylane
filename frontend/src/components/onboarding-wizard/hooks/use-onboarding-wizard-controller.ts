@@ -25,48 +25,41 @@ interface OnboardingWizardController {
   watchRetryPending: boolean;
 }
 
-function useWizardSessionState() {
-  return {
-    applyProgressEvent: useOnboardingWizardStore(
-      (state) => state.applyProgressEvent
-    ),
-    goBackToMethodSelectionStateAction: useOnboardingWizardStore(
-      (state) => state.goBackToMethodSelection
-    ),
-    goToConfigureStateAction: useOnboardingWizardStore(
-      (state) => state.goToConfigure
-    ),
-    markSetupSuccess: useOnboardingWizardStore(
-      (state) => state.markSetupSuccess
-    ),
-    phase: useOnboardingWizardStore((state) => state.phase),
-    resetSession: useOnboardingWizardStore((state) => state.resetSession),
-    selectedMethod: useOnboardingWizardStore((state) => state.selectedMethod),
-    setConfigureValidationError: useOnboardingWizardStore(
-      (state) => state.setConfigureValidationError
-    ),
-    setStreamFailure: useOnboardingWizardStore(
-      (state) => state.setStreamFailure
-    ),
-    setupRunToken: useOnboardingWizardStore((state) => state.setupRunToken),
-    setWatchNotice: useOnboardingWizardStore((state) => state.setWatchNotice),
-    submittedEmbeddedConfig: useOnboardingWizardStore(
-      (state) => state.submittedEmbeddedConfig
-    ),
-    submittedPostgresConfig: useOnboardingWizardStore(
-      (state) => state.submittedPostgresConfig
-    ),
-  };
-}
+const useWizardSessionState = () => ({
+  applyProgressEvent: useOnboardingWizardStore(
+    (state) => state.applyProgressEvent
+  ),
+  goBackToMethodSelectionStateAction: useOnboardingWizardStore(
+    (state) => state.goBackToMethodSelection
+  ),
+  goToConfigureStateAction: useOnboardingWizardStore(
+    (state) => state.goToConfigure
+  ),
+  markSetupSuccess: useOnboardingWizardStore((state) => state.markSetupSuccess),
+  phase: useOnboardingWizardStore((state) => state.phase),
+  resetSession: useOnboardingWizardStore((state) => state.resetSession),
+  selectedMethod: useOnboardingWizardStore((state) => state.selectedMethod),
+  setConfigureValidationError: useOnboardingWizardStore(
+    (state) => state.setConfigureValidationError
+  ),
+  setStreamFailure: useOnboardingWizardStore((state) => state.setStreamFailure),
+  setupRunToken: useOnboardingWizardStore((state) => state.setupRunToken),
+  setWatchNotice: useOnboardingWizardStore((state) => state.setWatchNotice),
+  submittedEmbeddedConfig: useOnboardingWizardStore(
+    (state) => state.submittedEmbeddedConfig
+  ),
+  submittedPostgresConfig: useOnboardingWizardStore(
+    (state) => state.submittedPostgresConfig
+  ),
+});
 
-function getFailedOnboardingEvent() {
-  return useOnboardingWizardStore.getState().failedEvent;
-}
+const getFailedOnboardingEvent = () =>
+  useOnboardingWizardStore.getState().failedEvent;
 
-export function useOnboardingWizardController({
+export const useOnboardingWizardController = ({
   initialMethod,
   onFinish,
-}: UseOnboardingWizardControllerOptions) {
+}: UseOnboardingWizardControllerOptions) => {
   const {
     applyProgressEvent,
     goToConfigureStateAction,
@@ -97,32 +90,31 @@ export function useOnboardingWizardController({
     };
   }, [resetSession]);
 
-  useEffect(
-    function applyInitialMethod() {
-      if (!(initialMethod && onboardingState)) {
-        return;
-      }
+  const applyInitialMethod = function applyInitialMethod() {
+    if (!(initialMethod && onboardingState)) {
+      return;
+    }
 
-      const store = useOnboardingWizardStore.getState();
+    const store = useOnboardingWizardStore.getState();
 
-      if (store.phase !== "method_selection" || store.selectedMethod !== null) {
-        return;
-      }
+    if (store.phase !== "method_selection" || store.selectedMethod !== null) {
+      return;
+    }
 
-      const isAvailable = onboardingState.availableMethods.some(
-        (setupMethod) => formatSetupMethod(setupMethod) === initialMethod
-      );
+    const isAvailable = onboardingState.availableMethods.some(
+      (setupMethod) => formatSetupMethod(setupMethod) === initialMethod
+    );
 
-      if (!isAvailable) {
-        return;
-      }
+    if (!isAvailable) {
+      return;
+    }
 
-      store.selectMethod(initialMethod);
+    store.selectMethod(initialMethod);
 
-      store.goToConfigure();
-    },
-    [initialMethod, onboardingState]
-  );
+    store.goToConfigure();
+  };
+
+  useEffect(applyInitialMethod, [initialMethod, onboardingState]);
 
   const manualWatchEnabled =
     phase === "progress_waiting_for_config" && selectedMethod === "manual_yaml";
@@ -181,6 +173,6 @@ export function useOnboardingWizardController({
     watchManualRetryRequired: watchState.manualRetryRequired,
     watchRetryPending: watchState.retryPending,
   } satisfies OnboardingWizardController;
-}
+};
 
 export type { OnboardingWizardController };

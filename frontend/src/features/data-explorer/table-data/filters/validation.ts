@@ -12,7 +12,7 @@ interface InvalidFilterRule {
   message: string;
 }
 
-function isIncompleteFilterRule(rule: TableFilterRule) {
+const isIncompleteFilterRule = (rule: TableFilterRule) => {
   const meta = FILTER_OPERATOR_META[rule.operator];
 
   if (meta.valueCount === 0) {
@@ -24,46 +24,59 @@ function isIncompleteFilterRule(rule: TableFilterRule) {
   }
 
   return rule.value.trim() === "";
-}
+};
 
-function expectedFilterValueDescription(
+const expectedFilterValueDescription = (
   dataType: DataType,
   operator: FilterOperator
-) {
+) => {
   if (operator === "jsonContains" || dataType === DataType.JSON) {
     return 'JSON, like {"tier":"enterprise"} or "text"';
   }
 
   switch (dataType) {
-    case DataType.BOOLEAN:
+    case DataType.BOOLEAN: {
       return "true or false";
-    case DataType.INTEGER:
+    }
+    case DataType.INTEGER: {
       return "a whole number, like 42";
-    case DataType.FLOAT:
+    }
+    case DataType.FLOAT: {
       return "a number, like 3.14";
-    case DataType.DATE:
+    }
+    case DataType.DATE: {
       return "a date, like 2026-05-01";
-    case DataType.TIME:
+    }
+    case DataType.TIME: {
       return "a time, like 13:30:00";
-    case DataType.TIMESTAMP:
+    }
+    case DataType.TIMESTAMP: {
       return "a timestamp, like 2026-05-01 13:30:00";
-    case DataType.UUID:
+    }
+    case DataType.UUID: {
       return "a UUID, like 1b4e28ba-2fa1-11d2-883f-0016d3cca427";
+    }
+
     case DataType.UNSPECIFIED:
     case DataType.STRING:
     case DataType.BINARY:
     case DataType.ARRAY:
     case DataType.GEOMETRY:
-    case DataType.UNKNOWN:
-    default:
-      return "a valid value";
+    case DataType.UNKNOWN: {
+      break;
+    }
+    default: {
+      break;
+    }
   }
-}
 
-function getInvalidFilterRules(
+  return "a valid value";
+};
+
+const getInvalidFilterRules = (
   rules: readonly TableFilterRule[],
   columns: readonly FilterColumnMeta[]
-) {
+) => {
   const columnMap = new Map(
     columns.map((column) => [column.columnName, column])
   );
@@ -106,9 +119,9 @@ function getInvalidFilterRules(
 
     return [] satisfies InvalidFilterRule[];
   });
-}
+};
 
-function buildFilterLabel(rule: TableFilterRule) {
+const buildFilterLabel = (rule: TableFilterRule) => {
   const operator = FILTER_OPERATOR_META[rule.operator];
   let label: string;
 
@@ -121,6 +134,6 @@ function buildFilterLabel(rule: TableFilterRule) {
   }
 
   return rule.negated === true ? `not (${label})` : label;
-}
+};
 
 export { buildFilterLabel, getInvalidFilterRules, isIncompleteFilterRule };

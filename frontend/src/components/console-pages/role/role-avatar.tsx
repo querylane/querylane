@@ -9,7 +9,7 @@ import type { ComponentType } from "react";
 import {
   Avatar,
   AvatarFallback,
-} from "@/components/querylane-ui/content/avatar";
+} from "@/components/ui/querylane/content/avatar";
 import type { RoleKind } from "@/lib/roles/kinds";
 
 const KIND_ICON: Record<RoleKind, ComponentType<{ className?: string }>> = {
@@ -26,13 +26,13 @@ const ICON_SIZE: Record<"sm" | "default" | "lg", string> = {
   sm: "size-3",
 };
 
-export function RoleAvatar({
+export const RoleAvatar = ({
   kind,
   size = "default",
 }: {
   kind: RoleKind;
   size?: "sm" | "default" | "lg";
-}) {
+}) => {
   const Icon = KIND_ICON[kind];
 
   return (
@@ -42,4 +42,4 @@ export function RoleAvatar({
       </AvatarFallback>
     </Avatar>
   );
-}
+};

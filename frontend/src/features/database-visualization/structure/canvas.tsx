@@ -1,10 +1,11 @@
 import { LoaderCircle } from "lucide-react";
-import { lazy, type ReactNode, Suspense } from "react";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import type { ReactElement } from "react";
+import { lazy, Suspense } from "react";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import type { VisualizationDirection } from "../database-visualization-store";
 import type {
   VisualizationEdge,
@@ -12,29 +13,30 @@ import type {
   VisualizationNode,
 } from "../graph-model";
 
-const FlowCanvas = lazy(() =>
-  import("@/features/database-visualization/flow-canvas").then((module) => ({
-    default: module.FlowCanvas,
-  }))
+const FlowCanvas = lazy(
+  async () =>
+    await import("@/features/database-visualization/flow-canvas").then(
+      (module) => ({
+        default: module.FlowCanvas,
+      })
+    )
 );
 
-function DatabaseMapLoadingCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center" presentation="section">
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
-          Loading database map
-        </CardTitle>
-      </CardHeader>
-      <CardContent presentation="description">
-        Collecting catalog metadata in the browser.
-      </CardContent>
-    </Card>
-  );
-}
+const DatabaseMapLoadingCard = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="flex items-center" presentation="section">
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
+        Loading database map
+      </CardTitle>
+    </CardHeader>
+    <CardContent presentation="description">
+      Collecting catalog metadata in the browser.
+    </CardContent>
+  </Card>
+);
 
-function DatabaseMapCanvas({
+const DatabaseMapCanvas = ({
   actionPanel,
   className,
   direction,
@@ -45,7 +47,7 @@ function DatabaseMapCanvas({
   onSelectNode,
   selectedNodeId,
 }: {
-  actionPanel?: ReactNode | undefined;
+  actionPanel?: ReactElement | undefined;
   className?: string | undefined;
   direction: VisualizationDirection;
   edges: VisualizationEdge[];
@@ -54,8 +56,8 @@ function DatabaseMapCanvas({
   onNavigate: (navigation: VisualizationNavigation) => void;
   onSelectNode: (nodeId: string) => void;
   selectedNodeId: string | null | undefined;
-}) {
-  return isLoading && nodes.length <= 1 ? (
+}) =>
+  isLoading && nodes.length <= 1 ? (
     <DatabaseMapLoadingCard />
   ) : (
     <Suspense fallback={<DatabaseMapLoadingCard />}>
@@ -72,6 +74,5 @@ function DatabaseMapCanvas({
       />
     </Suspense>
   );
-}
 
 export { DatabaseMapCanvas };

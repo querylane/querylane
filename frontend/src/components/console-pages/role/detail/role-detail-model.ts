@@ -70,18 +70,20 @@ interface RoleDetailViewProps {
   sql: string;
 }
 
-function isSection(value: string): value is Section {
+const isSection = (value: string): value is Section => {
   switch (value) {
     case "definition":
     case "grants":
     case "members":
     case "overview":
-    case "access-map":
+    case "access-map": {
       return true;
-    default:
+    }
+    default: {
       return false;
+    }
   }
-}
+};
 
 export type { RoleDetailViewProps, Section };
 

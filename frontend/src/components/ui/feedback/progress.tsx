@@ -1,75 +1,76 @@
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import { cn } from "cn";
 
-function Progress({
+const ProgressAccessibleName = ProgressPrimitive.Label;
+
+const Progress = ({
   className,
   children,
   value,
   ...props
-}: ProgressPrimitive.Root.Props) {
-  return (
-    <ProgressPrimitive.Root
-      className={cn("flex flex-wrap gap-3", className)}
-      data-querylane-slot="progress"
-      value={value}
-      {...props}
-    >
-      {children}
-      <ProgressTrack>
-        <ProgressIndicator />
-      </ProgressTrack>
-    </ProgressPrimitive.Root>
-  );
-}
+}: ProgressPrimitive.Root.Props) => (
+  <ProgressPrimitive.Root
+    className={cn("flex flex-wrap gap-3", className)}
+    data-querylane-slot="progress"
+    value={value}
+    {...props}
+  >
+    {children}
+    <ProgressTrack>
+      <ProgressIndicator />
+    </ProgressTrack>
+  </ProgressPrimitive.Root>
+);
 
-function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
-  return (
-    <ProgressPrimitive.Track
-      className={cn(
-        "relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted",
-        className
-      )}
-      data-querylane-slot="progress-track"
-      {...props}
-    />
-  );
-}
-
-function ProgressIndicator({
+const ProgressTrack = ({
   className,
   ...props
-}: ProgressPrimitive.Indicator.Props) {
-  return (
-    <ProgressPrimitive.Indicator
-      className={cn("h-full bg-primary transition-all", className)}
-      data-querylane-slot="progress-indicator"
-      {...props}
-    />
-  );
-}
+}: ProgressPrimitive.Track.Props) => (
+  <ProgressPrimitive.Track
+    className={cn(
+      "relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted",
+      className
+    )}
+    data-querylane-slot="progress-track"
+    {...props}
+  />
+);
 
-function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
-  return (
-    <ProgressPrimitive.Label
-      className={cn("text-sm font-medium", className)}
-      data-querylane-slot="progress-label"
-      {...props}
-    />
-  );
-}
+const ProgressIndicator = ({
+  className,
+  ...props
+}: ProgressPrimitive.Indicator.Props) => (
+  <ProgressPrimitive.Indicator
+    className={cn("h-full bg-primary transition-all", className)}
+    data-querylane-slot="progress-indicator"
+    {...props}
+  />
+);
 
-function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
-  return (
-    <ProgressPrimitive.Value
-      className={cn(
-        "ml-auto text-sm text-muted-foreground tabular-nums",
-        className
-      )}
-      data-querylane-slot="progress-value"
-      {...props}
-    />
-  );
-}
+const ProgressLabel = ({
+  className,
+  ...props
+}: ProgressPrimitive.Label.Props) => (
+  <ProgressAccessibleName
+    className={cn("text-sm font-medium", className)}
+    data-querylane-slot="progress-label"
+    {...props}
+  />
+);
+
+const ProgressValue = ({
+  className,
+  ...props
+}: ProgressPrimitive.Value.Props) => (
+  <ProgressPrimitive.Value
+    className={cn(
+      "ml-auto text-sm text-muted-foreground tabular-nums",
+      className
+    )}
+    data-querylane-slot="progress-value"
+    {...props}
+  />
+);
 
 export {
   Progress,

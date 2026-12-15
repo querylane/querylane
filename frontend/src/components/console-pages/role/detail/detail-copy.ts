@@ -1,6 +1,6 @@
 "use client";
 
-function connLimitDescription(connLimit: number) {
+const connLimitDescription = (connLimit: number) => {
   if (connLimit < 0) {
     return "No limit on concurrent connections.";
   }
@@ -10,9 +10,9 @@ function connLimitDescription(connLimit: number) {
   }
 
   return `Up to ${connLimit} concurrent connections.`;
-}
+};
 
-function connLimitDisplay(connLimit: number) {
+const connLimitDisplay = (connLimit: number) => {
   if (connLimit < 0) {
     return "Unlimited";
   }
@@ -22,9 +22,9 @@ function connLimitDisplay(connLimit: number) {
   }
 
   return `Limit ${connLimit}`;
-}
+};
 
-function directGrantsSubText({
+const directGrantsSubText = ({
   deferred,
   effectiveDbId,
   error,
@@ -36,12 +36,14 @@ function directGrantsSubText({
   error: unknown;
   grantSchemaCount: number;
   grantsReady: boolean;
-}) {
+}) => {
   if (effectiveDbId === null) {
     return "No databases";
   }
 
-  if (Boolean(error)) {
+  const hasError = Boolean(error);
+
+  if (hasError) {
     return "Unavailable";
   }
 
@@ -52,9 +54,9 @@ function directGrantsSubText({
   return grantsReady
     ? `objects across ${grantSchemaCount} schema${grantSchemaCount === 1 ? "" : "s"}`
     : undefined;
-}
+};
 
-function ownedSubText({
+const ownedSubText = ({
   databaseName,
   deferred,
   effectiveDbId,
@@ -68,12 +70,14 @@ function ownedSubText({
   error: unknown;
   ownedCount: number;
   ownedReady: boolean;
-}) {
+}) => {
   if (effectiveDbId === null) {
     return "No databases";
   }
 
-  if (Boolean(error)) {
+  const hasError = Boolean(error);
+
+  if (hasError) {
     return "Unavailable";
   }
 
@@ -87,9 +91,9 @@ function ownedSubText({
       : "no owned objects";
 
   return ownedReady ? ownedSummary : undefined;
-}
+};
 
-function rlsNoteText({
+const rlsNoteText = ({
   bypassesRls,
   isSuperuser,
   tableAccessActive,
@@ -97,7 +101,7 @@ function rlsNoteText({
   bypassesRls: boolean;
   isSuperuser: boolean;
   tableAccessActive: boolean;
-}) {
+}) => {
   if (isSuperuser || bypassesRls) {
     return "Row-level security is bypassed entirely by this role.";
   }
@@ -107,7 +111,7 @@ function rlsNoteText({
   }
 
   return null;
-}
+};
 
 export {
   connLimitDescription,

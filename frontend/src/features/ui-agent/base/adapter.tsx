@@ -1,25 +1,16 @@
-import {
-  type ChangeSource,
-  createChange,
-  definePrimitive,
-  type Primitive,
-  sourceOf,
-} from "@ui-sdk/core";
+import type { ChangeSource, Primitive } from "@ui-sdk/core";
+import { createChange, definePrimitive, sourceOf } from "@ui-sdk/core";
 import { withSource } from "@ui-sdk/core/observe";
 import type { PrimitiveHandle } from "@ui-sdk/react/primitive";
 import { mergeProps, usePart, usePrimitive } from "@ui-sdk/react/primitive";
-import {
-  createContext,
-  createElement,
-  type ReactElement,
-  type ReactNode,
-  useContext,
-} from "react";
+import type { ReactElement, ReactNode } from "react";
+import { createContext, createElement, useContext } from "react";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useBaseUiAnchor } from "./anchor";
 import {
   baseUiState,
+  choiceKey,
   requireBaseUiTarget,
   setBaseUiChecked,
   setBaseUiOpen,
@@ -48,27 +39,19 @@ const hasChecked = (name: string) =>
 const hasOpen = (name: string) =>
   ["select", "combobox", "popup"].includes(name);
 
-function adapterAvailable(
+const adapterAvailable = (
   name: string,
   element: HTMLElement,
   available: boolean
-) {
-  return (
-    available && !(name === "button" && element.hasAttribute("aria-haspopup"))
-  );
-}
+) => available && !(name === "button" && element.hasAttribute("aria-haspopup"));
 
-function reflectionSource(pending: boolean, source: ChangeSource) {
-  return pending ? "agent" : source;
-}
+const reflectionSource = (pending: boolean, source: ChangeSource) =>
+  pending ? "agent" : source;
 
-function actionError(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : "The app refused this action.";
-}
+const actionError = (error: unknown) =>
+  error instanceof Error ? error.message : "The app refused this action.";
 
-function adapter(name: string, actions: string[], closed = false) {
+const adapter = (name: string, actions: string[], closed = false) => {
   const options = {};
 
   return Object.assign(
@@ -92,10 +75,10 @@ function adapter(name: string, actions: string[], closed = false) {
       api: (context) => {
         const change = createChange(context);
 
-        function refresh(
+        const refresh = (
           element: HTMLElement,
           source: ChangeSource = sourceOf()
-        ) {
+        ) => {
           const next = baseUiState(element);
 
           const provenance = reflectionSource(
@@ -129,20 +112,20 @@ function adapter(name: string, actions: string[], closed = false) {
             required: next.required,
             available: adapterAvailable(name, element, next.available),
           });
-        }
+        };
 
-        async function run(
+        const run = async (
           action: (
             element: HTMLElement,
             guard: () => void
           ) => void | Promise<void>
-        ) {
+        ) => {
           const element = requireBaseUiTarget(context.element("root"));
           const { location } = element.ownerDocument;
           const { href } = location;
           const { enabled } = useAgentAccessStore.getState();
 
-          function guard() {
+          const guard = () => {
             requireBaseUiTarget(element);
 
             if (
@@ -151,12 +134,14 @@ function adapter(name: string, actions: string[], closed = false) {
             ) {
               throw new Error("The agent control session ended.");
             }
-          }
+          };
 
           context.store.set({ pending: true, error: null });
 
           try {
-            await withSource("agent", () => action(element, guard));
+            await withSource("agent", async () => {
+              await action(element, guard);
+            });
 
             await waitForNextFrame();
 
@@ -170,28 +155,32 @@ function adapter(name: string, actions: string[], closed = false) {
           } finally {
             context.store.set({ pending: false });
           }
-        }
+        };
 
         return {
           refresh,
           ...(hasValue(name)
             ? {
-                setValue: (value: unknown) =>
-                  run((element, guard) =>
-                    setBaseUiValue(element, value, guard)
-                  ),
+                setValue: async (value: unknown) => {
+                  await run(async (element, guard) => {
+                    await setBaseUiValue(element, value, guard);
+                  });
+                },
               }
             : {}),
           ...(hasChecked(name)
             ? {
-                setChecked: (checked: unknown) =>
-                  run((element) => setBaseUiChecked(element, checked)),
+                setChecked: async (checked: unknown) => {
+                  await run(async (element) => {
+                    await setBaseUiChecked(element, checked);
+                  });
+                },
               }
             : {}),
           ...(hasOpen(name)
             ? {
-                setOpen: (open: unknown) =>
-                  run(async (element) => {
+                setOpen: async (open: unknown) => {
+                  await run(async (element) => {
                     setBaseUiOpen(element, open);
 
                     await waitForNextFrame();
@@ -201,17 +190,20 @@ function adapter(name: string, actions: string[], closed = false) {
                         "The app refused the requested popup state."
                       );
                     }
-                  }),
+                  });
+                },
               }
             : {}),
-          press: () =>
-            run((element) => {
+          press: async () => {
+            await run((element) => {
               element.click();
-            }),
-          focus: () =>
-            run((element) => {
+            });
+          },
+          focus: async () => {
+            await run((element) => {
               element.focus();
-            }),
+            });
+          },
         };
       },
       slots: (slot) => ({
@@ -254,7 +246,7 @@ function adapter(name: string, actions: string[], closed = false) {
     }),
     { options }
   );
-}
+};
 
 type AdapterKind =
   | "button"
@@ -279,13 +271,13 @@ const adapters: Record<AdapterKind, Primitive> = {
   tab: adapter("tab", ["press", "focus"]),
 };
 
-function BaseUiAgent({
+const BaseUiAgent = ({
   kind,
   children,
 }: {
   kind: AdapterKind;
   children: ReactElement<Record<string, unknown>>;
-}) {
+}) => {
   const safety = useBaseUiSafety(children.props);
   const anchor = useBaseUiAnchor();
   const modal = useBaseUiModal();
@@ -308,13 +300,13 @@ function BaseUiAgent({
   };
 
   return usePart(handle, "root", {}, markup);
-}
+};
 
 const ChoiceScopeContext = createContext<PrimitiveHandle<Primitive> | null>(
   null
 );
 
-function BaseUiChoices({
+const BaseUiChoices = ({
   kind,
   markers,
   children,
@@ -322,7 +314,7 @@ function BaseUiChoices({
   kind: "select" | "combobox";
   markers: unknown;
   children: ReactNode;
-}) {
+}) => {
   const handle = usePrimitive(adapters[kind], {});
 
   return (
@@ -335,9 +327,9 @@ function BaseUiChoices({
       </BaseUiSafetyBoundary>
     </ChoiceScopeContext>
   );
-}
+};
 
-function useChoiceHandle() {
+const useChoiceHandle = () => {
   const handle = useContext(ChoiceScopeContext);
 
   if (!handle) {
@@ -345,13 +337,13 @@ function useChoiceHandle() {
   }
 
   return handle;
-}
+};
 
-function BaseUiChoiceTrigger({
+const BaseUiChoiceTrigger = ({
   children,
 }: {
   children: ReactElement<Record<string, unknown>>;
-}) {
+}) => {
   const handle = useChoiceHandle();
   const anchor = useBaseUiAnchor();
   const safety = useBaseUiSafety(children.props);
@@ -370,18 +362,18 @@ function BaseUiChoiceTrigger({
         }),
     }
   );
-}
+};
 
-function BaseUiChoiceItem({
+const BaseUiChoiceItem = ({
   value,
   children,
 }: {
   value: unknown;
   children: ReactElement<Record<string, unknown>>;
-}) {
+}) => {
   const handle = useChoiceHandle();
   const safety = useBaseUiSafety(children.props);
-  const key = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
+  const key = choiceKey(value);
 
   return usePart(
     handle,
@@ -396,6 +388,6 @@ function BaseUiChoiceItem({
         }),
     }
   );
-}
+};
 
 export { BaseUiAgent, BaseUiChoiceItem, BaseUiChoices, BaseUiChoiceTrigger };

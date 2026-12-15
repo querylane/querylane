@@ -215,7 +215,7 @@ const SUMMARY_CATEGORY_ORDER: readonly OtherObjectCategory[] = [
   "eventTriggers",
 ];
 
-function buildOtherObjectsSummaryStatement() {
+const buildOtherObjectsSummaryStatement = () => {
   const combined = SUMMARY_CATEGORY_ORDER.map(
     (category) => CATEGORY_SOURCES[category].sql
   ).join("\n  UNION ALL\n  ");
@@ -235,14 +235,13 @@ SELECT ${RESULT_COLUMNS}, category_total
 FROM ranked
 WHERE row_rank <= ${SUMMARY_ROWS_PER_CATEGORY}
 ORDER BY category, lower(sort_key), sort_key`;
-}
+};
 
-function buildCronJobsSummaryStatement() {
-  return `SELECT ${RESULT_COLUMNS}, count(*) OVER () AS category_total
+const buildCronJobsSummaryStatement =
+  () => `SELECT ${RESULT_COLUMNS}, count(*) OVER () AS category_total
 FROM (${CRON_JOBS_SQL}) AS cron_jobs
 ORDER BY lower(sort_key), sort_key
 LIMIT ${SUMMARY_ROWS_PER_CATEGORY}`;
-}
 
 interface BrowseStatementInput {
   afterSortKey?: string | undefined;
@@ -250,11 +249,11 @@ interface BrowseStatementInput {
   search?: string | undefined;
 }
 
-function buildOtherObjectsBrowseStatement({
+const buildOtherObjectsBrowseStatement = ({
   afterSortKey,
   category,
   search,
-}: BrowseStatementInput) {
+}: BrowseStatementInput) => {
   const source = CATEGORY_SOURCES[category];
   const conditions: string[] = [];
 
@@ -281,7 +280,7 @@ function buildOtherObjectsBrowseStatement({
 FROM (${source.sql}) AS category_objects${where}
 ORDER BY lower(sort_key), sort_key
 LIMIT ${BROWSE_PAGE_SIZE + 1}`;
-}
+};
 
 export {
   BROWSE_PAGE_SIZE,

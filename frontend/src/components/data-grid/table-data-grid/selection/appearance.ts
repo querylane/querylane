@@ -12,10 +12,10 @@ const CELL_SELECTION_BOTTOM = "bottom";
 
 const CELL_SELECTION_LEFT = "left";
 
-function getCellSelectionAppearance(
+const getCellSelectionAppearance = (
   state: CellSelectionState,
   coordinate: CellCoordinate
-) {
+) => {
   if (!isCellSelected(state, coordinate)) {
     return "";
   }
@@ -59,7 +59,7 @@ function getCellSelectionAppearance(
   }
 
   return appearance.join(" ");
-}
+};
 
 export {
   CELL_SELECTION_BOTTOM,

@@ -59,7 +59,7 @@ const managedChunkCacheGroups = {
     name: "shared-ui",
     priority: 28,
     reuseExistingChunk: true,
-    test: /[/\\]src[/\\]components[/\\](?:querylane-ui|ui)[/\\]/u,
+    test: /[/\\]src[/\\]components[/\\]ui[/\\]/u,
   },
   sqlEditor: {
     chunks: "async",
@@ -129,7 +129,7 @@ interface PreconnectOriginInput {
   isProduction: boolean;
 }
 
-function httpOrigin(rawValue: string | undefined) {
+const httpOrigin = (rawValue: string | undefined) => {
   const trimmedValue = rawValue?.trim();
 
   if (!isNonEmptyString(trimmedValue)) {
@@ -147,12 +147,14 @@ function httpOrigin(rawValue: string | undefined) {
   }
 
   return null;
-}
+};
 
-function createBuildCacheDigest({
+const createBuildCacheDigest = ({
   env,
   rsdoctorEnabled,
-}: BuildCacheDigestInput) {
+}: BuildCacheDigestInput) => {
+  const { NODE_ENV: nodeEnv } = env;
+
   return [
     JSON.stringify(
       Object.fromEntries(
@@ -164,15 +166,15 @@ function createBuildCacheDigest({
           .toSorted(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey))
       )
     ),
-    env["NODE_ENV"] ?? "",
+    nodeEnv ?? "",
     `rsdoctor:${String(rsdoctorEnabled)}`,
   ];
-}
+};
 
-function createPreconnectOrigins({
+const createPreconnectOrigins = ({
   apiBaseUrl,
   isProduction,
-}: PreconnectOriginInput) {
+}: PreconnectOriginInput) => {
   if (!isProduction) {
     return [];
   }
@@ -182,11 +184,9 @@ function createPreconnectOrigins({
   );
 
   return [...new Set(origins)];
-}
+};
 
-function getManagedChunkGroupNames() {
-  return [...managedChunkGroupNames];
-}
+const getManagedChunkGroupNames = () => [...managedChunkGroupNames];
 
 export {
   createBuildCacheDigest,

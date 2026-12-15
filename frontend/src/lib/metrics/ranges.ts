@@ -33,21 +33,16 @@ export const METRIC_RANGES: MetricRange[] = [
 ];
 
 /** Resolves a range by its window hours, falling back to the default. */
-export function metricRangeByHours(hours: number) {
-  return (
-    METRIC_RANGES.find((range) => range.hours === hours) ?? DEFAULT_METRIC_RANGE
-  );
-}
+export const metricRangeByHours = (hours: number) =>
+  METRIC_RANGES.find((range) => range.hours === hours) ?? DEFAULT_METRIC_RANGE;
 
 /**
  * The caption shown in place of a trend when the previous period has no data
  * yet, e.g. "no 1h comparison yet" — honest about which window is missing.
  */
-export function noComparisonCaption(range: MetricRange) {
-  return `no ${range.shortLabel} comparison yet`;
-}
+export const noComparisonCaption = (range: MetricRange) =>
+  `no ${range.shortLabel} comparison yet`;
 
 /** The window length in ms for a range, i.e. the comparison overlay's shift. */
-export function metricRangeWindowMs(range: MetricRange) {
-  return range.hours * SECONDS_PER_HOUR * MS_PER_SECOND;
-}
+export const metricRangeWindowMs = (range: MetricRange) =>
+  range.hours * SECONDS_PER_HOUR * MS_PER_SECOND;

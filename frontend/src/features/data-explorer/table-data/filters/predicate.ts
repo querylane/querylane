@@ -1,11 +1,13 @@
 import { create } from "@bufbuild/protobuf";
+import type {
+  RowFilter,
+  TableValue,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
-  type RowFilter,
   RowFilterGroup_Logic,
   RowFilterGroupSchema,
   RowFilterSchema,
   RowPredicateSchema,
-  type TableValue,
   TableValueSchema,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
@@ -29,54 +31,43 @@ interface FilterChild {
   logic?: TableFilterLogic | undefined;
 }
 
-function parseBooleanTableValue(value: string) {
+const parseBooleanTableValue = (value: string) => {
   const lower = value.toLowerCase();
 
-  if (lower !== "true" && lower !== "false") {
-    return undefined;
-  }
+  return lower !== "true" && lower !== "false"
+    ? undefined
+    : create(TableValueSchema, {
+        kind: { case: "boolValue", value: lower === "true" },
+      });
+};
 
-  return create(TableValueSchema, {
-    kind: { case: "boolValue", value: lower === "true" },
-  });
-}
-
-function parseFloatTableValue(rawValue: string, value: string) {
-  if (!FLOAT_LITERAL_PATTERN.test(rawValue)) {
-    return undefined;
-  }
-
+const parseFloatTableValue = (rawValue: string, value: string) => {
   const numberValue = Number(value);
 
-  return Number.isFinite(numberValue)
+  return FLOAT_LITERAL_PATTERN.test(rawValue) && Number.isFinite(numberValue)
     ? create(TableValueSchema, {
         kind: { case: "doubleValue", value: numberValue },
       })
     : undefined;
-}
+};
 
-function parseIntegerTableValue(value: string) {
-  return INTEGER_LITERAL_PATTERN.test(value)
+const parseIntegerTableValue = (value: string) =>
+  INTEGER_LITERAL_PATTERN.test(value)
     ? create(TableValueSchema, {
         kind: { case: "int64Value", value: BigInt(value) },
       })
     : undefined;
-}
 
-function buildRowFilter(
+const buildRowFilter = (
   rules: readonly TableFilterRule[],
   columns: readonly FilterColumnMeta[],
   logic: TableFilterLogic = DEFAULT_FILTER_LOGIC
-) {
+) => {
   const columnMap = new Map(
     columns.map((column) => [column.columnName, column])
   );
 
   const children = buildFilterChildren(rules, columnMap);
-
-  if (children.length === 0) {
-    return undefined;
-  }
 
   const populatedGroups = groupFilterChildrenByPrecedence(children, logic);
 
@@ -87,17 +78,19 @@ function buildRowFilter(
     );
   }
 
-  return createFilterGroup(
-    populatedGroups.map((value) => collapseAndFilterGroup(value)),
-    RowFilterGroup_Logic.OR
-  );
-}
+  return populatedGroups.length > 0
+    ? createFilterGroup(
+        populatedGroups.map((group) => collapseAndFilterGroup(group)),
+        RowFilterGroup_Logic.OR
+      )
+    : undefined;
+};
 
-function buildFilterChildren(
+const buildFilterChildren = (
   rules: readonly TableFilterRule[],
   columnMap: ReadonlyMap<string, FilterColumnMeta>
-) {
-  return rules.slice(0, MAX_FILTER_RULES).flatMap((rule) => {
+) =>
+  rules.slice(0, MAX_FILTER_RULES).flatMap((rule) => {
     const column = columnMap.get(rule.column);
     const predicate = column ? buildPredicate(rule, column) : undefined;
 
@@ -114,12 +107,11 @@ function buildFilterChildren(
       },
     ];
   });
-}
 
-function groupFilterChildrenByPrecedence(
+const groupFilterChildrenByPrecedence = (
   children: FilterChild[],
   fallbackLogic: TableFilterLogic
-) {
+) => {
   const andGroups: RowFilter[][] = [[]];
 
   for (const child of children) {
@@ -137,81 +129,76 @@ function groupFilterChildrenByPrecedence(
   }
 
   return andGroups.filter((group) => group.length > 0);
-}
+};
 
-function collapseAndFilterGroup(children: RowFilter[]) {
+const collapseAndFilterGroup = (children: RowFilter[]) => {
   const [onlyChild] = children;
 
   return children.length === 1 && onlyChild
     ? onlyChild
     : createFilterGroup(children, RowFilterGroup_Logic.AND);
-}
+};
 
-function createFilterGroup(children: RowFilter[], logic: RowFilterGroup_Logic) {
-  return create(RowFilterSchema, {
+const createFilterGroup = (
+  children: RowFilter[],
+  logic: RowFilterGroup_Logic
+) =>
+  create(RowFilterSchema, {
     node: {
       case: "group",
       value: create(RowFilterGroupSchema, { children, logic }),
     },
   });
-}
 
-function buildPredicate(rule: TableFilterRule, column: FilterColumnMeta) {
+const buildPredicate = (rule: TableFilterRule, column: FilterColumnMeta) => {
   const meta = FILTER_OPERATOR_META[rule.operator];
 
-  if (!isOperatorAllowedForColumn(column, rule.operator)) {
-    return undefined;
-  }
+  const values = isOperatorAllowedForColumn(column, rule.operator)
+    ? buildValues(rule, column.dataType, meta.valueCount)
+    : undefined;
 
-  const values = buildValues(rule, column.dataType, meta.valueCount);
+  return values
+    ? create(RowPredicateSchema, {
+        column: rule.column,
+        negated: rule.negated ?? false,
+        operator: meta.proto,
+        values,
+      })
+    : undefined;
+};
 
-  if (!values) {
-    return undefined;
-  }
-
-  return create(RowPredicateSchema, {
-    column: rule.column,
-    negated: rule.negated ?? false,
-    operator: meta.proto,
-    values,
-  });
-}
-
-function buildRangeValues(rule: TableFilterRule, dataType: DataType) {
+const buildRangeValues = (rule: TableFilterRule, dataType: DataType) => {
   const first = parseTableValue(rule.value, dataType, rule.operator);
   const second = parseTableValue(rule.value2 ?? "", dataType, rule.operator);
 
   return first !== undefined && second !== undefined
     ? [first, second]
     : undefined;
-}
+};
 
-function buildListValues(rule: TableFilterRule, dataType: DataType) {
+const buildListValues = (rule: TableFilterRule, dataType: DataType) => {
   const parts = rule.value
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
 
-  if (parts.length === 0) {
-    return undefined;
-  }
-
   const values = parts.map((part) =>
     parseTableValue(part, dataType, rule.operator)
   );
 
-  return values.every(
-    (candidate): candidate is TableValue => candidate !== undefined
-  )
+  return values.length > 0 &&
+    values.every(
+      (candidate): candidate is TableValue => candidate !== undefined
+    )
     ? values
     : undefined;
-}
+};
 
-function buildValues(
+const buildValues = (
   rule: TableFilterRule,
   dataType: DataType,
   valueCount: FilterOperatorMeta["valueCount"]
-) {
+) => {
   if (valueCount === 0) {
     return [] satisfies TableValue[] | undefined;
   }
@@ -227,70 +214,98 @@ function buildValues(
   const value = parseTableValue(rule.value, dataType, rule.operator);
 
   return value ? [value] : undefined;
-}
+};
 
-function isUuidLiteral(value: string) {
+const isUuidLiteral = (value: string) => {
   const inner =
     value.startsWith("{") && value.endsWith("}") ? value.slice(1, -1) : value;
 
   return UUID_LITERAL_PATTERN.test(inner);
-}
+};
 
-function parseJsonTableValue(value: string) {
+const isJsonLiteral = (value: string) => {
   try {
     JSON.parse(value);
+
+    return true;
   } catch {
-    return undefined;
+    return false;
   }
+};
 
-  return create(TableValueSchema, { kind: { case: "jsonValue", value } });
-}
+const parseJsonTableValue = (value: string) =>
+  isJsonLiteral(value)
+    ? create(TableValueSchema, { kind: { case: "jsonValue", value } })
+    : undefined;
 
-function parseTableValue(
-  rawValue: string,
-  dataType: DataType,
-  operator: FilterOperator
-) {
-  const value = rawValue.trim();
-
-  if (!value) {
-    return undefined;
-  }
-
+const parseNonEmptyTableValue = ({
+  rawValue,
+  value,
+  dataType,
+  operator,
+}: {
+  rawValue: string;
+  value: string;
+  dataType: DataType;
+  operator: FilterOperator;
+}) => {
   if (operator === "jsonContains" || dataType === DataType.JSON) {
     return parseJsonTableValue(value);
   }
 
   switch (dataType) {
-    case DataType.BOOLEAN:
+    case DataType.BOOLEAN: {
       return parseBooleanTableValue(value);
+    }
 
-    case DataType.FLOAT:
+    case DataType.FLOAT: {
       return parseFloatTableValue(rawValue, value);
+    }
 
-    case DataType.INTEGER:
+    case DataType.INTEGER: {
       return parseIntegerTableValue(value);
+    }
 
-    case DataType.UUID:
+    case DataType.UUID: {
       return isUuidLiteral(value)
         ? create(TableValueSchema, { kind: { case: "stringValue", value } })
         : undefined;
+    }
 
     case DataType.TIME:
     case DataType.DATE:
-    case DataType.TIMESTAMP:
+    case DataType.TIMESTAMP: {
       return create(TableValueSchema, {
         kind: { case: "timestampValue", value },
       });
+    }
+
     case DataType.UNSPECIFIED:
     case DataType.STRING:
     case DataType.BINARY:
     case DataType.ARRAY:
     case DataType.GEOMETRY:
-    case DataType.UNKNOWN:
-    default:
-      return create(TableValueSchema, { kind: { case: "stringValue", value } });
+    case DataType.UNKNOWN: {
+      break;
+    }
+    default: {
+      break;
+    }
   }
-}
+
+  return create(TableValueSchema, { kind: { case: "stringValue", value } });
+};
+
+const parseTableValue = (
+  rawValue: string,
+  dataType: DataType,
+  operator: FilterOperator
+) => {
+  const value = rawValue.trim();
+
+  return value
+    ? parseNonEmptyTableValue({ rawValue, value, dataType, operator })
+    : undefined;
+};
 
 export { buildPredicate, buildRowFilter };

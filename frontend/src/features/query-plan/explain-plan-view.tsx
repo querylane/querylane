@@ -5,28 +5,27 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
+} from "@/components/ui/querylane/layout/tabs";
 import { parseExplainPlan } from "./explain-plan-model";
 import { PlanExplorer } from "./explorer";
 import { RawPlan } from "./raw-plan";
 
-function ExplainPlanView({
+const ExplainPlanView = ({
   analyze,
   rawPlan,
 }: {
   analyze: boolean;
   rawPlan: string;
-}) {
+}) => {
   const plan = parseExplainPlan(rawPlan) ?? undefined;
 
   if (!plan) {
     return (
       <Tabs
-        aria-label="Query plan"
         className="flex min-h-0 flex-1 flex-col"
         data-agent-hidden={true}
         presentation="flush"
-        role="region"
+        render={<section aria-label="Query plan" />}
         value="raw"
       >
         <TabsList aria-label="Plan display">
@@ -50,6 +49,6 @@ function ExplainPlanView({
       rawPlan={rawPlan}
     />
   );
-}
+};
 
 export { ExplainPlanView };

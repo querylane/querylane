@@ -3,14 +3,15 @@ import type {
   MetricSeries,
   QueryMetricsResponse,
 } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
-import { decodePoints, type MetricPoint } from "./series";
+import type { MetricPoint } from "./series";
+import { decodePoints } from "./series";
 import { timestampToMs } from "./time";
 
 const NASCENT_MIN_POINTS = 3;
 
 const MIN_RENDERABLE_ROWS = 2;
 
-function finiteSeriesStats(series: MetricSeries) {
+const finiteSeriesStats = (series: MetricSeries) => {
   let finiteCount = 0;
   let firstMs: number | null = null;
 
@@ -26,9 +27,9 @@ function finiteSeriesStats(series: MetricSeries) {
     finiteCount: number;
     firstMs: number | null;
   };
-}
+};
 
-function finiteSampleStats(response: QueryMetricsResponse | undefined) {
+const finiteSampleStats = (response: QueryMetricsResponse | undefined) => {
   let firstMs: number | null = null;
   let maxFinitePoints = 0;
 
@@ -51,7 +52,7 @@ function finiteSampleStats(response: QueryMetricsResponse | undefined) {
     firstMs: number | null;
     maxFinitePoints: number;
   };
-}
+};
 
 /** How much of the requested window a QueryMetrics response actually covers. */
 export interface MetricsCoverage {
@@ -72,9 +73,9 @@ export interface MetricsCoverage {
  * than NASCENT_MIN_POINTS finite points. The window length is irrelevant — the
  * chart auto-fits its actual span — so this holds across every range option.
  */
-export function assessMetricsCoverage(
+export const assessMetricsCoverage = (
   response: QueryMetricsResponse | undefined
-) {
+) => {
   const interval = response?.interval;
 
   const windowEndMs = interval?.endTime
@@ -89,15 +90,14 @@ export function assessMetricsCoverage(
     nascent: maxFinitePoints < NASCENT_MIN_POINTS,
     windowEndMs,
   } satisfies MetricsCoverage;
-}
+};
 
 /**
  * How many more finite samples the best-covered series needs before its chart
  * can draw (never negative). Drives the collecting state's concrete hint.
  */
-export function samplesUntilChart(coverage: MetricsCoverage) {
-  return Math.max(0, NASCENT_MIN_POINTS - coverage.finitePointCount);
-}
+export const samplesUntilChart = (coverage: MetricsCoverage) =>
+  Math.max(0, NASCENT_MIN_POINTS - coverage.finitePointCount);
 
 /**
  * True when merged chart rows contain at least two timestamps carrying a
@@ -105,7 +105,7 @@ export function samplesUntilChart(coverage: MetricsCoverage) {
  * that, a lone point on a dataMin→dataMax axis renders as a degenerate blob,
  * so callers should fall back to an empty state instead.
  */
-export function hasRenderableSpan(rows: ChartRow[]) {
+export const hasRenderableSpan = (rows: ChartRow[]) => {
   let finiteRows = 0;
 
   for (const row of rows) {
@@ -124,14 +124,14 @@ export function hasRenderableSpan(rows: ChartRow[]) {
   }
 
   return false;
-}
+};
 
 /**
  * True when a decoded series has enough finite points to draw a line — the
  * comparison overlay is omitted entirely below this, so an empty previous
  * window never leaves a phantom legend entry.
  */
-export function hasDrawablePoints(points: MetricPoint[]) {
+export const hasDrawablePoints = (points: MetricPoint[]) => {
   let finiteCount = 0;
 
   for (const point of points) {
@@ -145,4 +145,4 @@ export function hasDrawablePoints(points: MetricPoint[]) {
   }
 
   return false;
-}
+};

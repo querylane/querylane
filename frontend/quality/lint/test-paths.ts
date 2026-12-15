@@ -1,4 +1,4 @@
-import { relative, resolve } from "node:path";
+import nodePath from "node:path";
 import type { Context } from "./syntax.ts";
 
 const testFile = /\.(?:test|spec|unit|integration|browser|e2e)\.[cm]?[jt]sx?$/u;
@@ -8,12 +8,13 @@ const testSupport =
 
 const frontendDirectory = /^frontend\//u;
 
-function projectPath(context: Context) {
-  const filename = resolve(context.cwd, context.filename);
+const projectPath = (context: Context) => {
+  const filename = nodePath.resolve(context.cwd, context.filename);
 
-  return relative(context.cwd, filename)
+  return nodePath
+    .relative(context.cwd, filename)
     .replaceAll("\\", "/")
     .replace(frontendDirectory, "");
-}
+};
 
 export { projectPath, testFile, testSupport };

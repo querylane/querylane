@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Lock, Timer, Users } from "lucide-react";
 import { ApplicationBreakdown } from "@/components/console-pages/instance/overview/application-ledger";
 import {
@@ -15,7 +16,6 @@ import {
 import { OVERVIEW_FOOTER_LINK_CLASS } from "@/components/console-pages/layout/overview-kit-classes";
 import { EmptyState } from "@/components/section-feedback/empty-state";
 import { formatElapsedDuration } from "@/lib/metrics/format";
-import { cn } from "@/lib/utils";
 import type { ConnectionActivityHealth } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
 interface InstanceConnectionsCardProps {
@@ -29,23 +29,22 @@ const PERCENT = 100;
 
 const MS_PER_SECOND = 1000;
 
-function widthPercent(count: number, denominator: number) {
-  return denominator <= 0 ? "0%" : `${(count / denominator) * PERCENT}%`;
-}
+const widthPercent = (count: number, denominator: number) =>
+  denominator <= 0 ? "0%" : `${(count / denominator) * PERCENT}%`;
 
 const CAPACITY_WARNING_RATIO = 0.8;
 
 const CAPACITY_CRITICAL_RATIO = 0.9;
 
-function capacityTone(ratio: number) {
+const capacityTone = (ratio: number) => {
   if (ratio >= CAPACITY_CRITICAL_RATIO) {
     return "error";
   }
 
   return ratio >= CAPACITY_WARNING_RATIO ? "warning" : "muted";
-}
+};
 
-function CapacityLine({ activity }: { activity: ConnectionActivityHealth }) {
+const CapacityLine = ({ activity }: { activity: ConnectionActivityHealth }) => {
   const { maxConnections, totalConnections } = activity;
   const ratio = maxConnections > 0 ? totalConnections / maxConnections : 0;
   const free = Math.max(0, maxConnections - totalConnections);
@@ -66,10 +65,15 @@ function CapacityLine({ activity }: { activity: ConnectionActivityHealth }) {
           {Math.round(ratio * PERCENT)}% of max
         </StatusChip>
       </div>
-      <div
+      <meter
         aria-label={label}
+        className="sr-only"
+        max={Math.max(1, maxConnections)}
+        value={totalConnections}
+      />
+      <div
+        aria-hidden="true"
         className="flex h-2 gap-px overflow-hidden rounded-full bg-muted"
-        role="img"
       >
         {CONNECTION_STATES.map((state) => (
           <span
@@ -94,7 +98,7 @@ function CapacityLine({ activity }: { activity: ConnectionActivityHealth }) {
       </p>
     </div>
   );
-}
+};
 
 interface ActivitySignal {
   icon: typeof Lock;
@@ -103,7 +107,7 @@ interface ActivitySignal {
   toneClassName: string;
 }
 
-function collectSignals(activity: ConnectionActivityHealth) {
+const collectSignals = (activity: ConnectionActivityHealth) => {
   const signals: ActivitySignal[] = [];
 
   const waiting = activity.waitingForLockConnections;
@@ -139,9 +143,13 @@ function collectSignals(activity: ConnectionActivityHealth) {
   }
 
   return signals;
-}
+};
 
-function ActivitySignals({ activity }: { activity: ConnectionActivityHealth }) {
+const ActivitySignals = ({
+  activity,
+}: {
+  activity: ConnectionActivityHealth;
+}) => {
   const signals = collectSignals(activity);
 
   if (signals.length === 0) {
@@ -164,15 +172,15 @@ function ActivitySignals({ activity }: { activity: ConnectionActivityHealth }) {
       ))}
     </ul>
   );
-}
+};
 
-function SessionsFooterLink({
+const SessionsFooterLink = ({
   activity,
   instanceId,
 }: {
   activity: ConnectionActivityHealth | undefined;
   instanceId: string;
-}) {
+}) => {
   const hidden = activity
     ? Math.max(0, activity.byApplication.length - MAX_APPLICATION_ROWS)
     : 0;
@@ -196,15 +204,15 @@ function SessionsFooterLink({
       </OverviewFooterLinkContent>
     </Link>
   );
-}
+};
 
-function ConnectionsCardBody({
+const ConnectionsCardBody = ({
   activity,
   isPending,
 }: {
   activity: ConnectionActivityHealth | undefined;
   isPending: boolean;
-}) {
+}) => {
   if (isPending && !activity) {
     return (
       <div className="h-full min-h-40 animate-pulse rounded-lg bg-muted/40 motion-reduce:animate-none" />
@@ -230,23 +238,21 @@ function ConnectionsCardBody({
       </div>
     </>
   );
-}
+};
 
-function InstanceConnectionsCard({
+const InstanceConnectionsCard = ({
   activity,
   className,
   instanceId,
   isPending,
-}: InstanceConnectionsCardProps) {
-  return (
-    <OverviewCard className={className}>
-      <OverviewCardHeader icon={Users} title="Connections" />
-      <OverviewCardBody className="flex flex-col gap-4">
-        <ConnectionsCardBody activity={activity} isPending={isPending} />
-      </OverviewCardBody>
-      <SessionsFooterLink activity={activity} instanceId={instanceId} />
-    </OverviewCard>
-  );
-}
+}: InstanceConnectionsCardProps) => (
+  <OverviewCard className={className}>
+    <OverviewCardHeader icon={Users} title="Connections" />
+    <OverviewCardBody className="flex flex-col gap-4">
+      <ConnectionsCardBody activity={activity} isPending={isPending} />
+    </OverviewCardBody>
+    <SessionsFooterLink activity={activity} instanceId={instanceId} />
+  </OverviewCard>
+);
 
 export { InstanceConnectionsCard };

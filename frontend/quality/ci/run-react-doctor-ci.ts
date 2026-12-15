@@ -62,11 +62,9 @@ const MAX_COMMENT_DIAGNOSTICS = 20;
 const SHORT_SHA_LENGTH = 7;
 const runtimeEnv = new Map(Object.entries(env));
 
-function getEnv(name: string) {
-  return runtimeEnv.get(name);
-}
+const getEnv = (name: string) => runtimeEnv.get(name);
 
-function readPullRequestEvent() {
+const readPullRequestEvent = () => {
   const eventPath = getEnv("GITHUB_EVENT_PATH");
 
   if (!isNonEmptyString(eventPath)) {
@@ -75,16 +73,16 @@ function readPullRequestEvent() {
 
   try {
     return pullRequestEventSchema.parse(
-      JSON.parse(readFileSync(eventPath, "utf8"))
+      JSON.parse(readFileSync(eventPath, "utf-8"))
     );
   } catch (error) {
     stderr.write(`Could not read GitHub event payload: ${String(error)}\n`);
 
     return null;
   }
-}
+};
 
-function readReport(rawOutput: string) {
+const readReport = (rawOutput: string) => {
   try {
     return doctorReportSchema.parse(JSON.parse(rawOutput));
   } catch (error) {
@@ -92,9 +90,9 @@ function readReport(rawOutput: string) {
       cause: error,
     });
   }
-}
+};
 
-function summarize(report: DoctorReport) {
+const summarize = (report: DoctorReport) => {
   const { summary, diagnostics } = report;
   const project = report.projects?.find((entry) => entry.score)?.score;
   const score = summary.score ?? project?.score;
@@ -117,13 +115,12 @@ function summarize(report: DoctorReport) {
       totalDiagnosticCount > 0 ||
       diagnostics.length > 0,
   };
-}
+};
 
-function escapeTableCell(value: string) {
-  return value.replaceAll("|", "\\|").replaceAll("\n", " ");
-}
+const escapeTableCell = (value: string) =>
+  value.replaceAll("|", "\\|").replaceAll("\n", " ");
 
-function renderDiagnostic(diagnostic: DoctorDiagnostic) {
+const renderDiagnostic = (diagnostic: DoctorDiagnostic) => {
   const lineSuffix =
     typeof diagnostic.line === "number" &&
     diagnostic.line !== 0 &&
@@ -141,13 +138,13 @@ function renderDiagnostic(diagnostic: DoctorDiagnostic) {
       : "none";
 
   return `| ${escapeTableCell(diagnostic.severity ?? "unknown")} | ${escapeTableCell(diagnostic.rule ?? "unknown")} | ${escapeTableCell(tags)} | ${escapeTableCell(location)} | ${escapeTableCell(diagnostic.message ?? diagnostic.title ?? "")} |`;
-}
+};
 
-function renderMarkdown(
+const renderMarkdown = (
   summary: ReturnType<typeof summarize>,
   headline: string,
   commitSha?: string
-) {
+) => {
   const lines = [
     COMMENT_MARKER,
     "",
@@ -187,12 +184,12 @@ function renderMarkdown(
   );
 
   return `${lines.join("\n")}\n`;
-}
+};
 
-function evaluateDoctorOutput(
+const evaluateDoctorOutput = (
   result: { stdout: string; status: number | null },
   commitSha?: string
-) {
+) => {
   const report = readReport(result.stdout);
   const summary = summarize(report);
 
@@ -218,9 +215,9 @@ function evaluateDoctorOutput(
         ? `${summary.errorCount} errors, ${summary.warningCount} warnings`
         : "React Doctor did not complete",
   };
-}
+};
 
-function buildHeaders(token: string) {
+const buildHeaders = (token: string) => {
   const headers = new Headers();
 
   headers.set("Accept", GITHUB_JSON_MEDIA_TYPE);
@@ -232,16 +229,16 @@ function buildHeaders(token: string) {
   headers.set("X-GitHub-Api-Version", GITHUB_API_VERSION);
 
   return headers;
-}
+};
 
-async function githubRequest(
+const githubRequest = async (
   path: string,
   options: {
     body?: unknown;
     method?: string;
     token: string;
   }
-) {
+) => {
   const apiUrl = getEnv("GITHUB_API_URL") ?? "https://api.github.com";
 
   const requestInit: RequestInit = {
@@ -249,7 +246,7 @@ async function githubRequest(
     method: options.method ?? "GET",
   };
 
-  if (Boolean(options.body)) {
+  if (options.body !== undefined) {
     requestInit.body = JSON.stringify(options.body);
   }
 
@@ -264,9 +261,9 @@ async function githubRequest(
   const payload: unknown = await response.json();
 
   return payload;
-}
+};
 
-function buildRunUrl(repository: string) {
+const buildRunUrl = (repository: string) => {
   const serverUrl = getEnv("GITHUB_SERVER_URL");
   const runId = getEnv("GITHUB_RUN_ID");
 
@@ -275,13 +272,13 @@ function buildRunUrl(repository: string) {
     runId.length > 0
     ? `${serverUrl}/${repository}/actions/runs/${runId}`
     : undefined;
-}
+};
 
-async function publishGitHubResult(
+const publishGitHubResult = async (
   result: ReturnType<typeof evaluateDoctorOutput>,
   pullNumber: number | undefined,
   commitSha: string | undefined
-) {
+) => {
   const token = getEnv("GITHUB_TOKEN");
   const repository = getEnv("GITHUB_REPOSITORY");
 
@@ -347,7 +344,7 @@ async function publishGitHubResult(
       token,
     });
   }
-}
+};
 
 if (import.meta.main) {
   const result = spawnSync(

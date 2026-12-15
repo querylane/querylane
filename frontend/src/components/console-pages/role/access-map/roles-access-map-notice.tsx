@@ -11,21 +11,18 @@ type RolesAccessMapNoticeProps =
   | { failedRequestCount: number; kind: "failed" }
   | { kind: "partial"; visible: boolean };
 
-function RolesAccessMapNotice(props: RolesAccessMapNoticeProps) {
+const RolesAccessMapNotice = (props: RolesAccessMapNoticeProps) => {
   if (props.kind === "failed") {
     if (props.failedRequestCount === 0) {
       return null;
     }
 
     return (
-      <p
-        className="text-sm text-warning-700 dark:text-warning-300"
-        role="status"
-      >
+      <output className="block text-sm text-warning-700 dark:text-warning-300">
         {`${props.failedRequestCount} access request${
           props.failedRequestCount === 1 ? "" : "s"
         } could not be loaded. The map shows the available data.`}
-      </p>
+      </output>
     );
   }
 
@@ -33,16 +30,20 @@ function RolesAccessMapNotice(props: RolesAccessMapNoticeProps) {
     return null;
   }
 
+  const title = "Some access data is not shown";
+
+  const description =
+    "The access map reached a result or request limit. It shows available results; counts and relationships may be incomplete.";
+
   return (
-    <Alert role="status">
+    <Alert role="presentation">
       <TriangleExclamationPoint aria-hidden="true" />
-      <AlertTitle>Some access data is not shown</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
-        The access map reached a result or request limit. It shows available
-        results; counts and relationships may be incomplete.
+        <output aria-label={title}>{description}</output>
       </AlertDescription>
     </Alert>
   );
-}
+};
 
 export { RolesAccessMapNotice };

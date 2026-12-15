@@ -1,11 +1,11 @@
+import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { TabsList, TabsTrigger } from "@/components/querylane-ui/layout/tabs";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { TabsList, TabsTrigger } from "@/components/ui/querylane/layout/tabs";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function ObjectDetailHeader({
+const ObjectDetailHeader = ({
   actions,
   icon: Icon,
   iconClassName,
@@ -23,7 +23,10 @@ function ObjectDetailHeader({
   title: ReactNode;
   titleAriaLabel?: string | undefined;
   titlePrefix?: string | undefined;
-}) {
+}) => {
+  const hasSubtitle = Boolean(subtitle);
+  const showDetails = Boolean(stats) || Boolean(actions);
+
   return (
     <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-5 gap-y-2 border-b px-4 pt-3.5 pb-2.5 sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
@@ -46,14 +49,14 @@ function ObjectDetailHeader({
             ) : null}
             {title}
           </h1>
-          {Boolean(subtitle) ? (
+          {hasSubtitle ? (
             <p className="truncate font-mono text-xs text-muted-foreground">
               {subtitle}
             </p>
           ) : null}
         </div>
       </div>
-      {Boolean(stats) || Boolean(actions) ? (
+      {showDetails ? (
         <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-5">
           {stats}
           {actions}
@@ -61,25 +64,23 @@ function ObjectDetailHeader({
       ) : null}
     </header>
   );
-}
+};
 
-function ObjectDetailTabsBar({ children }: { children: ReactNode }) {
-  return (
-    <div className="shrink-0 overflow-x-auto">
-      <div className="min-w-max border-b px-3 sm:px-4">
-        <TabsList
-          className="-mb-px h-9 min-w-max"
-          presentation="flush"
-          variant="line"
-        >
-          {children}
-        </TabsList>
-      </div>
+const ObjectDetailTabsBar = ({ children }: { children: ReactNode }) => (
+  <div className="shrink-0 overflow-x-auto">
+    <div className="min-w-max border-b px-3 sm:px-4">
+      <TabsList
+        className="-mb-px h-9 min-w-max"
+        presentation="flush"
+        variant="line"
+      >
+        {children}
+      </TabsList>
     </div>
-  );
-}
+  </div>
+);
 
-function ObjectDetailTabTrigger({
+const ObjectDetailTabTrigger = ({
   count,
   label,
   value,
@@ -87,25 +88,23 @@ function ObjectDetailTabTrigger({
   count?: number | undefined;
   label: string;
   value: string;
-}) {
-  return (
-    <TabsTrigger
-      className="h-full flex-none group-data-horizontal/tabs:after:bottom-0"
-      presentation="inspector"
-      value={value}
-    >
-      <span>{label}</span>
-      {count === undefined ? null : (
-        <Badge
-          className="h-5 min-w-5"
-          presentation="object-kind"
-          variant="secondary"
-        >
-          {count.toLocaleString()}
-        </Badge>
-      )}
-    </TabsTrigger>
-  );
-}
+}) => (
+  <TabsTrigger
+    className="h-full flex-none group-data-horizontal/tabs:after:bottom-0"
+    presentation="inspector"
+    value={value}
+  >
+    <span>{label}</span>
+    {count === undefined ? null : (
+      <Badge
+        className="h-5 min-w-5"
+        presentation="object-kind"
+        variant="secondary"
+      >
+        {count.toLocaleString()}
+      </Badge>
+    )}
+  </TabsTrigger>
+);
 
 export { ObjectDetailHeader, ObjectDetailTabsBar, ObjectDetailTabTrigger };

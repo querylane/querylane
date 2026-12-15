@@ -1,38 +1,37 @@
 "use client";
 
 import { CatchBoundary, useLocation } from "@tanstack/react-router";
+import { cn } from "cn";
 import { lazy, Suspense } from "react";
 import { PermissionPage } from "@/components/access/permission-gate";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
-import { CommandPaletteProvider } from "@/components/querylane-ui/command-palette/palette";
-import { SidebarInset } from "@/components/querylane-ui/sidebar/layout";
-import { SidebarProvider } from "@/components/querylane-ui/sidebar/provider";
 import { AdminHeader } from "@/components/shell/admin/header/header";
 import { AdminKeyboardShortcuts } from "@/components/shell/admin/keyboard-shortcuts";
+import { CommandPaletteProvider } from "@/components/shell/command-palette/palette";
 import { InternalStorageRecoveryDialog } from "@/components/shell/errors/internal-storage-recovery";
 import { KeyboardShortcutsProvider } from "@/components/shell/keyboard-shortcuts";
 import { RouteErrorView } from "@/components/shell/route/error-view";
 import { RouteProgressBar } from "@/components/shell/route/progress-bar";
+import { SidebarInset } from "@/components/ui/querylane/sidebar/layout";
+import { SidebarProvider } from "@/components/ui/querylane/sidebar/provider";
 import type { AdminPageId } from "@/lib/admin/scope";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { reportAppUiError } from "@/lib/errors/reporting";
 import { ExplorerSidebarSlotProvider } from "@/lib/explorer/sidebar-slot";
-import { cn } from "@/lib/utils";
 import { useSetupStore } from "@/stores/setup/store";
 
-const AppSidebar = lazy(() =>
-  import("@/components/shell/workspace-sidebar/app-sidebar").then((module) => ({
-    default: module.AppSidebar,
-  }))
-);
+const AppSidebar = lazy(async () => {
+  const { AppSidebar: Sidebar } = await import(
+    "./workspace-sidebar/app-sidebar"
+  );
 
-function SidebarFallback({ isExplorerRoute }: { isExplorerRoute: boolean }) {
+  return { default: Sidebar };
+});
+
+const SidebarFallback = ({ isExplorerRoute }: { isExplorerRoute: boolean }) => {
   if (isExplorerRoute) {
     return (
-      <aside
-        className="hidden w-(--sidebar-width) shrink-0 flex-col gap-1.5 border-r bg-sidebar px-2 pt-2 lg:flex"
-        role="status"
-      >
+      <aside className="hidden w-(--sidebar-width) shrink-0 flex-col gap-1.5 border-r bg-sidebar px-2 pt-2 lg:flex">
         <div className="h-8 rounded bg-sidebar-accent" />
         <div className="h-7 rounded bg-sidebar-accent" />
         <div className="mt-1 space-y-1.5 px-1">
@@ -41,55 +40,56 @@ function SidebarFallback({ isExplorerRoute }: { isExplorerRoute: boolean }) {
           <div className="h-7 w-3/5 rounded bg-sidebar-accent" />
           <div className="h-7 w-2/5 rounded bg-sidebar-accent" />
         </div>
-        <span className="sr-only">Loading object browser</span>
+        <output className="sr-only">Loading object browser</output>
       </aside>
     );
   }
 
   return (
-    <aside
-      className="hidden w-(--sidebar-width) shrink-0 border-r bg-sidebar p-3 lg:flex lg:flex-col"
-      role="status"
-    >
+    <aside className="hidden w-(--sidebar-width) shrink-0 border-r bg-sidebar p-3 lg:flex lg:flex-col">
       <div className="mb-4 h-8 rounded bg-sidebar-accent" />
       <div className="space-y-2">
         <div className="h-7 rounded bg-sidebar-accent" />
         <div className="h-7 rounded bg-sidebar-accent" />
         <div className="h-7 rounded bg-sidebar-accent" />
       </div>
-      <span className="sr-only">Loading navigation</span>
+      <output className="sr-only">Loading navigation</output>
     </aside>
   );
-}
+};
 
-function ShellContentBoundary({ children }: { children: React.ReactNode }) {
+const reportShellError = (error: unknown) => {
+  reportAppUiError(
+    normalizeAppUiError(error, {
+      area: "shell-content",
+      source: "runtime",
+    })
+  );
+};
+
+const ShellContentBoundary = ({ children }: { children: React.ReactNode }) => {
   const locationKey = useLocation({ select: (location) => location.href });
+
+  const getResetKey = () => locationKey;
 
   return (
     <CatchBoundary
       errorComponent={RouteErrorView}
-      getResetKey={() => locationKey}
-      onCatch={(error) => {
-        reportAppUiError(
-          normalizeAppUiError(error, {
-            area: "shell-content",
-            source: "runtime",
-          })
-        );
-      }}
+      getResetKey={getResetKey}
+      onCatch={reportShellError}
     >
       {children}
     </CatchBoundary>
   );
-}
+};
 
-export function DatabaseLayout({
+export const DatabaseLayout = ({
   children,
   page,
 }: {
-  children: React.ReactNode;
+  children: React.ReactElement;
   page?: AdminPageId;
-}) {
+}) => {
   const showDegradedBanner = useSetupStore((state) => state.showDegradedBanner);
 
   const configFilePath = useSetupStore(
@@ -169,4 +169,4 @@ export function DatabaseLayout({
       </CommandPaletteProvider>
     </KeyboardShortcutsProvider>
   );
-}
+};

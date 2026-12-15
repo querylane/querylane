@@ -10,7 +10,7 @@ const BYTE_HEX_WIDTH = 2;
 
 const HEX_RADIX = 16;
 
-function bytesToPostgresHex(bytes: Uint8Array) {
+const bytesToPostgresHex = (bytes: Uint8Array) => {
   let hex = "";
 
   for (const byte of bytes) {
@@ -18,9 +18,9 @@ function bytesToPostgresHex(bytes: Uint8Array) {
   }
 
   return `\\x${hex}`;
-}
+};
 
-function rawCellValue(cell: TableCell | undefined) {
+const rawCellValue = (cell: TableCell | undefined) => {
   const kind = cell?.value?.kind;
 
   if (!kind || kind.case === "nullValue") {
@@ -28,52 +28,71 @@ function rawCellValue(cell: TableCell | undefined) {
   }
 
   switch (kind.case) {
-    case "boolValue":
+    case "boolValue": {
       return { kind: "bool", value: kind.value } satisfies RawCellValue;
-    case "bytesValue":
+    }
+    case "bytesValue": {
       return {
         kind: "text",
         text: bytesToPostgresHex(kind.value),
       } satisfies RawCellValue;
-    case "doubleValue":
+    }
+    case "doubleValue": {
       return {
         kind: "number",
         text: String(kind.value),
       } satisfies RawCellValue;
-    case "int64Value":
+    }
+    case "int64Value": {
       return {
         kind: "number",
         text: kind.value.toString(),
       } satisfies RawCellValue;
-    case "numericValue":
+    }
+    case "numericValue": {
       return { kind: "number", text: kind.value ?? "" } satisfies RawCellValue;
-    case "jsonValue":
+    }
+    case "jsonValue": {
       return { kind: "text", text: kind.value ?? "" } satisfies RawCellValue;
-    case "timestampValue":
+    }
+    case "timestampValue": {
       return { kind: "text", text: kind.value ?? "" } satisfies RawCellValue;
-    case "stringValue":
+    }
+    case "stringValue": {
       return { kind: "text", text: kind.value } satisfies RawCellValue;
-    case undefined:
-    default:
-      return { kind: "text", text: kind.value ?? "" } satisfies RawCellValue;
-  }
-}
+    }
 
-function rawCellText(value: RawCellValue) {
+    case undefined: {
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+
+  return { kind: "text", text: kind.value ?? "" } satisfies RawCellValue;
+};
+
+const rawCellText = (value: RawCellValue) => {
   switch (value.kind) {
-    case "null":
+    case "null": {
       return "";
-    case "bool":
+    }
+    case "bool": {
       return value.value ? "true" : "false";
-    case "number":
-    case "text":
-    default:
-      return value.text;
-  }
-}
+    }
 
-function formatCellForClipboard(cell: TableCell | undefined) {
-  return rawCellText(rawCellValue(cell));
-}
+    case "number":
+    case "text": {
+      return value.text;
+    }
+    default: {
+      return "";
+    }
+  }
+};
+
+const formatCellForClipboard = (cell: TableCell | undefined) =>
+  rawCellText(rawCellValue(cell));
 
 export { formatCellForClipboard, rawCellText, rawCellValue };

@@ -34,14 +34,14 @@ const COLUMN_NULLABILITY_FILTER_OPTIONS = [
   { label: "Nullable", value: "nullable" },
 ] satisfies ColumnFacetOption<ColumnNullabilityFilter>[];
 
-function presentColumnOptions<Value extends string>(
+const presentColumnOptions = <Value extends string>(
   values: Value[],
   options: readonly ColumnFacetOption<Value>[]
-) {
+) => {
   const present = new Set(values);
 
   return options.filter((option) => present.has(option.value));
-}
+};
 
 export {
   COLUMN_DEFAULT_FILTER_OPTIONS,

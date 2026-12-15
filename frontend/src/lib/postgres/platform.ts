@@ -28,7 +28,7 @@ const PLATFORM_TRIPLE_PATTERN = /\bon\s+(?<capture1>[\w.]+(?:-[\w.]+)+)/u;
  * string. Returns null when the string does not carry a recognizable target
  * triple (e.g. Windows builds report "compiled by Visual C++" without one).
  */
-function parsePostgresPlatform(version: string | null | undefined) {
+const parsePostgresPlatform = (version: string | null | undefined) => {
   if (!isNonEmptyString(version)) {
     return null;
   }
@@ -57,7 +57,7 @@ function parsePostgresPlatform(version: string | null | undefined) {
   }
 
   return null;
-}
+};
 
 export type { PostgresPlatform };
 

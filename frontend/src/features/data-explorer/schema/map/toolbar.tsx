@@ -1,15 +1,15 @@
 "use client";
 
 import { Expand, Minus, Network, Plus, RotateCcw, Search } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { Input } from "@/components/querylane-ui/forms/input";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { DataTableFacetedFilter } from "@/components/ui/tables/data-table/facet-filter";
 import type { buildSchemaMapModel } from "@/features/data-explorer/schema/map/model";
 
 import { ALL_SCHEMAS } from "./view-settings";
 
-function SchemaMapToolbar({
+const SchemaMapToolbar = ({
   databaseLabel,
   model,
   onFit,
@@ -33,7 +33,11 @@ function SchemaMapToolbar({
   query: string;
   selectedSchema: string;
   zoom: number;
-}) {
+}) => {
+  const changeSchemaFilter = (values: string[]) => {
+    onSchemaChange(values[0] ?? ALL_SCHEMAS);
+  };
+
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
       <div className="mr-1 flex items-center gap-2">
@@ -44,9 +48,7 @@ function SchemaMapToolbar({
         </Badge>
       </div>
       <DataTableFacetedFilter
-        onSelectedValuesChange={(values) => {
-          onSchemaChange(values[0] ?? ALL_SCHEMAS);
-        }}
+        onSelectedValuesChange={changeSchemaFilter}
         options={model.schemaOptions}
         searchPlaceholder="Find a schema…"
         selectedValues={selectedSchema === ALL_SCHEMAS ? [] : [selectedSchema]}
@@ -62,9 +64,7 @@ function SchemaMapToolbar({
           <Input
             aria-label="Find a table"
             className="h-8"
-            onValueChange={(value) => {
-              onQueryChange(value);
-            }}
+            onValueChange={onQueryChange}
             placeholder="Find a table…"
             presentation="search"
             type="search"
@@ -121,6 +121,6 @@ function SchemaMapToolbar({
       </div>
     </div>
   );
-}
+};
 
 export { SchemaMapToolbar };

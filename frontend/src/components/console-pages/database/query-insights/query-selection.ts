@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  type IndexedQueryRuntimeInsight,
-  indexQueries,
-} from "@/components/console-pages/database/query-insights/query-filtering";
+import type { IndexedQueryRuntimeInsight } from "@/components/console-pages/database/query-insights/query-filtering";
+import { indexQueries } from "@/components/console-pages/database/query-insights/query-filtering";
 import type { QueryRuntimeInsight } from "@/protogen/querylane/console/v1alpha1/database_pb";
 
 interface QuerySelection {
@@ -11,23 +9,22 @@ interface QuerySelection {
   snapshotSource: QueryRuntimeInsight[] | null;
 }
 
-function createQuerySelection(
+const createQuerySelection = (
   entry: IndexedQueryRuntimeInsight,
   queries: QueryRuntimeInsight[]
-) {
-  return {
+) =>
+  ({
     selectionKey: entry.selectionKey,
     snapshotSource: entry.selectionKey.startsWith("snapshot:") ? queries : null,
-  } satisfies QuerySelection;
-}
+  }) satisfies QuerySelection;
 
-function findSelectedQuery({
+const findSelectedQuery = ({
   queries,
   selection,
 }: {
   queries: QueryRuntimeInsight[];
   selection: QuerySelection | null;
-}) {
+}) => {
   if (
     !selection ||
     (selection.snapshotSource && selection.snapshotSource !== queries)
@@ -40,7 +37,7 @@ function findSelectedQuery({
       (query) => query.selectionKey === selection.selectionKey
     )?.query ?? null
   );
-}
+};
 
 export type { QuerySelection };
 

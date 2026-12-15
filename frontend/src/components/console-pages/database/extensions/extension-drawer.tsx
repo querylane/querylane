@@ -1,23 +1,23 @@
 import type { PresentedExtension } from "@/components/console-pages/database/extensions/extension-presentation";
+import { Badge } from "@/components/ui/content/badge";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/querylane-ui/layout/accordion";
+} from "@/components/ui/querylane/layout/accordion";
 import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
+} from "@/components/ui/querylane/overlays/sheet/layout";
 import {
   Sheet,
   SheetContent,
-} from "@/components/querylane-ui/overlays/sheet/sheet";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
-import { Badge } from "@/components/ui/content/badge";
+} from "@/components/ui/querylane/overlays/sheet/sheet";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 
-function DrawerStatusHero({ extension }: { extension: PresentedExtension }) {
+const DrawerStatusHero = ({ extension }: { extension: PresentedExtension }) => {
   if (extension.statusFilter === "installed") {
     const detailLine = [
       extension.schema ? `schema ${extension.schema}` : undefined,
@@ -55,29 +55,31 @@ function DrawerStatusHero({ extension }: { extension: PresentedExtension }) {
       </p>
     </div>
   );
-}
+};
 
-function DrawerDetailsList({ extension }: { extension: PresentedExtension }) {
-  return (
-    <dl className="space-y-1.5">
-      {extension.facts.map((fact) => (
-        <div
-          className="flex items-baseline justify-between gap-4 text-sm"
-          key={fact.label}
-        >
-          <dt className="text-muted-foreground">{fact.label}</dt>
-          <dd className="text-right font-mono wrap-break-word">{fact.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function CuratedDrawerSections({
+const DrawerDetailsList = ({
   extension,
 }: {
   extension: PresentedExtension;
-}) {
+}) => (
+  <dl className="space-y-1.5">
+    {extension.facts.map((fact) => (
+      <div
+        className="flex items-baseline justify-between gap-4 text-sm"
+        key={fact.label}
+      >
+        <dt className="text-muted-foreground">{fact.label}</dt>
+        <dd className="text-right font-mono wrap-break-word">{fact.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+const CuratedDrawerSections = ({
+  extension,
+}: {
+  extension: PresentedExtension;
+}) => {
   const { curated } = extension;
 
   if (!curated) {
@@ -142,22 +144,24 @@ function CuratedDrawerSections({
       </Accordion>
     </>
   );
-}
+};
 
-function ExtensionDrawer({
+const ExtensionDrawer = ({
   extension,
   onClose,
 }: {
   extension: PresentedExtension | undefined;
   onClose: () => void;
-}) {
+}) => {
+  const handleExtensionDrawerOpenChange = (open: boolean) => {
+    if (!open) {
+      onClose();
+    }
+  };
+
   return (
     <Sheet
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
+      onOpenChange={handleExtensionDrawerOpenChange}
       open={extension !== undefined}
     >
       <SheetContent
@@ -195,6 +199,6 @@ function ExtensionDrawer({
       </SheetContent>
     </Sheet>
   );
-}
+};
 
 export { ExtensionDrawer };

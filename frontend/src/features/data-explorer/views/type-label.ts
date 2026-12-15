@@ -1,9 +1,7 @@
-import {
-  type View,
-  View_ViewType,
-} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
-export function viewTypeLabel(view: View | undefined) {
+export const viewTypeLabel = (view: View | undefined) => {
   if (!view) {
     return "View";
   }
@@ -11,4 +9,4 @@ export function viewTypeLabel(view: View | undefined) {
   return view.viewType === View_ViewType.MATERIALIZED
     ? "Materialized view"
     : "View";
-}
+};

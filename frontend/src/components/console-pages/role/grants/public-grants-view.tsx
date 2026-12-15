@@ -23,7 +23,7 @@ import { SERVER_FILTER_DEBOUNCE_MS } from "@/lib/domain/aip-filter";
 import { buildGrantFilter } from "@/lib/domain/role-filter";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function publicTableFilter(activeKind: string, search: string) {
+const publicTableFilter = (activeKind: string, search: string) => {
   const filter = buildGrantFilter({
     objectType: grantObjectTypeFilterTokenForSlug(activeKind),
     search,
@@ -32,15 +32,15 @@ function publicTableFilter(activeKind: string, search: string) {
   return isNonEmptyString(filter)
     ? ({ filter, source: "public" } satisfies RoleGrantsTableFilter)
     : null;
-}
+};
 
-function usePublicGrantTableState({
+const usePublicGrantTableState = ({
   onTableFilterChange,
   tableSlice,
 }: {
   onTableFilterChange?: SetRoleGrantsTableFilter | undefined;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   const [activeKind, setActiveKind] = useState("all");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SERVER_FILTER_DEBOUNCE_MS);
@@ -69,9 +69,9 @@ function usePublicGrantTableState({
     search,
     serverSlice,
   };
-}
+};
 
-function PublicDrillView({
+const PublicDrillView = ({
   objects,
   onTableFilterChange,
   partial,
@@ -81,7 +81,7 @@ function PublicDrillView({
   onTableFilterChange?: SetRoleGrantsTableFilter | undefined;
   partial: boolean;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   const {
     activeKind,
     handleKindChange,
@@ -91,6 +91,10 @@ function PublicDrillView({
   } = usePublicGrantTableState({ onTableFilterChange, tableSlice });
 
   const tableObjects = serverSlice?.grantObjects ?? objects;
+
+  const handleClearPublicFilters = () => {
+    handleKindChange("all");
+  };
 
   return (
     <div className="flex flex-col">
@@ -129,9 +133,7 @@ function PublicDrillView({
             activeKind={activeKind}
             facetObjects={objects}
             objects={tableObjects}
-            onClearAll={() => {
-              handleKindChange("all");
-            }}
+            onClearAll={handleClearPublicFilters}
             onKindChange={handleKindChange}
             onSearchChange={handleSearchChange}
             search={search}
@@ -140,6 +142,6 @@ function PublicDrillView({
       )}
     </div>
   );
-}
+};
 
 export { PublicDrillView };

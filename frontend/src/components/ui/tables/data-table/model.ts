@@ -1,7 +1,12 @@
+import type {
+  ColumnDef,
+  ColumnFiltersState,
+  ColumnVisibilityState,
+  PaginationState,
+  RowData,
+  SortingState,
+} from "@tanstack/react-table";
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
-  type ColumnVisibilityState,
   columnFilteringFeature,
   columnOrderingFeature,
   columnVisibilityFeature,
@@ -10,11 +15,8 @@ import {
   createSortedRowModel,
   filterFn_includesString,
   metaHelper,
-  type PaginationState,
-  type RowData,
   rowPaginationFeature,
   rowSortingFeature,
-  type SortingState,
   sortFn_alphanumeric,
   sortFn_basic,
   sortFn_text,

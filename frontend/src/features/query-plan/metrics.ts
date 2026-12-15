@@ -2,25 +2,31 @@ import type { PlanNode } from "./explain-plan-model";
 
 type PlanMetric = "self" | "time" | "rows" | "buffers" | "cost";
 
-function planMetricValue(node: PlanNode, metric: PlanMetric) {
+const planMetricValue = (node: PlanNode, metric: PlanMetric) => {
   switch (metric) {
-    case "self":
+    case "self": {
       return node.exclusiveMs;
-    case "time":
+    }
+    case "time": {
       return node.inclusiveMs;
-    case "rows":
+    }
+    case "rows": {
       return node.actualRows ?? node.planRows;
-    case "buffers":
+    }
+    case "buffers": {
       return node.sharedHitBlocks === undefined &&
         node.sharedReadBlocks === undefined
         ? undefined
         : (node.sharedHitBlocks ?? 0) + (node.sharedReadBlocks ?? 0);
-    case "cost":
+    }
+    case "cost": {
       return node.totalCost;
-    default:
+    }
+    default: {
       return metric satisfies never;
+    }
   }
-}
+};
 
 const METRICS = [
   {
@@ -50,7 +56,7 @@ const METRICS = [
   },
 ] as const;
 
-function defaultPlanMetric(nodes: PlanNode[], analyze: boolean) {
+const defaultPlanMetric = (nodes: PlanNode[], analyze: boolean) => {
   if (!analyze) {
     return "cost";
   }
@@ -64,9 +70,9 @@ function defaultPlanMetric(nodes: PlanNode[], analyze: boolean) {
   }
 
   return "cost";
-}
+};
 
-function largestMetricNode(nodes: PlanNode[], metric: PlanMetric) {
+const largestMetricNode = (nodes: PlanNode[], metric: PlanMetric) => {
   let largest: PlanNode | undefined;
   let highest = 0;
 
@@ -81,7 +87,7 @@ function largestMetricNode(nodes: PlanNode[], metric: PlanMetric) {
   }
 
   return largest;
-}
+};
 
 export type { PlanMetric };
 

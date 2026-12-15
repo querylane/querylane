@@ -1,28 +1,25 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border-dashed p-12 text-center text-balance",
-        className
-      )}
-      data-querylane-slot="empty"
-      {...props}
-    />
-  );
-}
+const Empty = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div
+    className={cn(
+      "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border-dashed p-12 text-center text-balance",
+      className
+    )}
+    data-querylane-slot="empty"
+    {...props}
+  />
+);
 
-function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("flex max-w-sm flex-col items-center gap-2", className)}
-      data-querylane-slot="empty-header"
-      {...props}
-    />
-  );
-}
+const EmptyHeader = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div
+    className={cn("flex max-w-sm flex-col items-center gap-2", className)}
+    data-querylane-slot="empty-header"
+    {...props}
+  />
+);
 
 const emptyMediaVariants = cva(
   "mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -39,56 +36,51 @@ const emptyMediaVariants = cva(
   }
 );
 
-function EmptyMedia({
+const EmptyMedia = ({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
-  return (
-    <div
-      className={cn(emptyMediaVariants({ variant, className }))}
-      data-querylane-slot="empty-icon"
-      data-variant={variant}
-      {...props}
-    />
-  );
-}
+}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) => (
+  <div
+    className={cn(emptyMediaVariants({ variant, className }))}
+    data-querylane-slot="empty-icon"
+    data-variant={variant}
+    {...props}
+  />
+);
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("text-lg font-medium tracking-tight", className)}
-      data-querylane-slot="empty-title"
-      {...props}
-    />
-  );
-}
+const EmptyTitle = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div
+    className={cn("text-lg font-medium tracking-tight", className)}
+    data-querylane-slot="empty-title"
+    {...props}
+  />
+);
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <div
-      className={cn(
-        "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className
-      )}
-      data-querylane-slot="empty-description"
-      {...props}
-    />
-  );
-}
+const EmptyDescription = ({
+  className,
+  ...props
+}: React.ComponentProps<"p">) => (
+  <div
+    className={cn(
+      "text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+      className
+    )}
+    data-querylane-slot="empty-description"
+    {...props}
+  />
+);
 
-function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance",
-        className
-      )}
-      data-querylane-slot="empty-content"
-      {...props}
-    />
-  );
-}
+const EmptyContent = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div
+    className={cn(
+      "flex w-full max-w-sm min-w-0 flex-col items-center gap-4 text-sm text-balance",
+      className
+    )}
+    data-querylane-slot="empty-content"
+    {...props}
+  />
+);
 
 export {
   Empty,

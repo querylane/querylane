@@ -1,12 +1,14 @@
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
+import type {
+  ReadRowsRequest,
+  RowFilter,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   CellValueMode,
-  type ReadRowsRequest,
   ReadRowsRequestSchema,
   RowCountMode,
-  type RowFilter,
   RowFilterSchema,
   RowOrder_Direction,
   RowOrderSchema,
@@ -42,17 +44,16 @@ interface PageTokenState {
   tokens: string[];
 }
 
-function toRowOrder(column: SortColumn) {
-  return create(RowOrderSchema, {
+const toRowOrder = (column: SortColumn) =>
+  create(RowOrderSchema, {
     column: column.columnKey,
     direction:
       column.direction === "ASC"
         ? RowOrder_Direction.ASC
         : RowOrder_Direction.DESC,
   });
-}
 
-function useTableDataController({
+const useTableDataController = ({
   name,
   filter,
   onPageSizeChange,
@@ -60,7 +61,7 @@ function useTableDataController({
   pageSize,
   selectedColumns = [],
   sortColumns,
-}: UseTableDataControllerArgs) {
+}: UseTableDataControllerArgs) => {
   const queryShapeKey = buildQueryShapeKey({
     name,
     sortColumns,
@@ -92,7 +93,7 @@ function useTableDataController({
     selectedColumns: [...selectedColumns],
   });
 
-  function setSortColumns(next: SortColumn[]) {
+  const setSortColumns = (next: SortColumn[]) => {
     const clamped = next.slice(-MAX_SORT_COLUMNS);
 
     onSortColumnsChange(clamped);
@@ -108,9 +109,9 @@ function useTableDataController({
         })
       )
     );
-  }
+  };
 
-  function setPageSize(next: number) {
+  const setPageSize = (next: number) => {
     onPageSizeChange(next);
 
     setPageTokenState(
@@ -124,16 +125,16 @@ function useTableDataController({
         })
       )
     );
-  }
+  };
 
-  function goNext(token: string) {
+  const goNext = (token: string) => {
     if (!token) {
       return;
     }
 
     const fromIndex = activePageTokenState.currentPageIndex;
 
-    setPageTokenState(function pushTokenForShape(prev) {
+    setPageTokenState((prev) => {
       const base =
         prev.queryShapeKey === queryShapeKey
           ? prev
@@ -151,10 +152,10 @@ function useTableDataController({
         tokens,
       };
     });
-  }
+  };
 
-  function goPrev() {
-    setPageTokenState(function movePrevForShape(prev) {
+  const goPrev = () => {
+    setPageTokenState((prev) => {
       const base =
         prev.queryShapeKey === queryShapeKey
           ? prev
@@ -165,7 +166,7 @@ function useTableDataController({
         currentPageIndex: Math.max(0, base.currentPageIndex - 1),
       };
     });
-  }
+  };
 
   return {
     currentPageIndex: activePageTokenState.currentPageIndex,
@@ -177,9 +178,9 @@ function useTableDataController({
     setSortColumns,
     sortColumns,
   } satisfies TableDataController;
-}
+};
 
-function buildQueryShapeKey({
+const buildQueryShapeKey = ({
   name,
   sortColumns,
   filter,
@@ -191,7 +192,7 @@ function buildQueryShapeKey({
   filter: RowFilter | undefined;
   pageSize: number;
   selectedColumns: readonly string[];
-}) {
+}) => {
   const sortKey = sortColumns
     .map((sort) => `${sort.columnKey}:${sort.direction}`)
     .join(",");
@@ -204,17 +205,16 @@ function buildQueryShapeKey({
       : "";
 
   return `${name}\u0000${sortKey}\u0000${filterKey}\u0000${pageSize}${projectionKey}`;
-}
+};
 
-function resetPageTokenState(queryShapeKey: string) {
-  return {
+const resetPageTokenState = (queryShapeKey: string) =>
+  ({
     currentPageIndex: 0,
     queryShapeKey,
     tokens: INITIAL_TOKEN_STACK,
-  } satisfies PageTokenState;
-}
+  }) satisfies PageTokenState;
 
-function pushPageToken(prev: string[], fromIndex: number, token: string) {
+const pushPageToken = (prev: string[], fromIndex: number, token: string) => {
   if (prev[fromIndex + 1] === token) {
     return prev;
   }
@@ -224,6 +224,6 @@ function pushPageToken(prev: string[], fromIndex: number, token: string) {
   next.push(token);
 
   return next;
-}
+};
 
 export { MAX_SORT_COLUMNS, pushPageToken, useTableDataController };

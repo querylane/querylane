@@ -1,16 +1,15 @@
 import type { NavigateFn } from "@tanstack/react-router";
 import type { AdminPageId } from "@/lib/admin/scope";
+import { resolveScopeLevel } from "@/lib/admin/scope-level";
 import type { InstanceLayoutSearch } from "@/lib/admin/search";
-import { assertNever } from "@/lib/assert-never";
+import type { InstanceRolesSearch } from "@/lib/instance/roles-search";
 import {
-  type InstanceRolesSearch,
   isInstanceRolesTab,
   isInstanceRolesType,
 } from "@/lib/instance/roles-search";
 import { isNonEmptyString } from "@/lib/value-guards";
+import type { CanonicalAdminPageTarget, RouteSelectionIds } from "./target";
 import {
-  type CanonicalAdminPageTarget,
-  type RouteSelectionIds,
   resolveCanonicalAdminPageTarget,
   resolveNextAdminPage,
 } from "./target";
@@ -31,22 +30,21 @@ interface CanonicalAdminSearchOptions {
   targetPage: AdminPageId;
 }
 
-function shouldPreservePageSearch({
+const shouldPreservePageSearch = ({
   clearPageSearch = false,
   currentPage,
   targetPage,
-}: CanonicalAdminSearchOptions) {
-  return Boolean(currentPage && targetPage === currentPage && !clearPageSearch);
-}
+}: CanonicalAdminSearchOptions) =>
+  Boolean(currentPage && targetPage === currentPage && !clearPageSearch);
 
-function buildCanonicalAdminSearch(
+const buildCanonicalAdminSearch = (
   previous: InstanceLayoutSearch,
   {
     clearPageSearch = false,
     currentPage,
     targetPage,
   }: CanonicalAdminSearchOptions
-) {
+) => {
   const baseSearch = shouldPreservePageSearch({
     clearPageSearch,
     currentPage,
@@ -59,12 +57,12 @@ function buildCanonicalAdminSearch(
     ...baseSearch,
     page: undefined,
   } satisfies InstanceLayoutSearch;
-}
+};
 
-function buildCanonicalRolesSearch(
+const buildCanonicalRolesSearch = (
   previous: InstanceLayoutSearch & { type?: unknown },
   searchOptions: CanonicalAdminSearchOptions
-) {
+) => {
   const search = buildCanonicalAdminSearch(previous, searchOptions);
 
   const previousType =
@@ -77,81 +75,23 @@ function buildCanonicalRolesSearch(
     tab: isInstanceRolesTab(search.tab) ? search.tab : undefined,
     type: isInstanceRolesType(previousType) ? previousType : undefined,
   } satisfies InstanceLayoutSearch & InstanceRolesSearch;
-}
+};
 
-function navigateToCanonicalAdminTarget(
+const navigateToCanonicalAdminTarget = async (
   navigate: NavigateFn,
   target: CanonicalAdminPageTarget,
   searchOptions: CanonicalAdminSearchOptions
-) {
-  switch (target.to) {
-    case "/instances/$instanceId":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/activity":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/configuration":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/roles":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalRolesSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/databases/$databaseId":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/databases/$databaseId/extensions":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/databases/$databaseId/explorer":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    case "/instances/$instanceId/databases/$databaseId/sql":
-    case "/instances/$instanceId/databases/$databaseId/workbench":
-      return navigate({
-        ...target,
-        search: (previous) =>
-          buildCanonicalAdminSearch(previous, searchOptions),
-      });
-    default:
-      return assertNever(target);
-  }
-}
+) => {
+  await navigate({
+    ...target,
+    search: (previous) =>
+      target.to === "/instances/$instanceId/roles"
+        ? buildCanonicalRolesSearch(previous, searchOptions)
+        : buildCanonicalAdminSearch(previous, searchOptions),
+  });
+};
 
-function resolveScopeLevelFromIds(ids: RouteSelectionIds) {
-  if (isNonEmptyString(ids.databaseId)) {
-    return "database";
-  }
-
-  if (isNonEmptyString(ids.instanceId)) {
-    return "instance";
-  }
-
-  return "none";
-}
-
-function resolveLegacyAdminPageRedirect({
+const resolveLegacyAdminPageRedirect = ({
   currentPage,
   ids,
   search,
@@ -159,14 +99,14 @@ function resolveLegacyAdminPageRedirect({
   currentPage?: AdminPageId | undefined;
   ids: RouteSelectionIds;
   search: InstanceLayoutSearch;
-}) {
+}) => {
   if (!isNonEmptyString(search.page)) {
     return null;
   }
 
   const targetPage = resolveNextAdminPage({
     currentPage,
-    targetScope: resolveScopeLevelFromIds(ids),
+    targetScope: resolveScopeLevel(ids),
   });
 
   if (!targetPage) {
@@ -193,7 +133,7 @@ function resolveLegacyAdminPageRedirect({
   } satisfies
     | (CanonicalAdminPageTarget & { search: InstanceLayoutSearch })
     | null;
-}
+};
 
 export {
   buildCanonicalAdminSearch,

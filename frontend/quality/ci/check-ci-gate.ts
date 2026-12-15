@@ -11,7 +11,7 @@ const REQUIRED_JOBS = [
   "build",
 ];
 
-function frontendChanged(changes: unknown) {
+const frontendChanged = (changes: unknown) => {
   if (!isRecord(changes)) {
     throw new Error("Missing frontend change detection");
   }
@@ -29,9 +29,9 @@ function frontendChanged(changes: unknown) {
   }
 
   return frontend === "true";
-}
+};
 
-function assertFrontendCiGate(input: unknown) {
+const assertFrontendCiGate = (input: unknown) => {
   if (!isRecord(input)) {
     throw new Error("Missing frontend CI results");
   }
@@ -52,7 +52,7 @@ function assertFrontendCiGate(input: unknown) {
       throw new Error(`Frontend ${name} must be ${requiredResult}`);
     }
   }
-}
+};
 
 if (import.meta.main) {
   const results: unknown = JSON.parse(argv.at(2) ?? "null");

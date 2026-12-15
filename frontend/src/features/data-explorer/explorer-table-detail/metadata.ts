@@ -13,7 +13,7 @@ interface MetadataToolbar {
   lastFetchedLabel: string;
 }
 
-function deriveMetadataToolbar(queries: RefreshableMetadataQuery[]) {
+const deriveMetadataToolbar = (queries: RefreshableMetadataQuery[]) => {
   const updatedTimes = queries.map((query) => query.dataUpdatedAt || 0);
 
   const dataUpdatedAt = updatedTimes.includes(0)
@@ -21,12 +21,14 @@ function deriveMetadataToolbar(queries: RefreshableMetadataQuery[]) {
     : Math.min(...updatedTimes);
 
   return {
-    handleRefresh: () => Promise.all(queries.map((query) => query.refetch())),
-    handleRetry: () => Promise.all(queries.map((query) => query.refetch())),
+    handleRefresh: async () =>
+      await Promise.all(queries.map(async (query) => await query.refetch())),
+    handleRetry: async () =>
+      await Promise.all(queries.map(async (query) => await query.refetch())),
     isRefreshing: queries.some((query) => query.isFetching),
     lastFetchedLabel: formatLastFetchedLabel(dataUpdatedAt),
   } satisfies MetadataToolbar;
-}
+};
 
 export type { MetadataToolbar };
 

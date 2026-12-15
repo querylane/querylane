@@ -6,17 +6,19 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
+} from "@/components/ui/querylane/overlays/sheet/layout";
 import {
   Sheet,
   SheetContent,
-} from "@/components/querylane-ui/overlays/sheet/sheet";
+} from "@/components/ui/querylane/overlays/sheet/sheet";
 import { KeyboardShortcutRegistrationContext } from "@/hooks/use-keyboard-shortcut";
 import { useUiShortcut as useShortcut } from "@/hooks/use-ui-shortcut";
+import type {
+  KeyboardShortcutGroup,
+  KeyboardShortcutScope,
+} from "@/lib/keyboard-shortcut-registry";
 import {
   KEYBOARD_SHORTCUTS,
-  type KeyboardShortcutGroup,
-  type KeyboardShortcutScope,
   keyboardShortcutBindingKey,
 } from "@/lib/keyboard-shortcut-registry";
 
@@ -29,17 +31,21 @@ const SHORTCUT_GROUPS: readonly KeyboardShortcutGroup[] = [
 
 const KEYBOARD_SHORTCUT_CHORD_TIMEOUT_MS = 1000;
 
-function resolveKeyboardShortcutScope(target: EventTarget | null) {
+const resolveKeyboardShortcutScope = (target: EventTarget | null) => {
   if (!(target instanceof Element)) {
     return "global";
   }
 
-  const scope = target
-    .closest("[data-keyboard-shortcut-scope]")
-    ?.getAttribute("data-keyboard-shortcut-scope");
+  const scopedElement = target.closest<HTMLElement>(
+    "[data-keyboard-shortcut-scope]"
+  );
 
-  return scope === "editor" || scope === "grid" ? scope : "global";
-}
+  const { keyboardShortcutScope } = scopedElement?.dataset ?? {};
+
+  return keyboardShortcutScope === "editor" || keyboardShortcutScope === "grid"
+    ? keyboardShortcutScope
+    : "global";
+};
 
 const CHORD_PREFIXES = [
   ...new Set(
@@ -65,7 +71,7 @@ interface PendingChord {
   prefix: string;
 }
 
-function ChordPrefix({
+const ChordPrefix = ({
   active,
   onStart,
   prefix,
@@ -73,7 +79,7 @@ function ChordPrefix({
   active: () => boolean;
   onStart: (event: KeyboardEvent, prefix: string) => void;
   prefix: string;
-}) {
+}) => {
   useShortcut(
     prefix,
     (event) => {
@@ -83,26 +89,30 @@ function ChordPrefix({
   );
 
   return null;
-}
+};
 
-function KeyboardShortcutKeys({ keys }: { keys: readonly string[] }) {
+const KeyboardShortcutKeys = ({ keys }: { keys: readonly string[] }) => {
   const modifier = useShortcutHint("mod");
 
   return (
     <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
-      {keys.map((key) => (
-        <kbd
-          className="flex min-w-6 items-center justify-center rounded-md border bg-muted px-1.5 py-1 font-mono text-(length:--text-label-sm) text-muted-foreground shadow-xs"
-          key={key}
-        >
-          {key === "⌘/Ctrl" ? modifier.text : key}
-        </kbd>
-      ))}
+      {keys.map((key) => {
+        const label = key === "⌘/Ctrl" ? modifier.text : key;
+
+        return (
+          <kbd
+            className="flex min-w-6 items-center justify-center rounded-md border bg-muted px-1.5 py-1 font-mono text-(length:--text-label-sm) text-muted-foreground shadow-xs"
+            key={key}
+          >
+            {label}
+          </kbd>
+        );
+      })}
     </span>
   );
-}
+};
 
-function KeyboardShortcutHelpSheet({
+const KeyboardShortcutHelpSheet = ({
   activeScope,
   onOpenChange,
   open,
@@ -110,7 +120,7 @@ function KeyboardShortcutHelpSheet({
   activeScope: KeyboardShortcutScope;
   onOpenChange: (open: boolean) => void;
   open: boolean;
-}) {
+}) => {
   const activeGroups = SHORTCUT_GROUPS.filter((group) =>
     KEYBOARD_SHORTCUTS.some(
       (shortcut) => shortcut.group === group && shortcut.scope === activeScope
@@ -160,19 +170,35 @@ function KeyboardShortcutHelpSheet({
       </SheetContent>
     </Sheet>
   );
-}
+};
 
-function KeyboardShortcutsProvider({
+const listenForChordInterruption = (
+  pendingChord: React.RefObject<PendingChord | undefined>
+) => {
+  const reset = (event: KeyboardEvent) => {
+    if (event !== pendingChord.current?.event) {
+      pendingChord.current = undefined;
+    }
+  };
+
+  globalThis.window.addEventListener("keydown", reset);
+
+  return () => {
+    globalThis.window.removeEventListener("keydown", reset);
+  };
+};
+
+const KeyboardShortcutsProvider = ({
   children,
 }: {
   children: React.ReactNode;
-}) {
+}) => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpScope, setHelpScope] = useState<KeyboardShortcutScope>("global");
   const prefixesRef = useRef(new Map<string, number>());
   const pendingRef = useRef<PendingChord | undefined>(undefined);
 
-  function registerPrefix(prefix: string) {
+  const registerPrefix = (prefix: string) => {
     prefixesRef.current.set(prefix, (prefixesRef.current.get(prefix) ?? 0) + 1);
 
     return () => {
@@ -186,22 +212,19 @@ function KeyboardShortcutsProvider({
         pendingRef.current = undefined;
       }
     };
-  }
+  };
 
-  function isChordPending(prefix: string) {
-    return (
-      pendingRef.current?.prefix === prefix &&
-      pendingRef.current.expiresAt >= Date.now()
-    );
-  }
+  const isChordPending = (prefix: string) =>
+    pendingRef.current?.prefix === prefix &&
+    pendingRef.current.expiresAt >= Date.now();
 
-  function startChord(event: KeyboardEvent, prefix: string) {
+  const startChord = (event: KeyboardEvent, prefix: string) => {
     pendingRef.current = {
       event,
       prefix,
       expiresAt: Date.now() + KEYBOARD_SHORTCUT_CHORD_TIMEOUT_MS,
     };
-  }
+  };
 
   useShortcut(
     "shift+?",
@@ -213,32 +236,28 @@ function KeyboardShortcutsProvider({
     { description: "Show keyboard shortcuts" }
   );
 
-  useEffect(function resetChordAfterNextStroke() {
-    function reset(event: KeyboardEvent) {
-      if (event !== pendingRef.current?.event) {
-        pendingRef.current = undefined;
-      }
-    }
+  const resetChordAfterNextStroke = function resetChordAfterNextStroke() {
+    return listenForChordInterruption(pendingRef);
+  };
 
-    globalThis.window.addEventListener("keydown", reset);
-
-    return () => {
-      globalThis.window.removeEventListener("keydown", reset);
-    };
-  }, []);
+  useEffect(resetChordAfterNextStroke, []);
 
   return (
     <KeyboardShortcutRegistrationContext
       value={{ registerPrefix, isChordPending }}
     >
-      {CHORD_PREFIXES.map((prefix) => (
-        <ChordPrefix
-          active={() => prefixesRef.current.has(prefix)}
-          key={prefix}
-          onStart={startChord}
-          prefix={prefix}
-        />
-      ))}
+      {CHORD_PREFIXES.map((prefix) => {
+        const isRegistered = () => prefixesRef.current.has(prefix);
+
+        return (
+          <ChordPrefix
+            active={isRegistered}
+            key={prefix}
+            onStart={startChord}
+            prefix={prefix}
+          />
+        );
+      })}
       {children}
       <KeyboardShortcutHelpSheet
         activeScope={helpScope}
@@ -247,6 +266,6 @@ function KeyboardShortcutsProvider({
       />
     </KeyboardShortcutRegistrationContext>
   );
-}
+};
 
 export { KeyboardShortcutsProvider };

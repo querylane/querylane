@@ -4,10 +4,10 @@ import { isNonEmptyString } from "@/lib/value-guards";
  * Resolves the admin shell scope from most specific to least specific.
  * Database routes outrank instance routes; missing route IDs mean no active scope.
  */
-export function resolveScopeLevel(routeIds: {
-  databaseId?: string;
-  instanceId?: string;
-}) {
+export const resolveScopeLevel = (routeIds: {
+  databaseId?: string | undefined;
+  instanceId?: string | undefined;
+}) => {
   if (isNonEmptyString(routeIds.databaseId)) {
     return "database" as const;
   }
@@ -17,4 +17,4 @@ export function resolveScopeLevel(routeIds: {
   }
 
   return "none" as const;
-}
+};

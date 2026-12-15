@@ -9,7 +9,7 @@ type ListRoleDefaultPrivilegesInput = MessageInitShape<
   (typeof listRoleDefaultPrivileges)["input"]
 >;
 
-export function roleDefaultPrivilegesForDatabaseQueryInput({
+export const roleDefaultPrivilegesForDatabaseQueryInput = ({
   databaseId,
   instanceId,
   roleId,
@@ -17,22 +17,20 @@ export function roleDefaultPrivilegesForDatabaseQueryInput({
   databaseId: string;
   instanceId: string;
   roleId: string;
-}) {
-  return {
+}) =>
+  ({
     database: buildDatabaseName(instanceId, databaseId),
     orderBy:
       "creator_role_name asc, schema_name asc, object_type asc, privilege asc",
     pageSize: 1000,
     parent: buildRoleName(instanceId, roleId),
-  } as const satisfies ListRoleDefaultPrivilegesInput;
-}
+  }) as const satisfies ListRoleDefaultPrivilegesInput;
 
-export function useListRoleDefaultPrivilegesQuery(
+export const useListRoleDefaultPrivilegesQuery = (
   input: ListRoleDefaultPrivilegesInput,
   options?: RoleQueryOptions
-) {
-  return useConnectQuery(listRoleDefaultPrivileges, input, {
+) =>
+  useConnectQuery(listRoleDefaultPrivileges, input, {
     ...RESOURCE_QUERY_OPTIONS.roleDefaultPrivileges,
     ...options,
   });
-}

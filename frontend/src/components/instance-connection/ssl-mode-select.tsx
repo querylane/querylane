@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
@@ -11,13 +12,9 @@ import {
   SelectItemDescription,
   SelectValue,
 } from "@/components/form-controls/select-extensions";
-import { SelectItem } from "@/components/querylane-ui/forms/select/options";
-import {
-  getSslModeOption,
-  SSL_MODE_OPTIONS,
-  type SslModeOptionValue,
-} from "@/lib/postgres/ssl/modes";
-import { cn } from "@/lib/utils";
+import { SelectItem } from "@/components/ui/querylane/forms/select/options";
+import type { SslModeOptionValue } from "@/lib/postgres/ssl/modes";
+import { getSslModeOption, SSL_MODE_OPTIONS } from "@/lib/postgres/ssl/modes";
 
 const SSL_MODE_ICONS = {
   allow: ShieldQuestionMark,
@@ -28,13 +25,13 @@ const SSL_MODE_ICONS = {
   "verify-full": GlobeLock,
 } satisfies Record<SslModeOptionValue, LucideIcon>;
 
-function SslModeIcon({
+const SslModeIcon = ({
   className,
   mode,
 }: {
   className?: string | undefined;
   mode: SslModeOptionValue;
-}) {
+}) => {
   const Icon = SSL_MODE_ICONS[mode];
 
   return (
@@ -45,9 +42,9 @@ function SslModeIcon({
       data-querylane-slot="ssl-mode-icon"
     />
   );
-}
+};
 
-function SslModeSelectValue({
+const SslModeSelectValue = ({
   className,
   iconTone,
   labelClassName,
@@ -61,7 +58,7 @@ function SslModeSelectValue({
   presentation?: "onboarding-value";
   placeholder?: string | undefined;
   value: string | undefined;
-}) {
+}) => {
   const option = getSslModeOption(value);
 
   return (
@@ -83,9 +80,9 @@ function SslModeSelectValue({
       )}
     </SelectValue>
   );
-}
+};
 
-function SslModeSelectItems({
+const SslModeSelectItems = ({
   descriptionClassName,
   iconContainerClassName,
   iconTone,
@@ -95,8 +92,8 @@ function SslModeSelectItems({
   iconContainerClassName?: string | undefined;
   iconTone?: "onboarding";
   presentation?: "onboarding";
-}) {
-  return SSL_MODE_OPTIONS.map((option) => (
+}) =>
+  SSL_MODE_OPTIONS.map((option) => (
     <SelectItem
       key={option.value}
       label={option.value}
@@ -124,6 +121,5 @@ function SslModeSelectItems({
       </span>
     </SelectItem>
   ));
-}
 
 export { SslModeSelectItems, SslModeSelectValue };

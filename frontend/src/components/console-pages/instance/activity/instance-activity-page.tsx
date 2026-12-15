@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Activity, RefreshCw, TriangleExclamationPoint } from "lucide-react";
 import { useState } from "react";
 import { UnavailableNotice } from "@/components/access/permission-gate";
@@ -16,11 +17,11 @@ import {
 } from "@/components/console-pages/instance/activity/instance-activity-model";
 import { ActivitySessionSheet } from "@/components/console-pages/instance/activity/session/sheet";
 import { Pg19LockStatisticsCard } from "@/components/console-pages/instance/health/pg19-lock-statistics-card";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { WarningBadge } from "@/components/querylane-ui/feedback/warning-badge";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
 import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
 import { EmptyState } from "@/components/section-feedback/empty-state";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { WarningBadge } from "@/components/ui/querylane/feedback/warning-badge";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import { DataTable } from "@/components/ui/tables/data-table/data-table";
 import { DataTableFilterToolbar } from "@/components/ui/tables/data-table/filter-toolbar";
 import type { DataTableFilterFacet } from "@/components/ui/tables/data-table/filter-types";
@@ -29,12 +30,9 @@ import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
 import { usePermissions } from "@/hooks/api/console";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import type { DbConnectionStatus } from "@/lib/resources/connection-status";
-import {
-  type UrlTableSearchRoute,
-  useUrlTableSearch,
-} from "@/lib/routes/search-state";
+import type { UrlTableSearchRoute } from "@/lib/routes/search-state";
+import { useUrlTableSearch } from "@/lib/routes/search-state";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
@@ -130,21 +128,21 @@ const ACTIVITY_COLUMNS: DataTableColumnDef<ActivitySessionRow>[] = [
   },
 ];
 
-function activityPartialErrorMessage(partialErrors: Status[] | undefined) {
+const activityPartialErrorMessage = (partialErrors: Status[] | undefined) => {
   const firstMessage = partialErrors?.find((error) =>
     error.message.trim()
   )?.message;
 
   return firstMessage ?? "Activity data is unavailable for this instance.";
-}
+};
 
-function ActivityUnavailable({
+const ActivityUnavailable = ({
   connectionStatus,
   partialErrors,
 }: {
   connectionStatus: DbConnectionStatus;
   partialErrors: Status[] | undefined;
-}) {
+}) => {
   if (connectionStatus !== "connected") {
     return (
       <EmptyState
@@ -162,9 +160,9 @@ function ActivityUnavailable({
       title="Activity data unavailable"
     />
   );
-}
+};
 
-function ActivityPageHeader({
+const ActivityPageHeader = ({
   lastRefreshedLabel,
   onRefresh,
   refreshing,
@@ -172,7 +170,7 @@ function ActivityPageHeader({
   lastRefreshedLabel: string | null;
   onRefresh: () => void;
   refreshing: boolean;
-}) {
+}) => {
   const isSpinning = useMinimumSpin(refreshing);
 
   return (
@@ -208,9 +206,9 @@ function ActivityPageHeader({
       </p>
     </div>
   );
-}
+};
 
-function SessionsAccess({ children }: { children: React.ReactNode }) {
+const SessionsAccess = ({ children }: { children: React.ReactElement }) => {
   const reason = usePermissions().unavailableReason(
     Permission.ACTIVITY_SESSIONS_READ,
     "Viewing individual sessions"
@@ -221,9 +219,9 @@ function SessionsAccess({ children }: { children: React.ReactNode }) {
   }
 
   return <UnavailableNotice reason={reason} title="Sessions" />;
-}
+};
 
-function InstanceActivityPage({
+const InstanceActivityPage = ({
   activity,
   lockStatistics,
   connectionStatus,
@@ -243,7 +241,7 @@ function InstanceActivityPage({
   pending: boolean;
   refreshing: boolean;
   searchRoute: UrlTableSearchRoute;
-}) {
+}) => {
   const [search, setSearch] = useUrlTableSearch(searchRoute);
   const [stateFilter, setStateFilter] = useState<string[]>([]);
   const [appFilter, setAppFilter] = useState<string[]>([]);
@@ -308,15 +306,21 @@ function InstanceActivityPage({
     },
   ] satisfies DataTableFilterFacet[];
 
-  function handleClearAll() {
-    handleAsyncAction(() => setSearch(""))();
+  const handleClearAll = () => {
+    handleAsyncAction(async () => {
+      await setSearch("");
+    })();
 
     setStateFilter([]);
 
     setAppFilter([]);
 
     setDatabaseFilter([]);
-  }
+  };
+
+  const handleSelectSession = (row: ActivitySessionRow) => {
+    setSelectedPid(row.pid);
+  };
 
   return (
     <section
@@ -358,9 +362,7 @@ function InstanceActivityPage({
               data={rows}
               emptyResourceName="sessions"
               initialSorting={[{ desc: true, id: "duration" }]}
-              onRowClick={(row) => {
-                setSelectedPid(row.pid);
-              }}
+              onRowClick={handleSelectSession}
               tableKey="instance-activity-sessions"
               toolbarFilters={
                 <DataTableFilterToolbar
@@ -391,6 +393,6 @@ function InstanceActivityPage({
       />
     </section>
   );
-}
+};
 
 export { InstanceActivityPage };

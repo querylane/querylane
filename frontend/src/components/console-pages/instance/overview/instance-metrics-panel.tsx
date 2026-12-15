@@ -8,27 +8,28 @@ import {
   OverviewCardHeader,
 } from "@/components/console-pages/layout/overview-kit";
 import type { DeltaPolarity } from "@/components/console-pages/layout/overview-kit-classes";
+import { EmptyState } from "@/components/section-feedback/empty-state";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
-import { EmptyState } from "@/components/section-feedback/empty-state";
+} from "@/components/ui/querylane/layout/tabs";
+import type { MetricsCoverage } from "@/lib/metrics/coverage";
 import {
   assessMetricsCoverage,
-  type MetricsCoverage,
   samplesUntilChart,
 } from "@/lib/metrics/coverage";
 import { formatElapsedDuration, formatMetricValue } from "@/lib/metrics/format";
+import type { MetricRange } from "@/lib/metrics/ranges";
 import {
   METRIC_RANGES,
-  type MetricRange,
   metricRangeWindowMs,
   noComparisonCaption,
 } from "@/lib/metrics/ranges";
 import { seriesByMetric } from "@/lib/metrics/series";
-import { METRIC_TABS, type MetricTab } from "@/lib/metrics/tabs";
+import type { MetricTab } from "@/lib/metrics/tabs";
+import { METRIC_TABS } from "@/lib/metrics/tabs";
 import { formatTrend, representativeValue } from "@/lib/metrics/trend";
 import type {
   MetricSeries,
@@ -63,26 +64,24 @@ interface InstanceMetricsPanelProps {
   response: QueryMetricsResponse | undefined;
 }
 
-function RangeControl({
+const RangeControl = ({
   onRangeChange,
   range,
 }: {
   onRangeChange: (rangeHours: number) => void;
   range: MetricRange;
-}) {
-  return (
-    <span className="flex items-center gap-1.5 text-muted-foreground">
-      <Clock aria-hidden="true" className="size-3.5" />
-      <ChartRangePicker
-        onRangeChange={onRangeChange}
-        options={METRIC_RANGES}
-        range={range}
-      />
-    </span>
-  );
-}
+}) => (
+  <span className="flex items-center gap-1.5 text-muted-foreground">
+    <Clock aria-hidden="true" className="size-3.5" />
+    <ChartRangePicker
+      onRangeChange={onRangeChange}
+      options={METRIC_RANGES}
+      range={range}
+    />
+  </span>
+);
 
-function PanelHeader({
+const PanelHeader = ({
   note,
   range,
   onRangeChange,
@@ -90,22 +89,20 @@ function PanelHeader({
   note?: string | undefined;
   range: MetricRange;
   onRangeChange: (rangeHours: number) => void;
-}) {
-  return (
-    <OverviewCardHeader
-      action={<RangeControl onRangeChange={onRangeChange} range={range} />}
-      icon={Activity}
-      meta={note}
-      title="Metrics"
-    />
-  );
-}
+}) => (
+  <OverviewCardHeader
+    action={<RangeControl onRangeChange={onRangeChange} range={range} />}
+    icon={Activity}
+    meta={note}
+    title="Metrics"
+  />
+);
 
 const TAB_POLARITY: Record<string, DeltaPolarity> = {
   "cache-hit": "higher-is-better",
 };
 
-function TabTrigger({
+const TabTrigger = ({
   limit,
   tab,
   series,
@@ -115,7 +112,7 @@ function TabTrigger({
   tab: MetricTab;
   series: Map<number, MetricSeries>;
   range: MetricRange;
-}) {
+}) => {
   const primary = series.get(tab.series[0]?.metric ?? 0);
   const value = representativeValue(primary);
   const formatted = primary ? formatMetricValue(value, primary.unit) : "—";
@@ -146,15 +143,15 @@ function TabTrigger({
       </span>
     </TabsTrigger>
   );
-}
+};
 
-function CollectingStat({
+const CollectingStat = ({
   tab,
   series,
 }: {
   tab: MetricTab;
   series: Map<number, MetricSeries>;
-}) {
+}) => {
   const primary = series.get(tab.series[0]?.metric ?? 0);
   const value = representativeValue(primary);
   const formatted = primary ? formatMetricValue(value, primary.unit) : "—";
@@ -176,9 +173,9 @@ function CollectingStat({
       </span>
     </div>
   );
-}
+};
 
-function collectingDescription(coverage: MetricsCoverage) {
+const collectingDescription = (coverage: MetricsCoverage) => {
   const remaining = samplesUntilChart(coverage);
 
   const threshold =
@@ -193,34 +190,31 @@ function collectingDescription(coverage: MetricsCoverage) {
   const elapsedMs = Math.max(0, coverage.windowEndMs - coverage.firstSampleMs);
 
   return `Collection started ${formatElapsedDuration(elapsedMs)} ago. ${threshold}`;
-}
+};
 
-function validConnectionsLimit(connectionsLimit: number | undefined) {
-  return connectionsLimit !== undefined &&
-    Number.isFinite(connectionsLimit) &&
-    connectionsLimit > 0
+const validConnectionsLimit = (connectionsLimit: number | undefined) =>
+  connectionsLimit !== undefined &&
+  Number.isFinite(connectionsLimit) &&
+  connectionsLimit > 0
     ? connectionsLimit
     : undefined;
-}
 
-function connectionsThresholds(connectionsLimit: number | undefined) {
+const connectionsThresholds = (connectionsLimit: number | undefined) => {
   const limit = validConnectionsLimit(connectionsLimit);
 
-  if (limit === undefined) {
-    return undefined;
-  }
+  return limit === undefined
+    ? undefined
+    : ([
+        {
+          extendDomain: true,
+          label: `max_connections ${limit.toLocaleString()}`,
+          tone: "critical",
+          value: limit,
+        },
+      ] satisfies ChartThreshold[]);
+};
 
-  return [
-    {
-      extendDomain: true,
-      label: `max_connections ${limit.toLocaleString()}`,
-      tone: "critical",
-      value: limit,
-    },
-  ] satisfies ChartThreshold[] | undefined;
-}
-
-function InstanceMetricsPanel({
+const InstanceMetricsPanel = ({
   className,
   connectionsLimit,
   notices,
@@ -231,7 +225,7 @@ function InstanceMetricsPanel({
   isRefreshing,
   range,
   onRangeChange,
-}: InstanceMetricsPanelProps) {
+}: InstanceMetricsPanelProps) => {
   const series = seriesByMetric(response);
 
   const notice =
@@ -353,6 +347,6 @@ function InstanceMetricsPanel({
       </OverviewCardBody>
     </OverviewCard>
   );
-}
+};
 
 export { InstanceMetricsPanel };

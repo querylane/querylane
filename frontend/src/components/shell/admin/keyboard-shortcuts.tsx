@@ -1,7 +1,7 @@
 "use client";
 
 import { useNavigate } from "@tanstack/react-router";
-import { useSidebar } from "@/components/querylane-ui/sidebar/context";
+import { useSidebar } from "@/components/ui/querylane/sidebar/context";
 import { usePermissions } from "@/hooks/api/console";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { navigateToCanonicalAdminTarget } from "@/lib/admin/navigation";
@@ -11,13 +11,13 @@ import { resolveCanonicalAdminPageTarget } from "@/lib/admin/target";
 import { useDb } from "@/lib/database/context-state";
 import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 
-function AdminKeyboardShortcuts() {
+const AdminKeyboardShortcuts = () => {
   const navigate = useNavigate({ from: "/" });
   const { navigationIds } = useDb();
   const { toggleSidebar } = useSidebar();
   const { can } = usePermissions();
 
-  function navigateToPage(page: AdminPageId) {
+  const navigateToPage = (page: AdminPageId) => {
     if (!can(pages[page])) {
       return;
     }
@@ -35,7 +35,7 @@ function AdminKeyboardShortcuts() {
       navigateToCanonicalAdminTarget(navigate, target, { targetPage: page }),
       { area: `admin-keyboard-shortcuts.${page}` }
     );
-  }
+  };
 
   useKeyboardShortcut("navigation.data-explorer", () => {
     navigateToPage("database.explorer");
@@ -68,6 +68,6 @@ function AdminKeyboardShortcuts() {
   useKeyboardShortcut("sidebar.toggle", toggleSidebar);
 
   return null;
-}
+};
 
 export { AdminKeyboardShortcuts };

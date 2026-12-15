@@ -6,21 +6,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 import { expect, test } from "@rstest/core";
 import { findSuppressionViolations } from "./check-suppressions";
 
 const biomeIgnore = ["biome", "ignore"].join("-");
 const noCheck = ["@ts", "nocheck"].join("-");
 
-function scan(files: Record<string, string>) {
-  const root = mkdtempSync(join(tmpdir(), "querylane-policy-"));
+const scan = (files: Record<string, string>) => {
+  const root = mkdtempSync(nodePath.join(tmpdir(), "querylane-policy-"));
 
   try {
     for (const [path, contents] of Object.entries(files)) {
-      const file = join(root, path);
+      const file = nodePath.join(root, path);
 
-      mkdirSync(dirname(file), { recursive: true });
+      mkdirSync(nodePath.dirname(file), { recursive: true });
 
       writeFileSync(file, contents);
     }
@@ -29,7 +29,7 @@ function scan(files: Record<string, string>) {
   } finally {
     rmSync(root, { recursive: true });
   }
-}
+};
 
 test.each(["ignore", "expect-error"])(
   "reports TypeScript %s with concatenated descriptions",
@@ -172,14 +172,17 @@ test("rejects scanner bypasses even when no directive is present", () => {
 });
 
 test("a source symlink cannot escape the scan", () => {
-  const root = mkdtempSync(join(tmpdir(), "querylane-symlink-"));
+  const root = mkdtempSync(nodePath.join(tmpdir(), "querylane-symlink-"));
 
   try {
-    mkdirSync(join(root, "src"));
+    mkdirSync(nodePath.join(root, "src"));
 
-    writeFileSync(join(root, "real.ts"), "export {};");
+    writeFileSync(nodePath.join(root, "real.ts"), "export {};");
 
-    symlinkSync(join(root, "real.ts"), join(root, "src", "escape.ts"));
+    symlinkSync(
+      nodePath.join(root, "real.ts"),
+      nodePath.join(root, "src", "escape.ts")
+    );
 
     expect(findSuppressionViolations(root)).toEqual([
       {

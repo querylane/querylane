@@ -1,10 +1,9 @@
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function quoteShellArgument(value: string) {
-  return `'${value.split("'").join("'\\''")}'`;
-}
+const quoteShellArgument = (value: string) =>
+  `'${value.split("'").join("'\\''")}'`;
 
-function buildResetConfigCommand(configFilePath?: string) {
+const buildResetConfigCommand = (configFilePath?: string) => {
   if (
     !isNonEmptyString(configFilePath) ||
     configFilePath === "~/.querylane/config.yaml"
@@ -13,6 +12,6 @@ function buildResetConfigCommand(configFilePath?: string) {
   }
 
   return `querylane server reset-config --yes --config ${quoteShellArgument(configFilePath)}`;
-}
+};
 
 export { buildResetConfigCommand };

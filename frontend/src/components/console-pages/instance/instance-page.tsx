@@ -1,64 +1,60 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AccessDenied, Can } from "@/components/access/permission-gate";
 import {
   deleteInstanceFromPage,
   getInstanceDeleteDestination,
   getInstanceDeleteDisabledReason,
 } from "@/components/console-pages/instance/delete-instance";
-import {
-  buildInstanceLiveData,
-  getConnectedOverview,
-  getInstalledExtensionCount,
-  getInstanceLiveDataVisibility,
-  getVisiblePartialErrors,
-} from "@/components/console-pages/instance/live-data";
 import { renderLoadedInstancePageContent } from "@/components/console-pages/instance/loaded-content";
 import { useInstanceAccess } from "@/components/console-pages/instance/page-access";
 import type { InstanceSection } from "@/components/console-pages/instance/page-types";
-import { refreshInstancePageData } from "@/components/console-pages/instance/refresh-data";
 import { saveInstanceConfiguration } from "@/components/console-pages/instance/save-configuration";
 import {
   InstanceNotFoundState,
   ResourcePageState,
 } from "@/components/console-pages/layout/console-layout";
-import {
-  extensionsForDatabaseQueryInput,
-  useListAllExtensionsQuery,
-} from "@/hooks/api/extension";
 import { useGetInstanceQuery } from "@/hooks/api/instance/detail";
 import {
   useDeleteInstanceMutation,
   useUpdateInstanceMutation,
 } from "@/hooks/api/instance/mutations";
-import {
-  useCheckInstanceActivityQuery,
-  useCheckInstanceHealthQuery,
-  useGetInstanceOverviewQuery,
-} from "@/hooks/api/instance/observability";
-import {
-  quantizedMetricsAnchor,
-  useInstanceMetricsQuery,
-  useInstancePreviousMetricsQuery,
-} from "@/hooks/api/metrics";
 import { useDb } from "@/lib/database/context-state";
-import { DEFAULT_METRIC_RANGE } from "@/lib/metrics/ranges";
 import { createResourceLoader } from "@/lib/resources/loader";
 import { buildInstanceName } from "@/lib/resources/names";
-import { handleNavigationError } from "@/lib/routes/navigation-errors";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import type { UrlTableSearchRoute } from "@/lib/routes/search-state";
 import { handleAsyncAction } from "@/lib/ui-action";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type { Instance } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { Instance_CredentialState } from "@/protogen/querylane/console/v1alpha1/instance_pb";
+import { useInstanceLiveData } from "./live-data";
 
-function BackendInstancePage({
-  instanceId,
-  searchRoute,
-  section,
-}: {
+interface InstancePageProps {
   instanceId: string;
   searchRoute: UrlTableSearchRoute;
   section: InstanceSection;
-}) {
+}
+
+const BackendInstancePage = (props: InstancePageProps) => (
+  <Can
+    fallback={
+      <AccessDenied
+        feature="Viewing instance details"
+        permission={Permission.INSTANCES_READ}
+      />
+    }
+    permission={Permission.INSTANCES_READ}
+  >
+    <InstancePage {...props} />
+  </Can>
+);
+
+const InstancePage = ({
+  instanceId,
+  searchRoute,
+  section,
+}: InstancePageProps) => {
   const navigate = useNavigate({ from: searchRoute });
 
   const {
@@ -80,124 +76,54 @@ function BackendInstancePage({
     }
   );
 
-  const instanceData = instanceQuery.data ?? {
-    instance: undefined,
-    serverInfo: undefined,
-    partialErrors: undefined,
-  };
-
-  const { instance, serverInfo } = instanceData;
-  const instanceName = buildInstanceName(instanceId);
+  const { instance, serverInfo } = instanceQuery.data ?? {};
 
   const credentialsUnreadable =
     instance !== undefined &&
     instance.credentialState !== Instance_CredentialState.UNSPECIFIED;
 
-  useEffect(
+  const redirectUnreadableCredentialsToConfiguration =
     function redirectUnreadableCredentialsToConfiguration() {
       if (!(credentialsUnreadable && section === "overview")) {
         return;
       }
 
-      navigate({
-        params: { instanceId },
-        replace: true,
-        to: "/instances/$instanceId/configuration",
-      }).catch((error: unknown) => {
-        handleNavigationError(error, {
+      handleNavigationResult(
+        navigate({
+          params: { instanceId },
+          replace: true,
+          to: "/instances/$instanceId/configuration",
+        }),
+        {
           area: "console.instance.credentials-recovery",
-        });
-      });
-    },
-    [credentialsUnreadable, instanceId, navigate, section]
-  );
+        }
+      );
+    };
 
-  const isConnected = selectedInstance?.status === "connected";
+  useEffect(redirectUnreadableCredentialsToConfiguration, [
+    credentialsUnreadable,
+    instanceId,
+    navigate,
+    section,
+  ]);
 
   const access = useInstanceAccess();
 
-  const overviewQuery = useGetInstanceOverviewQuery(
-    {
-      name: instanceName,
-    },
-    {
-      enabled: access.activity(isConnected),
-      refetchOnWindowFocus: false,
-    }
-  );
-
-  const overview = getConnectedOverview({
-    isConnected,
-    overview: overviewQuery.data?.instanceOverview,
-  });
-
-  const liveDataVisibility = getInstanceLiveDataVisibility({
-    isConnected,
+  const {
+    extensionsInstalledCount,
+    handleRefresh,
+    liveData,
+    overview,
+    overviewQuery,
+    partialErrors,
+  } = useInstanceLiveData({
+    access,
+    instanceId,
+    instanceQuery,
+    isConnected: selectedInstance?.status === "connected",
+    retryInstanceCatalog,
     section,
   });
-
-  const [metricsRangeHours, setMetricsRangeHours] = useState(
-    DEFAULT_METRIC_RANGE.hours
-  );
-
-  const [metricsAnchorMs, setMetricsAnchorMs] = useState(
-    quantizedMetricsAnchor
-  );
-
-  const metricsQuery = useInstanceMetricsQuery({
-    instanceId,
-    anchorMs: metricsAnchorMs,
-    rangeHours: metricsRangeHours,
-    options: {
-      enabled: access.metrics(liveDataVisibility.overview),
-      placeholderData: (previous) => previous,
-      refetchOnWindowFocus: false,
-    },
-  });
-
-  const previousMetricsQuery = useInstancePreviousMetricsQuery({
-    instanceId,
-    anchorMs: metricsAnchorMs,
-    rangeHours: metricsRangeHours,
-    options: {
-      enabled: access.metrics(liveDataVisibility.overview),
-      placeholderData: (previous) => previous,
-      refetchOnWindowFocus: false,
-    },
-  });
-
-  const healthQuery = useCheckInstanceHealthQuery(
-    {
-      name: instanceName,
-    },
-    {
-      enabled: access.activity(liveDataVisibility.overview),
-      refetchOnWindowFocus: false,
-    }
-  );
-
-  const activityQuery = useCheckInstanceActivityQuery(
-    {
-      name: instanceName,
-    },
-    {
-      enabled: access.activity(liveDataVisibility.activity),
-      refetchOnWindowFocus: false,
-    }
-  );
-
-  const configuredDatabase = instance?.config?.database ?? "";
-
-  const extensionsQuery = useListAllExtensionsQuery(
-    extensionsForDatabaseQueryInput({
-      databaseId: configuredDatabase,
-      instanceId,
-    }),
-    {
-      enabled: access.extensions(section, isConnected, configuredDatabase),
-      refetchOnWindowFocus: false,
-    }
-  );
 
   const isConfigManaged = access.managed;
   const updateInstanceMutation = useUpdateInstanceMutation();
@@ -237,25 +163,6 @@ function BackendInstancePage({
     instanceCount: instances.length,
   });
 
-  const handleRefresh = () => {
-    refreshInstancePageData({
-      activityQuery,
-      configuredDatabase,
-      extensionsQuery,
-      healthQuery,
-      instanceQuery,
-      isConnected,
-      metricsQuery,
-      overviewQuery,
-      previousMetricsQuery,
-      retryInstanceCatalog,
-      section,
-      setMetricsAnchorMs,
-      showActivityLiveData: liveDataVisibility.activity,
-      showOverviewLiveData: liveDataVisibility.overview,
-    });
-  };
-
   const handleInvalidSave = (
     message = "Fix the highlighted fields, then save again."
   ) => {
@@ -265,20 +172,19 @@ function BackendInstancePage({
     });
   };
 
-  const handleSave = (editedInstance: Instance, updatePaths: string[]) =>
-    saveInstanceConfiguration(editedInstance, updatePaths, {
+  const handleSave = async (editedInstance: Instance, updatePaths: string[]) =>
+    await saveInstanceConfiguration(editedInstance, updatePaths, {
       instance,
       instanceQuery,
       isConfigManaged: !access.edit,
-      isConnected,
       overviewQuery,
       setConfigFormResetKey,
       setFormNotice,
       updateInstanceMutation,
     });
 
-  const handleDelete = () =>
-    deleteInstanceFromPage({
+  const handleDelete = async () => {
+    await deleteInstanceFromPage({
       deleteDestination,
       deleteDisabledReason,
       deleteInstanceMutation,
@@ -288,6 +194,7 @@ function BackendInstancePage({
       setFormNotice,
       setIsDeleteDialogOpen,
     });
+  };
 
   const databasesUnavailable =
     queryStates.databases.isSuppressed && !queryStates.databases.hasData;
@@ -308,9 +215,7 @@ function BackendInstancePage({
             dependencyError,
             deleteDisabledReason,
             deletePending: deleteInstanceMutation.isPending,
-            extensionsInstalledCount: getInstalledExtensionCount(
-              extensionsQuery.data?.extensions
-            ),
+            extensionsInstalledCount,
             formNotice,
             instance,
             instanceId,
@@ -319,15 +224,7 @@ function BackendInstancePage({
             isInstanceMutationPending,
             isRefreshing,
             lastRefreshedAt: instanceQuery.dataUpdatedAt,
-            liveData: buildInstanceLiveData({
-              activityQuery,
-              healthQuery,
-              metricsQuery,
-              previousMetricsQuery,
-              overview,
-              metricsRangeHours,
-              setMetricsRangeHours,
-            }),
+            liveData,
             navigateToDatabase,
             onDelete: handleAsyncAction(handleDelete),
             onInvalidSave: handleInvalidSave,
@@ -335,10 +232,7 @@ function BackendInstancePage({
             onRefresh: handleRefresh,
             onSave: handleSave,
             overview,
-            partialErrors: getVisiblePartialErrors(isConnected, [
-              ...(instanceData.partialErrors ?? []),
-              ...(overviewQuery.data?.partialErrors ?? []),
-            ]),
+            partialErrors,
             queryState: queryStates.databases,
             searchRoute,
             section,
@@ -347,6 +241,6 @@ function BackendInstancePage({
         : null}
     </ResourcePageState>
   );
-}
+};
 
 export { BackendInstancePage };

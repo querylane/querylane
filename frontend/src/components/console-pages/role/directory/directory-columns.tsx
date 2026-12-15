@@ -4,9 +4,7 @@ import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 import { LoginCell, NameCell } from "./directory-cells";
 
-function connLimitLabel(limit: number) {
-  return limit < 0 ? "∞" : String(limit);
-}
+const connLimitLabel = (limit: number) => (limit < 0 ? "∞" : String(limit));
 
 const COLUMNS: DataTableColumnDef<Role>[] = [
   {

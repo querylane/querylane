@@ -5,10 +5,8 @@ import {
   protocolVersion,
 } from "@connectrpc/connect/protocol-connect";
 import type { Page, Route } from "playwright/test";
-import {
-  type HttpHandler,
-  serveLoopback,
-} from "../../quality/testing/loopback-http.test-utils";
+import type { HttpHandler } from "../../quality/testing/loopback-http.test-utils";
+import { serveLoopback } from "../../quality/testing/loopback-http.test-utils";
 import { e2eEnv } from "../env";
 import { shouldGuardApiRequest } from "./api-request-policy.test-utils";
 import { readRpcRequestBody } from "./read-rpc-request-body.test-utils";
@@ -32,7 +30,7 @@ interface ScenarioHandler {
   stream: boolean;
 }
 
-function assertConnectRequest(request: Request, handler: ScenarioHandler) {
+const assertConnectRequest = (request: Request, handler: ScenarioHandler) => {
   const media = parseContentType(request.headers.get(headerContentType));
 
   if (
@@ -44,9 +42,9 @@ function assertConnectRequest(request: Request, handler: ScenarioHandler) {
 
     throw new Error(`Expected Connect v1 ${kind} JSON for ${handler.path}`);
   }
-}
+};
 
-async function forwardRpc(route: Route, destination: URL) {
+const forwardRpc = async (route: Route, destination: URL) => {
   const response = await route.fetch({
     url: destination.href,
     maxRedirects: 0,
@@ -57,14 +55,14 @@ async function forwardRpc(route: Route, destination: URL) {
   } finally {
     await response.dispose();
   }
-}
+};
 
-async function startRpcFixture(page: Page) {
+const startRpcFixture = async (page: Page) => {
   const inFlight = new Set<Promise<void>>();
   let stopping = false;
   const handlers: ScenarioHandler[] = [];
 
-  const server = await serveLoopback((request) => {
+  const server = await serveLoopback(async (request) => {
     const path = new URL(request.url).pathname;
 
     if (request.method === "GET" && path === STAR_COUNT_PATH) {
@@ -84,7 +82,7 @@ async function startRpcFixture(page: Page) {
       handlers.splice(index, 1);
     }
 
-    return handler.reply(request);
+    return await handler.reply(request);
   });
 
   try {
@@ -150,11 +148,11 @@ async function startRpcFixture(page: Page) {
       }
     },
   };
-}
+};
 
 const fixtures = new WeakMap<Page, ReturnType<typeof startRpcFixture>>();
 
-async function installRpcFixture(page: Page) {
+const installRpcFixture = async (page: Page) => {
   const starting = startRpcFixture(page);
 
   fixtures.set(page, starting);
@@ -166,25 +164,25 @@ async function installRpcFixture(page: Page) {
 
     await fixture.close();
   };
-}
+};
 
 type RpcResolver = (
   request: Record<string, unknown>
 ) => Response | Promise<Response>;
 
-function rpcPathSuffix(method: RpcMethod) {
+const rpcPathSuffix = (method: RpcMethod) => {
   const name = method.includes(".")
     ? method
     : `querylane.console.v1alpha1.${method}`;
 
   return `/${name}`;
-}
+};
 
-async function registerRpc(
+const registerRpc = async (
   page: Page,
   method: RpcMethod,
   handler: Omit<ScenarioHandler, "path">
-) {
+) => {
   const fixture = fixtures.get(page);
 
   if (fixture === undefined) {
@@ -196,35 +194,39 @@ async function registerRpc(
   const { handlers } = await fixture;
 
   handlers.unshift({ ...handler, path: rpcPathSuffix(method) });
-}
+};
 
-function mockRpcStream(
+const mockRpcStream = async (
   page: Page,
   method: RpcMethod,
   { respond }: { respond: HttpHandler }
-) {
-  return registerRpc(page, method, {
+) => {
+  await registerRpc(page, method, {
     stream: true,
     reply: respond,
   });
-}
+};
 
-function mockRpcResponse(page: Page, method: RpcMethod, respond: RpcResolver) {
-  return registerRpc(page, method, {
+const mockRpcResponse = async (
+  page: Page,
+  method: RpcMethod,
+  respond: RpcResolver
+) => {
+  await registerRpc(page, method, {
     stream: false,
     reply: async (request) =>
       await respond(readRpcRequestBody(await request.json())),
   });
-}
+};
 
-function waitForRpc(
+const waitForRpc = async (
   page: Page,
   method: RpcMethod,
   matches: (body: Record<string, unknown>) => boolean = () => true
-) {
+) => {
   const path = rpcPathSuffix(method);
 
-  return page
+  return await page
     .waitForRequest(
       (request) =>
         request.method() === "POST" &&
@@ -232,23 +234,27 @@ function waitForRpc(
         matches(readRpcRequestBody(request.postDataJSON()))
     )
     .then((request) => readRpcRequestBody(request.postDataJSON()));
-}
+};
 
-function mockRpc(page: Page, method: RpcMethod, body: Record<string, unknown>) {
-  return mockRpcResponse(page, method, () => Response.json(body));
-}
+const mockRpc = async (
+  page: Page,
+  method: RpcMethod,
+  body: Record<string, unknown>
+) => {
+  await mockRpcResponse(page, method, () => Response.json(body));
+};
 
-function mockRpcWith(
+const mockRpcWith = async (
   page: Page,
   method: RpcMethod,
   respond: (request: Record<string, unknown>) => Record<string, unknown>
-) {
-  return mockRpcResponse(page, method, (request) =>
+) => {
+  await mockRpcResponse(page, method, (request) =>
     Response.json(respond(request))
   );
-}
+};
 
-function mockRpcError({
+const mockRpcError = async ({
   page,
   method,
   message,
@@ -262,13 +268,13 @@ function mockRpcError({
   code?: string;
   status?: number;
   once?: boolean;
-}) {
-  return registerRpc(page, method, {
+}) => {
+  await registerRpc(page, method, {
     stream: false,
     reply: () => Response.json({ code, message }, { status }),
     once,
   });
-}
+};
 
 export {
   installRpcFixture,

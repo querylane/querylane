@@ -42,8 +42,8 @@ interface CreateInstanceWorkflowState {
   testResult: InlineNotice | null;
 }
 
-function createEmptyFormState() {
-  return {
+const createEmptyFormState = () =>
+  ({
     database: "postgres",
     displayName: "",
     host: "",
@@ -54,16 +54,15 @@ function createEmptyFormState() {
     sslMode: "prefer",
     sslNegotiation: "postgres",
     username: "postgres",
-  } satisfies CreateInstanceFormState;
-}
+  }) satisfies CreateInstanceFormState;
 
 type CreateInstanceWorkflowInitialState = Partial<
   Omit<CreateInstanceWorkflowState, "formState">
 > & { formState?: Partial<CreateInstanceFormState> };
 
-function createCreateInstanceWorkflowState(
+const createCreateInstanceWorkflowState = (
   initialState?: CreateInstanceWorkflowInitialState
-) {
+) => {
   const emptyState = {
     firstInvalidField: null,
     formErrors: {},
@@ -82,15 +81,14 @@ function createCreateInstanceWorkflowState(
         formState: { ...emptyState.formState, ...initialState.formState },
       }
     : emptyState;
-}
+};
 
-function createInstanceLabel() {
-  return {
+const createInstanceLabel = () =>
+  ({
     id: crypto.randomUUID(),
     key: "",
     value: "",
-  } satisfies CreateInstanceLabel;
-}
+  }) satisfies CreateInstanceLabel;
 
 export type {
   CreateInstanceFormState,

@@ -4,44 +4,35 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "cn";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
 import { BaseUiSafetyBoundary } from "@/features/ui-agent/base/safety";
+import type { BaseUiSafetyProps } from "@/features/ui-agent/base/safety-context";
 import {
-  type BaseUiSafetyProps,
   baseUiModal,
   useBaseUiModal,
   useBaseUiSafety,
 } from "@/features/ui-agent/base/safety-context";
 
-function DropdownMenu({
+const DropdownMenu = ({
   ...props
-}: MenuPrimitive.Root.Props & BaseUiSafetyProps) {
-  return (
-    <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, true)}>
-      <MenuPrimitive.Root data-querylane-slot="dropdown-menu" {...props} />
-    </BaseUiSafetyBoundary>
-  );
-}
+}: MenuPrimitive.Root.Props & BaseUiSafetyProps) => (
+  <BaseUiSafetyBoundary markers={props} modal={baseUiModal(props, true)}>
+    <MenuPrimitive.Root data-querylane-slot="dropdown-menu" {...props} />
+  </BaseUiSafetyBoundary>
+);
 
-function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
-  return (
-    <MenuPrimitive.Portal
-      data-querylane-slot="dropdown-menu-portal"
+const DropdownMenuPortal = ({ ...props }: MenuPrimitive.Portal.Props) => (
+  <MenuPrimitive.Portal data-querylane-slot="dropdown-menu-portal" {...props} />
+);
+
+const DropdownMenuTrigger = ({ ...props }: MenuPrimitive.Trigger.Props) => (
+  <BaseUiAgent kind="popup">
+    <MenuPrimitive.Trigger
+      data-querylane-slot="dropdown-menu-trigger"
       {...props}
     />
-  );
-}
+  </BaseUiAgent>
+);
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
-  return (
-    <BaseUiAgent kind="popup">
-      <MenuPrimitive.Trigger
-        data-querylane-slot="dropdown-menu-trigger"
-        {...props}
-      />
-    </BaseUiAgent>
-  );
-}
-
-function DropdownMenuContent({
+const DropdownMenuContent = ({
   align = "start",
   alignOffset = 0,
   anchor,
@@ -53,7 +44,7 @@ function DropdownMenuContent({
   Pick<
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "anchor" | "side" | "sideOffset"
-  >) {
+  >) => {
   const modal = useBaseUiModal();
   const safety = useBaseUiSafety(props);
 
@@ -80,7 +71,7 @@ function DropdownMenuContent({
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
   );
-}
+};
 
 export {
   DropdownMenu,

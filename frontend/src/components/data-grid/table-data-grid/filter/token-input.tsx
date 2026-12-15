@@ -1,22 +1,25 @@
+import type {
+  Token,
+  TokenInputValue,
+  TokenInputValueChangeDetails,
+} from "@ui-sdk/react/token-input";
 import {
-  type Token,
   TokenInput,
   TokenInputEditor,
   TokenInputToken,
   TokenInputTokenRemove,
-  type TokenInputValue,
 } from "@ui-sdk/react/token-input";
 import { X } from "lucide-react";
 import { useState } from "react";
 
-function filterToken(raw: string) {
+const filterToken = (raw: string) => {
   const value = raw.trim();
 
   return value ? [{ type: "filter-value", value, label: value }] : [];
-}
+};
 
-function tokenize(values: TokenInputValue, commit: boolean) {
-  return values.flatMap<string | Token>((segment) => {
+const tokenize = (values: TokenInputValue, commit: boolean) =>
+  values.flatMap<string | Token>((segment) => {
     if (typeof segment !== "string") {
       return [segment];
     }
@@ -31,20 +34,27 @@ function tokenize(values: TokenInputValue, commit: boolean) {
 
     return [...parts.flatMap((part) => filterToken(part)), draft];
   });
-}
 
-function serialize(values: TokenInputValue) {
-  return values
+const serialize = (values: TokenInputValue) =>
+  values
     .map((segment) => (typeof segment === "string" ? segment : segment.value))
     .join(",");
-}
 
 const filterCodec = {
   format: (token: Token) => `${token.value},`,
   parse: (value: string) => [value] satisfies TokenInputValue,
 };
 
-function FilterTokenInput({
+const renderFilterToken = (token: Token) => (
+  <TokenInputToken className="me-1 inline-flex max-w-full items-center gap-1 rounded-sm bg-secondary px-1.5 align-baseline text-secondary-foreground data-selected:bg-accent">
+    <span className="truncate">{token.label}</span>
+    <TokenInputTokenRemove className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
+      <X aria-hidden="true" className="size-3" />
+    </TokenInputTokenRemove>
+  </TokenInputToken>
+);
+
+const FilterTokenInput = ({
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
   onApply,
@@ -58,7 +68,7 @@ function FilterTokenInput({
   onBlur: () => void;
   onChange: (value: string) => void;
   value: string;
-}) {
+}) => {
   const [draft, setDraft] = useState(() => ({
     serialized: value,
     segments: tokenize([value], true),
@@ -68,6 +78,27 @@ function FilterTokenInput({
     setDraft({ serialized: value, segments: tokenize([value], true) });
   }
 
+  const submitTokens = (next: TokenInputValue) => {
+    const segments = tokenize(next, true);
+    const serialized = serialize(segments);
+
+    setDraft({ serialized, segments });
+
+    onApply(serialized);
+  };
+
+  const changeTokens = (
+    next: TokenInputValue,
+    details: TokenInputValueChangeDetails
+  ) => {
+    const segments = tokenize(next, details.reason === "paste");
+    const serialized = serialize(segments);
+
+    setDraft({ serialized, segments });
+
+    onChange(serialized);
+  };
+
   return (
     <div
       className="col-span-full col-start-1 row-start-3 min-w-0 @lg/filter-popover:row-start-2"
@@ -75,30 +106,9 @@ function FilterTokenInput({
     >
       <TokenInput
         codec={filterCodec}
-        onSubmit={(next) => {
-          const segments = tokenize(next, true);
-          const serialized = serialize(segments);
-
-          setDraft({ serialized, segments });
-
-          onApply(serialized);
-        }}
-        onValueChange={(next, details) => {
-          const segments = tokenize(next, details.reason === "paste");
-          const serialized = serialize(segments);
-
-          setDraft({ serialized, segments });
-
-          onChange(serialized);
-        }}
-        renderToken={(token) => (
-          <TokenInputToken className="me-1 inline-flex max-w-full items-center gap-1 rounded-sm bg-secondary px-1.5 align-baseline text-secondary-foreground data-selected:bg-accent">
-            <span className="truncate">{token.label}</span>
-            <TokenInputTokenRemove className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
-              <X aria-hidden="true" className="size-3" />
-            </TokenInputTokenRemove>
-          </TokenInputToken>
-        )}
+        onSubmit={submitTokens}
+        onValueChange={changeTokens}
+        renderToken={renderFilterToken}
         value={draft.segments}
       >
         <TokenInputEditor
@@ -113,6 +123,6 @@ function FilterTokenInput({
       </TokenInput>
     </div>
   );
-}
+};
 
 export { FilterTokenInput };

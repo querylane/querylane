@@ -1,8 +1,6 @@
 import type { ActivityLike } from "@/components/console-pages/instance/activity/activity-stats";
-import {
-  type ActivitySessionRow,
-  presentActivitySessionRow,
-} from "@/components/console-pages/instance/activity/session-presentation";
+import type { ActivitySessionRow } from "@/components/console-pages/instance/activity/session-presentation";
+import { presentActivitySessionRow } from "@/components/console-pages/instance/activity/session-presentation";
 
 interface ActivitySessionFilters {
   app: string | null;
@@ -13,14 +11,13 @@ interface ActivitySessionFilters {
 
 const EMPTY_FILTER_VALUE = null satisfies null;
 
-function matchesFilter(value: string, filterValue: string | null) {
-  return filterValue === EMPTY_FILTER_VALUE || value === filterValue;
-}
+const matchesFilter = (value: string, filterValue: string | null) =>
+  filterValue === EMPTY_FILTER_VALUE || value === filterValue;
 
-function presentActivitySessionRows(
+const presentActivitySessionRows = (
   activity: ActivityLike | undefined,
   filters: ActivitySessionFilters
-) {
+) => {
   const normalizedSearch = filters.search.trim().toLowerCase();
   const rows: ActivitySessionRow[] = [];
   const sessions = activity?.sessions ?? [];
@@ -53,22 +50,17 @@ function presentActivitySessionRows(
   }
 
   return rows;
-}
+};
 
-function uniqueSorted(values: Iterable<string>) {
-  return [...new Set(values)].toSorted((left, right) =>
-    left.localeCompare(right)
-  );
-}
+const uniqueSorted = (values: Iterable<string>) =>
+  [...new Set(values)].toSorted((left, right) => left.localeCompare(right));
 
-function presentActivityFilterOptions(
+const presentActivityFilterOptions = (
   rows: readonly ActivitySessionRow[],
   key: "app" | "database" | "state"
-) {
-  return uniqueSorted(rows.map((row) => row[key]));
-}
+) => uniqueSorted(rows.map((row) => row[key]));
 
-function getActivityBlockingChains(rows: readonly ActivitySessionRow[]) {
+const getActivityBlockingChains = (rows: readonly ActivitySessionRow[]) => {
   const blocked = rows.filter((row) => row.blockedByPid > 0);
   const blockerPids = [...new Set(blocked.map((row) => row.blockedByPid))];
 
@@ -77,7 +69,7 @@ function getActivityBlockingChains(rows: readonly ActivitySessionRow[]) {
     blocker: rows.find((row) => row.pid === blockerPid) ?? null,
     blockerPid,
   }));
-}
+};
 
 export {
   EMPTY_FILTER_VALUE,

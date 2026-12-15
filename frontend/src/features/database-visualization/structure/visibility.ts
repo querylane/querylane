@@ -91,24 +91,23 @@ const ALL_DATABASE_MAP_NODE_VISIBILITY = {
   view: true,
 } satisfies DatabaseMapNodeVisibility;
 
-function isDatabaseMapVisibleNodeKind(
+const isDatabaseMapVisibleNodeKind = (
   kind: VisualizationNode["kind"]
-): kind is DatabaseMapVisibleNodeKind {
-  return DATABASE_MAP_NODE_FILTERS.some((filter) => filter.kind === kind);
-}
+): kind is DatabaseMapVisibleNodeKind =>
+  DATABASE_MAP_NODE_FILTERS.some((filter) => filter.kind === kind);
 
-function isDatabaseMapNodeVisible(
+const isDatabaseMapNodeVisible = (
   node: VisualizationNode,
   visibleNodeKinds: DatabaseMapNodeVisibility
-) {
+) => {
   if (!isDatabaseMapVisibleNodeKind(node.kind)) {
     return true;
   }
 
   return visibleNodeKinds[node.kind];
-}
+};
 
-function filterStructureMapModel({
+const filterStructureMapModel = ({
   edges,
   nodes,
   visibleNodeKinds,
@@ -116,7 +115,7 @@ function filterStructureMapModel({
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
   visibleNodeKinds: DatabaseMapNodeVisibility;
-}) {
+}) => {
   const visibleNodes = nodes.filter((node) =>
     isDatabaseMapNodeVisible(node, visibleNodeKinds)
   );
@@ -130,7 +129,7 @@ function filterStructureMapModel({
     ),
     nodes: visibleNodes,
   } satisfies { edges: VisualizationEdge[]; nodes: VisualizationNode[] };
-}
+};
 
 export type { DatabaseMapNodeVisibility, DatabaseMapVisibleNodeKind };
 

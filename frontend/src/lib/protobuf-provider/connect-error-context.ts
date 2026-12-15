@@ -66,18 +66,18 @@ const MAPPED_DETAIL_TYPES: ReadonlySet<string> = new Set([
   RetryInfoSchema.typeName,
 ]);
 
-function connectDetailTypeName(detail: ConnectError["details"][number]) {
+const connectDetailTypeName = (detail: ConnectError["details"][number]) => {
   if ("desc" in detail) {
     return detail.desc.typeName;
   }
 
   return detail.type || undefined;
-}
+};
 
-function applyLocalizedDetails(
+const applyLocalizedDetails = (
   error: ConnectError,
   context: ConnectErrorContext
-) {
+) => {
   for (const localized of error.findDetails(LocalizedMessageSchema)) {
     if (localized.message) {
       context.message = localized.message;
@@ -87,9 +87,9 @@ function applyLocalizedDetails(
       }
     }
   }
-}
+};
 
-function appendHelpLinks(error: ConnectError, context: ConnectErrorContext) {
+const appendHelpLinks = (error: ConnectError, context: ConnectErrorContext) => {
   for (const help of error.findDetails(HelpSchema)) {
     for (const link of help.links) {
       if (link.url) {
@@ -100,9 +100,9 @@ function appendHelpLinks(error: ConnectError, context: ConnectErrorContext) {
       }
     }
   }
-}
+};
 
-function applyErrorInfo(error: ConnectError, context: ConnectErrorContext) {
+const applyErrorInfo = (error: ConnectError, context: ConnectErrorContext) => {
   for (const info of error.findDetails(ErrorInfoSchema)) {
     if (info.reason) {
       context.reason = info.reason;
@@ -114,18 +114,22 @@ function applyErrorInfo(error: ConnectError, context: ConnectErrorContext) {
 
     applyErrorMetadata(info.metadata, context);
   }
-}
+};
 
-function applyErrorMetadata(
-  metadata: Record<string, string>,
+const applyErrorMetadata = (
+  metadata: Record<string, string> & {
+    request_id?: string;
+    requestId?: string;
+  },
   context: ConnectErrorContext
-) {
+) => {
   const metaKeys = Object.keys(metadata);
 
   if (metaKeys.length > 0) {
     context.metadata = { ...metadata };
 
-    const metaReq = metadata["request_id"] ?? metadata["requestId"];
+    const { request_id: snakeCaseRequestId, requestId } = metadata;
+    const metaReq = snakeCaseRequestId ?? requestId;
 
     if (
       isNonEmptyString(metaReq) &&
@@ -134,12 +138,12 @@ function applyErrorMetadata(
       context.requestId = metaReq;
     }
   }
-}
+};
 
-function applyRequestMetadata(
+const applyRequestMetadata = (
   error: ConnectError,
   context: ConnectErrorContext
-) {
+) => {
   for (const req of error.findDetails(RequestInfoSchema)) {
     if (req.requestId) {
       context.requestId = req.requestId;
@@ -158,12 +162,12 @@ function applyRequestMetadata(
   for (const dbg of error.findDetails(DebugInfoSchema)) {
     context.debug = { detail: dbg.detail, stackEntries: dbg.stackEntries };
   }
-}
+};
 
-function appendViolationDetails(
+const appendViolationDetails = (
   error: ConnectError,
   context: ConnectErrorContext
-) {
+) => {
   for (const pre of error.findDetails(PreconditionFailureSchema)) {
     for (const v of pre.violations) {
       context.preconditionViolations.push({
@@ -182,12 +186,12 @@ function appendViolationDetails(
       });
     }
   }
-}
+};
 
-function applyResourceDetails(
+const applyResourceDetails = (
   error: ConnectError,
   context: ConnectErrorContext
-) {
+) => {
   for (const resource of error.findDetails(ResourceInfoSchema)) {
     context.resource = {
       description: resource.description || undefined,
@@ -195,9 +199,9 @@ function applyResourceDetails(
       type: resource.resourceType || undefined,
     };
   }
-}
+};
 
-function extractConnectErrorContext(error: unknown) {
+const extractConnectErrorContext = (error: unknown) => {
   const context: ConnectErrorContext = {
     helpLinks: [],
     preconditionViolations: [],
@@ -246,7 +250,7 @@ function extractConnectErrorContext(error: unknown) {
   }
 
   return context;
-}
+};
 
 export {
   type ConnectErrorContext,

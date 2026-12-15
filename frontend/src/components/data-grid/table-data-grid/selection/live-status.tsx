@@ -2,20 +2,16 @@
 
 import { useState, useSyncExternalStore } from "react";
 import type { CellSelectionStore } from "@/components/data-grid/table-data-grid/selection/store";
-import {
-  type CellSelectionSummary,
-  getCellSelectionSummary,
-} from "@/components/data-grid/table-data-grid/selection/summary";
+import type { CellSelectionSummary } from "@/components/data-grid/table-data-grid/selection/summary";
+import { getCellSelectionSummary } from "@/components/data-grid/table-data-grid/selection/summary";
 
-function pluralizedCount(
+const pluralizedCount = (
   count: number,
   singular: string,
   plural = `${singular}s`
-) {
-  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
-}
+) => `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 
-function getCellSelectionLiveLabel(summary: CellSelectionSummary) {
+const getCellSelectionLiveLabel = (summary: CellSelectionSummary) => {
   if (summary.cellCount === 0) {
     return "Cell selection cleared.";
   }
@@ -34,13 +30,13 @@ function getCellSelectionLiveLabel(summary: CellSelectionSummary) {
     summary.rowCount ?? 0,
     "row"
   )} by ${pluralizedCount(summary.columnCount ?? 0, "column")}.`;
-}
+};
 
-function CellSelectionLiveStatus({
+const CellSelectionLiveStatus = ({
   cellSelectionStore,
 }: {
   cellSelectionStore: CellSelectionStore;
-}) {
+}) => {
   const state = useSyncExternalStore(
     cellSelectionStore.subscribe,
     cellSelectionStore.getState,
@@ -60,15 +56,10 @@ function CellSelectionLiveStatus({
       : getCellSelectionLiveLabel(summary);
 
   return (
-    <span
-      aria-label="Cell selection"
-      aria-live="polite"
-      className="sr-only"
-      role="status"
-    >
+    <output aria-label="Cell selection" aria-live="polite" className="sr-only">
       {liveLabel}
-    </span>
+    </output>
   );
-}
+};
 
 export { CellSelectionLiveStatus };

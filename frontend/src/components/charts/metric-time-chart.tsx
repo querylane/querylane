@@ -79,11 +79,11 @@ const GRID_LINE: ChartGuideLineStyle = {
   strokeOpacity: 1,
 };
 
-function useSeriesEmphasis(
+const useSeriesEmphasis = (
   series: ChartSeries[],
   showLegend: boolean | undefined,
   enabled: boolean
-) {
+) => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const active =
@@ -99,48 +99,47 @@ function useSeriesEmphasis(
         ? 1
         : DIMMED_SERIES_OPACITY,
   };
-}
+};
 
-function emphasisColor(color: string, opacity: number) {
-  return opacity === 1
+const emphasisColor = (color: string, opacity: number) =>
+  opacity === 1
     ? color
     : `color-mix(in srgb, ${color} ${opacity * PERCENT}%, transparent)`;
-}
 
-function extentOf(data: ChartRow[]) {
+const extentOf = (data: ChartRow[]) => {
   const first = data[0]?.time ?? 0;
   const last = data.at(-1)?.time ?? first;
 
   return [first, last] satisfies [number, number];
-}
+};
 
-function resolveVariant(variant: MetricTimeChartVariant, seriesCount: number) {
+const resolveVariant = (
+  variant: MetricTimeChartVariant,
+  seriesCount: number
+) => {
   if (variant !== "auto") {
     return variant;
   }
 
   return seriesCount === 1 ? "area" : "line";
-}
+};
 
-function rowsForSeries(data: ChartRow[], seriesKey: string) {
-  return data.map((row) => ({
+const rowsForSeries = (data: ChartRow[], seriesKey: string) =>
+  data.map((row) => ({
     seriesKey,
     time: new Date(row.time),
     value: row[seriesKey] ?? null,
   }));
-}
 
-function metricDatumKey({
+const metricDatumKey = ({
   seriesKey,
   time,
 }: {
   seriesKey: string;
   time: Date;
-}) {
-  return `${seriesKey}-${time.getTime()}`;
-}
+}) => `${seriesKey}-${time.getTime()}`;
 
-function MetricTimeChartPlot({
+const MetricTimeChartPlot = ({
   data,
   domain,
   formatDetailedValue,
@@ -154,7 +153,7 @@ function MetricTimeChartPlot({
   yAxisMode = "gutter",
   yDomain,
   yTickBase = 10,
-}: MetricTimeChartProps) {
+}: MetricTimeChartProps) => {
   const emphasis = useSeriesEmphasis(series, showLegend, seriesEmphasis);
   const gradientPrefix = useId().replaceAll(/[^a-zA-Z0-9_-]/gu, "");
   const [minMs, maxMs] = domain ?? extentOf(data);
@@ -425,10 +424,10 @@ function MetricTimeChartPlot({
       />
     </ChartContainer>
   );
-}
+};
 
 /** Reconcile by semantic identity, never by array reference or display order. */
-export function MetricTimeChart(props: MetricTimeChartProps) {
+export const MetricTimeChart = (props: MetricTimeChartProps) => {
   const identity =
     props.seriesEmphasis === true
       ? JSON.stringify([
@@ -438,4 +437,4 @@ export function MetricTimeChart(props: MetricTimeChartProps) {
       : "default";
 
   return <MetricTimeChartPlot key={identity} {...props} />;
-}
+};

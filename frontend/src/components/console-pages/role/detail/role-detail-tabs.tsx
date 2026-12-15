@@ -5,48 +5,44 @@ import { lazy, Suspense } from "react";
 import { RoleDefinitionTab } from "@/components/console-pages/role/detail/role-detail-definition-tab";
 import { RoleGrantsTab } from "@/components/console-pages/role/detail/role-detail-grants-tab";
 import { RoleMembershipTab } from "@/components/console-pages/role/detail/role-detail-membership-tab";
-import {
-  isSection,
-  type RoleDetailViewProps,
-} from "@/components/console-pages/role/detail/role-detail-model";
+import type { RoleDetailViewProps } from "@/components/console-pages/role/detail/role-detail-model";
+import { isSection } from "@/components/console-pages/role/detail/role-detail-model";
 import { RoleOverviewTab } from "@/components/console-pages/role/detail/role-detail-overview-tab";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
-import {
-  CardHeader,
-  CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/ui/layout/tabs";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
+import {
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/querylane/content/card/heading";
 
-const RoleAccessMapTab = lazy(() =>
-  import("@/components/console-pages/role/access-map/role-access-map-tab").then(
-    (module) => ({
-      default: module.RoleAccessMapTab,
-    })
-  )
+const RoleAccessMapTab = lazy(async () => {
+  const { RoleAccessMapTab: Component } = await import(
+    "@/components/console-pages/role/access-map/role-access-map-tab"
+  );
+
+  return { default: Component };
+});
+
+const RoleAccessMapFallback = () => (
+  <Card>
+    <CardHeader>
+      <CardTitle className="flex items-center" presentation="section">
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
+        Loading access map
+      </CardTitle>
+    </CardHeader>
+    <CardContent presentation="description">
+      Loading role access visualization.
+    </CardContent>
+  </Card>
 );
 
-function RoleAccessMapFallback() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center" presentation="section">
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />{" "}
-          Loading access map
-        </CardTitle>
-      </CardHeader>
-      <CardContent presentation="description">
-        Loading role access visualization.
-      </CardContent>
-    </Card>
-  );
-}
-
-function OrdinaryRoleTabs(props: RoleDetailViewProps) {
+const OrdinaryRoleTabs = (props: RoleDetailViewProps) => {
   const {
     belongsTo,
     grantObjects,
@@ -57,18 +53,20 @@ function OrdinaryRoleTabs(props: RoleDetailViewProps) {
     setSection,
   } = props;
 
+  const handleSectionChange = (value: string | null) => {
+    if (value === null) {
+      return;
+    }
+
+    if (isSection(value)) {
+      setSection(value);
+    }
+  };
+
   return (
     <Tabs
       className="min-w-0"
-      onValueChange={(value: string | null) => {
-        if (value === null) {
-          return;
-        }
-
-        if (isSection(value)) {
-          setSection(value);
-        }
-      }}
+      onValueChange={handleSectionChange}
       value={section}
     >
       <div className="min-w-0 overflow-x-auto">
@@ -119,6 +117,6 @@ function OrdinaryRoleTabs(props: RoleDetailViewProps) {
       </TabsContent>
     </Tabs>
   );
-}
+};
 
 export { OrdinaryRoleTabs };

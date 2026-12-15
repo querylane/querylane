@@ -21,10 +21,8 @@ import type {
 import { buildCanonicalAdminSearch } from "@/lib/admin/navigation";
 import type { AdminPageId } from "@/lib/admin/scope";
 import type { InstanceLayoutSearch } from "@/lib/admin/search";
-import {
-  type CanonicalAdminPageTarget,
-  resolveCanonicalAdminPageTarget,
-} from "@/lib/admin/target";
+import type { CanonicalAdminPageTarget } from "@/lib/admin/target";
+import { resolveCanonicalAdminPageTarget } from "@/lib/admin/target";
 import type { ScopeLevel } from "@/lib/database/navigation";
 import { isNonEmptyString } from "@/lib/value-guards";
 
@@ -33,30 +31,29 @@ type NavLinkProps = CanonicalAdminPageTarget & {
   targetPage: AdminPageId;
 };
 
-function buildNavLinkSearch(
+const buildNavLinkSearch = (
   link: NavLinkProps,
   previous: InstanceLayoutSearch
-) {
-  return buildCanonicalAdminSearch(previous, {
+) =>
+  buildCanonicalAdminSearch(previous, {
     currentPage: link.currentPage,
     targetPage: link.targetPage,
   });
-}
 
 /**
  * Build sidebar link props so internal navigation remains native: users keep
  * Cmd/Ctrl-click, middle-click, accessibility, and router preload semantics.
  */
-function buildNavLinkProps({
+const buildNavLinkProps = ({
   currentPage,
   ids,
 }: {
   currentPage?: AdminPageId | undefined;
   ids: NavigationIds;
-}) {
+}) => {
   const links: Partial<Record<NavKey, NavLinkProps>> = {};
 
-  function linkToPage({ page }: { page: AdminPageId }) {
+  const linkToPage = ({ page }: { page: AdminPageId }) => {
     const target = resolveCanonicalAdminPageTarget({ ids, page });
 
     if (target) {
@@ -66,7 +63,7 @@ function buildNavLinkProps({
         targetPage: page,
       };
     }
-  }
+  };
 
   if (isNonEmptyString(ids.instanceId)) {
     linkToPage({ page: "instance.overview" });
@@ -95,15 +92,15 @@ function buildNavLinkProps({
   }
 
   return links;
-}
+};
 
-function getInstanceNav({
+const getInstanceNav = ({
   active,
   paths,
 }: {
   active: NavActiveState;
   paths: SidebarPaths;
-}) {
+}) => {
   const items: NavSection["items"] = [
     {
       icon: LayoutDashboard,
@@ -136,16 +133,16 @@ function getInstanceNav({
   ];
 
   return [{ items, title: "Instance" }] satisfies NavSection[];
-}
+};
 
-function getDatabaseNav({
+const getDatabaseNav = ({
   active,
   paths,
 }: {
   active: NavActiveState;
   paths: SidebarPaths;
-}) {
-  return [
+}) =>
+  [
     {
       items: [
         {
@@ -187,9 +184,8 @@ function getDatabaseNav({
       title: "Database",
     },
   ] satisfies NavSection[];
-}
 
-function getNavForScope({
+const getNavForScope = ({
   active,
   paths,
   scopeLevel,
@@ -197,7 +193,7 @@ function getNavForScope({
   active: NavActiveState;
   paths: SidebarPaths;
   scopeLevel: ScopeLevel;
-}) {
+}) => {
   const sections: NavSection[] = [];
 
   if (scopeLevel === "instance" || scopeLevel === "database") {
@@ -209,19 +205,20 @@ function getNavForScope({
   }
 
   return sections;
-}
+};
 
-function getNextStepHint(scopeLevel: ScopeLevel) {
-  switch (scopeLevel) {
-    case "none":
-      return "Select an instance to get started";
-    case "instance":
-      return "Select a database to explore schemas, extensions, and queries";
-    case "database":
-    default:
-      return null;
+const getNextStepHint = (
+  scopeLevel: ScopeLevel,
+  databasesUnavailable: boolean
+) => {
+  if (scopeLevel === "none") {
+    return "Select an instance to get started";
   }
-}
+
+  return scopeLevel === "instance" && !databasesUnavailable
+    ? "Select a database to explore schemas, extensions, and queries"
+    : null;
+};
 
 export type { NavLinkProps };
 

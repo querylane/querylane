@@ -14,18 +14,13 @@ import {
   listTableTriggers,
 } from "@/protogen/querylane/console/v1alpha1/table-TableService_connectquery";
 
-export function useGetTableQuery(name: string | undefined) {
-  return useConnectQuery(
-    getTable,
-    isNonEmptyString(name) ? { name } : undefined,
-    {
-      ...RESOURCE_QUERY_OPTIONS.tableMetadata,
-      enabled: Boolean(name),
-    }
-  );
-}
+export const useGetTableQuery = (name: string | undefined) =>
+  useConnectQuery(getTable, isNonEmptyString(name) ? { name } : undefined, {
+    ...RESOURCE_QUERY_OPTIONS.tableMetadata,
+    enabled: Boolean(name),
+  });
 
-export function tableDetailQueryOptions({
+export const tableDetailQueryOptions = ({
   databaseId,
   instanceId,
   schemaId,
@@ -37,7 +32,7 @@ export function tableDetailQueryOptions({
   schemaId: string;
   tableId: string;
   transport: Transport;
-}) {
+}) => {
   const parent = buildTableName({ instanceId, databaseId, schemaId, tableId });
 
   const common = {
@@ -74,10 +69,10 @@ export function tableDetailQueryOptions({
       ...common,
     },
   ] as const;
-}
+};
 
-export function assertNoUnhandledTableDetailQueries(queries: readonly []) {
+export const assertNoUnhandledTableDetailQueries = (queries: readonly []) => {
   if (queries.length > 0) {
     throw new Error("Unhandled table detail query options");
   }
-}
+};

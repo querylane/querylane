@@ -1,5 +1,6 @@
-import { resolve } from "node:path";
-import { defineInlineProject, type RstestConfig } from "@rstest/core";
+import nodePath from "node:path";
+import type { RstestConfig } from "@rstest/core";
+import { defineInlineProject } from "@rstest/core";
 import { integrationTests } from "./quality/testing/test-patterns";
 import { RSTEST_DOM_POOL } from "./quality/testing/worker-pools";
 import {
@@ -23,7 +24,7 @@ const integrationConfig = {
       config.plugins.push(
         new rspack.ProvidePlugin({
           "import.meta.env.PUBLIC_API_BASE_URL": [
-            resolve(import.meta.dirname, rpcSetup),
+            nodePath.resolve(import.meta.dirname, rpcSetup),
             "rpcOrigin",
           ],
         })

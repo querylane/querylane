@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
+import { Badge } from "@/components/ui/querylane/content/badge";
 
 interface DatabaseEncodingValueProps {
   characterSet: string;
@@ -9,11 +9,11 @@ interface DatabaseEncodingValueProps {
   collation: string;
 }
 
-function DatabaseEncodingValue({
+const DatabaseEncodingValue = ({
   characterSet,
   className,
   collation,
-}: DatabaseEncodingValueProps) {
+}: DatabaseEncodingValueProps) => {
   const trimmedCharacterSet = characterSet.trim();
   const trimmedCollation = collation.trim();
 
@@ -46,6 +46,6 @@ function DatabaseEncodingValue({
       ) : null}
     </span>
   );
-}
+};
 
 export { DatabaseEncodingValue };

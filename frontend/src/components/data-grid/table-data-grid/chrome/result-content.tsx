@@ -1,21 +1,22 @@
 "use client";
 
+import type { DialogRootChangeEventDetails } from "@base-ui/react/dialog";
+import { cn } from "cn";
 import { CellContextMenu } from "@/components/data-grid/table-data-grid/cell/context-menu";
 import type { ContextMenuState } from "@/components/data-grid/table-data-grid/cell/interaction-handlers";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
-import { DialogTitle } from "@/components/querylane-ui/overlays/dialog/layout";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
+import { DialogTitle } from "@/components/ui/querylane/overlays/dialog/layout";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { RecordDetailDrawerHost } from "../record/detail-host";
 import { CellSelectionLiveStatus } from "../selection/live-status";
 import type { ResultDataGridChromeProps } from "./result-chrome";
 import { ResultDataGridChrome } from "./result-chrome";
 
-function ExpandedDataGridDialog({
+const ExpandedDataGridDialog = ({
   chromeProps,
   onOpenChange,
   open,
@@ -23,24 +24,30 @@ function ExpandedDataGridDialog({
   chromeProps: ResultDataGridChromeProps;
   onOpenChange: (open: boolean) => void;
   open: boolean;
-}) {
+}) => {
+  const handleExpandedOpenChange = (
+    nextOpen: boolean,
+    eventDetails: DialogRootChangeEventDetails
+  ) => {
+    if (
+      !nextOpen &&
+      eventDetails.reason === "escape-key" &&
+      eventDetails.event?.defaultPrevented
+    ) {
+      eventDetails.cancel();
+
+      return;
+    }
+
+    onOpenChange(nextOpen);
+  };
+
+  const closeExpandedGrid = () => {
+    onOpenChange(false);
+  };
+
   return (
-    <Dialog
-      onOpenChange={(nextOpen, eventDetails) => {
-        if (
-          !nextOpen &&
-          eventDetails.reason === "escape-key" &&
-          eventDetails.event?.defaultPrevented
-        ) {
-          eventDetails.cancel();
-
-          return;
-        }
-
-        onOpenChange(nextOpen);
-      }}
-      open={open}
-    >
+    <Dialog onOpenChange={handleExpandedOpenChange} open={open}>
       <DialogContent
         className="!flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] !max-w-[calc(100vw-1rem)] flex-col overflow-hidden sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:!max-w-[calc(100vw-2rem)]"
         data-agent-hidden={true}
@@ -50,18 +57,16 @@ function ExpandedDataGridDialog({
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           <ResultDataGridChrome
             {...chromeProps}
-            onToggleExpanded={() => {
-              onOpenChange(false);
-            }}
+            onToggleExpanded={closeExpandedGrid}
             variant="expanded"
           />
         </div>
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-function ResultDataGridContent({
+const ResultDataGridContent = ({
   chromeProps,
   contextMenu,
   fill,
@@ -95,48 +100,46 @@ function ResultDataGridContent({
   resultColumns: TableResultColumn[];
   rows: GridRow[];
   setOpenRowIndex: (next: number | null) => void;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-full flex-col",
-        fill ? "min-h-0 flex-1" : "min-h-[480px]"
-      )}
-      data-agent-hidden={true}
-    >
-      <CellSelectionLiveStatus
-        cellSelectionStore={chromeProps.cellSelectionStore}
-      />
-      <ResultDataGridChrome {...chromeProps} />
-      <ExpandedDataGridDialog
-        chromeProps={chromeProps}
-        onOpenChange={onDataGridExpandedChange}
-        open={isDataGridExpanded}
-      />
+}) => (
+  <div
+    className={cn(
+      "flex h-full flex-col",
+      fill ? "min-h-0 flex-1" : "min-h-[480px]"
+    )}
+    data-agent-hidden={true}
+  >
+    <CellSelectionLiveStatus
+      cellSelectionStore={chromeProps.cellSelectionStore}
+    />
+    <ResultDataGridChrome {...chromeProps} />
+    <ExpandedDataGridDialog
+      chromeProps={chromeProps}
+      onOpenChange={onDataGridExpandedChange}
+      open={isDataGridExpanded}
+    />
 
-      {contextMenu ? (
-        <CellContextMenu
-          left={contextMenu.left}
-          onClose={onCloseContextMenu}
-          onCopyCell={onContextMenuCopyCell}
-          onCopyRow={onContextMenuCopyRow}
-          onCopyRowAsSql={onContextMenuCopyRowAsSql}
-          returnFocusTo={contextMenu.returnFocusTo}
-          top={contextMenu.top}
-        />
-      ) : null}
-
-      <RecordDetailDrawerHost
-        name={name}
-        openRowIndex={openRowIndex}
-        pkColumnSet={pkColumnSet}
-        resultColumns={resultColumns}
-        rows={rows}
-        setOpenRowIndex={setOpenRowIndex}
-        title={recordTitle}
+    {contextMenu ? (
+      <CellContextMenu
+        left={contextMenu.left}
+        onClose={onCloseContextMenu}
+        onCopyCell={onContextMenuCopyCell}
+        onCopyRow={onContextMenuCopyRow}
+        onCopyRowAsSql={onContextMenuCopyRowAsSql}
+        returnFocusTo={contextMenu.returnFocusTo}
+        top={contextMenu.top}
       />
-    </div>
-  );
-}
+    ) : null}
+
+    <RecordDetailDrawerHost
+      name={name}
+      openRowIndex={openRowIndex}
+      pkColumnSet={pkColumnSet}
+      resultColumns={resultColumns}
+      rows={rows}
+      setOpenRowIndex={setOpenRowIndex}
+      title={recordTitle}
+    />
+  </div>
+);
 
 export { ResultDataGridContent };

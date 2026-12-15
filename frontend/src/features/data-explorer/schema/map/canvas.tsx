@@ -1,9 +1,11 @@
 "use client";
 
+import { cn } from "cn";
 import { Network, X } from "lucide-react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
+import type { KeyboardEvent } from "react";
 import { EmptyStatePanel } from "@/components/section-feedback/empty-state-panel";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type {
   SchemaMapNode,
   SchemaMapViewNode,
@@ -14,7 +16,6 @@ import {
 } from "@/features/data-explorer/schema/map/layout";
 import type { buildSchemaMapModel } from "@/features/data-explorer/schema/map/model";
 import type { SchemaMapTone } from "@/features/data-explorer/schema/map/palette";
-import { cn } from "@/lib/utils";
 import styles from "./explorer-schema-map.module.css";
 import { PERCENT_SCALE } from "./view-settings";
 
@@ -85,7 +86,7 @@ const TONE_CLASSES: Record<
   },
 };
 
-function columnDescription(column: SchemaMapNode["columns"][number]) {
+const columnDescription = (column: SchemaMapNode["columns"][number]) => {
   const labels = [`${column.name}: ${column.type}`];
 
   if (column.isPrimaryKey) {
@@ -97,9 +98,13 @@ function columnDescription(column: SchemaMapNode["columns"][number]) {
   }
 
   return labels.join(", ");
-}
+};
 
-function ColumnRow({ column }: { column: SchemaMapNode["columns"][number] }) {
+const ColumnRow = ({
+  column,
+}: {
+  column: SchemaMapNode["columns"][number];
+}) => {
   const sharedKey = column.isPrimaryKey && column.isForeignKey;
 
   return (
@@ -138,9 +143,9 @@ function ColumnRow({ column }: { column: SchemaMapNode["columns"][number] }) {
       </span>
     </span>
   );
-}
+};
 
-function TableNode({
+const TableNode = ({
   node,
   onOpen,
   onSelect,
@@ -150,8 +155,16 @@ function TableNode({
   onOpen: () => void;
   onSelect: () => void;
   selected: boolean;
-}) {
+}) => {
   const tone = TONE_CLASSES[node.tone];
+
+  const openTableOnEnter = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+
+      onOpen();
+    }
+  };
 
   return (
     <foreignObject
@@ -169,13 +182,7 @@ function TableNode({
         graphTone={node.tone}
         onClick={onSelect}
         onDoubleClick={onOpen}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-
-            onOpen();
-          }
-        }}
+        onKeyDown={openTableOnEnter}
         presentation="schema-node"
         type="button"
         variant="ghost"
@@ -208,9 +215,9 @@ function TableNode({
       </Button>
     </foreignObject>
   );
-}
+};
 
-function ViewNode({ node }: { node: SchemaMapViewNode }) {
+const ViewNode = ({ node }: { node: SchemaMapViewNode }) => {
   const tone = TONE_CLASSES[node.tone];
 
   return (
@@ -240,69 +247,67 @@ function ViewNode({ node }: { node: SchemaMapViewNode }) {
       </div>
     </foreignObject>
   );
-}
+};
 
-function SchemaMapMinimap({
+const SchemaMapMinimap = ({
   model,
 }: {
   model: ReturnType<typeof buildSchemaMapModel>;
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      className="absolute right-3 bottom-3 rounded-lg border bg-background/85 p-2 shadow-sm backdrop-blur"
+}) => (
+  <div
+    aria-hidden="true"
+    className="absolute right-3 bottom-3 rounded-lg border bg-background/85 p-2 shadow-sm backdrop-blur"
+  >
+    <svg
+      className="block"
+      height={MINIMAP_HEIGHT}
+      viewBox={model.viewBox}
+      width={MINIMAP_WIDTH}
     >
-      <svg
-        className="block"
-        height={MINIMAP_HEIGHT}
-        viewBox={model.viewBox}
-        width={MINIMAP_WIDTH}
-      >
-        <title>Schema map minimap</title>
-        {model.hulls.map((hull) => (
-          <rect
-            className={cn(
-              TONE_CLASSES[hull.tone].fill,
-              TONE_CLASSES[hull.tone].stroke
-            )}
-            height={hull.height}
-            key={hull.label}
-            rx={MINIMAP_NODE_RADIUS}
-            strokeDasharray="7 7"
-            strokeWidth={2}
-            width={hull.width}
-            x={hull.x}
-            y={hull.y}
-          />
-        ))}
-        {model.nodes.map((node) => (
-          <rect
-            className="fill-muted-foreground/45"
-            height={node.height}
-            key={node.id}
-            rx={MINIMAP_NODE_RADIUS}
-            width={NODE_WIDTH}
-            x={node.x}
-            y={node.y}
-          />
-        ))}
-        {model.viewNodes.map((node) => (
-          <rect
-            className="fill-muted-foreground/25"
-            height={node.height}
-            key={node.id}
-            rx={MINIMAP_NODE_RADIUS}
-            width={VIEW_NODE_WIDTH}
-            x={node.x}
-            y={node.y}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
+      <title>Schema map minimap</title>
+      {model.hulls.map((hull) => (
+        <rect
+          className={cn(
+            TONE_CLASSES[hull.tone].fill,
+            TONE_CLASSES[hull.tone].stroke
+          )}
+          height={hull.height}
+          key={hull.label}
+          rx={MINIMAP_NODE_RADIUS}
+          strokeDasharray="7 7"
+          strokeWidth={2}
+          width={hull.width}
+          x={hull.x}
+          y={hull.y}
+        />
+      ))}
+      {model.nodes.map((node) => (
+        <rect
+          className="fill-muted-foreground/45"
+          height={node.height}
+          key={node.id}
+          rx={MINIMAP_NODE_RADIUS}
+          width={NODE_WIDTH}
+          x={node.x}
+          y={node.y}
+        />
+      ))}
+      {model.viewNodes.map((node) => (
+        <rect
+          className="fill-muted-foreground/25"
+          height={node.height}
+          key={node.id}
+          rx={MINIMAP_NODE_RADIUS}
+          width={VIEW_NODE_WIDTH}
+          x={node.x}
+          y={node.y}
+        />
+      ))}
+    </svg>
+  </div>
+);
 
-function SchemaMapCanvas({
+const SchemaMapCanvas = ({
   catalogTruncated,
   model,
   onOpenTable,
@@ -316,7 +321,8 @@ function SchemaMapCanvas({
   selectedTable: string | null;
   setSelectedTable: (tableId: string | null) => void;
   zoom: number;
-}) {
+}) => {
+  const { canvas } = styles;
   const renderedWidth = Math.round(model.worldWidth * (zoom / PERCENT_SCALE));
   const renderedHeight = Math.round(model.worldHeight * (zoom / PERCENT_SCALE));
 
@@ -333,12 +339,22 @@ function SchemaMapCanvas({
     );
   }
 
+  const openActiveTable = () => {
+    if (activeNode) {
+      onOpenTable(activeNode.schemaName, activeNode.name);
+    }
+  };
+
+  const clearSelectedTable = () => {
+    setSelectedTable(null);
+  };
+
   return (
     <section
       aria-label="Schema relationship map"
       className={cn(
         "relative min-h-0 flex-1 overflow-auto bg-background",
-        styles["canvas"]
+        canvas
       )}
     >
       <svg
@@ -415,19 +431,25 @@ function SchemaMapCanvas({
         {model.viewNodes.map((node) => (
           <ViewNode key={node.id} node={node} />
         ))}
-        {model.nodes.map((node) => (
-          <TableNode
-            key={node.id}
-            node={node}
-            onOpen={() => {
-              onOpenTable(node.schemaName, node.name);
-            }}
-            onSelect={() => {
-              setSelectedTable(node.id);
-            }}
-            selected={selectedTable === node.id}
-          />
-        ))}
+        {model.nodes.map((node) => {
+          const openNodeTable = () => {
+            onOpenTable(node.schemaName, node.name);
+          };
+
+          const selectNodeTable = () => {
+            setSelectedTable(node.id);
+          };
+
+          return (
+            <TableNode
+              key={node.id}
+              node={node}
+              onOpen={openNodeTable}
+              onSelect={selectNodeTable}
+              selected={selectedTable === node.id}
+            />
+          );
+        })}
       </svg>
       <SchemaMapMinimap model={model} />
       {activeNode ? (
@@ -439,9 +461,7 @@ function SchemaMapCanvas({
             {activeNode.rowLabel} rows
           </span>
           <Button
-            onClick={() => {
-              onOpenTable(activeNode.schemaName, activeNode.name);
-            }}
+            onClick={openActiveTable}
             size="sm"
             type="button"
             variant="outline"
@@ -450,9 +470,7 @@ function SchemaMapCanvas({
           </Button>
           <Button
             aria-label="Clear selected table"
-            onClick={() => {
-              setSelectedTable(null);
-            }}
+            onClick={clearSelectedTable}
             size="icon-sm"
             type="button"
             variant="ghost"
@@ -468,6 +486,6 @@ function SchemaMapCanvas({
       ) : null}
     </section>
   );
-}
+};
 
 export { SchemaMapCanvas };

@@ -2,10 +2,6 @@
 
 import { InfoIcon, TriangleExclamationPoint } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
-import { useSidebar } from "@/components/querylane-ui/sidebar/context";
-import { SidebarTrigger } from "@/components/querylane-ui/sidebar/controls";
 import { Logo } from "@/components/shell/brand-logo";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { Dialog, DialogContent } from "@/components/ui/overlays/dialog/dialog";
@@ -19,23 +15,31 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { OverflowTooltip } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import { useSidebar } from "@/components/ui/querylane/sidebar/context";
+import { SidebarTrigger } from "@/components/ui/querylane/sidebar/controls";
 import type { QuerylaneAboutMetadata } from "@/lib/app-metadata";
 import type { AppUiError } from "@/lib/errors/types";
 
-function AboutMetadataRow({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-mono text-xs">
-        <OverflowTooltip className="block" presentation="truncated">
-          {value}
-        </OverflowTooltip>
-      </dd>
-    </>
-  );
-}
+const AboutMetadataRow = ({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) => (
+  <>
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className="font-mono text-xs">
+      <OverflowTooltip className="block" presentation="truncated">
+        {value}
+      </OverflowTooltip>
+    </dd>
+  </>
+);
 
-export function SidebarFooterContent({
+export const SidebarFooterContent = ({
   aboutMetadata,
   footerError,
   isCollapsed,
@@ -45,9 +49,13 @@ export function SidebarFooterContent({
   footerError: AppUiError | null;
   isCollapsed: boolean;
   onRetryFooter: () => Promise<unknown>;
-}) {
+}) => {
   const [isAboutDialogOpen, setIsAboutDialogOpen] = useState(false);
   const { toggleSidebar } = useSidebar();
+
+  const openAboutDialog = () => {
+    setIsAboutDialogOpen(true);
+  };
 
   if (!isCollapsed) {
     return (
@@ -112,9 +120,7 @@ export function SidebarFooterContent({
             render={
               <Button
                 aria-label="About Querylane"
-                onClick={() => {
-                  setIsAboutDialogOpen(true);
-                }}
+                onClick={openAboutDialog}
                 presentation="quiet"
                 size="icon-sm"
                 variant="ghost"
@@ -160,4 +166,4 @@ export function SidebarFooterContent({
       </DialogContent>
     </Dialog>
   );
-}
+};

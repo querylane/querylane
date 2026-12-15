@@ -1,22 +1,17 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { schemasForDatabaseQueryInput } from "@/hooks/api/schema";
 import { tablesForSchemaQueryInput } from "@/hooks/api/table/list";
 import { viewsForSchemaQueryInput } from "@/hooks/api/view/queries";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
-import {
-  type ListSchemasResponse,
-  SchemaService,
-} from "@/protogen/querylane/console/v1alpha1/schema_pb";
-import {
-  type ListTablesResponse,
-  TableService,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
-import {
-  type ListViewsResponse,
-  ViewService,
-} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { ListSchemasResponse } from "@/protogen/querylane/console/v1alpha1/schema_pb";
+import { SchemaService } from "@/protogen/querylane/console/v1alpha1/schema_pb";
+import type { ListTablesResponse } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { TableService } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { ListViewsResponse } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { ViewService } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import {
   schemaRows,
   schemasInMapScope,
@@ -44,7 +39,6 @@ interface StructureMapDataInput {
 
 interface StructureMapDataResult {
   error: unknown;
-  hasPartialData: boolean;
   inspectedTableCount: number;
   isLoading: boolean;
   schemas: StructureMapSchema[];
@@ -54,48 +48,36 @@ interface StructureMapDataResult {
   views: StructureMapView[];
 }
 
-function fetchSchemas(
+const fetchSchemas = async (
   transport: Transport,
   input: ReturnType<typeof schemasForDatabaseQueryInput>
-) {
-  return createClient(SchemaService, transport).listSchemas(input);
-}
+) => await createClient(SchemaService, transport).listSchemas(input);
 
-function fetchTables(
+const fetchTables = async (
   transport: Transport,
   input: ReturnType<typeof tablesForSchemaQueryInput>
-) {
-  return createClient(TableService, transport).listTables(input);
-}
+) => await createClient(TableService, transport).listTables(input);
 
-function fetchViews(
+const fetchViews = async (
   transport: Transport,
   input: ReturnType<typeof viewsForSchemaQueryInput>
-) {
-  return createClient(ViewService, transport).listViews(input);
-}
+) => await createClient(ViewService, transport).listViews(input);
 
-function firstQueryError(
+const firstQueryError = (
   queries: {
     error: unknown;
   }[]
-) {
-  return queries.find((query) => Boolean(query.error))?.error;
-}
+) => queries.find((query) => Boolean(query.error))?.error;
 
-function tableResponsesHaveNextPage(
+const tableResponsesHaveNextPage = (
   queries: QueryDataResult<ListTablesResponse>[]
-) {
-  return queries.some((query) => Boolean(query.data?.nextPageToken));
-}
+) => queries.some((query) => Boolean(query.data?.nextPageToken));
 
-function viewResponsesHaveNextPage(
+const viewResponsesHaveNextPage = (
   queries: QueryDataResult<ListViewsResponse>[]
-) {
-  return queries.some((query) => Boolean(query.data?.nextPageToken));
-}
+) => queries.some((query) => Boolean(query.data?.nextPageToken));
 
-function structureMapTruncatedReason({
+const structureMapTruncatedReason = ({
   detailScope,
   inspectedTableCount,
   schemaResponse,
@@ -109,7 +91,7 @@ function structureMapTruncatedReason({
   tableResponses: QueryDataResult<ListTablesResponse>[];
   totalInspectableTables: number;
   viewResponses: QueryDataResult<ListViewsResponse>[];
-}) {
+}) => {
   if (
     detailScope === "all" &&
     typeof schemaResponse?.nextPageToken === "string" &&
@@ -130,19 +112,19 @@ function structureMapTruncatedReason({
   }
 
   return null;
-}
+};
 
-function useStructureMapData({
+const useStructureMapData = ({
   activeSchemaName,
   databaseId,
   detailScope,
   instanceId,
-}: StructureMapDataInput) {
+}: StructureMapDataInput) => {
   const transport = useTransport();
   const schemaInput = schemasForDatabaseQueryInput({ databaseId, instanceId });
 
   const schemasQuery = useQuery({
-    queryFn: () => fetchSchemas(transport, schemaInput),
+    queryFn: async () => await fetchSchemas(transport, schemaInput),
     queryKey: ["console", "database-map", "schemas", schemaInput] as const,
     ...RESOURCE_QUERY_OPTIONS.schemaList,
   });
@@ -163,7 +145,7 @@ function useStructureMapData({
 
       return {
         enabled: schemasQuery.isSuccess,
-        queryFn: () => fetchTables(transport, input),
+        queryFn: async () => await fetchTables(transport, input),
         queryKey: ["console", "database-map", "tables", input] as const,
         ...RESOURCE_QUERY_OPTIONS.tableMetadata,
       };
@@ -180,7 +162,7 @@ function useStructureMapData({
 
       return {
         enabled: schemasQuery.isSuccess,
-        queryFn: () => fetchViews(transport, input),
+        queryFn: async () => await fetchViews(transport, input),
         queryKey: ["console", "database-map", "views", input] as const,
         ...RESOURCE_QUERY_OPTIONS.tableMetadata,
       };
@@ -194,7 +176,7 @@ function useStructureMapData({
   const detailQueries = useQueries({
     queries: detailTables.map((table) => ({
       enabled: tableQueries.every((query) => !query.isLoading),
-      queryFn: () => fetchTableMetadata(transport, table.name),
+      queryFn: async () => await fetchTableMetadata(transport, table.name),
       queryKey: [
         "console",
         "database-map",
@@ -218,7 +200,7 @@ function useStructureMapData({
     firstQueryError(detailQueries);
 
   const isLoading =
-    schemasQuery.isLoading ||
+    (schemasQuery.isFetching && schemasQuery.isPending) ||
     tableQueries.some((query) => query.isLoading) ||
     viewQueries.some((query) => query.isLoading) ||
     detailQueries.some((query) => query.isLoading);
@@ -234,7 +216,6 @@ function useStructureMapData({
 
   return {
     error,
-    hasPartialData: reason !== undefined,
     inspectedTableCount: detailTables.length,
     isLoading,
     schemas,
@@ -243,6 +224,6 @@ function useStructureMapData({
     truncatedReason: reason,
     views,
   } satisfies StructureMapDataResult;
-}
+};
 
 export { useStructureMapData };

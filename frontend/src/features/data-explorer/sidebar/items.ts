@@ -1,7 +1,5 @@
-import {
-  CATEGORY_ORDER,
-  type CategoryKey,
-} from "@/features/data-explorer/catalog/categories";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { CATEGORY_ORDER } from "@/features/data-explorer/catalog/categories";
 import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
 import type { ResourceItem } from "@/features/data-explorer/catalog/resource-selection";
 import { matchesQuery } from "@/features/data-explorer/catalog/search-match";
@@ -52,18 +50,15 @@ type VirtualResourceListItem =
       kind: "empty";
     };
 
-function hasMoreCategoryItems(pagination: CategoryPaginationState) {
-  return pagination.hasNextPage || pagination.isFetchingNextPage;
-}
+const hasMoreCategoryItems = (pagination: CategoryPaginationState) =>
+  pagination.hasNextPage || pagination.isFetchingNextPage;
 
-function shouldSkipCategory(
+const shouldSkipCategory = (
   items: ResourceItem[],
   pagination: CategoryPaginationState
-) {
-  return items.length === 0 && !hasMoreCategoryItems(pagination);
-}
+) => items.length === 0 && !hasMoreCategoryItems(pagination);
 
-function flattenActiveSchemaItems({
+const flattenActiveSchemaItems = ({
   categoryPagination,
   expandedCategories,
   itemsByCategory,
@@ -71,7 +66,7 @@ function flattenActiveSchemaItems({
   categoryPagination: Record<CategoryKey | "schemas", CategoryPaginationState>;
   expandedCategories: Set<CategoryKey>;
   itemsByCategory: Record<CategoryKey, ResourceItem[]>;
-}) {
+}) => {
   const flatItems: VirtualResourceListItem[] = [];
 
   for (const category of CATEGORY_ORDER) {
@@ -113,9 +108,9 @@ function flattenActiveSchemaItems({
   }
 
   return flatItems;
-}
+};
 
-function expandedSchemaChildren({
+const expandedSchemaChildren = ({
   categoryPagination,
   expandedCategories,
   itemsByCategory,
@@ -129,7 +124,7 @@ function expandedSchemaChildren({
   loadingPhase: LoadingPhase;
   query: string;
   schemaId: string;
-}) {
+}) => {
   if (loadingPhase === "pending") {
     return [] satisfies VirtualResourceListItem[];
   }
@@ -155,9 +150,9 @@ function expandedSchemaChildren({
   }
 
   return children;
-}
+};
 
-function flattenObjectTreeItems({
+const flattenObjectTreeItems = ({
   activeSchemaId,
   categoryPagination,
   expandedCategories,
@@ -175,7 +170,7 @@ function flattenObjectTreeItems({
   loadingPhase: LoadingPhase;
   query: string;
   schemas: SchemaSummary[];
-}) {
+}) => {
   const flatItems: VirtualResourceListItem[] = [];
 
   for (const schema of schemas) {
@@ -213,11 +208,11 @@ function flattenObjectTreeItems({
   }
 
   return flatItems;
-}
+};
 
-function assertNeverVirtualResourceListItem(_item: never): never {
+const assertNeverVirtualResourceListItem = (_item: never): never => {
   throw new Error("Unexpected resource list item");
-}
+};
 
 export type { CategoryPaginationState, VirtualResourceListItem };
 

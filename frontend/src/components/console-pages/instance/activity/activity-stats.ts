@@ -35,17 +35,13 @@ const SECONDS_PER_HOUR = 3600;
 
 const LONG_TRANSACTION_WARNING_SECONDS = 300;
 
-function safeCount(value: number | undefined) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
-    ? value
-    : 0;
-}
+const safeCount = (value: number | undefined) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 
-function formatCount(value: number | undefined) {
-  return safeCount(value).toLocaleString();
-}
+const formatCount = (value: number | undefined) =>
+  safeCount(value).toLocaleString();
 
-function formatActivityDuration(value: bigint | number | undefined) {
+const formatActivityDuration = (value: bigint | number | undefined) => {
   const totalSeconds = Math.max(0, Math.floor(Number(value ?? 0)));
 
   if (totalSeconds < SECONDS_PER_MINUTE) {
@@ -69,9 +65,9 @@ function formatActivityDuration(value: bigint | number | undefined) {
   }
 
   return `${minutes}m ${seconds}s`;
-}
+};
 
-function presentActivityStats(activity: ActivityLike | undefined) {
+const presentActivityStats = (activity: ActivityLike | undefined) => {
   if (!activity) {
     return [
       { hint: ACTIVE_HINT, label: "Active", tone: "default", value: "—" },
@@ -92,21 +88,21 @@ function presentActivityStats(activity: ActivityLike | undefined) {
     ] satisfies ActivityStat[];
   }
 
-  const idleInTransaction = safeCount(activity?.idleInTransactionConnections);
-  const waiting = safeCount(activity?.waitingForLockConnections);
+  const idleInTransaction = safeCount(activity.idleInTransactionConnections);
+  const waiting = safeCount(activity.waitingForLockConnections);
 
   return [
     {
       hint: ACTIVE_HINT,
       label: "Active",
       tone: "default",
-      value: formatCount(activity?.activeConnections),
+      value: formatCount(activity.activeConnections),
     },
     {
       hint: IDLE_HINT,
       label: "Idle",
       tone: "default",
-      value: formatCount(activity?.idleConnections),
+      value: formatCount(activity.idleConnections),
     },
     {
       hint: IDLE_IN_TRANSACTION_HINT,
@@ -124,14 +120,14 @@ function presentActivityStats(activity: ActivityLike | undefined) {
       hint: OLDEST_TRANSACTION_HINT,
       label: "Oldest transaction",
       tone:
-        Number(activity?.longestTransactionSeconds ?? 0) >=
+        Number(activity.longestTransactionSeconds ?? 0) >=
         LONG_TRANSACTION_WARNING_SECONDS
           ? "warning"
           : "default",
-      value: formatActivityDuration(activity?.longestTransactionSeconds),
+      value: formatActivityDuration(activity.longestTransactionSeconds),
     },
   ] satisfies ActivityStat[];
-}
+};
 
 export type { ActivityLike, ActivityStat };
 

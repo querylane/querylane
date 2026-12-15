@@ -1,4 +1,5 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useQuery } from "@tanstack/react-query";
 import { TABLE_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
@@ -26,37 +27,37 @@ const CATALOG_SCHEMA_CONCURRENCY = 4;
 
 const ZERO_BYTES = 0n;
 
-function fetchTablesPage(
+const fetchTablesPage = async (
   transport: Transport,
   parent: string,
   pageSize: number
-) {
+) => {
   const client = createClient(TableService, transport);
 
-  return client.listTables({
+  return await client.listTables({
     readMask: TABLE_LIST_READ_MASK,
     orderBy: "name asc",
     pageSize,
     parent,
   });
-}
+};
 
-function fetchViewsPage(
+const fetchViewsPage = async (
   transport: Transport,
   parent: string,
   pageSize: number
-) {
+) => {
   const client = createClient(ViewService, transport);
 
-  return client.listViews({
+  return await client.listViews({
     view: ViewView.BASIC,
     orderBy: "name asc",
     pageSize,
     parent,
   });
-}
+};
 
-function summarizeObjects(objects: CatalogObject[]) {
+const summarizeObjects = (objects: CatalogObject[]) => {
   let estimatedRows = 0;
   let totalSizeBytes = ZERO_BYTES;
   let tableCount = 0;
@@ -75,9 +76,9 @@ function summarizeObjects(objects: CatalogObject[]) {
   }
 
   return { estimatedRows, totalSizeBytes, tableCount, viewCount };
-}
+};
 
-async function fetchSchemaCatalog(
+const fetchSchemaCatalog = async (
   transport: Transport,
   input: {
     databaseId: string;
@@ -85,7 +86,7 @@ async function fetchSchemaCatalog(
     maxObjects: number;
     schema: Schema;
   }
-) {
+) => {
   const schemaId = input.schema.displayName;
   const parent = buildSchemaName(input.instanceId, input.databaseId, schemaId);
 
@@ -124,12 +125,12 @@ async function fetchSchemaCatalog(
     isPartial: boolean;
     objects: CatalogObject[];
   };
-}
+};
 
-async function fetchDatabaseCatalog(
+const fetchDatabaseCatalog = async (
   transport: Transport,
   input: { databaseId: string; instanceId: string }
-) {
+) => {
   const schemasResponse = await fetchSchemasPage(
     transport,
     buildDatabaseName(input.instanceId, input.databaseId)
@@ -151,7 +152,7 @@ async function fetchDatabaseCatalog(
   let nextSchemaIndex = 0;
   let remainingObjectCount = CATALOG_OBJECT_LIMIT;
 
-  async function fetchNextSchema() {
+  const fetchNextSchema = async () => {
     const schema = availableSchemas[nextSchemaIndex];
 
     if (!schema || remainingObjectCount === 0) {
@@ -181,7 +182,7 @@ async function fetchDatabaseCatalog(
     objectsPartial ||= result.isPartial;
 
     await fetchNextSchema();
-  }
+  };
 
   await Promise.all(
     Array.from(
@@ -217,20 +218,20 @@ async function fetchDatabaseCatalog(
       schemaCount: schemas.length,
     },
   } satisfies DatabaseCatalogResult;
-}
+};
 
-export function useDatabaseCatalogQuery(input: {
+export const useDatabaseCatalogQuery = (input: {
   databaseId: string;
   enabled?: boolean;
   instanceId: string;
-}) {
+}) => {
   const transport = useTransport();
 
   return useQuery({
     enabled:
       (input.enabled ?? true) && Boolean(input.instanceId && input.databaseId),
-    queryFn: () =>
-      fetchDatabaseCatalog(transport, {
+    queryFn: async () =>
+      await fetchDatabaseCatalog(transport, {
         databaseId: input.databaseId,
         instanceId: input.instanceId,
       }),
@@ -242,4 +243,4 @@ export function useDatabaseCatalogQuery(input: {
     ] as const,
     staleTime: 60_000,
   });
-}
+};

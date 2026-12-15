@@ -70,12 +70,12 @@ test("a failed refresh does not resurrect a deleted instance in a mounted list",
 
     expect(
       consumeObservedConsoleError(
-        (error) =>
-          error instanceof UnexpectedResponseError &&
-          error.info.kind === "server" &&
-          error.info.status === unavailableStatus &&
-          error.info.url === url &&
-          error.info.bodySnippet === catalogUnavailable
+        (observedError) =>
+          observedError instanceof UnexpectedResponseError &&
+          observedError.info.kind === "server" &&
+          observedError.info.status === unavailableStatus &&
+          observedError.info.url === url &&
+          observedError.info.bodySnippet === catalogUnavailable
       )
     ).toBe(true);
   } finally {

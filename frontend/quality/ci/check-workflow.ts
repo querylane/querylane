@@ -7,7 +7,7 @@ import { REQUIRED_JOBS } from "./check-ci-gate";
 
 const nodeVersion = readFileSync(
   new URL("../../../.node-version", import.meta.url),
-  "utf8"
+  "utf-8"
 ).trim();
 
 deepStrictEqual(
@@ -30,7 +30,7 @@ z.object({ env: runtime }).parse(
   parse(
     readFileSync(
       new URL("../../../.github/workflows/release.yml", import.meta.url),
-      "utf8"
+      "utf-8"
     )
   )
 );
@@ -83,7 +83,7 @@ const workflow = z
     parse(
       readFileSync(
         new URL("../../../.github/workflows/frontend-ci.yml", import.meta.url),
-        "utf8"
+        "utf-8"
       )
     )
   );
@@ -91,25 +91,27 @@ const workflow = z
 const taskfile = z
   .object({ tasks: z.record(z.string(), z.unknown()) })
   .parse(
-    parse(readFileSync(new URL("../../Taskfile.yaml", import.meta.url), "utf8"))
+    parse(
+      readFileSync(new URL("../../Taskfile.yaml", import.meta.url), "utf-8")
+    )
   );
 
-function command(task: string) {
+const command = (task: string) => {
   const { cmds } = z
     .object({ cmds: z.array(z.string()).min(1) })
     .parse(taskfile.tasks[task]);
 
   return cmds.map((line) => line.replace(" {{.CLI_ARGS}}", "")).join("\n");
-}
+};
 
-function requireRun(jobSteps: z.infer<typeof steps>, expected: string) {
+const requireRun = (jobSteps: z.infer<typeof steps>, expected: string) => {
   ok(
     jobSteps.some(
       (step) => step.if === undefined && step.run?.trim() === expected
     ),
     `Missing mandatory frontend CI command: ${expected}`
   );
-}
+};
 
 deepStrictEqual(
   workflow.on,

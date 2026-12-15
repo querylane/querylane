@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { once } from "node:events";
+import nodePath from "node:path";
 import process, { stdout } from "node:process";
 import type {
   FullResult,
@@ -23,49 +24,53 @@ interface CompletedTest {
   title: string;
 }
 
-function formatDuration(ms: number) {
+const formatDuration = (ms: number) => {
   if (ms >= MS_PER_SECOND) {
     return `${(ms / MS_PER_SECOND).toFixed(1)}s`;
   }
 
   return `${Math.round(ms)}ms`;
-}
+};
 
-function formatTitle(test: TestCase) {
-  const fileName = basename(test.location.file);
+const formatTitle = (test: TestCase) => {
+  const fileName = nodePath.basename(test.location.file);
 
   return test
     .titlePath()
     .filter((part) => Boolean(part && part !== fileName))
     .join(" › ");
-}
+};
 
-function statusLabel(status: TestStatus) {
+const statusLabel = (status: TestStatus) => {
   switch (status) {
-    case "passed":
+    case "passed": {
       return "PASS";
+    }
     case "failed":
     case "timedOut":
-    case "interrupted":
+    case "interrupted": {
       return "FAIL";
-    case "skipped":
+    }
+    case "skipped": {
       return "SKIP";
-    default:
+    }
+    default: {
       return "FAIL";
+    }
   }
-}
+};
 
-function writeLine(line = "") {
+const writeLine = (line = "") => {
   stdout.write(`${line}\n`);
-}
+};
 
-function truncate(value: string) {
+const truncate = (value: string) => {
   if (value.length <= FAILURE_OUTPUT_LIMIT) {
     return value;
   }
 
   return `${value.slice(0, FAILURE_OUTPUT_LIMIT)}\n… truncated …`;
-}
+};
 
 class LlmReporter implements Reporter {
   private readonly explorerSamples: TestResult["attachments"][] = [];
@@ -100,7 +105,7 @@ class LlmReporter implements Reporter {
     }
   }
 
-  onEnd(result: FullResult) {
+  async onEnd(result: FullResult) {
     const withinBudget = verifyExplorerBudgets(
       this.explorerSamples,
       e2eEnv.QUERYLANE_REQUIRE_EXPLORER_BUDGET
@@ -146,7 +151,11 @@ class LlmReporter implements Reporter {
       }
     }
 
-    return Promise.resolve({ status } as const);
+    if (stdout.writableNeedDrain) {
+      await once(stdout, "drain");
+    }
+
+    return { status };
   }
 }
 

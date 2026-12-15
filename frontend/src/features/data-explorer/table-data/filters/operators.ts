@@ -178,9 +178,8 @@ const FILTER_OPERATOR_META: Record<FilterOperator, FilterOperatorMeta> = {
 
 const OPERATOR_SET = new Set<string>(FILTER_OPERATORS);
 
-function isFilterOperator(value: string): value is FilterOperator {
-  return OPERATOR_SET.has(value);
-}
+const isFilterOperator = (value: string): value is FilterOperator =>
+  OPERATOR_SET.has(value);
 
 export type { FilterOperator, FilterOperatorMeta };
 

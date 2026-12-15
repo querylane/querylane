@@ -3,10 +3,8 @@ import type {
   OtherObjectCategory,
 } from "@/components/console-pages/database/objects/database-object-categories";
 import type { OtherObjectsRowExecutor } from "@/components/console-pages/database/objects/execute-catalog-query";
-import {
-  type QueryRow,
-  queryRowToObject,
-} from "@/components/console-pages/database/objects/object-projections";
+import type { QueryRow } from "@/components/console-pages/database/objects/object-projections";
+import { queryRowToObject } from "@/components/console-pages/database/objects/object-projections";
 import {
   BROWSE_PAGE_SIZE,
   buildCronJobsSummaryStatement,
@@ -33,7 +31,7 @@ interface OtherObjectsBrowsePage {
   objects: OtherDatabaseObject[];
 }
 
-function mergeSummaryRows(summary: OtherObjectsSummary, rows: QueryRow[]) {
+const mergeSummaryRows = (summary: OtherObjectsSummary, rows: QueryRow[]) => {
   for (const row of rows) {
     const object = queryRowToObject(row);
 
@@ -41,7 +39,8 @@ function mergeSummaryRows(summary: OtherObjectsSummary, rows: QueryRow[]) {
       continue;
     }
 
-    const total = Number(row["category_total"] ?? "0");
+    const { category_total: categoryTotal = "0" } = row;
+    const total = Number(categoryTotal);
     const entry = summary[object.category] ?? { objects: [], total };
 
     entry.objects.push(object);
@@ -50,31 +49,33 @@ function mergeSummaryRows(summary: OtherObjectsSummary, rows: QueryRow[]) {
 
     summary[object.category] = entry;
   }
-}
+};
 
-async function hasCronJobsTable({
+const hasCronJobsTable = async ({
   execute,
   parent,
 }: {
   execute: OtherObjectsRowExecutor;
   parent: string;
-}) {
+}) => {
   const rows = await execute({
     parent,
     rowLimit: 1,
     statement: HAS_CRON_JOBS_SQL,
   });
 
-  return rows[0]?.["has_cron_job_table"] === "true";
-}
+  const { has_cron_job_table: hasCronTable } = rows[0] ?? {};
 
-async function fetchOtherDatabaseObjectsSummary({
+  return hasCronTable === "true";
+};
+
+const fetchOtherDatabaseObjectsSummary = async ({
   execute,
   parent,
 }: {
   execute: OtherObjectsRowExecutor;
   parent: string;
-}) {
+}) => {
   const [summaryRows, cronRows] = await Promise.all([
     execute({
       parent,
@@ -91,15 +92,15 @@ async function fetchOtherDatabaseObjectsSummary({
   mergeSummaryRows(summary, cronRows);
 
   return summary;
-}
+};
 
-async function fetchCronJobsSummaryRows({
+const fetchCronJobsSummaryRows = async ({
   execute,
   parent,
 }: {
   execute: OtherObjectsRowExecutor;
   parent: string;
-}) {
+}) => {
   if (!(await hasCronJobsTable({ execute, parent }))) {
     return [] satisfies QueryRow[];
   }
@@ -109,9 +110,9 @@ async function fetchCronJobsSummaryRows({
     rowLimit: SUMMARY_ROW_LIMIT,
     statement: buildCronJobsSummaryStatement(),
   });
-}
+};
 
-async function fetchOtherObjectsBrowsePage({
+const fetchOtherObjectsBrowsePage = async ({
   afterSortKey,
   category,
   cronJobsAvailable,
@@ -125,7 +126,7 @@ async function fetchOtherObjectsBrowsePage({
   execute: OtherObjectsRowExecutor;
   parent: string;
   search?: string | undefined;
-}) {
+}) => {
   if (
     category === "cronJobs" &&
     !(cronJobsAvailable ?? (await hasCronJobsTable({ execute, parent })))
@@ -150,7 +151,7 @@ async function fetchOtherObjectsBrowsePage({
       .map((value) => queryRowToObject(value))
       .filter((object) => object !== null),
   } satisfies OtherObjectsBrowsePage;
-}
+};
 
 export type { OtherObjectsBrowsePage, OtherObjectsSummary };
 

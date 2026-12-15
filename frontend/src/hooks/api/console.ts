@@ -1,5 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { type UseQueryOptions, useQuery } from "@connectrpc/connect-query";
+import type { UseQueryOptions } from "@connectrpc/connect-query";
+import { useQuery } from "@connectrpc/connect-query";
 import type { SkipToken } from "@connectrpc/connect-query-core";
 import { STATIC_QUERY_OPTIONS } from "@/lib/query/policy";
 import type { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
@@ -8,14 +9,12 @@ import { getConsoleConfig } from "@/protogen/querylane/console/v1alpha1/console-
 
 const CONSOLE_CONFIG_STATIC_QUERY_OPTIONS = STATIC_QUERY_OPTIONS;
 
-function useGetConsoleConfigQuery(
+const useGetConsoleConfigQuery = (
   input?: MessageInitShape<(typeof getConsoleConfig)["input"]> | SkipToken,
   options?: UseQueryOptions<(typeof getConsoleConfig)["output"]>
-) {
-  return useQuery(getConsoleConfig, input, options);
-}
+) => useQuery(getConsoleConfig, input, options);
 
-function useConsoleConfigStatus() {
+const useConsoleConfigStatus = () => {
   const { data, isFetching } = useGetConsoleConfigQuery(
     undefined,
     CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
@@ -35,27 +34,26 @@ function useConsoleConfigStatus() {
     isLoaded: boolean;
     mode: InstanceManagementMode;
   };
-}
+};
 
 /**
  * Returns true when instances are defined in the server configuration file
  * and cannot be created, updated, or deleted via the API.
  * Returns false while the console config is still loading.
  */
-function useConfigManagedInstancesStatus() {
+const useConfigManagedInstancesStatus = () => {
   const { isConfigManaged, isLoaded } = useConsoleConfigStatus();
 
   return { isConfigManaged, isLoaded } satisfies {
     isConfigManaged: boolean;
     isLoaded: boolean;
   };
-}
+};
 
-function useIsConfigManagedInstances() {
-  return useConfigManagedInstancesStatus().isConfigManaged;
-}
+const useIsConfigManagedInstances = () =>
+  useConfigManagedInstancesStatus().isConfigManaged;
 
-function usePermissions() {
+const usePermissions = () => {
   const query = useGetConsoleConfigQuery(
     undefined,
     CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
@@ -73,18 +71,18 @@ function usePermissions() {
     publicDemo,
 
     unavailableReason: (permission: Permission, feature: string) => {
-      if (!query.isSuccess || can(permission)) {
-        return undefined;
+      const denied = query.isSuccess && !can(permission);
+
+      if (denied && publicDemo) {
+        return `${feature} is disabled on this public demo.`;
       }
 
-      return publicDemo
-        ? `${feature} is disabled on this public demo.`
-        : `${feature} isn't included in your access.`;
+      return denied ? `${feature} isn't included in your access.` : undefined;
     },
     workbenchRowLimit: query.data?.workbenchRowLimit,
     workbenchTimeoutMillis: query.data?.workbenchTimeoutMillis,
   };
-}
+};
 
 export {
   CONSOLE_CONFIG_STATIC_QUERY_OPTIONS,

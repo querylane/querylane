@@ -6,17 +6,17 @@ import {
 } from "lucide-react";
 import { useOnboardingWizardControllerContext } from "@/components/onboarding-wizard/hooks/use-onboarding-wizard-controller-context";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/feedback/alert";
+} from "@/components/ui/querylane/feedback/alert";
 import { EmbeddedSetupConfigSchema } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
 import { useSetupStore } from "@/stores/setup/store";
 
-export function EmbeddedPhase() {
+export const EmbeddedPhase = () => {
   const onboardingState = useSetupStore((state) => state.onboardingState);
 
   const startProgress = useOnboardingWizardStore(
@@ -112,4 +112,4 @@ export function EmbeddedPhase() {
       </div>
     </WizardPage>
   );
-}
+};

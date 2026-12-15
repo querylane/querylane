@@ -8,28 +8,24 @@ import { formatLastFetchedLabel } from "@/features/data-explorer/last-fetched-la
 import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
 import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import { serializeTableFilterSearch } from "@/features/data-explorer/table-data/filters/search";
-import {
-  type FetchFullCell,
-  READ_CELL_MAX_BYTES,
-} from "@/features/data-explorer/table-data/full-cell-resolver";
+import type { FetchFullCell } from "@/features/data-explorer/table-data/full-cell-resolver";
+import { READ_CELL_MAX_BYTES } from "@/features/data-explorer/table-data/full-cell-resolver";
 import { serializeSortSearch } from "@/features/data-explorer/table-data/table-data-query";
-import {
-  type RefreshIntervalMs,
-  useRefreshSettingsStore,
-} from "@/features/user-settings/refresh-settings";
+import type { RefreshIntervalMs } from "@/features/user-settings/refresh-settings";
+import { useRefreshSettingsStore } from "@/features/user-settings/refresh-settings";
 import { useReadCellValueMutation } from "@/hooks/api/table-data/cell";
 import { ReadCellValueRequestSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-function reportAutoRefreshError(error: unknown) {
+const reportAutoRefreshError = (error: unknown) => {
   toast.error("Auto refresh failed", {
     description:
       error instanceof Error
         ? error.message
         : "Refresh the table manually to try again.",
   });
-}
+};
 
-function useAutoRefresh({
+const useAutoRefresh = ({
   dataUpdatedAt,
   intervalMs,
   isFetching,
@@ -39,49 +35,50 @@ function useAutoRefresh({
   intervalMs: RefreshIntervalMs;
   isFetching: boolean;
   onRefresh: () => Promise<unknown> | undefined;
-}) {
+}) => {
   const [manualRefreshAt, setManualRefreshAt] = useState(0);
   const refreshRef = useRef(onRefresh);
   const timerEpochMs = Math.max(dataUpdatedAt, manualRefreshAt);
 
-  useEffect(function keepRefreshHandlerCurrent() {
+  const keepRefreshHandlerCurrent = function keepRefreshHandlerCurrent() {
     refreshRef.current = onRefresh;
-  });
+  };
 
-  useEffect(
-    function scheduleAutoRefresh() {
-      if (intervalMs === null || isFetching) {
-        return undefined;
-      }
+  useEffect(keepRefreshHandlerCurrent);
 
+  const scheduleAutoRefresh = function scheduleAutoRefresh() {
+    let timeoutId: number | undefined;
+
+    if (intervalMs !== null && !isFetching) {
       const startAt = timerEpochMs > 0 ? timerEpochMs : Date.now();
       const remaining = Math.max(0, startAt + intervalMs - Date.now());
 
-      const timeoutId = globalThis.window.setTimeout(() => {
+      timeoutId = globalThis.window.setTimeout(() => {
         setManualRefreshAt(Date.now());
 
         Promise.resolve(refreshRef.current()).catch(reportAutoRefreshError);
       }, remaining);
+    }
 
-      return (() => {
-        globalThis.window.clearTimeout(timeoutId);
-      }) satisfies (() => void) | undefined;
-    },
-    [intervalMs, isFetching, timerEpochMs]
-  );
+    return () => {
+      globalThis.window.clearTimeout(timeoutId);
+    };
+  };
 
-  function refreshNow() {
+  useEffect(scheduleAutoRefresh, [intervalMs, isFetching, timerEpochMs]);
+
+  const refreshNow = async () => {
     setManualRefreshAt(Date.now());
 
-    return refreshRef.current();
-  }
+    return await refreshRef.current();
+  };
 
   return {
     refreshNow,
   };
-}
+};
 
-function useDataGridRefreshState({
+const useDataGridRefreshState = ({
   dataUpdatedAt,
   isFetching,
   refetch,
@@ -89,7 +86,7 @@ function useDataGridRefreshState({
   dataUpdatedAt: number;
   isFetching: boolean;
   refetch: () => Promise<unknown> | undefined;
-}) {
+}) => {
   const refreshIntervalMs = useRefreshSettingsStore(
     (state) => state.refreshIntervalMs
   );
@@ -105,9 +102,9 @@ function useDataGridRefreshState({
     lastFetchedLabel: formatLastFetchedLabel(dataUpdatedAt),
     refreshNow: autoRefresh.refreshNow,
   };
-}
+};
 
-function navigationStateKey({
+const navigationStateKey = ({
   currentPageIndex,
   filterLogic,
   filterRules,
@@ -121,17 +118,16 @@ function navigationStateKey({
   name: string;
   pageSize: number;
   sortColumns: SortColumn[];
-}) {
-  return `${name}:${currentPageIndex}:${pageSize}:${
+}) =>
+  `${name}:${currentPageIndex}:${pageSize}:${
     serializeTableFilterSearch({ logic: filterLogic, rules: filterRules }) ?? ""
   }:${serializeSortSearch(sortColumns) ?? ""}`;
-}
 
-function useReadCellValueFetcher(name: string) {
+const useReadCellValueFetcher = (name: string) => {
   const readCellValue = useReadCellValueMutation();
 
   return (async (fullValueToken) => {
-    const awaitedResult1 = await readCellValue.mutateAsync(
+    const response = await readCellValue.mutateAsync(
       create(ReadCellValueRequestSchema, {
         fullValueToken,
         maxBytes: READ_CELL_MAX_BYTES,
@@ -139,8 +135,8 @@ function useReadCellValueFetcher(name: string) {
       })
     );
 
-    return awaitedResult1.value;
+    return response.value;
   }) satisfies FetchFullCell;
-}
+};
 
 export { navigationStateKey, useDataGridRefreshState, useReadCellValueFetcher };

@@ -8,9 +8,9 @@ import type {
   TableValue,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-type QueryRow = Record<string, string>;
+type QueryRow = Record<string, string | undefined>;
 
-function tableValueToText(value: TableValue | undefined) {
+const tableValueToText = (value: TableValue | undefined) => {
   const kind = value?.kind;
 
   if (!kind || kind.case === undefined || kind.case === "nullValue") {
@@ -18,32 +18,41 @@ function tableValueToText(value: TableValue | undefined) {
   }
 
   switch (kind.case) {
-    case "boolValue":
+    case "boolValue": {
       return kind.value ? "true" : "false";
-    case "bytesValue":
+    }
+    case "bytesValue": {
       return "";
-    case "doubleValue":
+    }
+    case "doubleValue": {
       return String(kind.value);
-    case "int64Value":
+    }
+    case "int64Value": {
       return kind.value.toString();
-    case "jsonValue":
+    }
+    case "jsonValue": {
       return kind.value;
-    case "numericValue":
+    }
+    case "numericValue": {
       return kind.value;
-    case "stringValue":
+    }
+    case "stringValue": {
       return kind.value;
-    case "timestampValue":
+    }
+    case "timestampValue": {
       return kind.value;
-    default:
+    }
+    default: {
       return assertNeverTableValueKind(kind);
+    }
   }
-}
+};
 
-function assertNeverTableValueKind(_kind: never): never {
+const assertNeverTableValueKind = (_kind: never): never => {
   throw new Error("Unexpected table value kind");
-}
+};
 
-function rowToRecord(columns: string[], row: TableResultRow) {
+const rowToRecord = (columns: string[], row: TableResultRow) => {
   const record: QueryRow = {};
 
   for (const [index, cell] of row.values.entries()) {
@@ -57,54 +66,62 @@ function rowToRecord(columns: string[], row: TableResultRow) {
   }
 
   return record;
-}
+};
 
-function queryRowToObject(row: QueryRow) {
-  const { category } = row;
+const queryRowToObject = (row: QueryRow) => {
+  const {
+    badge = "",
+    category,
+    detail = "",
+    name = "",
+    sort_key: sortKey = name,
+    status,
+    summary = "",
+  } = row;
 
   if (!isOtherDatabaseObjectCategory(category)) {
     return null;
   }
 
   return {
-    badge: row["badge"] ?? "",
+    badge,
     category,
-    detail: row["detail"] ?? "",
-    name: row["name"] ?? "",
-    sortKey: row["sort_key"] ?? row["name"] ?? "",
-    status: parseObjectStatus(row["status"]),
-    summary: row["summary"] ?? "",
+    detail,
+    name,
+    sortKey,
+    status: parseObjectStatus(status),
+    summary,
   } satisfies OtherDatabaseObject | null;
-}
+};
 
-function parseObjectStatus(status: string | undefined) {
+const parseObjectStatus = (status: string | undefined) => {
   switch (status) {
     case "failed":
     case "ok":
-    case "warning":
+    case "warning": {
       return status;
+    }
     case "":
-    case undefined:
-      return undefined;
-    default:
+    case undefined: {
+      return status === "" ? undefined : status;
+    }
+    default: {
       return "warning";
+    }
   }
-}
+};
 
-function isOtherDatabaseObjectCategory(
+const isOtherDatabaseObjectCategory = (
   category: string | undefined
-): category is OtherObjectCategory {
-  return (
-    category === "routines" ||
-    category === "sequences" ||
-    category === "types" ||
-    category === "collations" ||
-    category === "fdwServers" ||
-    category === "replication" ||
-    category === "eventTriggers" ||
-    category === "cronJobs"
-  );
-}
+): category is OtherObjectCategory =>
+  category === "routines" ||
+  category === "sequences" ||
+  category === "types" ||
+  category === "collations" ||
+  category === "fdwServers" ||
+  category === "replication" ||
+  category === "eventTriggers" ||
+  category === "cronJobs";
 
 export type { QueryRow };
 

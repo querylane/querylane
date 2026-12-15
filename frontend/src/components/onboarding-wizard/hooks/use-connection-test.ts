@@ -12,7 +12,7 @@ type ConnectionTestStatus = "error" | "idle" | "success" | "testing";
 
 const SUCCESS_DISPLAY_MS = 4000;
 
-export function useConnectionTest() {
+export const useConnectionTest = () => {
   const [status, setStatus] = useState<ConnectionTestStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -22,13 +22,15 @@ export function useConnectionTest() {
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const testInstanceConnectionMutation = useTestInstanceConnectionMutation();
 
-  useEffect(function clearSuccessTimerOnUnmount() {
+  const clearSuccessTimerOnUnmount = function clearSuccessTimerOnUnmount() {
     return () => {
       if (successTimerRef.current) {
         clearTimeout(successTimerRef.current);
       }
     };
-  }, []);
+  };
+
+  useEffect(clearSuccessTimerOnUnmount, []);
 
   const testConnection = async (config: PostgresConfig) => {
     if (successTimerRef.current) {
@@ -94,6 +96,6 @@ export function useConnectionTest() {
     testConnection,
     verifiedConnectionFingerprint,
   };
-}
+};
 
 export type { ConnectionTestStatus };

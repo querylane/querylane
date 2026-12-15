@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronRight, FolderTree, Search } from "lucide-react";
 import { useReducer } from "react";
 import { ObjectRow } from "@/components/console-pages/role/grants/grant-object-row";
@@ -11,22 +12,19 @@ import {
 import { TYPE_UNIT } from "@/components/console-pages/role/grants/model/object-meta";
 import { densityCounts } from "@/components/console-pages/role/grants/model/privilege-density";
 import { privAbbr } from "@/components/console-pages/role/grants/model/privilege-labels";
-import {
-  type GrantedObject,
-  objectMatchesFilters,
-} from "@/components/console-pages/role/grants/model/role-grants-shared";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
+import { objectMatchesFilters } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import {
   DensityStrip,
   FilterChip,
 } from "@/components/console-pages/role/grants/role-grants-pills";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function SchemaFilterBar({
+const SchemaFilterBar = ({
   columns,
   counts,
   filterActive,
@@ -56,7 +54,11 @@ function SchemaFilterBar({
   setSearch: (value: string) => void;
   total: number;
   unit: string;
-}) {
+}) => {
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+  };
+
   return (
     <div className="mb-1 flex flex-col gap-1.5 border-b border-border px-1.5 pt-1.5 pb-2">
       <div className="relative w-full max-w-sm">
@@ -68,9 +70,7 @@ function SchemaFilterBar({
           aria-label={`Filter ${unit}s in ${schema}`}
           className="h-7"
           name={`grant-filter-${schema}`}
-          onValueChange={(value) => {
-            setSearch(value);
-          }}
+          onValueChange={handleSearchChange}
           placeholder={`Filter ${total.toLocaleString()} ${unit}s in ${schema}…`}
           presentation="identifier-search"
           value={search}
@@ -82,14 +82,16 @@ function SchemaFilterBar({
             return null;
           }
 
+          const handleTogglePrivilege = () => {
+            onTogglePriv(name);
+          };
+
           return (
             <FilterChip
               active={Boolean(privFilter[name])}
               key={name}
               label={privAbbr(name)}
-              onToggle={() => {
-                onTogglePriv(name);
-              }}
+              onToggle={handleTogglePrivilege}
             />
           );
         })}
@@ -118,9 +120,9 @@ function SchemaFilterBar({
       </div>
     </div>
   );
-}
+};
 
-function SchemaSectionHeader({
+const SchemaSectionHeader = ({
   columns,
   counts,
   grantor,
@@ -138,53 +140,50 @@ function SchemaSectionHeader({
   open: boolean;
   schema: string;
   unit: string;
-}) {
-  return (
-    <Button
-      aria-expanded={open}
-      className="h-auto w-full items-center justify-start"
-      onClick={onToggle}
-      presentation="grant-entity"
-      type="button"
-      variant="ghost"
-    >
-      <ChevronRight
-        className={cn(
-          "size-3 shrink-0 text-muted-foreground transition-transform",
-          open && "rotate-90"
-        )}
-      />
-      <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="flex min-w-0 flex-col items-start">
-        <span className="truncate font-mono leading-tight font-medium text-(length:--text-caption)">
-          {schema}
-        </span>
-        {isNonEmptyString(grantor) ? (
-          <span className="truncate text-xs leading-tight text-muted-foreground">
-            granted by{" "}
-            <span className="font-mono text-xs text-foreground/75">
-              {grantor}
-            </span>
+}) => (
+  <Button
+    aria-expanded={open}
+    className="h-auto w-full items-center justify-start"
+    onClick={onToggle}
+    presentation="grant-entity"
+    type="button"
+    variant="ghost"
+  >
+    <ChevronRight
+      className={cn(
+        "size-3 shrink-0 text-muted-foreground transition-transform",
+        open && "rotate-90"
+      )}
+    />
+    <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+    <span className="flex min-w-0 flex-col items-start">
+      <span className="truncate font-mono leading-tight font-medium text-(length:--text-caption)">
+        {schema}
+      </span>
+      {isNonEmptyString(grantor) ? (
+        <span className="truncate text-xs leading-tight text-muted-foreground">
+          granted by{" "}
+          <span className="font-mono text-xs text-foreground/75">
+            {grantor}
           </span>
-        ) : null}
-      </span>
-      <span className="ml-auto shrink-0 font-mono text-xs tracking-label whitespace-nowrap text-foreground/78">
-        <span className="font-medium">{objects.length.toLocaleString()}</span>
-        <span className="ml-1 font-normal text-muted-foreground">
-          {unit}
-          {objects.length === 1 ? "" : "s"}
         </span>
+      ) : null}
+    </span>
+    <span className="ml-auto shrink-0 font-mono text-xs tracking-label whitespace-nowrap text-foreground/78">
+      <span className="font-medium">{objects.length.toLocaleString()}</span>
+      <span className="ml-1 font-normal text-muted-foreground">
+        {unit}
+        {objects.length === 1 ? "" : "s"}
       </span>
-      <DensityStrip columns={columns} counts={counts} total={objects.length} />
-    </Button>
-  );
-}
+    </span>
+    <DensityStrip columns={columns} counts={counts} total={objects.length} />
+  </Button>
+);
 
-function shouldShowHiddenObjectCount(showAll: boolean, overflow: number) {
-  return !showAll && overflow > 0;
-}
+const shouldShowHiddenObjectCount = (showAll: boolean, overflow: number) =>
+  !showAll && overflow > 0;
 
-function SchemaSectionBody({
+const SchemaSectionBody = ({
   columns,
   counts,
   filterActive,
@@ -222,9 +221,13 @@ function SchemaSectionBody({
   setShowAll: (value: boolean) => void;
   showAll: boolean;
   unit: string;
-}) {
+}) => {
   const overflow = filtered.length - sample.length;
   const hasOverflow = filtered.length > MAX_SAMPLE_ROWS;
+
+  const handleShowMore = () => {
+    setShowAll(!showAll);
+  };
 
   return (
     <div className="flex flex-col pb-2 pl-6.5">
@@ -259,9 +262,7 @@ function SchemaSectionBody({
       {hasOverflow ? (
         <Button
           className="h-auto justify-start self-start"
-          onClick={() => {
-            setShowAll(!showAll);
-          }}
+          onClick={handleShowMore}
           presentation="grant-more"
           size="sm"
           type="button"
@@ -279,7 +280,7 @@ function SchemaSectionBody({
       ) : null}
     </div>
   );
-}
+};
 
 interface SchemaSectionState {
   grantOnly: boolean;
@@ -297,16 +298,18 @@ type SchemaSectionAction =
   | { type: "toggleOpen" }
   | { name: string; type: "togglePriv" };
 
-function schemaSectionReducer(
+const schemaSectionReducer = (
   state: SchemaSectionState,
   action: SchemaSectionAction
-) {
+) => {
   switch (action.type) {
-    case "toggleOpen":
+    case "toggleOpen": {
       return { ...state, open: !state.open } satisfies SchemaSectionState;
-    case "setSearch":
+    }
+    case "setSearch": {
       return { ...state, search: action.value } satisfies SchemaSectionState;
-    case "togglePriv":
+    }
+    case "togglePriv": {
       return {
         ...state,
         privFilter: {
@@ -314,26 +317,31 @@ function schemaSectionReducer(
           [action.name]: !(state.privFilter[action.name] === true),
         },
       } satisfies SchemaSectionState;
-    case "toggleGrantOnly":
+    }
+    case "toggleGrantOnly": {
       return {
         ...state,
         grantOnly: !state.grantOnly,
       } satisfies SchemaSectionState;
-    case "setShowAll":
+    }
+    case "setShowAll": {
       return { ...state, showAll: action.value } satisfies SchemaSectionState;
-    case "clearFilters":
+    }
+    case "clearFilters": {
       return {
         ...state,
         grantOnly: false,
         privFilter: {},
         search: "",
       } satisfies SchemaSectionState;
-    default:
+    }
+    default: {
       return state;
+    }
   }
-}
+};
 
-function SchemaSection({
+const SchemaSection = ({
   columns,
   defaultOpen,
   objects,
@@ -345,7 +353,7 @@ function SchemaSection({
   objects: GrantedObject[];
   schema: string;
   type: GrantObjectType;
-}) {
+}) => {
   const [state, dispatch] = useReducer(schemaSectionReducer, {
     grantOnly: false,
     open: defaultOpen,
@@ -374,6 +382,30 @@ function SchemaSection({
 
   const sample = showAll ? filtered : filtered.slice(0, MAX_SAMPLE_ROWS);
 
+  const handleToggleSchema = () => {
+    dispatch({ type: "toggleOpen" });
+  };
+
+  const handleClearSchemaFilters = () => {
+    dispatch({ type: "clearFilters" });
+  };
+
+  const handleToggleGrantOnly = () => {
+    dispatch({ type: "toggleGrantOnly" });
+  };
+
+  const handleTogglePrivilege = (name: string) => {
+    dispatch({ name, type: "togglePriv" });
+  };
+
+  const handleSearchChange = (value: string) => {
+    dispatch({ type: "setSearch", value });
+  };
+
+  const handleShowAllChange = (value: boolean) => {
+    dispatch({ type: "setShowAll", value });
+  };
+
   return (
     <div className="pl-9">
       <SchemaSectionHeader
@@ -381,9 +413,7 @@ function SchemaSection({
         counts={counts}
         grantor={grantor}
         objects={objects}
-        onToggle={() => {
-          dispatch({ type: "toggleOpen" });
-        }}
+        onToggle={handleToggleSchema}
         open={open}
         schema={schema}
         unit={unit}
@@ -397,31 +427,21 @@ function SchemaSection({
           grantOnly={grantOnly}
           isLarge={isLarge}
           objects={objects}
-          onClear={() => {
-            dispatch({ type: "clearFilters" });
-          }}
-          onToggleGrant={() => {
-            dispatch({ type: "toggleGrantOnly" });
-          }}
-          onTogglePriv={(name) => {
-            dispatch({ name, type: "togglePriv" });
-          }}
+          onClear={handleClearSchemaFilters}
+          onToggleGrant={handleToggleGrantOnly}
+          onTogglePriv={handleTogglePrivilege}
           privFilter={privFilter}
           sample={sample}
           schema={schema}
           search={search}
-          setSearch={(value) => {
-            dispatch({ type: "setSearch", value });
-          }}
-          setShowAll={(value) => {
-            dispatch({ type: "setShowAll", value });
-          }}
+          setSearch={handleSearchChange}
+          setShowAll={handleShowAllChange}
           showAll={showAll}
           unit={unit}
         />
       ) : null}
     </div>
   );
-}
+};
 
 export { SchemaSection };

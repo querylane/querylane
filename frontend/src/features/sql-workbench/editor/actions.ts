@@ -3,17 +3,15 @@
 import { toast } from "@ui-sdk/react/toast";
 import type { formatSqlText as FormatSqlText } from "@/features/sql-workbench/editor/formatter";
 import type { SqlEditorHandle } from "@/features/sql-workbench/editor/handle";
-import {
-  resolveRunnableStatements,
-  type SqlStatement,
-} from "@/features/sql-workbench/editor/statements";
+import type { SqlStatement } from "@/features/sql-workbench/editor/statements";
+import { resolveRunnableStatements } from "@/features/sql-workbench/editor/statements";
 
-function useWorkbenchEditorActions({
+const useWorkbenchEditorActions = ({
   editorRef,
 }: {
   editorRef: React.RefObject<SqlEditorHandle | null>;
-}) {
-  function currentStatements() {
+}) => {
+  const currentStatements = () => {
     const target = editorRef.current?.getRunTarget();
 
     if (!target) {
@@ -29,9 +27,9 @@ function useWorkbenchEditorActions({
     }
 
     return statements;
-  }
+  };
 
-  async function formatCurrent() {
+  const formatCurrent = async () => {
     let formatSqlText: typeof FormatSqlText;
 
     try {
@@ -64,9 +62,13 @@ function useWorkbenchEditorActions({
     }
 
     editorRef.current?.replaceText(formatted.text);
-  }
+  };
 
-  return { currentStatements, formatCurrent };
-}
+  const insertText = (text: string) => {
+    editorRef.current?.insertText(text);
+  };
+
+  return { currentStatements, formatCurrent, insertText };
+};
 
 export { useWorkbenchEditorActions };

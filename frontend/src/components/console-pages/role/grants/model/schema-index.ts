@@ -13,7 +13,7 @@ const BREAKDOWN_ORDER: GrantObjectType[] = [
   GrantObjectType.FUNCTION,
 ];
 
-function databaseScopeBreakdownLabel(group: SchemaGrantGroup) {
+const databaseScopeBreakdownLabel = (group: SchemaGrantGroup) => {
   const parts: string[] = [];
 
   if (group.byType.has(GrantObjectType.DATABASE)) {
@@ -30,9 +30,9 @@ function databaseScopeBreakdownLabel(group: SchemaGrantGroup) {
   }
 
   return parts.join(" · ");
-}
+};
 
-function schemaScopeBreakdownLabel(group: SchemaGrantGroup) {
+const schemaScopeBreakdownLabel = (group: SchemaGrantGroup) => {
   const parts: string[] = [];
 
   for (const type of BREAKDOWN_ORDER) {
@@ -50,9 +50,9 @@ function schemaScopeBreakdownLabel(group: SchemaGrantGroup) {
   }
 
   return parts.join(" · ");
-}
+};
 
-function groupBySchema(objects: GrantedObject[]) {
+const groupBySchema = (objects: GrantedObject[]) => {
   const map = new Map<string, GrantedObject[]>();
 
   for (const object of objects) {
@@ -66,7 +66,7 @@ function groupBySchema(objects: GrantedObject[]) {
   }
 
   return [...map.entries()] satisfies [string, GrantedObject[]][];
-}
+};
 
 interface SchemaGrantGroup {
   byType: Map<GrantObjectType, GrantedObject[]>;
@@ -76,7 +76,7 @@ interface SchemaGrantGroup {
   total: number;
 }
 
-function buildSchemaIndex(objects: GrantedObject[]) {
+const buildSchemaIndex = (objects: GrantedObject[]) => {
   const groups = new Map<string, SchemaGrantGroup>();
 
   const ensure = (schema: string, database: boolean) => {
@@ -126,15 +126,15 @@ function buildSchemaIndex(objects: GrantedObject[]) {
 
     return 0;
   });
-}
+};
 
-function schemaBreakdownLabel(group: SchemaGrantGroup) {
+const schemaBreakdownLabel = (group: SchemaGrantGroup) => {
   if (group.database) {
     return databaseScopeBreakdownLabel(group);
   }
 
   return schemaScopeBreakdownLabel(group);
-}
+};
 
 export type { SchemaGrantGroup };
 

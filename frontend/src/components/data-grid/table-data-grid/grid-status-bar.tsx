@@ -1,20 +1,20 @@
+import { cn } from "cn";
 import { TriangleExclamationPoint } from "lucide-react";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type { GridStatusItem } from "@/features/data-explorer/table-data/grid-status";
-import { cn } from "@/lib/utils";
 
-function GridStatusBar({
+const GridStatusBar = ({
   className,
   items,
 }: {
   className?: string | undefined;
   items: GridStatusItem[];
-}) {
+}) => {
   if (items.length === 0) {
     return null;
   }
@@ -32,20 +32,18 @@ function GridStatusBar({
       ))}
     </output>
   );
-}
+};
 
-function GridStatusBadge({ item }: { item: GridStatusItem }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span />}>
-        <Badge presentation="error" variant="outline">
-          <TriangleExclamationPoint className="size-3" />
-          {item.label}
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>{item.description}</TooltipContent>
-    </Tooltip>
-  );
-}
+const GridStatusBadge = ({ item }: { item: GridStatusItem }) => (
+  <Tooltip>
+    <TooltipTrigger render={<span />}>
+      <Badge presentation="error" variant="outline">
+        <TriangleExclamationPoint className="size-3" />
+        {item.label}
+      </Badge>
+    </TooltipTrigger>
+    <TooltipContent>{item.description}</TooltipContent>
+  </Tooltip>
+);
 
 export { GridStatusBar };

@@ -2,7 +2,7 @@ import { useContext } from "react";
 
 import { OnboardingWizardControllerContext } from "@/components/onboarding-wizard/controller-context";
 
-function useOnboardingWizardControllerContext() {
+const useOnboardingWizardControllerContext = () => {
   const context = useContext(OnboardingWizardControllerContext);
 
   if (!context) {
@@ -12,6 +12,6 @@ function useOnboardingWizardControllerContext() {
   }
 
   return context;
-}
+};
 
 export { useOnboardingWizardControllerContext };

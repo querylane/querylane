@@ -7,9 +7,7 @@ import {
 
 const SCOPE = scopeKey("local", "postgres");
 
-function store() {
-  return useSqlWorkbenchStore.getState();
-}
+const store = () => useSqlWorkbenchStore.getState();
 
 afterEach(() => {
   useSqlWorkbenchStore.setState(useSqlWorkbenchStore.getInitialState(), true);

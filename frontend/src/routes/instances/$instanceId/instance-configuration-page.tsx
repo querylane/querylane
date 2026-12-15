@@ -1,7 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { BackendInstancePage } from "@/components/console-pages/instance/instance-page";
 
-export function InstanceConfigurationPage() {
+export const InstanceConfigurationPage = () => {
   const { instanceId } = useParams({
     from: "/instances/$instanceId/configuration",
   });
@@ -13,4 +13,4 @@ export function InstanceConfigurationPage() {
       section="configuration"
     />
   );
-}
+};

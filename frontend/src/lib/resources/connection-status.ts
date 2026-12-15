@@ -2,7 +2,7 @@ import { Instance_ConnectionState } from "@/protogen/querylane/console/v1alpha1/
 
 type DbConnectionStatus = "connected" | "disconnected" | "error";
 
-export function toConnectionStatus(state: Instance_ConnectionState) {
+export const toConnectionStatus = (state: Instance_ConnectionState) => {
   if (state === Instance_ConnectionState.ACTIVE) {
     return "connected";
   }
@@ -12,6 +12,6 @@ export function toConnectionStatus(state: Instance_ConnectionState) {
   }
 
   return "disconnected";
-}
+};
 
 export type { DbConnectionStatus };

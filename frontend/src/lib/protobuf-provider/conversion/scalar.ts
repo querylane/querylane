@@ -2,17 +2,14 @@ import { ScalarType } from "@bufbuild/protobuf";
 import { base64Decode, base64Encode } from "@bufbuild/protobuf/wire";
 import { isEmptyFormValue } from "./presence.js";
 
-function is64BitScalar(scalar: ScalarType | undefined) {
-  return (
-    scalar === ScalarType.INT64 ||
-    scalar === ScalarType.UINT64 ||
-    scalar === ScalarType.SINT64 ||
-    scalar === ScalarType.FIXED64 ||
-    scalar === ScalarType.SFIXED64
-  );
-}
+const is64BitScalar = (scalar: ScalarType | undefined) =>
+  scalar === ScalarType.INT64 ||
+  scalar === ScalarType.UINT64 ||
+  scalar === ScalarType.SINT64 ||
+  scalar === ScalarType.FIXED64 ||
+  scalar === ScalarType.SFIXED64;
 
-function scalarToFormValue(scalar: ScalarType | undefined, value: unknown) {
+const scalarToFormValue = (scalar: ScalarType | undefined, value: unknown) => {
   if (scalar === ScalarType.BYTES) {
     return value instanceof Uint8Array ? base64Encode(value) : undefined;
   }
@@ -22,47 +19,18 @@ function scalarToFormValue(scalar: ScalarType | undefined, value: unknown) {
   }
 
   return value;
-}
+};
 
-function normalizeBooleanValue(value: unknown) {
-  if (isEmptyFormValue(value)) {
-    return undefined;
-  }
+const normalizeBooleanValue = (value: unknown) =>
+  isEmptyFormValue(value) ? undefined : value !== "false" && Boolean(value);
 
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (value === "true") {
-    return true;
-  }
-
-  if (value === "false") {
-    return false;
-  }
-
-  return Boolean(value);
-}
-
-function normalizeNumberValue(value: unknown) {
-  if (isEmptyFormValue(value)) {
-    return undefined;
-  }
-
-  if (typeof value === "number") {
-    return Number.isNaN(value) ? undefined : value;
-  }
-
-  const parsed = Number(value);
+const normalizeNumberValue = (value: unknown) => {
+  const parsed = isEmptyFormValue(value) ? Number.NaN : Number(value);
 
   return Number.isNaN(parsed) ? undefined : parsed;
-}
+};
 
-function normalizeFloatingPointValue(value: unknown) {
-  if (isEmptyFormValue(value)) {
-    return undefined;
-  }
-
+const normalizeFloatingPointValue = (value: unknown) => {
   if (typeof value === "number") {
     return value;
   }
@@ -71,16 +39,22 @@ function normalizeFloatingPointValue(value: unknown) {
     return Number.NaN;
   }
 
-  const parsed = Number(value);
+  return normalizeNumberValue(value);
+};
 
-  return Number.isNaN(parsed) ? undefined : parsed;
-}
+const parseBigInt = (value: string) => {
+  let parsed: bigint | undefined;
 
-function normalizeBigIntValue(value: unknown) {
-  if (isEmptyFormValue(value)) {
-    return undefined;
+  try {
+    parsed = BigInt(value);
+  } catch {
+    parsed = undefined;
   }
 
+  return parsed;
+};
+
+const normalizeBigIntValue = (value: unknown) => {
   if (typeof value === "bigint") {
     return value;
   }
@@ -89,18 +63,12 @@ function normalizeBigIntValue(value: unknown) {
     return BigInt(value);
   }
 
-  if (typeof value === "string") {
-    try {
-      return BigInt(value);
-    } catch {
-      return undefined;
-    }
-  }
+  return typeof value === "string" && value !== ""
+    ? parseBigInt(value)
+    : undefined;
+};
 
-  return undefined;
-}
-
-function mapKeyText(value: unknown) {
+const mapKeyText = (value: unknown) => {
   if (
     typeof value === "string" ||
     typeof value === "number" ||
@@ -111,9 +79,9 @@ function mapKeyText(value: unknown) {
   }
 
   throw new TypeError("Expected a scalar map key");
-}
+};
 
-function scalarString(value: unknown) {
+const scalarString = (value: unknown) => {
   if (
     typeof value === "string" ||
     typeof value === "number" ||
@@ -124,17 +92,20 @@ function scalarString(value: unknown) {
   }
 
   throw new TypeError("Expected a scalar string form value");
-}
+};
 
-function normalizeBytesValue(value: unknown) {
+const normalizeBytesValue = (value: unknown) => {
   if (typeof value === "string") {
     return base64Decode(value);
   }
 
   return value instanceof Uint8Array ? value : undefined;
-}
+};
 
-function normalizeScalarValue(scalar: ScalarType | undefined, value: unknown) {
+const normalizeScalarValue = (
+  scalar: ScalarType | undefined,
+  value: unknown
+) => {
   if (scalar === ScalarType.STRING) {
     return value === undefined || value === null
       ? undefined
@@ -158,7 +129,7 @@ function normalizeScalarValue(scalar: ScalarType | undefined, value: unknown) {
   }
 
   return normalizeNumberValue(value);
-}
+};
 
 export {
   is64BitScalar,

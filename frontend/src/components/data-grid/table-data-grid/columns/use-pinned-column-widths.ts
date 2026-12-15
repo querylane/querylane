@@ -9,7 +9,7 @@ import type { ColumnWidth, ColumnWidths } from "react-data-grid";
  * the pointer. Recording each measured width as `resized` pins it: a drag
  * then changes only the dragged column, like a spreadsheet.
  */
-function pinColumnWidths(next: ColumnWidths) {
+const pinColumnWidths = (next: ColumnWidths) => {
   const pinned = new Map<string, ColumnWidth>();
 
   for (const [key, width] of next) {
@@ -20,7 +20,7 @@ function pinColumnWidths(next: ColumnWidths) {
   }
 
   return pinned;
-}
+};
 
 const NO_WIDTHS: ColumnWidths = new Map();
 
@@ -32,13 +32,13 @@ const NO_WIDTHS: ColumnWidths = new Map();
  * internal widths on every render. Pins start over when the column set
  * changes.
  */
-function usePinnedColumnWidths({
+const usePinnedColumnWidths = ({
   columnSignature,
   hasRows,
 }: {
   columnSignature: string;
   hasRows: boolean;
-}) {
+}) => {
   const [state, setState] = useState({
     signature: columnSignature,
     widths: NO_WIDTHS,
@@ -64,6 +64,6 @@ function usePinnedColumnWidths({
     columnWidths: ColumnWidths | undefined;
     onColumnWidthsChange: ((next: ColumnWidths) => void) | undefined;
   };
-}
+};
 
 export { pinColumnWidths, usePinnedColumnWidths };

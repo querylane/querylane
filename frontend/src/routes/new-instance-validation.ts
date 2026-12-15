@@ -49,25 +49,23 @@ const FIELD_FOCUS_ORDER = [
   "labels",
 ] as const satisfies readonly CreateInstanceInvalidFieldName[];
 
-function isInvalidPostgresPort(normalizedPort: string, port: number) {
+const isInvalidPostgresPort = (normalizedPort: string, port: number) => {
   const hasNumericFormat =
     POSTGRES_PORT_PATTERN.test(normalizedPort) && Number.isInteger(port);
 
   return (
     !hasNumericFormat || port < MIN_POSTGRES_PORT || port > MAX_POSTGRES_PORT
   );
-}
+};
 
-function hasInvalidDirectSslNegotiation(
+const hasInvalidDirectSslNegotiation = (
   sslMode: string,
   sslNegotiation: string
-) {
-  return sslNegotiation === "direct" && !isDirectSslNegotiationMode(sslMode);
-}
+) => sslNegotiation === "direct" && !isDirectSslNegotiationMode(sslMode);
 
-function validateCreateInstanceForm(
+const validateCreateInstanceForm = (
   formState: CreateInstanceValidationFormState
-) {
+) => {
   const errors: CreateInstanceFormErrors = {};
 
   if (formState.displayName.trim().length === 0) {
@@ -114,7 +112,7 @@ function validateCreateInstanceForm(
       FIELD_FOCUS_ORDER.find((field) => isNonEmptyString(errors[field])) ??
       null,
   } satisfies CreateInstanceValidationResult;
-}
+};
 
 export type {
   CreateInstanceFieldName,

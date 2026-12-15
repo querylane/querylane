@@ -16,11 +16,11 @@ const DATABASE_OVERVIEW_METRIC_IDS: MetricId[] = [
  * (~window/240, floored to the probe cadence). The caller quantizes `anchorMs`
  * so the request (and its query key) is stable.
  */
-export function buildInstanceMetricsInput(
+export const buildInstanceMetricsInput = (
   instanceName: string,
   anchorMs: number,
   rangeHours: number
-) {
+) => {
   const rangeSeconds = rangeHours * SECONDS_PER_HOUR;
   const windowMs = rangeSeconds * MS_PER_SECOND;
 
@@ -36,18 +36,18 @@ export function buildInstanceMetricsInput(
     metrics: OVERVIEW_METRIC_IDS,
     target: instanceName,
   };
-}
+};
 
 /**
  * Builds the QueryMetrics request feeding the database overview's stat-strip
  * sparklines: a trailing `rangeHours` window ending at `anchorMs`, no
  * comparison (the strip shows shape, not period-over-period trend).
  */
-export function buildDatabaseMetricsInput(
+export const buildDatabaseMetricsInput = (
   databaseName: string,
   anchorMs: number,
   rangeHours: number
-) {
+) => {
   const windowMs = rangeHours * SECONDS_PER_HOUR * MS_PER_SECOND;
 
   return {
@@ -58,7 +58,7 @@ export function buildDatabaseMetricsInput(
     metrics: DATABASE_OVERVIEW_METRIC_IDS,
     target: databaseName,
   };
-}
+};
 
 /**
  * Builds the QueryMetrics request for the window immediately BEFORE the one
@@ -67,11 +67,11 @@ export function buildDatabaseMetricsInput(
  * overlay aligns exactly once shifted forward by the window length. No
  * `comparison`: the previous window needs no trend of its own.
  */
-export function buildPreviousInstanceMetricsInput(
+export const buildPreviousInstanceMetricsInput = (
   instanceName: string,
   anchorMs: number,
   rangeHours: number
-) {
+) => {
   const windowMs = rangeHours * SECONDS_PER_HOUR * MS_PER_SECOND;
 
   return {
@@ -82,4 +82,4 @@ export function buildPreviousInstanceMetricsInput(
     metrics: OVERVIEW_METRIC_IDS,
     target: instanceName,
   };
-}
+};

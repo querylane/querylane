@@ -23,37 +23,47 @@ const MAX_POSTGRES_PORT = 65_535;
 
 const POSTGRES_PORT_PATTERN = /^\d+$/u;
 
-function toSslMode(value: SslModeOptionValue) {
+const toSslMode = (value: SslModeOptionValue) => {
   switch (value) {
-    case "disable":
+    case "disable": {
       return PostgresConfig_SslMode.DISABLED;
-    case "allow":
+    }
+    case "allow": {
       return PostgresConfig_SslMode.ALLOW;
-    case "require":
+    }
+    case "require": {
       return PostgresConfig_SslMode.REQUIRE;
-    case "verify-ca":
+    }
+    case "verify-ca": {
       return PostgresConfig_SslMode.VERIFY_CA;
-    case "verify-full":
+    }
+    case "verify-full": {
       return PostgresConfig_SslMode.VERIFY_FULL;
-    case "prefer":
+    }
+    case "prefer": {
       return PostgresConfig_SslMode.PREFER;
-    default:
+    }
+    default: {
       return PostgresConfig_SslMode.PREFER;
+    }
   }
-}
+};
 
-function toSslNegotiation(value: SslNegotiationOptionValue) {
+const toSslNegotiation = (value: SslNegotiationOptionValue) => {
   switch (value) {
-    case "direct":
+    case "direct": {
       return PostgresConfig_SslNegotiation.DIRECT;
-    case "postgres":
+    }
+    case "postgres": {
       return PostgresConfig_SslNegotiation.POSTGRES;
-    default:
+    }
+    default: {
       return PostgresConfig_SslNegotiation.POSTGRES;
+    }
   }
-}
+};
 
-function parseStrictPostgresPort(rawPort: string) {
+const parseStrictPostgresPort = (rawPort: string) => {
   const normalizedPort = rawPort.trim();
   const port = Number(normalizedPort);
 
@@ -68,10 +78,10 @@ function parseStrictPostgresPort(rawPort: string) {
   }
 
   return port;
-}
+};
 
-function buildPostgresConfig(formState: CreateInstanceFormState) {
-  return createProto(PostgresConfigSchema, {
+const buildPostgresConfig = (formState: CreateInstanceFormState) =>
+  createProto(PostgresConfigSchema, {
     database: formState.database.trim(),
     host: formState.host.trim(),
     password: formState.password,
@@ -80,12 +90,11 @@ function buildPostgresConfig(formState: CreateInstanceFormState) {
     sslNegotiation: toSslNegotiation(formState.sslNegotiation),
     username: formState.username.trim(),
   });
-}
 
-function buildCreateInstanceRequest(
+const buildCreateInstanceRequest = (
   formState: CreateInstanceFormState,
   validateOnly = false
-) {
+) => {
   const labels: Record<string, string> = {};
 
   for (const label of formState.labels) {
@@ -105,17 +114,15 @@ function buildCreateInstanceRequest(
     }),
     validateOnly,
   };
-}
+};
 
-function buildTestConnectionRequest(formState: CreateInstanceFormState) {
-  return buildTestInstanceConnectionRequest(buildPostgresConfig(formState));
-}
+const buildTestConnectionRequest = (formState: CreateInstanceFormState) =>
+  buildTestInstanceConnectionRequest(buildPostgresConfig(formState));
 
-function getConnectionFingerprint(formState: CreateInstanceFormState) {
-  return getPostgresConfigFingerprint(buildPostgresConfig(formState));
-}
+const getConnectionFingerprint = (formState: CreateInstanceFormState) =>
+  getPostgresConfigFingerprint(buildPostgresConfig(formState));
 
-function canCreateInstance(state: CreateInstanceWorkflowState) {
+const canCreateInstance = (state: CreateInstanceWorkflowState) => {
   if (!isNonEmptyString(state.lastSuccessfulConnectionFingerprint)) {
     return false;
   }
@@ -128,7 +135,7 @@ function canCreateInstance(state: CreateInstanceWorkflowState) {
   } catch {
     return false;
   }
-}
+};
 
 export {
   buildCreateInstanceRequest,

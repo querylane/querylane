@@ -1,13 +1,14 @@
 import { X } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { FilterTokenInput } from "@/components/data-grid/table-data-grid/filter/token-input";
 import { SelectValue } from "@/components/form-controls/select-extensions";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
-import { SelectTrigger } from "@/components/querylane-ui/forms/select/select";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { Select } from "@/components/ui/forms/select/select";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
+import { SelectTrigger } from "@/components/ui/querylane/forms/select/select";
 import { getOperatorsForColumn } from "@/features/data-explorer/table-data/filters/column-operators";
 import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
 import {
@@ -39,10 +40,10 @@ const DATA_TYPE_PLACEHOLDERS: Partial<Record<DataType, string>> = {
   [DataType.UUID]: "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
 };
 
-function getValuePlaceholder(
+const getValuePlaceholder = (
   rule: TableFilterRule,
   column: TableResultColumn | undefined
-) {
+) => {
   if (rule.operator === "like" || rule.operator === "ilike") {
     return "%@acme.com";
   }
@@ -60,13 +61,13 @@ function getValuePlaceholder(
     : undefined;
 
   return typePlaceholder ?? "Value";
-}
+};
 
-function useDebouncedRuleValue(
+const useDebouncedRuleValue = (
   committedValue: string,
   commit: (next: string) => void,
   resetKey: string
-) {
+) => {
   const [draft, setDraft] = useState(committedValue);
   const commitDraft = useEffectEvent(commit);
 
@@ -84,42 +85,37 @@ function useDebouncedRuleValue(
     setDraft(committedValue);
   }
 
-  useEffect(
-    function commitDraftAfterTypingPause() {
-      if (draft === committedValue) {
-        return undefined;
-      }
+  useEffect(() => {
+    const timeoutId =
+      draft === committedValue
+        ? undefined
+        : globalThis.window.setTimeout(() => {
+            commitDraft(draft);
+          }, FILTER_VALUE_DEBOUNCE_MS);
 
-      const timeoutId = globalThis.window.setTimeout(() => {
-        commitDraft(draft);
-      }, FILTER_VALUE_DEBOUNCE_MS);
-
-      return (() => {
-        globalThis.window.clearTimeout(timeoutId);
-      }) satisfies (() => void) | undefined;
-    },
-    [committedValue, draft]
-  );
+    return () => {
+      globalThis.window.clearTimeout(timeoutId);
+    };
+  }, [committedValue, draft]);
 
   return [draft, setDraft] satisfies [string, (next: string) => void];
-}
+};
 
-function BooleanValueSelect({
+const BooleanValueSelect = ({
   onChange,
   value,
 }: {
   onChange: (next: string) => void;
   value: string;
-}) {
+}) => {
+  const changeBooleanValue = (next: string | null) => {
+    if (isNonEmptyString(next)) {
+      onChange(next);
+    }
+  };
+
   return (
-    <Select
-      onValueChange={(next) => {
-        if (isNonEmptyString(next)) {
-          onChange(next);
-        }
-      }}
-      value={value}
-    >
+    <Select onValueChange={changeBooleanValue} value={value}>
       <SelectTrigger
         aria-label="Filter value"
         className="col-start-1 w-full @lg/filter-popover:col-start-auto"
@@ -136,16 +132,16 @@ function BooleanValueSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
-function FilterRow({
+const FilterRow = ({
   columns,
   invalidMessage,
   onApplyRequest,
   onChange,
   onRemove,
   rule,
-}: FilterRowProps) {
+}: FilterRowProps) => {
   const messageId = useId();
 
   const column = columns.find(
@@ -183,7 +179,7 @@ function FilterRow({
     ? ({ "aria-describedby": messageId, "aria-invalid": true } as const)
     : {};
 
-  function changeColumn(nextColumn: string | null) {
+  const changeColumn = (nextColumn: string | null) => {
     if (!isNonEmptyString(nextColumn)) {
       return;
     }
@@ -194,14 +190,16 @@ function FilterRow({
 
     const nextOperators = getOperatorsForColumn(nextMeta);
 
+    const [defaultOperator = "eq"] = nextOperators;
+
     const operator = nextOperators.includes(rule.operator)
       ? rule.operator
-      : (nextOperators[0] ?? "eq");
+      : defaultOperator;
 
     onChange({ column: nextColumn, operator, value: "", value2: undefined });
-  }
+  };
 
-  function changeOperator(nextOperator: string | null) {
+  const changeOperator = (nextOperator: string | null) => {
     if (!(isNonEmptyString(nextOperator) && isFilterOperator(nextOperator))) {
       return;
     }
@@ -211,24 +209,24 @@ function FilterRow({
       value: "",
       value2: undefined,
     });
-  }
+  };
 
-  function commitValueDraft() {
+  const commitValueDraft = () => {
     if (draftValue !== rule.value) {
       onChange({ value: draftValue });
     }
-  }
+  };
 
-  function commitValue2Draft() {
+  const commitValue2Draft = () => {
     if (draftValue2 !== (rule.value2 ?? "")) {
       onChange({ value2: draftValue2 });
     }
-  }
+  };
 
-  function applyOnEnter(
+  const applyOnEnter = (
     event: React.KeyboardEvent<HTMLInputElement>,
     commitDraft: () => void
-  ) {
+  ) => {
     if (event.key !== "Enter") {
       return;
     }
@@ -236,20 +234,22 @@ function FilterRow({
     commitDraft();
 
     onApplyRequest();
-  }
+  };
 
-  function renderValueEditor() {
+  const renderValueEditor = () => {
     if (operatorMeta.valueCount === "list") {
+      const applyTokenValue = (value: string) => {
+        setDraftValue(value);
+
+        onChange({ value });
+
+        onApplyRequest();
+      };
+
       return (
         <FilterTokenInput
           key={valueResetKey}
-          onApply={(value) => {
-            setDraftValue(value);
-
-            onChange({ value });
-
-            onApplyRequest();
-          }}
+          onApply={applyTokenValue}
           onBlur={commitValueDraft}
           onChange={setDraftValue}
           value={draftValue}
@@ -270,15 +270,24 @@ function FilterRow({
       column?.dataType === DataType.BOOLEAN &&
       operatorMeta.valueCount === 1
     ) {
+      const changeBooleanDraft = (next: string) => {
+        onChange({ value: next });
+      };
+
       return (
-        <BooleanValueSelect
-          onChange={(next) => {
-            onChange({ value: next });
-          }}
-          value={rule.value}
-        />
+        <BooleanValueSelect onChange={changeBooleanDraft} value={rule.value} />
       );
     }
+
+    const handleValueKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+      applyOnEnter(event, commitValueDraft);
+    };
+
+    const handleUpperValueKeyDown = (
+      event: KeyboardEvent<HTMLInputElement>
+    ) => {
+      applyOnEnter(event, commitValue2Draft);
+    };
 
     return (
       <div
@@ -289,12 +298,8 @@ function FilterRow({
           aria-label="Filter value"
           className="h-8 min-w-0"
           onBlur={commitValueDraft}
-          onKeyDown={(event) => {
-            applyOnEnter(event, commitValueDraft);
-          }}
-          onValueChange={(value) => {
-            setDraftValue(value);
-          }}
+          onKeyDown={handleValueKeyDown}
+          onValueChange={setDraftValue}
           placeholder={getValuePlaceholder(rule, column)}
           presentation="identifier"
           value={draftValue}
@@ -305,12 +310,8 @@ function FilterRow({
             aria-label="Filter end value"
             className="h-8 min-w-0"
             onBlur={commitValue2Draft}
-            onKeyDown={(event) => {
-              applyOnEnter(event, commitValue2Draft);
-            }}
-            onValueChange={(value) => {
-              setDraftValue2(value);
-            }}
+            onKeyDown={handleUpperValueKeyDown}
+            onValueChange={setDraftValue2}
             placeholder="And"
             presentation="identifier"
             value={draftValue2}
@@ -319,7 +320,11 @@ function FilterRow({
         ) : null}
       </div>
     );
-  }
+  };
+
+  const toggleNegated = () => {
+    onChange({ negated: !(rule.negated === true) });
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -364,9 +369,7 @@ function FilterRow({
             aria-label="Negate filter"
             aria-pressed={rule.negated ?? false}
             className="h-8"
-            onClick={() => {
-              onChange({ negated: !(rule.negated === true) });
-            }}
+            onClick={toggleNegated}
             presentation="compact"
             type="button"
             variant={rule.negated === true ? "secondary" : "outline"}
@@ -420,6 +423,6 @@ function FilterRow({
       ) : null}
     </div>
   );
-}
+};
 
 export { FilterRow };

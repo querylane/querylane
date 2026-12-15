@@ -1,21 +1,25 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import type { ServiceImpl } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "../../src/protogen/google/rpc/error_details_pb";
+import type {
+  TableDataService,
+  TableResultRowSchema,
+} from "../../src/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   PaginationStrategy,
   ReadRowsResponseSchema,
   RowCount_Status,
-  type TableDataService,
-  type TableResultRowSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/table_data_pb";
+import type { TableService } from "../../src/protogen/querylane/console/v1alpha1/table_pb";
 import {
   ConstraintType,
   DataType,
   ListTableColumnsResponseSchema,
   ListTableConstraintsResponseSchema,
   RowIdentity_Source,
-  type TableService,
 } from "../../src/protogen/querylane/console/v1alpha1/table_pb";
 
 const DATA_GRID_TABLE_PREFIX = "instances/production/databases/appdb/schemas";
@@ -85,17 +89,15 @@ interface DataGridFixture {
   referencedTableName?: string;
 }
 
-function text(value: string) {
-  return { value: { kind: { case: "stringValue" as const, value } } };
-}
+const text = (value: string) => ({
+  value: { kind: { case: "stringValue" as const, value } },
+});
 
-function integer(value: string) {
-  return {
-    value: { kind: { case: "int64Value" as const, value: BigInt(value) } },
-  };
-}
+const integer = (value: string) => ({
+  value: { kind: { case: "int64Value" as const, value: BigInt(value) } },
+});
 
-function orderRow(index: number) {
+const orderRow = (index: number) => {
   const [id, customerId, status, email, placedAt] = ORDER_ROWS[index] ?? [
     String(index + 1),
     "214",
@@ -114,14 +116,14 @@ function orderRow(index: number) {
       { value: { kind: { case: "timestampValue" as const, value: placedAt } } },
     ],
   };
-}
+};
 
-function readRowsResponse(
+const readRowsResponse = (
   columns: GridColumn[],
   rows: RowInit[],
   nextPageToken = ""
-) {
-  return create(ReadRowsResponseSchema, {
+) =>
+  create(ReadRowsResponseSchema, {
     nextPageToken,
     resultSet: {
       columns: columns.map(({ columnName, dataType, rawType }) => ({
@@ -142,10 +144,9 @@ function readRowsResponse(
       rows,
     },
   });
-}
 
-function instanceUnavailable() {
-  return new ConnectError(
+const instanceUnavailable = () =>
+  new ConnectError(
     "PostgreSQL instance is unavailable",
     Code.Unavailable,
     undefined,
@@ -159,13 +160,12 @@ function instanceUnavailable() {
       },
     ]
   );
-}
 
-function dataGridFixtureServices({
+const dataGridFixtureServices = ({
   failNextPage = false,
   orderRowCount = ORDER_ROWS.length,
   referencedTableName = CUSTOMERS_TABLE_NAME,
-}: DataGridFixture = {}) {
+}: DataGridFixture = {}) => {
   const tableService: Partial<ServiceImpl<typeof TableService>> = {
     listTableColumns: ({ parent }) =>
       create(ListTableColumnsResponseSchema, {
@@ -217,7 +217,7 @@ function dataGridFixtureServices({
   };
 
   return { table: tableService, tableData: tableDataService };
-}
+};
 
 export type { DataGridFixture };
 

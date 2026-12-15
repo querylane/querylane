@@ -5,25 +5,23 @@ import { SQLService } from "../../../src/protogen/querylane/console/v1alpha1/sql
 import { TableDataService } from "../../../src/protogen/querylane/console/v1alpha1/table_data_pb";
 import { TableService } from "../../../src/protogen/querylane/console/v1alpha1/table_pb";
 import { ViewService } from "../../../src/protogen/querylane/console/v1alpha1/view_pb";
-import {
-  type ExplorerSurfaceCatalog,
-  explorerSurfaceServices,
-} from "../../fixtures/data-explorer-surface.fixture";
+import type { ExplorerSurfaceCatalog } from "../../fixtures/data-explorer-surface.fixture";
+import { explorerSurfaceServices } from "../../fixtures/data-explorer-surface.fixture";
 import { mockExplorerShell } from "../../journeys/data-explorer.fixture";
 import { serveService } from "../connect-rpc.test-utils";
 
 const EXPLORER_URL = "/instances/production/databases/appdb/explorer";
 
-function explorerUrl(search: Record<string, string> = {}) {
+const explorerUrl = (search: Record<string, string> = {}) => {
   const query = new URLSearchParams(search).toString();
 
   return query ? `${EXPLORER_URL}?${query}` : EXPLORER_URL;
-}
+};
 
-async function mockExplorerSurfaces(
+const mockExplorerSurfaces = async (
   page: Page,
   catalog: ExplorerSurfaceCatalog
-) {
+) => {
   await mockExplorerShell(page);
 
   const services = explorerSurfaceServices(catalog);
@@ -37,6 +35,6 @@ async function mockExplorerSurfaces(
   await serveService(page, SQLService, services.sql);
 
   await serveService(page, TableDataService, services.tableData);
-}
+};
 
 export { explorerUrl, mockExplorerSurfaces };

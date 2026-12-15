@@ -1,16 +1,16 @@
 interface ApiRequest {
   apiOrigin: string;
-  headers: Readonly<Record<string, string>>;
+  headers: Readonly<Record<string, string | undefined>>;
   method: string;
   url: URL;
 }
 
-function shouldGuardApiRequest({
+const shouldGuardApiRequest = ({
   apiOrigin,
   headers,
   method,
   url,
-}: ApiRequest) {
+}: ApiRequest) => {
   const contentType = headers["content-type"] ?? "";
 
   if (
@@ -28,6 +28,6 @@ function shouldGuardApiRequest({
     (url.origin === apiOrigin ||
       (url.hostname === "localhost" && url.port === "8080"))
   );
-}
+};
 
 export { shouldGuardApiRequest };

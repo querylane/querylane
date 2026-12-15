@@ -9,8 +9,8 @@ import { buildRolesAccessMapModel } from "@/components/console-pages/role/access
 import { RolesAccessMapNotice } from "@/components/console-pages/role/access-map/roles-access-map-notice";
 import { COLUMNS } from "@/components/console-pages/role/directory/directory-columns";
 import { RolesDetailsContent } from "@/components/console-pages/role/directory/directory-content";
+import type { KindFilter } from "@/components/console-pages/role/directory/role-filters";
 import {
-  type KindFilter,
   normalizeRolesNavigateSearch,
   ROLE_TYPE_FILTERS,
   roleMapVisibilityForType,
@@ -33,40 +33,36 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SERVER_FILTER_DEBOUNCE_MS } from "@/lib/domain/aip-filter";
 import { buildRoleFilter } from "@/lib/domain/role-filter";
+import type { InstanceRolesTab } from "@/lib/instance/roles-search";
 import {
-  type InstanceRolesTab,
   isInstanceRolesTab,
   isInstanceRolesType,
 } from "@/lib/instance/roles-search";
 import { useListColumnSelection } from "@/lib/lists/columns";
 import { listReadMask } from "@/lib/lists/read-mask";
-import { deriveRoleKind, type RoleKind } from "@/lib/roles/kinds";
+import type { RoleKind } from "@/lib/roles/kinds";
+import { deriveRoleKind } from "@/lib/roles/kinds";
 import { roleIdOf } from "@/lib/roles/members";
 import { handleNavigationResult } from "@/lib/routes/navigation-errors";
-import {
-  type UrlTableSearchRoute,
-  useUrlTableSearch,
-} from "@/lib/routes/search-state";
+import type { UrlTableSearchRoute } from "@/lib/routes/search-state";
+import { useUrlTableSearch } from "@/lib/routes/search-state";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function accessMapResultIsPartial(
+const accessMapResultIsPartial = (
   result:
     | {
         budgetSkippedRequestCount: number;
         truncatedRequestCount: number;
       }
     | undefined
-) {
-  return (
-    (result?.truncatedRequestCount ?? 0) +
-      (result?.budgetSkippedRequestCount ?? 0) >
-    0
-  );
-}
+) =>
+  (result?.truncatedRequestCount ?? 0) +
+    (result?.budgetSkippedRequestCount ?? 0) >
+  0;
 
-function summarizeRoles(roles: Role[]) {
+const summarizeRoles = (roles: Role[]) => {
   const counts: Record<KindFilter, number> = {
     all: roles.length,
     builtin: 0,
@@ -91,33 +87,32 @@ function summarizeRoles(roles: Role[]) {
   });
 
   return { counts, kinds, loginCount };
-}
+};
 
-function rolesDescription(
+const rolesDescription = (
   counts: Record<KindFilter, number>,
   loginCount: number
-) {
+) => {
   const roleUnit = counts.all === 1 ? "role" : "roles";
   const groupUnit = counts.group === 1 ? "group" : "groups";
 
   return `${counts.all} ${roleUnit} · ${loginCount} can log in · ${counts.group} ${groupUnit} · ${counts.builtin} built-in`;
-}
+};
 
-function rolesPageDescription(
+const rolesPageDescription = (
   counts: ReturnType<typeof summarizeRoles>["counts"],
   loginCount: number,
   partial: boolean
-) {
+) => {
   const description = rolesDescription(counts, loginCount);
 
   return partial ? `${description} · first 5,000 shown` : description;
-}
+};
 
-function shouldLoadAccessMap(activeTab: InstanceRolesTab, roleCount: number) {
-  return activeTab === "map" && roleCount > 0;
-}
+const shouldLoadAccessMap = (activeTab: InstanceRolesTab, roleCount: number) =>
+  activeTab === "map" && roleCount > 0;
 
-function selectRoleMapData({
+const selectRoleMapData = ({
   builtInRoleCount,
   roles,
   showBuiltInRoles,
@@ -127,7 +122,7 @@ function selectRoleMapData({
   roles: Role[];
   showBuiltInRoles: boolean;
   type: RoleKind | undefined;
-}) {
+}) => {
   const visibility = roleMapVisibilityForType(type, showBuiltInRoles);
 
   return {
@@ -135,20 +130,18 @@ function selectRoleMapData({
     roles: roles.filter((role) => visibility[deriveRoleKind(role)]),
     visibility,
   };
-}
+};
 
-function roleSummaryQueryInput(
+const roleSummaryQueryInput = (
   instanceId: string,
   tab: InstanceRolesTab,
   readMask: ReturnType<typeof listReadMask>
-) {
-  return {
-    ...rolesForInstanceQueryInput(instanceId),
-    ...(tab === "details" ? { readMask } : {}),
-  };
-}
+) => ({
+  ...rolesForInstanceQueryInput(instanceId),
+  ...(tab === "details" ? { readMask } : {}),
+});
 
-function InstanceRolesPage({
+const InstanceRolesPage = ({
   instanceId,
   searchRoute,
   tab,
@@ -158,7 +151,7 @@ function InstanceRolesPage({
   searchRoute: UrlTableSearchRoute;
   tab?: InstanceRolesTab | undefined;
   type?: RoleKind | undefined;
-}) {
+}) => {
   const [filter, setFilter] = useUrlTableSearch(searchRoute);
 
   const [roleSelectedNodeId, setRoleSelectedNodeId] = useState<string | null>(
@@ -250,13 +243,13 @@ function InstanceRolesPage({
     visibleKinds: roleMapVisibility,
   });
 
-  function handleBuiltInRolesVisibilityChange(visible: boolean) {
+  const handleBuiltInRolesVisibilityChange = (visible: boolean) => {
     setShowBuiltInRoles(visible);
 
     setRoleSelectedNodeId(null);
-  }
+  };
 
-  function handleRolesTabChange(next: string | null) {
+  const handleRolesTabChange = (next: string | null) => {
     if (next === null || !isInstanceRolesTab(next)) {
       return;
     }
@@ -277,9 +270,9 @@ function InstanceRolesPage({
       }),
       { area: "roles.tab" }
     );
-  }
+  };
 
-  function handleRoleTypeChange(nextType: RoleKind | undefined) {
+  const handleRoleTypeChange = (nextType: RoleKind | undefined) => {
     handleNavigationResult(
       navigate({
         params: { instanceId },
@@ -294,9 +287,9 @@ function InstanceRolesPage({
       }),
       { area: "roles.type-filter" }
     );
-  }
+  };
 
-  function handleOpenRole(role: Role) {
+  const handleOpenRole = (role: Role) => {
     handleNavigationResult(
       navigate({
         params: { instanceId, roleId: roleIdOf(role) },
@@ -305,7 +298,7 @@ function InstanceRolesPage({
       }),
       { area: "roles.open-detail" }
     );
-  }
+  };
 
   const rolesDetailsContent = (
     <RolesDetailsContent
@@ -323,10 +316,10 @@ function InstanceRolesPage({
 
   const rolesMapContent = (
     <div className="grid gap-3">
-      {accessMapResourcesQuery.isPending ? (
-        <p className="text-sm text-muted-foreground" role="status">
+      {accessMapResourcesQuery.status === "pending" ? (
+        <output className="block text-sm text-muted-foreground">
           Loading role object access.
-        </p>
+        </output>
       ) : null}
       {accessMapResourcesQuery.error ? (
         <p className="text-sm text-destructive" role="alert">
@@ -355,6 +348,10 @@ function InstanceRolesPage({
       />
     </div>
   );
+
+  const handleRoleFacetChange = (values: string[]) => {
+    handleRoleTypeChange(values.find((value) => isInstanceRolesType(value)));
+  };
 
   return (
     <ResourcePageState
@@ -391,11 +388,7 @@ function InstanceRolesPage({
                 />
               </div>
               <DataTableFacetedFilter
-                onSelectedValuesChange={(values) => {
-                  handleRoleTypeChange(
-                    values.find((value) => isInstanceRolesType(value))
-                  );
-                }}
+                onSelectedValuesChange={handleRoleFacetChange}
                 options={ROLE_TYPE_FILTERS.map((entry) => ({
                   count: counts[entry.id],
                   label: entry.label,
@@ -424,6 +417,6 @@ function InstanceRolesPage({
       </div>
     </ResourcePageState>
   );
-}
+};
 
 export { InstanceRolesPage };

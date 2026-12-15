@@ -1,6 +1,7 @@
-import { type UseShortcutOptions, useShortcut } from "@ui-sdk/react/shortcuts";
+import type { UseShortcutOptions } from "@ui-sdk/react/shortcuts";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 
-function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
+const allowsBaseUiShortcut = (layer: UseShortcutOptions["layer"]) => {
   if (typeof document === "undefined") {
     return true;
   }
@@ -32,18 +33,18 @@ function allowsBaseUiShortcut(layer: UseShortcutOptions["layer"]) {
   }
 
   return element ? modal.contains(element) : false;
-}
+};
 
-function useUiShortcut(
+const useUiShortcut = (
   keys: Parameters<typeof useShortcut>[0],
   handler: Parameters<typeof useShortcut>[1],
   options: UseShortcutOptions = {}
-) {
+) => {
   useShortcut(keys, handler, {
     ...options,
     when: () =>
       allowsBaseUiShortcut(options.layer) && (options.when?.() ?? true),
   });
-}
+};
 
 export { useUiShortcut };

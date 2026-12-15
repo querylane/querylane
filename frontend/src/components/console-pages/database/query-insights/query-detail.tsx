@@ -1,26 +1,26 @@
 "use client";
 
+import { cn } from "cn";
 import { X } from "lucide-react";
 import type { RefObject } from "react";
 import { CardShell } from "@/components/console-pages/database/query-insights/insight-card";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { CardContent } from "@/components/querylane-ui/content/card/card";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
+} from "@/components/ui/querylane/content/card/heading";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import {
   formatInsightInteger,
   formatInsightMs,
   formatInsightPercent,
   queryInsightLabel,
 } from "@/lib/query/insights";
-import { cn } from "@/lib/utils";
 import type { QueryRuntimeInsight } from "@/protogen/querylane/console/v1alpha1/database_pb";
 
-function QueryStatsGrid({ query }: { query: QueryRuntimeInsight }) {
+const QueryStatsGrid = ({ query }: { query: QueryRuntimeInsight }) => {
   const stats = [
     { label: "Calls", value: formatInsightInteger(query.calls) },
     { label: "Mean", value: formatInsightMs(query.meanTimeMs) },
@@ -48,9 +48,9 @@ function QueryStatsGrid({ query }: { query: QueryRuntimeInsight }) {
       ))}
     </div>
   );
-}
+};
 
-function QueryDetailPanel({
+const QueryDetailPanel = ({
   className,
   onClose,
   panelRef,
@@ -60,7 +60,7 @@ function QueryDetailPanel({
   onClose: () => void;
   panelRef: RefObject<HTMLElement | null>;
   query: QueryRuntimeInsight | null;
-}) {
+}) => {
   if (!query) {
     return null;
   }
@@ -104,6 +104,6 @@ function QueryDetailPanel({
       </CardShell>
     </section>
   );
-}
+};
 
 export { QueryDetailPanel };

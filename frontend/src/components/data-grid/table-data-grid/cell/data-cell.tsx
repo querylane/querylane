@@ -4,10 +4,8 @@ import { ExpandedJsonPreview } from "@/components/data-grid/table-data-grid/valu
 import { JsonPreview } from "@/components/data-grid/table-data-grid/value/json-preview";
 import { TEXT_PREVIEW_EXPAND_MIN_LENGTH } from "@/components/data-grid/table-data-grid/value/preview-format";
 import { TextPreview } from "@/components/data-grid/table-data-grid/value/text-preview";
-import {
-  type FormattedCell,
-  formatTableCell,
-} from "@/features/data-explorer/table-data/table-value-format";
+import type { FormattedCell } from "@/features/data-explorer/table-data/table-value-format";
+import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
 import type {
   TableCell,
   TableResultColumn,
@@ -19,11 +17,11 @@ interface DataCellProps {
   jsonDisplay?: "compact" | "expanded" | undefined;
 }
 
-function renderCell(
+const renderCell = (
   cell: FormattedCell,
   column: TableResultColumn,
   jsonDisplay: "compact" | "expanded"
-) {
+) => {
   if (cell.isNull) {
     return (
       <span className="text-muted-foreground/60 italic">{cell.display}</span>
@@ -31,7 +29,7 @@ function renderCell(
   }
 
   switch (cell.kind) {
-    case "array":
+    case "array": {
       return (
         <ArrayPreview
           columnName={column.columnName}
@@ -40,7 +38,8 @@ function renderCell(
           rawType={column.rawType}
         />
       );
-    case "bool":
+    }
+    case "bool": {
       return cell.display === "true" ? (
         <span className="inline-flex items-center gap-1.5 font-mono">
           <Check
@@ -55,9 +54,11 @@ function renderCell(
           <span>false</span>
         </span>
       );
-    case "number":
+    }
+    case "number": {
       return <span className="font-mono tabular-nums">{cell.display}</span>;
-    case "json":
+    }
+    case "json": {
       if (jsonDisplay === "expanded") {
         return <ExpandedJsonPreview raw={cell.display} />;
       }
@@ -70,12 +71,14 @@ function renderCell(
           rawType={column.rawType}
         />
       );
-    case "bytes":
+    }
+    case "bytes": {
       return (
         <span className="truncate text-muted-foreground">{cell.display}</span>
       );
+    }
     case "timestamp":
-    case "date":
+    case "date": {
       return (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span className="font-mono text-xs tabular-nums" title={cell.display}>
@@ -83,9 +86,10 @@ function renderCell(
           </span>
         </span>
       );
+    }
+
     case "null":
-    case "text":
-    default:
+    case "text": {
       if (
         cell.isTruncated ||
         cell.display.length >= TEXT_PREVIEW_EXPAND_MIN_LENGTH
@@ -105,15 +109,19 @@ function renderCell(
           {cell.display}
         </span>
       );
+    }
+    default: {
+      return <span className="truncate">{cell.display}</span>;
+    }
   }
-}
+};
 
-export function DataCell({
+export const DataCell = ({
   cell,
   column,
   jsonDisplay = "compact",
-}: DataCellProps) {
+}: DataCellProps) => {
   const formatted = formatTableCell(cell, column);
 
   return renderCell(formatted, column, jsonDisplay);
-}
+};

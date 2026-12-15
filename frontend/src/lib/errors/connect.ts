@@ -1,5 +1,6 @@
 import { fromBinary } from "@bufbuild/protobuf";
-import { Code, type ConnectError } from "@connectrpc/connect";
+import type { ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 import type { AppUiErrorDetail, AppUiErrorPostgres } from "@/lib/errors/types";
 import { isRecord } from "@/lib/errors/types";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -35,7 +36,7 @@ interface NormalizedConnectErrorState {
   reason: string | null;
 }
 
-function getCodeLabel(code: Code | null) {
+const getCodeLabel = (code: Code | null) => {
   if (code === null) {
     return null;
   }
@@ -43,9 +44,9 @@ function getCodeLabel(code: Code | null) {
   const label = Code[code];
 
   return typeof label === "string" ? label : null;
-}
+};
 
-function normalizeMetadata(metadata: Headers) {
+const normalizeMetadata = (metadata: Headers) => {
   const entries = new Map<string, string[]>();
 
   for (const [key, value] of metadata.entries()) {
@@ -62,13 +63,13 @@ function normalizeMetadata(metadata: Headers) {
   }
 
   return Object.fromEntries(entries.entries());
-}
+};
 
-function normalizeSafeString(
+const normalizeSafeString = (
   value: unknown,
   pattern: RegExp,
   transform: (input: string) => string = (input) => input
-) {
+) => {
   if (typeof value !== "string") {
     return null;
   }
@@ -76,9 +77,9 @@ function normalizeSafeString(
   const normalizedValue = transform(value.trim());
 
   return pattern.test(normalizedValue) ? normalizedValue : null;
-}
+};
 
-function normalizeServerFields(value: unknown) {
+const normalizeServerFields = (value: unknown) => {
   if (!isRecord(value)) {
     return {} satisfies Record<string, string>;
   }
@@ -88,47 +89,53 @@ function normalizeServerFields(value: unknown) {
       typeof fieldValue === "string" ? [[key, fieldValue]] : []
     )
   );
-}
+};
 
-function isPostgreSqlErrorKind(value: unknown): value is PostgreSqlErrorKind {
-  return (
-    typeof value === "number" &&
-    Object.hasOwn(PostgreSqlErrorKindSchema.value, value)
-  );
-}
+const isPostgreSqlErrorKind = (value: unknown): value is PostgreSqlErrorKind =>
+  typeof value === "number" &&
+  Object.hasOwn(PostgreSqlErrorKindSchema.value, value);
 
-function isPostgreSqlErrorRetryGuidance(
+const isPostgreSqlErrorRetryGuidance = (
   value: unknown
-): value is PostgreSqlErrorRetryGuidance {
-  return (
-    typeof value === "number" &&
-    Object.hasOwn(PostgreSqlErrorRetryGuidanceSchema.value, value)
-  );
-}
+): value is PostgreSqlErrorRetryGuidance =>
+  typeof value === "number" &&
+  Object.hasOwn(PostgreSqlErrorRetryGuidanceSchema.value, value);
 
-function normalizePostgresRecord(
+const normalizePostgresRecord = (
   record: Record<string, unknown>,
   typedDetail: boolean
-) {
-  const sqlstate = normalizeSafeString(
-    record["sqlstate"],
-    SQLSTATE_PATTERN,
-    (input) => input.toUpperCase()
+) => {
+  const {
+    sqlstate: state,
+    sqlstateClass: stateClass,
+    sqlstate_class: legacyStateClass,
+    conditionName: rawCondition,
+    condition_name: legacyCondition,
+    operation: rawOperation,
+    kind: rawKind,
+    retryGuidance: retry,
+    retry_guidance: legacyRetry,
+    serverFields: fields,
+    server_fields: legacyFields,
+  } = record;
+
+  const sqlstate = normalizeSafeString(state, SQLSTATE_PATTERN, (input) =>
+    input.toUpperCase()
   );
 
   const sqlstateClass =
     normalizeSafeString(
-      record["sqlstateClass"] ?? record["sqlstate_class"],
+      stateClass ?? legacyStateClass,
       SQLSTATE_CLASS_PATTERN,
       (input) => input.toUpperCase()
     ) ?? (isNonEmptyString(sqlstate) ? sqlstate.slice(0, 2) : null);
 
   const conditionName = normalizeSafeString(
-    record["conditionName"] ?? record["condition_name"],
+    rawCondition ?? legacyCondition,
     SAFE_IDENTIFIER_PATTERN
   );
 
-  const operation = normalizeSafeString(record["operation"], OPERATION_PATTERN);
+  const operation = normalizeSafeString(rawOperation, OPERATION_PATTERN);
 
   if (
     !(
@@ -141,8 +148,7 @@ function normalizePostgresRecord(
     return null;
   }
 
-  const rawKind = record["kind"];
-  const rawRetryGuidance = record["retryGuidance"] ?? record["retry_guidance"];
+  const rawRetryGuidance = retry ?? legacyRetry;
 
   return {
     conditionName,
@@ -153,18 +159,16 @@ function normalizePostgresRecord(
     retryGuidance: isPostgreSqlErrorRetryGuidance(rawRetryGuidance)
       ? rawRetryGuidance
       : PostgreSqlErrorRetryGuidance.POSTGRESQL_ERROR_RETRY_GUIDANCE_UNSPECIFIED,
-    serverFields: normalizeServerFields(
-      record["serverFields"] ?? record["server_fields"]
-    ),
+    serverFields: normalizeServerFields(fields ?? legacyFields),
     sqlstate,
     sqlstateClass,
   } satisfies AppUiErrorPostgres | null;
-}
+};
 
-function mergePostgres(
+const mergePostgres = (
   primary: AppUiErrorPostgres | null,
   fallback: AppUiErrorPostgres | null
-) {
+) => {
   if (!primary) {
     return fallback;
   }
@@ -182,9 +186,9 @@ function mergePostgres(
     sqlstate: primary.sqlstate ?? fallback.sqlstate,
     sqlstateClass: primary.sqlstateClass ?? fallback.sqlstateClass,
   } satisfies AppUiErrorPostgres | null;
-}
+};
 
-function decodePostgresBinary(value: Uint8Array) {
+const decodePostgresBinary = (value: Uint8Array) => {
   if (value.length === 0) {
     return null;
   }
@@ -197,13 +201,13 @@ function decodePostgresBinary(value: Uint8Array) {
   } catch {
     return null;
   }
-}
+};
 
-function extractPostgresDetail(input: {
+const extractPostgresDetail = (input: {
   debug?: unknown;
   type: string;
   value?: Uint8Array | undefined;
-}) {
+}) => {
   if (input.type === POSTGRES_DETAIL_TYPE) {
     return mergePostgres(
       input.value ? decodePostgresBinary(input.value) : null,
@@ -211,18 +215,16 @@ function extractPostgresDetail(input: {
     );
   }
 
-  if (
-    input.type === "google.rpc.ErrorInfo" &&
-    isRecord(input.debug) &&
-    isRecord(input.debug["metadata"])
-  ) {
-    return normalizePostgresRecord(input.debug["metadata"], false);
+  if (input.type === "google.rpc.ErrorInfo" && isRecord(input.debug)) {
+    const { metadata } = input.debug;
+
+    return isRecord(metadata) ? normalizePostgresRecord(metadata, false) : null;
   }
 
   return null;
-}
+};
 
-function summarizePostgres(postgres: AppUiErrorPostgres) {
+const summarizePostgres = (postgres: AppUiErrorPostgres) => {
   if (
     isNonEmptyString(postgres.sqlstate) &&
     typeof postgres.conditionName === "string" &&
@@ -240,29 +242,29 @@ function summarizePostgres(postgres: AppUiErrorPostgres) {
   }
 
   return "PostgreSQL error detail available";
-}
+};
 
-function summarizeDetail(
+const summarizeDetail = (
   type: string,
   debug: unknown,
   postgres: AppUiErrorPostgres | null
-) {
+) => {
   if (postgres) {
     return summarizePostgres(postgres);
   }
 
   if (type === "google.rpc.ErrorInfo" && isRecord(debug)) {
-    return typeof debug["reason"] === "string"
-      ? debug["reason"]
-      : "Structured detail available";
+    const { reason } = debug;
+
+    return typeof reason === "string" ? reason : "Structured detail available";
   }
 
   return debug === undefined
     ? "Binary detail available"
     : "Structured detail available";
-}
+};
 
-function normalizeDetail(detail: ConnectError["details"][number]) {
+const normalizeDetail = (detail: ConnectError["details"][number]) => {
   if ("desc" in detail) {
     const postgres =
       detail.desc.typeName === POSTGRES_DETAIL_TYPE && isRecord(detail.value)
@@ -287,34 +289,29 @@ function normalizeDetail(detail: ConnectError["details"][number]) {
     summary: summarizeDetail(detail.type, detail.debug, postgres),
     type: detail.type,
   } satisfies AppUiErrorDetail;
-}
+};
 
-function normalizeDetails(connectError: ConnectError) {
-  return connectError.details.map(normalizeDetail);
-}
+const normalizeDetails = (connectError: ConnectError) =>
+  connectError.details.map(normalizeDetail);
 
-function extractErrorInfo(details: AppUiErrorDetail[]) {
+const extractErrorInfo = (details: AppUiErrorDetail[]) => {
   for (const detail of details) {
     if (detail.type !== "google.rpc.ErrorInfo" || !isRecord(detail.debug)) {
       continue;
     }
 
+    const { domain, reason } = detail.debug;
+
     return {
-      domain:
-        typeof detail.debug["domain"] === "string"
-          ? detail.debug["domain"]
-          : null,
-      reason:
-        typeof detail.debug["reason"] === "string"
-          ? detail.debug["reason"]
-          : null,
+      domain: typeof domain === "string" ? domain : null,
+      reason: typeof reason === "string" ? reason : null,
     };
   }
 
   return { domain: null, reason: null };
-}
+};
 
-function extractPostgres(details: AppUiErrorDetail[]) {
+const extractPostgres = (details: AppUiErrorDetail[]) => {
   const typedDetail = details.find(
     (detail) => detail.type === POSTGRES_DETAIL_TYPE
   );
@@ -341,12 +338,12 @@ function extractPostgres(details: AppUiErrorDetail[]) {
   return (
     details.find((detail) => detail.postgres !== undefined)?.postgres ?? null
   );
-}
+};
 
-function normalizeConnectErrorState(
+const normalizeConnectErrorState = (
   connectError: ConnectError | null,
   rawMessage: string
-) {
+) => {
   if (connectError === null) {
     return {
       code: null,
@@ -378,6 +375,6 @@ function normalizeConnectErrorState(
     postgres: extractPostgres(details),
     reason,
   } satisfies NormalizedConnectErrorState;
-}
+};
 
 export { normalizeConnectErrorState };

@@ -23,22 +23,14 @@ import { parseResourceLeafId } from "@/lib/resources/parse";
 import { isNavigationCancellationError } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-interface CreateInstanceSubmissionOutcome {
-  error: unknown;
-  notice: InlineNotice | null;
-}
-
 const CREATE_INSTANCE_DISCOVERY_GRACE_MS = 50;
 
-function successOutcome(notice: InlineNotice | null) {
-  return { error: null, notice } satisfies CreateInstanceSubmissionOutcome;
-}
+const successOutcome = (notice: InlineNotice | null) =>
+  ({ ok: true, notice }) as const;
 
-function errorOutcome(error: unknown) {
-  return { error, notice: null } satisfies CreateInstanceSubmissionOutcome;
-}
+const errorOutcome = (error: unknown) => ({ ok: false, error }) as const;
 
-async function testInstanceConnection({
+const testInstanceConnection = async ({
   formState,
   mutateAsync,
 }: {
@@ -46,7 +38,7 @@ async function testInstanceConnection({
   mutateAsync: ReturnType<
     typeof useTestInstanceConnectionMutation
   >["mutateAsync"];
-}) {
+}) => {
   try {
     await mutateAsync(buildTestConnectionRequest(formState));
 
@@ -57,9 +49,9 @@ async function testInstanceConnection({
   } catch (error) {
     return errorOutcome(error);
   }
-}
+};
 
-function nonBlockingErrorPayload(error: unknown) {
+const nonBlockingErrorPayload = (error: unknown) => {
   if (error instanceof Error) {
     return {
       message: error.message,
@@ -71,19 +63,19 @@ function nonBlockingErrorPayload(error: unknown) {
     message: String(error),
     name: typeof error,
   };
-}
+};
 
-function logCreateInstanceNonBlockingFailure(
+const logCreateInstanceNonBlockingFailure = (
   step: "list-databases" | "navigate",
   error: unknown
-) {
+) => {
   logger.warn("Non-blocking create instance follow-up failed", {
     error: nonBlockingErrorPayload(error),
     step,
   });
-}
+};
 
-async function fetchCreatedInstanceDatabases({
+const fetchCreatedInstanceDatabases = async ({
   instanceId,
   queryClient,
   transport,
@@ -91,7 +83,7 @@ async function fetchCreatedInstanceDatabases({
   instanceId: string | undefined;
   queryClient: ReturnType<typeof useQueryClient>;
   transport: ReturnType<typeof useTransport>;
-}) {
+}) => {
   if (!isNonEmptyString(instanceId)) {
     return [];
   }
@@ -111,9 +103,9 @@ async function fetchCreatedInstanceDatabases({
 
     return [];
   }
-}
+};
 
-async function settleImmediate<T>(promise: Promise<T>, fallback: T) {
+const settleImmediate = async <T>(promise: Promise<T>, fallback: T) => {
   const deadline = Promise.withResolvers<T>();
 
   const timer = setTimeout(() => {
@@ -125,15 +117,15 @@ async function settleImmediate<T>(promise: Promise<T>, fallback: T) {
   } finally {
     clearTimeout(timer);
   }
-}
+};
 
-async function navigateAfterCreate({
+const navigateAfterCreate = async ({
   navigate,
   target,
 }: {
   navigate: ReturnType<typeof useNavigate>;
   target: ReturnType<typeof resolveCreateInstanceSuccessTarget>;
-}) {
+}) => {
   try {
     await navigate({
       ...target,
@@ -158,9 +150,9 @@ async function navigateAfterCreate({
       variant: "error",
     } satisfies InlineNotice | null;
   }
-}
+};
 
-async function createInstanceAndNavigate({
+const createInstanceAndNavigate = async ({
   formState,
   mutateAsync,
   navigate,
@@ -172,7 +164,7 @@ async function createInstanceAndNavigate({
   navigate: ReturnType<typeof useNavigate>;
   queryClient: ReturnType<typeof useQueryClient>;
   transport: ReturnType<typeof useTransport>;
-}) {
+}) => {
   try {
     const response = await mutateAsync(
       buildCreateInstanceRequest(formState, false)
@@ -202,8 +194,6 @@ async function createInstanceAndNavigate({
   } catch (error) {
     return errorOutcome(error);
   }
-}
-
-export type { CreateInstanceSubmissionOutcome };
+};
 
 export { createInstanceAndNavigate, testInstanceConnection };

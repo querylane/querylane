@@ -1,20 +1,45 @@
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { cn } from "cn";
+import type { ComponentProps, ReactNode } from "react";
+import { useState } from "react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
-import { cn } from "@/lib/utils";
 
 const DEFAULT_TOOLTIP_CLASS_NAME =
   "max-w-lg whitespace-pre-wrap break-words [overflow-wrap:anywhere]";
 
-function isElementOverflowing(element: HTMLElement) {
+const isElementOverflowing = (element: HTMLElement) => {
   const hasHorizontalOverflow = element.scrollWidth - element.clientWidth > 1;
   const hasVerticalOverflow = element.scrollHeight - element.clientHeight > 1;
 
   return hasHorizontalOverflow || hasVerticalOverflow;
-}
+};
+
+const trackOverflow = (
+  element: HTMLSpanElement,
+  onChange: (overflowing: boolean) => void
+) => {
+  const updateOverflow = () => {
+    onChange(isElementOverflowing(element));
+  };
+
+  updateOverflow();
+
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(updateOverflow);
+
+  observer?.observe(element);
+
+  return observer === undefined
+    ? undefined
+    : () => {
+        observer.disconnect();
+      };
+};
 
 interface OverflowTooltipProps extends ComponentProps<"span"> {
   forceTooltip?: boolean;
@@ -26,7 +51,7 @@ interface OverflowTooltipProps extends ComponentProps<"span"> {
   >;
 }
 
-function OverflowTooltip({
+const OverflowTooltip = ({
   children,
   className,
   forceTooltip = false,
@@ -34,34 +59,11 @@ function OverflowTooltip({
   tooltipContent,
   tooltipProps,
   ...props
-}: OverflowTooltipProps) {
+}: OverflowTooltipProps) => {
   const [isOverflowing, setIsOverflowing] = useState(false);
 
-  function observeOverflow(element: HTMLSpanElement | null) {
-    if (!element) {
-      return undefined;
-    }
-
-    function updateOverflow() {
-      if (element) {
-        setIsOverflowing(isElementOverflowing(element));
-      }
-    }
-
-    updateOverflow();
-
-    if (typeof ResizeObserver === "undefined") {
-      return undefined;
-    }
-
-    const observer = new ResizeObserver(updateOverflow);
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }
+  const observeOverflow = (element: HTMLSpanElement | null) =>
+    element === null ? undefined : trackOverflow(element, setIsOverflowing);
 
   const content = tooltipContent ?? children;
 
@@ -92,6 +94,6 @@ function OverflowTooltip({
       </TooltipContent>
     </Tooltip>
   );
-}
+};
 
 export { OverflowTooltip };

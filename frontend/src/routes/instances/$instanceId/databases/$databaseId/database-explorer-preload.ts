@@ -9,15 +9,14 @@ interface TableDetailPreloadSearch {
 
 let tableDetailPreloadStarted = false;
 
-function shouldPreloadTableDetail(search: TableDetailPreloadSearch) {
-  return Boolean(
+const shouldPreloadTableDetail = (search: TableDetailPreloadSearch) =>
+  Boolean(
     search.category === "tables" &&
       isNonEmptyString(search.name?.trim()) &&
       search.schema?.trim()
   );
-}
 
-function preloadSelectedTableDetail(search: TableDetailPreloadSearch) {
+const preloadSelectedTableDetail = (search: TableDetailPreloadSearch) => {
   if (tableDetailPreloadStarted || !shouldPreloadTableDetail(search)) {
     return;
   }
@@ -25,12 +24,14 @@ function preloadSelectedTableDetail(search: TableDetailPreloadSearch) {
   tableDetailPreloadStarted = true;
 
   import("@/features/data-explorer/explorer-table-detail").catch(
-    (error: unknown) => {
+    (preloadError: unknown) => {
       tableDetailPreloadStarted = false;
 
-      handleNavigationError(error, { area: "data-explorer.table-preload" });
+      handleNavigationError(preloadError, {
+        area: "data-explorer.table-preload",
+      });
     }
   );
-}
+};
 
 export { preloadSelectedTableDetail, shouldPreloadTableDetail };

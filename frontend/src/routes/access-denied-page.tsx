@@ -9,7 +9,7 @@ import { handleNavigationError } from "@/lib/routes/navigation-errors";
 import { waitForNextFrame } from "@/lib/wait-for-next-frame";
 import { useBlockingErrorStore } from "@/stores/blocking-error-store";
 
-function buildAccessDeniedError(error: AppUiError) {
+const buildAccessDeniedError = (error: AppUiError) => {
   if (error.blockingReason === "unauthenticated") {
     return {
       ...error,
@@ -34,9 +34,9 @@ function buildAccessDeniedError(error: AppUiError) {
       "Querylane blocked navigation because access could not be verified for this page.",
     title: "Access denied",
   } satisfies AppUiError;
-}
+};
 
-export function AccessDeniedRoutePage() {
+export const AccessDeniedRoutePage = () => {
   const navigate = useNavigate({ from: "/access-denied" });
   const search = useSearch({ from: "/access-denied" });
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
@@ -55,6 +55,28 @@ export function AccessDeniedRoutePage() {
 
   const error = buildAccessDeniedError(blockingError ?? fallbackError);
 
+  const goHome = async () => {
+    clearBlockingError();
+
+    try {
+      await navigate({ replace: true, to: "/" });
+    } catch (navigationError) {
+      handleNavigationError(navigationError, { area: "access-denied.home" });
+    }
+  };
+
+  const retry = async () => {
+    try {
+      await waitForNextFrame();
+
+      clearBlockingError();
+
+      await navigate({ href: search.returnTo ?? "/", replace: true });
+    } catch (navigationError) {
+      handleNavigationError(navigationError, { area: "access-denied.retry" });
+    }
+  };
+
   return (
     <AppShellFrame>
       <div className="mx-auto flex max-w-5xl items-center justify-center">
@@ -68,42 +90,12 @@ export function AccessDeniedRoutePage() {
 
           <AppErrorView
             actions={
-              <Button
-                onClick={() => {
-                  clearBlockingError();
-
-                  navigate({
-                    replace: true,
-                    to: "/",
-                  }).catch((navigationError: unknown) => {
-                    handleNavigationError(navigationError, {
-                      area: "access-denied.home",
-                    });
-                  });
-                }}
-                size="sm"
-                variant="secondary"
-              >
+              <Button onClick={goHome} size="sm" variant="secondary">
                 Go home
               </Button>
             }
             error={error}
-            onRetry={async () => {
-              await waitForNextFrame()
-                .then(() => {
-                  clearBlockingError();
-
-                  return navigate({
-                    href: search.returnTo ?? "/",
-                    replace: true,
-                  });
-                })
-                .catch((navigationError: unknown) => {
-                  handleNavigationError(navigationError, {
-                    area: "access-denied.retry",
-                  });
-                });
-            }}
+            onRetry={retry}
             retryLabel="Retry"
             variant="page"
           />
@@ -111,4 +103,4 @@ export function AccessDeniedRoutePage() {
       </div>
     </AppShellFrame>
   );
-}
+};

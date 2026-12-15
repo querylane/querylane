@@ -1,12 +1,13 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { type ChangeDetails, dispatch } from "@ui-sdk/core";
+import type { ChangeDetails } from "@ui-sdk/core";
+import { dispatch } from "@ui-sdk/core";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type * as React from "react";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
 import { buttonVariants } from "./variants";
 
-function Button({
+const Button = ({
   className,
   variant = "default",
   size = "default",
@@ -23,35 +24,33 @@ function Button({
         details: ChangeDetails<"press">
       ) => void | Promise<void>)
     | undefined;
-} & VariantProps<typeof buttonVariants>) {
-  return (
-    <BaseUiAgent kind="button">
-      <ButtonPrimitive
-        className={cn(buttonVariants({ variant, size, className }))}
-        data-agent-confirm={
-          variant === "destructive" || props.type === "submit"
-            ? "Performs a database or configuration change. Ask the person to perform this action manually."
-            : undefined
-        }
-        data-querylane-slot="button"
-        onClick={
-          onClick
-            ? (event) => {
-                if (
-                  dispatch({ options: () => ({ onClick }) }, "onClick", event, {
-                    reason: "press",
-                    event: event.nativeEvent,
-                  })
-                ) {
-                  event.preventDefault();
-                }
+} & VariantProps<typeof buttonVariants>) => (
+  <BaseUiAgent kind="button">
+    <ButtonPrimitive
+      className={cn(buttonVariants({ variant, size, className }))}
+      data-agent-confirm={
+        variant === "destructive" || props.type === "submit"
+          ? "Performs a database or configuration change. Ask the person to perform this action manually."
+          : undefined
+      }
+      data-querylane-slot="button"
+      onClick={
+        onClick
+          ? (event) => {
+              if (
+                dispatch({ options: () => ({ onClick }) }, "onClick", event, {
+                  reason: "press",
+                  event: event.nativeEvent,
+                })
+              ) {
+                event.preventDefault();
               }
-            : undefined
-        }
-        {...props}
-      />
-    </BaseUiAgent>
-  );
-}
+            }
+          : undefined
+      }
+      {...props}
+    />
+  </BaseUiAgent>
+);
 
 export { Button };

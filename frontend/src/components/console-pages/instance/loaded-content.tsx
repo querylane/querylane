@@ -25,13 +25,15 @@ import type {
   ServerInfo,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-const InstanceConfigurationSection = lazy(() =>
-  import(
+const InstanceConfigurationSection = lazy(async () => {
+  const { InstanceConfigurationSection: Component } = await import(
     "@/components/console-pages/instance/configuration/instance-configuration-section"
-  ).then((module) => ({ default: module.InstanceConfigurationSection }))
-);
+  );
 
-function renderLoadedInstancePageContent({
+  return { default: Component };
+});
+
+const renderLoadedInstancePageContent = ({
   access,
   configFormResetKey,
   connectionStatus,
@@ -95,10 +97,14 @@ function renderLoadedInstancePageContent({
   searchRoute: UrlTableSearchRoute;
   section: InstanceSection;
   serverInfo: ServerInfo | undefined;
-}) {
+}) => {
   let sectionContent: React.ReactNode;
 
   if (section === "configuration") {
+    const handleOpenDeleteDialog = () => {
+      onOpenDeleteDialogChange(true);
+    };
+
     sectionContent = (
       <>
         {isConfigManaged ? <ConfigManagedNotice /> : null}
@@ -126,9 +132,7 @@ function renderLoadedInstancePageContent({
           <InstanceDangerZoneSection
             deleteDisabledReason={deleteDisabledReason}
             instanceDisplayName={instance.displayName}
-            onDelete={() => {
-              onOpenDeleteDialogChange(true);
-            }}
+            onDelete={handleOpenDeleteDialog}
             pending={isInstanceMutationPending}
           />
         ) : null}
@@ -167,25 +171,27 @@ function renderLoadedInstancePageContent({
     );
   }
 
+  const hasDependencyError = Boolean(dependencyError);
+
+  const handleRetryInstance: () => undefined = () => {
+    onRefresh();
+  };
+
   return (
     <>
       <div className="flex flex-col gap-8">
-        {Boolean(dependencyError) ? (
+        {hasDependencyError ? (
           <div className="space-y-2">
             <AppInlineError
               error={normalizeAppUiError(dependencyError, {
                 area: "console.instance",
                 source: "query",
               })}
-              onRetry={() => {
-                onRefresh();
-
-                return undefined;
-              }}
+              onRetry={handleRetryInstance}
             />
-            <p className="text-xs text-muted-foreground" role="status">
+            <output className="block text-xs text-muted-foreground">
               Showing the last loaded data until refresh succeeds.
-            </p>
+            </output>
           </div>
         ) : null}
 
@@ -227,6 +233,6 @@ function renderLoadedInstancePageContent({
       />
     </>
   );
-}
+};
 
 export { renderLoadedInstancePageContent };

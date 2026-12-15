@@ -29,12 +29,11 @@ interface StructureMapModel {
   summary: StructureMapSummary;
 }
 
-function viewBadge(view: StructureMapView) {
-  return view.viewType === "materialized" ? "MATERIALIZED VIEW" : "VIEW";
-}
+const viewBadge = (view: StructureMapView) =>
+  view.viewType === "materialized" ? "MATERIALIZED VIEW" : "VIEW";
 
-function databaseNode(input: StructureMapModelInput) {
-  return {
+const databaseNode = (input: StructureMapModelInput) =>
+  ({
     data: {
       badges: ["DATABASE"],
       lines: [
@@ -46,14 +45,13 @@ function databaseNode(input: StructureMapModelInput) {
     },
     id: `database:${input.databaseName}`,
     kind: "database",
-  } satisfies VisualizationNode;
-}
+  }) satisfies VisualizationNode;
 
-function appendViewNodes(
+const appendViewNodes = (
   views: StructureMapView[],
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   for (const view of views) {
     const id = viewNodeId(view.schemaName, view.viewName);
 
@@ -81,13 +79,13 @@ function appendViewNodes(
       target: id,
     });
   }
-}
+};
 
-function appendSchemaNodes(
+const appendSchemaNodes = (
   input: StructureMapModelInput,
   nodes: VisualizationNode[],
   edges: VisualizationEdge[]
-) {
+) => {
   for (const schema of input.schemas) {
     const schemaId = schemaNodeId(schema.name);
 
@@ -110,9 +108,9 @@ function appendSchemaNodes(
       target: schemaId,
     });
   }
-}
+};
 
-function appendTableNodes({
+const appendTableNodes = ({
   tables,
   nodes,
   edges,
@@ -122,7 +120,7 @@ function appendTableNodes({
   nodes: VisualizationNode[];
   edges: VisualizationEdge[];
   tableIds: Set<string>;
-}) {
+}) => {
   for (const table of tables) {
     const id = tableNodeId(table.schemaName, table.tableName);
 
@@ -152,10 +150,10 @@ function appendTableNodes({
       target: id,
     });
   }
-}
+};
 
-function buildSummary(input: StructureMapModelInput) {
-  return {
+const buildSummary = (input: StructureMapModelInput) =>
+  ({
     foreignKeyCount: input.tables.reduce(
       (count, table) =>
         count +
@@ -175,10 +173,9 @@ function buildSummary(input: StructureMapModelInput) {
       0
     ),
     viewCount: input.views.length,
-  } satisfies StructureMapSummary;
-}
+  }) satisfies StructureMapSummary;
 
-function buildStructureMapModel(input: StructureMapModelInput) {
+const buildStructureMapModel = (input: StructureMapModelInput) => {
   const nodes: VisualizationNode[] = [databaseNode(input)];
   const edges: VisualizationEdge[] = [];
   const tableIds = new Set<string>();
@@ -196,7 +193,7 @@ function buildStructureMapModel(input: StructureMapModelInput) {
     nodes,
     summary: buildSummary(input),
   } satisfies StructureMapModel;
-}
+};
 
 export type { StructureMapSummary };
 

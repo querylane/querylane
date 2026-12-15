@@ -14,7 +14,7 @@ const POSTGRES_URL_PROTOCOLS = new Set(["postgres:", "postgresql:"]);
 const STACK_FRAME_PATTERN = /^\s*at\s/u;
 const STACK_URL_PATTERN = /[a-z][a-z0-9+.-]*:\/\/[^\s)]+/giu;
 
-function redactStackUrl(value: string) {
+const redactStackUrl = (value: string) => {
   try {
     const url = new URL(value);
 
@@ -31,9 +31,9 @@ function redactStackUrl(value: string) {
   } catch {
     return "[redacted URL]";
   }
-}
+};
 
-function sanitizeStack(stack: string | null | undefined, maxLength: number) {
+const sanitizeStack = (stack: string | null | undefined, maxLength: number) => {
   if (!isNonEmptyString(stack)) {
     return null;
   }
@@ -45,17 +45,17 @@ function sanitizeStack(stack: string | null | undefined, maxLength: number) {
     .replaceAll(STACK_URL_PATTERN, redactStackUrl);
 
   return frames.length > 0 ? frames.slice(0, maxLength) : null;
-}
+};
 
-function resolveGitHubRepository(repository: string | undefined) {
+const resolveGitHubRepository = (repository: string | undefined) => {
   const candidate = repository?.trim() ?? "";
 
   return GITHUB_REPOSITORY_PATTERN.test(candidate)
     ? candidate
     : DEFAULT_GITHUB_REPOSITORY;
-}
+};
 
-function buildSupportDiagnostics(error: AppUiError) {
+const buildSupportDiagnostics = (error: AppUiError) => {
   const componentStack = sanitizeStack(
     error.context.componentStack,
     MAX_COMPONENT_STACK_LENGTH
@@ -97,12 +97,12 @@ function buildSupportDiagnostics(error: AppUiError) {
         }
       : null,
   };
-}
+};
 
-function buildGitHubBugReportUrl(
+const buildGitHubBugReportUrl = (
   error: AppUiError,
   repository = env.PUBLIC_GITHUB_REPO
-) {
+) => {
   const resolvedRepository = resolveGitHubRepository(repository);
   const url = new URL(`https://github.com/${resolvedRepository}/issues/new`);
 
@@ -116,6 +116,6 @@ function buildGitHubBugReportUrl(
   );
 
   return url.toString();
-}
+};
 
 export { buildGitHubBugReportUrl };

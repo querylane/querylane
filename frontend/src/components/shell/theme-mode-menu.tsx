@@ -8,15 +8,19 @@ import {
 } from "@/components/ui/overlays/tooltip";
 import type { useTheme } from "@/theme/context";
 
-export function ThemeModeMenu({
+export const ThemeModeMenu = ({
   resolvedTheme,
   setTheme,
 }: {
   resolvedTheme: ReturnType<typeof useTheme>["resolvedTheme"];
   setTheme: ReturnType<typeof useTheme>["setTheme"];
-}) {
+}) => {
   const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
   const label = `Switch to ${nextTheme} mode`;
+
+  const switchTheme = () => {
+    setTheme(nextTheme);
+  };
 
   return (
     <Tooltip>
@@ -25,9 +29,7 @@ export function ThemeModeMenu({
           <Button
             aria-label={label}
             className="size-8"
-            onClick={() => {
-              setTheme(nextTheme);
-            }}
+            onClick={switchTheme}
             size="icon"
             type="button"
             variant="ghost"
@@ -56,4 +58,4 @@ export function ThemeModeMenu({
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
-}
+};

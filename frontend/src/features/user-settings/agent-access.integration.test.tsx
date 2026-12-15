@@ -11,7 +11,8 @@ import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
 import { requestAgentApproval, useAgentAccessStore } from "./agent-access";
 
 const agent = createAgent({
-  allow: (action, { signal }) => requestAgentApproval(action, signal),
+  allow: async (action, { signal }) =>
+    await requestAgentApproval(action, signal),
 });
 
 const rename = {
@@ -20,7 +21,7 @@ const rename = {
   ],
 };
 
-function ConnectionName() {
+const ConnectionName = () => {
   const [value, setValue] = useState("Original name");
 
   return (
@@ -30,7 +31,7 @@ function ConnectionName() {
       value={value}
     />
   );
-}
+};
 
 beforeEach(() => {
   useAgentAccessStore.getState().setEnabled(false);
@@ -135,9 +136,9 @@ test("destructive actions never execute through the bridge", async () => {
 
   let deleted = false;
 
-  function handleDelete() {
+  const handleDelete = () => {
     deleted = true;
-  }
+  };
 
   render(
     <Button onClick={handleDelete} type="button" variant="destructive">
@@ -199,20 +200,26 @@ test("a stale approval cannot clear a later action's approval", async () => {
   expect(await nextRequest).toBe(false);
 });
 
-test("full-value result dialogs stay outside the agent snapshot", async () => {
-  render(
+const PrivateResultDialog = () => {
+  const [open, setOpen] = useState(true);
+
+  return (
     <DataValuePreviewDialog
       columnName="private_notes"
       format="text"
       isTruncated={false}
-      onOpenChange={() => undefined}
-      open={true}
+      onOpenChange={setOpen}
+      open={open}
       raw="private-result"
       rawType="text"
     >
       private-result
     </DataValuePreviewDialog>
   );
+};
+
+test("full-value result dialogs stay outside the agent snapshot", async () => {
+  render(<PrivateResultDialog />);
 
   await screen.findByRole("dialog", { name: "private_notes text" });
 

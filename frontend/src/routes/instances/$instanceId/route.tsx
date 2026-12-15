@@ -23,7 +23,7 @@ import {
 import { isNonEmptyString } from "@/lib/value-guards";
 import { InstanceLayoutErrorComponent } from "@/routes/instances/$instanceId/instance-layout-error";
 
-function InstanceLayoutRoute() {
+const InstanceLayoutRoute = () => {
   const search = Route.useSearch();
   const routeIds = useCurrentRouteIds();
 
@@ -54,11 +54,11 @@ function InstanceLayoutRoute() {
       )}
     </DatabaseLayout>
   );
-}
+};
 
-function InstanceNotFoundComponent() {
-  return <NotFoundState containerClassName="min-h-[60vh]" />;
-}
+const InstanceNotFoundComponent = () => (
+  <NotFoundState containerClassName="min-h-[60vh]" />
+);
 
 export const Route = createFileRoute("/instances/$instanceId")({
   beforeLoad: ({ location, search }) => {
@@ -76,8 +76,9 @@ export const Route = createFileRoute("/instances/$instanceId")({
     });
 
     if (legacyRedirect) {
-      throw redirect({
+      redirect({
         ...legacyRedirect,
+        throw: true,
         replace: true,
       });
     }

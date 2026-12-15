@@ -1,9 +1,6 @@
 import { once } from "node:events";
-import {
-  createServer,
-  type IncomingMessage,
-  type ServerResponse,
-} from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
 
 const LOOPBACK = "127.0.0.1";
@@ -11,7 +8,7 @@ const HTTP_INTERNAL_SERVER_ERROR = 500;
 
 type HttpHandler = (request: Request) => Response | Promise<Response>;
 
-function requestHeaders(message: IncomingMessage) {
+const requestHeaders = (message: IncomingMessage) => {
   const headers = new Headers();
 
   for (const [name, value] of Object.entries(message.headers)) {
@@ -25,13 +22,13 @@ function requestHeaders(message: IncomingMessage) {
   }
 
   return headers;
-}
+};
 
-async function respond(
+const respond = async (
   input: IncomingMessage,
   output: ServerResponse,
   { origin, handle }: { origin: string; handle: HttpHandler }
-) {
+) => {
   const method = input.method ?? "GET";
 
   const body =
@@ -65,19 +62,24 @@ async function respond(
   output.writeHead(response.status, Object.fromEntries(response.headers));
 
   output.end(bytes);
-}
+};
 
-async function serveLoopback(handle: HttpHandler) {
-  const failures: unknown[] = [];
+const serveLoopback = async (handle: HttpHandler) => {
+  const failures: { error: unknown; request: string }[] = [];
 
   const server = createServer({ keepAliveTimeout: 0 }, (input, output) => {
-    respond(input, output, { origin, handle }).catch((error: unknown) => {
-      failures.push(error);
+    respond(input, output, { origin, handle }).catch(
+      (requestError: unknown) => {
+        failures.push({
+          error: requestError,
+          request: `${input.method ?? "GET"} ${input.url?.split("?")[0] ?? "/"}`,
+        });
 
-      output.writeHead(HTTP_INTERNAL_SERVER_ERROR);
+        output.writeHead(HTTP_INTERNAL_SERVER_ERROR);
 
-      output.end("HTTP fixture failed");
-    });
+        output.end("HTTP fixture failed");
+      }
+    );
   });
 
   await once(server.listen(0, LOOPBACK), "listening");
@@ -96,9 +98,11 @@ async function serveLoopback(handle: HttpHandler) {
     origin,
     assertHealthy() {
       if (failures.length > 0) {
+        const failed = failures.splice(0);
+
         throw new AggregateError(
-          failures.splice(0),
-          "HTTP fixture requests failed"
+          failed.map(({ error }) => error),
+          `HTTP fixture requests failed: ${failed.map(({ request }) => request).join(", ")}`
         );
       }
     },
@@ -112,7 +116,7 @@ async function serveLoopback(handle: HttpHandler) {
       await closed;
     },
   };
-}
+};
 
 export type { HttpHandler };
 

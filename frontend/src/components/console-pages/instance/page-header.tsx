@@ -12,7 +12,6 @@ import {
   CopyableHost,
   SummaryCountValue,
 } from "@/components/console-pages/layout/summary-stats";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { Button } from "@/components/ui/buttons/button";
 import { buttonVariants } from "@/components/ui/buttons/variants";
@@ -22,12 +21,11 @@ import {
   AlertTitle,
 } from "@/components/ui/feedback/alert";
 import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import { createInstanceConnectionUiError } from "@/lib/instance/connection-error";
-import {
-  getMetricPartialErrors,
-  type MetricPartialErrors,
-} from "@/lib/instance/health";
+import type { MetricPartialErrors } from "@/lib/instance/health";
+import { getMetricPartialErrors } from "@/lib/instance/health";
 import { seriesByMetric, sparklineValues } from "@/lib/metrics/series";
 import { parsePostgresPlatform } from "@/lib/postgres/platform";
 import { formatReplicationRole } from "@/lib/protobuf-enums";
@@ -40,24 +38,19 @@ import type {
   ServerInfo,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ServerInfo_ReplicationRole } from "@/protogen/querylane/console/v1alpha1/instance_pb";
-import {
-  MetricId,
-  type QueryMetricsResponse,
-} from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import type { QueryMetricsResponse } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import { MetricId } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
 
 const PERCENT_MULTIPLIER = 100;
 
-function getConnectionPct(overview: InstanceOverview | undefined) {
-  if (!(overview?.connections && overview.connections.maxConnections > 0)) {
-    return undefined;
-  }
+const getConnectionPct = (overview: InstanceOverview | undefined) => {
+  const connections = overview?.connections;
 
-  return (
-    (overview.connections.totalConnections /
-      overview.connections.maxConnections) *
-    PERCENT_MULTIPLIER
-  );
-}
+  return connections && connections.maxConnections > 0
+    ? (connections.totalConnections / connections.maxConnections) *
+        PERCENT_MULTIPLIER
+    : undefined;
+};
 
 interface InstancePageHeaderDatabasesState {
   count: number;
@@ -66,18 +59,17 @@ interface InstancePageHeaderDatabasesState {
   isUnavailable: boolean;
 }
 
-function connectionsCaption(overview: InstanceOverview | undefined) {
-  if (!overview?.connections) {
-    return undefined;
-  }
-
+const connectionsCaption = (overview: InstanceOverview | undefined) => {
+  const connections = overview?.connections;
   const pct = getConnectionPct(overview);
-  const max = `of ${overview.connections.maxConnections.toLocaleString()} max`;
+  const percentage = pct === undefined ? "" : ` · ${Math.round(pct)}%`;
 
-  return pct === undefined ? max : `${max} · ${Math.round(pct)}%`;
-}
+  return connections
+    ? `of ${connections.maxConnections.toLocaleString()} max${percentage}`
+    : undefined;
+};
 
-function CoreInstanceStatsBar({
+const CoreInstanceStatsBar = ({
   databasesState,
   metricPartialErrors,
   metricsResponse,
@@ -87,7 +79,7 @@ function CoreInstanceStatsBar({
   metricPartialErrors: MetricPartialErrors;
   metricsResponse?: QueryMetricsResponse | undefined;
   overview?: InstanceOverview | undefined;
-}) {
+}) => {
   const metricSeries = seriesByMetric(metricsResponse);
 
   return (
@@ -141,13 +133,13 @@ function CoreInstanceStatsBar({
       />
     </StatStrip>
   );
-}
+};
 
-function ReplicationRoleBadge({
+const ReplicationRoleBadge = ({
   serverInfo,
 }: {
   serverInfo: ServerInfo | undefined;
-}) {
+}) => {
   const role = serverInfo?.replicationRole;
 
   if (role === undefined || role === ServerInfo_ReplicationRole.UNSPECIFIED) {
@@ -159,15 +151,15 @@ function ReplicationRoleBadge({
       {formatReplicationRole(role)}
     </Badge>
   );
-}
+};
 
-function InstanceConnectionStatusBadge({
+const InstanceConnectionStatusBadge = ({
   connectionStatus,
   dependencyUnavailable,
 }: {
   connectionStatus: DbConnectionStatus;
   dependencyUnavailable: boolean;
-}) {
+}) => {
   if (dependencyUnavailable) {
     return (
       <Badge presentation="status" variant="destructive">
@@ -189,9 +181,9 @@ function InstanceConnectionStatusBadge({
       <StatusIndicator showLabel={true} status={connectionStatus} />
     </Badge>
   );
-}
+};
 
-function InstanceHostChip({ instance }: { instance: InstanceRecord }) {
+const InstanceHostChip = ({ instance }: { instance: InstanceRecord }) => {
   const { config } = instance;
 
   if (!(config && isNonEmptyString(config.host))) {
@@ -203,9 +195,9 @@ function InstanceHostChip({ instance }: { instance: InstanceRecord }) {
       <CopyableHost host={config.host} port={config.port} />
     </span>
   );
-}
+};
 
-function InstanceMetaLine({
+const InstanceMetaLine = ({
   extensionsInstalledCount,
   instance,
   serverInfo,
@@ -213,7 +205,7 @@ function InstanceMetaLine({
   extensionsInstalledCount: number | undefined;
   instance: InstanceRecord;
   serverInfo?: ServerInfo | undefined;
-}) {
+}) => {
   const platform = serverInfo
     ? parsePostgresPlatform(serverInfo.version)
     : null;
@@ -289,9 +281,9 @@ function InstanceMetaLine({
       <InstanceHostChip instance={instance} />
     </div>
   );
-}
+};
 
-function InstancePageHeader({
+const InstancePageHeader = ({
   connectionStatus,
   databasesState,
   dependencyError,
@@ -323,7 +315,7 @@ function InstancePageHeader({
   partialErrors: Status[];
   serverInfo?: ServerInfo | undefined;
   showStats: boolean;
-}) {
+}) => {
   const isSpinning = useMinimumSpin(isRefreshing);
   const lastRefreshedLabel = getLastRefreshedLabel(lastRefreshedAt);
   const metricPartialErrors = getMetricPartialErrors(partialErrors);
@@ -415,9 +407,9 @@ function InstancePageHeader({
               }
               error={connectionUiError}
             />
-            <p className="text-xs text-muted-foreground" role="status">
+            <output className="block text-xs text-muted-foreground">
               Showing the last loaded data until the connection succeeds.
-            </p>
+            </output>
           </div>
         ) : null}
       </div>
@@ -432,6 +424,6 @@ function InstancePageHeader({
       ) : null}
     </>
   );
-}
+};
 
 export { InstancePageHeader };

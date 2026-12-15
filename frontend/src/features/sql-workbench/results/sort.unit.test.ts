@@ -10,8 +10,8 @@ import {
 
 const columns = [create(TableResultColumnSchema, { columnName: "amount" })];
 
-function numericRow(value: string) {
-  return create(TableResultRowSchema, {
+const numericRow = (value: string) =>
+  create(TableResultRowSchema, {
     rowKey: value,
     values: [
       create(TableCellSchema, {
@@ -19,10 +19,9 @@ function numericRow(value: string) {
       }),
     ],
   });
-}
 
-function timestampRow(rowKey: string, value: string) {
-  return create(TableResultRowSchema, {
+const timestampRow = (rowKey: string, value: string) =>
+  create(TableResultRowSchema, {
     rowKey,
     values: [
       create(TableCellSchema, {
@@ -30,10 +29,9 @@ function timestampRow(rowKey: string, value: string) {
       }),
     ],
   });
-}
 
-function doubleRow(rowKey: string, value: number) {
-  return create(TableResultRowSchema, {
+const doubleRow = (rowKey: string, value: number) =>
+  create(TableResultRowSchema, {
     rowKey,
     values: [
       create(TableCellSchema, {
@@ -41,7 +39,6 @@ function doubleRow(rowKey: string, value: number) {
       }),
     ],
   });
-}
 
 test("SQL result sorting preserves decimal precision, signs and exponent magnitudes", () => {
   const input = [

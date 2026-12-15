@@ -1,26 +1,22 @@
-import {
-  create,
-  type DescMessage,
-  isMessage,
-  type MessageInitShape,
-  type MessageShape,
+import type {
+  DescMessage,
+  MessageInitShape,
+  MessageShape,
 } from "@bufbuild/protobuf";
+import { create, isMessage } from "@bufbuild/protobuf";
 import type { FieldMask } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
 import { useEffect, useRef, useState } from "react";
-import {
-  type DefaultValues,
-  type FieldPath,
-  get as getFormValue,
-  type UseFormProps,
-  type UseFormReturn,
-  useForm,
+import type {
+  DefaultValues,
+  FieldPath,
+  UseFormProps,
+  UseFormReturn,
 } from "react-hook-form";
+import { get as getFormValue, useForm } from "react-hook-form";
 import { isNonEmptyString, isRecord } from "@/lib/value-guards";
-import {
-  type ConnectErrorContext,
-  extractConnectErrorContext,
-} from "../../lib/protobuf-provider/connect-error-context.js";
+import type { ConnectErrorContext } from "../../lib/protobuf-provider/connect-error-context.js";
+import { extractConnectErrorContext } from "../../lib/protobuf-provider/connect-error-context.js";
 import type {
   ProtoConversionOptions,
   ProtoFormOptions,
@@ -29,11 +25,8 @@ import { protoToFormValues } from "../../lib/protobuf-provider/conversion/read.j
 import { formValuesToProto } from "../../lib/protobuf-provider/conversion/write.js";
 import { createUpdateMask as createDirtyUpdateMask } from "../../lib/protobuf-provider/field-mask.js";
 import type { ProtoFormShape } from "../../lib/protobuf-provider/form-values.js";
-import {
-  clearModifiedPath,
-  type ModifiedFieldTree,
-  setModifiedPath,
-} from "./modified-paths.js";
+import type { ModifiedFieldTree } from "./modified-paths.js";
+import { clearModifiedPath, setModifiedPath } from "./modified-paths.js";
 import { createProtoResolver } from "./proto-resolver.js";
 import { collectServerFieldErrors } from "./server-field-errors.js";
 
@@ -113,10 +106,10 @@ function normalizeFormValues(schema: DescMessage, values: unknown) {
   throw new TypeError("Expected protobuf message or form values");
 }
 
-function withoutModifiedTracking(
+const withoutModifiedTracking = (
   suppressed: { current: boolean },
   reset: () => void
-) {
+) => {
   const wasSuppressed = suppressed.current;
 
   suppressed.current = true;
@@ -126,7 +119,7 @@ function withoutModifiedTracking(
   } finally {
     suppressed.current = wasSuppressed;
   }
-}
+};
 
 function useProtoForm<Desc extends DescMessage>(
   schema: Desc,
@@ -195,7 +188,7 @@ function useProtoForm(
     ...rest,
     ...(suppliedDefaults === undefined ? {} : { defaultValues }),
     mode,
-    resolver: (values, context, resolverOptions) => {
+    resolver: async (values, context, resolverOptions) => {
       const source = sourceMessageRef.current;
 
       const validationMask =
@@ -209,7 +202,7 @@ function useProtoForm(
             })
           : undefined;
 
-      return createProtoResolver({
+      return await createProtoResolver({
         desc: schema,
         options: conversionOptions,
         source,
@@ -218,12 +211,11 @@ function useProtoForm(
     },
   });
 
-  useEffect(
-    function syncFormRef() {
-      formRef.current = form;
-    },
-    [form]
-  );
+  const syncFormRef = function syncFormRef() {
+    formRef.current = form;
+  };
+
+  useEffect(syncFormRef, [form]);
 
   const { defaultValues: initialValues, dirtyFields } = form.formState;
 
@@ -236,23 +228,23 @@ function useProtoForm(
     }
   };
 
-  useEffect(
-    function subscribeToModifiedFields() {
-      if (validationScope !== "modified-fields") {
-        return undefined;
-      }
+  const subscribeToModifiedFields = function subscribeToModifiedFields() {
+    return validationScope === "modified-fields"
+      ? form.subscribe({
+          formState: { values: true },
+          callback: ({ name }) => {
+            if (
+              isNonEmptyString(name) &&
+              !suppressModifiedTrackingRef.current
+            ) {
+              setModifiedPath(modifiedFieldsRef.current, name);
+            }
+          },
+        })
+      : undefined;
+  };
 
-      return form.subscribe({
-        formState: { values: true },
-        callback: ({ name }) => {
-          if (isNonEmptyString(name) && !suppressModifiedTrackingRef.current) {
-            setModifiedPath(modifiedFieldsRef.current, name);
-          }
-        },
-      });
-    },
-    [form, validationScope]
-  );
+  useEffect(subscribeToModifiedFields, [form, validationScope]);
 
   const setValue: typeof form.setValue = (name, value, setValueOptions) => {
     trackModifiedField(name);
@@ -398,14 +390,12 @@ function useProtoForm(
   } satisfies UseProtoFormReturn<DescMessage>;
 }
 
-function useProtoFormDefaults<Desc extends DescMessage>(
+const useProtoFormDefaults = <Desc extends DescMessage>(
   schema: Desc,
   init?: MessageInitShape<Desc>
-) {
-  return create(schema, init);
-}
+) => create(schema, init);
 
-function restoreDefaultSection(
+const restoreDefaultSection = (
   form: UseFormReturn<
     ProtoFormShape<DescMessage>,
     unknown,
@@ -419,7 +409,7 @@ function restoreDefaultSection(
       MessageShape<DescMessage>
     >["resetField"]
   >[1]
-) {
+) => {
   if (options?.defaultValue !== undefined) {
     return;
   }
@@ -442,7 +432,7 @@ function restoreDefaultSection(
   if (!(options?.keepError === true)) {
     form.clearErrors(name);
   }
-}
+};
 
 export type { ConnectErrorContext } from "../../lib/protobuf-provider/connect-error-context.js";
 

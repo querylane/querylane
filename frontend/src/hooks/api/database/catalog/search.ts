@@ -1,4 +1,5 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useQuery } from "@tanstack/react-query";
 import { TABLE_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
@@ -18,10 +19,10 @@ const DEFAULT_SEARCH_LIMIT = 5;
 
 const FILTERED_SEARCH_LIMIT = 10;
 
-async function fetchDatabaseCatalogSearch(
+const fetchDatabaseCatalogSearch = async (
   transport: Transport,
   input: { databaseId: string; instanceId: string; query: string }
-) {
+) => {
   const databaseName = buildDatabaseName(input.instanceId, input.databaseId);
 
   const schemasResponse = await fetchSchemasPage(transport, databaseName);
@@ -36,7 +37,7 @@ async function fetchDatabaseCatalogSearch(
   const viewClient = createClient(ViewService, transport);
   const objects: CatalogObject[] = [];
 
-  async function collectSchema(schemaIndex: number) {
+  const collectSchema = async (schemaIndex: number) => {
     const schema = schemasResponse.schemas[schemaIndex];
 
     if (!schema || objects.length >= limit) {
@@ -69,21 +70,21 @@ async function fetchDatabaseCatalogSearch(
     );
 
     await collectSchema(schemaIndex + 1);
-  }
+  };
 
   await collectSchema(0);
 
   return { objects: objects.slice(0, limit) } satisfies {
     objects: CatalogObject[];
   };
-}
+};
 
-export function useDatabaseCatalogSearchQuery(input: {
+export const useDatabaseCatalogSearchQuery = (input: {
   databaseId: string;
   enabled?: boolean;
   instanceId: string;
   query: string;
-}) {
+}) => {
   const transport = useTransport();
   const normalizedQuery = input.query.trim().toLowerCase();
 
@@ -95,8 +96,8 @@ export function useDatabaseCatalogSearchQuery(input: {
       (input.enabled ?? true) &&
       queryCanRun &&
       Boolean(input.instanceId && input.databaseId),
-    queryFn: () =>
-      fetchDatabaseCatalogSearch(transport, {
+    queryFn: async () =>
+      await fetchDatabaseCatalogSearch(transport, {
         databaseId: input.databaseId,
         instanceId: input.instanceId,
         query: normalizedQuery,
@@ -110,4 +111,4 @@ export function useDatabaseCatalogSearchQuery(input: {
     ] as const,
     staleTime: 60_000,
   });
-}
+};

@@ -20,8 +20,8 @@ interface RelationRef {
   schema: string;
 }
 
-function relationResourceName(relation: RelationRef) {
-  return relation.kind === "view"
+const relationResourceName = (relation: RelationRef) =>
+  relation.kind === "view"
     ? buildViewName({
         databaseId: relation.databaseId,
         instanceId: relation.instanceId,
@@ -34,36 +34,32 @@ function relationResourceName(relation: RelationRef) {
         schemaId: relation.schema,
         tableId: relation.name,
       });
-}
 
-function toRelationColumns(response: ListTableColumnsResponse) {
-  return response.columns.map((column) => ({
+const toRelationColumns = (response: ListTableColumnsResponse) =>
+  response.columns.map((column) => ({
     isPrimaryKey: column.isPrimaryKey,
     name: column.columnName,
     type: column.rawType,
   }));
-}
 
 /**
  * Query options for one relation's columns. They use the same connect-query
  * key as the Data Explorer's column list, so expanding a table in the rail,
  * completing its columns and opening it in the explorer share one fetch.
  */
-function relationColumnsQueryOptions(
+const relationColumnsQueryOptions = (
   transport: Transport,
   relation: RelationRef
-) {
-  return {
-    ...createQueryOptions(
-      listTableColumns,
-      { parent: relationResourceName(relation) },
-      { transport }
-    ),
-    ...RESOURCE_QUERY_OPTIONS.tableMetadata,
-    retry: false,
-    select: toRelationColumns,
-  };
-}
+) => ({
+  ...createQueryOptions(
+    listTableColumns,
+    { parent: relationResourceName(relation) },
+    { transport }
+  ),
+  ...RESOURCE_QUERY_OPTIONS.tableMetadata,
+  retry: false,
+  select: toRelationColumns,
+});
 
 export type { RelationColumn, RelationRef };
 

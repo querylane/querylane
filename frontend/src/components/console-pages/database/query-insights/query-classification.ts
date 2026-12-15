@@ -38,28 +38,20 @@ const SQL_WORD_START_RE = /[A-Za-z_]/u;
 
 const SQL_WORD_RE = /^[A-Za-z_][A-Za-z_0-9$]*/u;
 
-function queryKindFromSelectedValues(values: string[]) {
+const queryKindFromSelectedValues = (values: string[]) => {
   const value = values.at(-1);
 
-  switch (value) {
-    case "reads":
-    case "writes":
-      return value;
-    case undefined:
-    default:
-      return "all";
-  }
-}
+  return value === "reads" || value === "writes" ? value : "all";
+};
 
-function stripLeadingExplain(queryText: string) {
-  return queryText
+const stripLeadingExplain = (queryText: string) =>
+  queryText
     .replace(LEADING_EXPLAIN_RE, "")
     .trimStart()
     .replace(LEADING_EXPLAIN_FLAG_RE, "")
     .trimStart();
-}
 
-function stripLeadingSqlComments(queryText: string) {
+const stripLeadingSqlComments = (queryText: string) => {
   let statement = queryText.trimStart();
   let previousStatement: string;
 
@@ -70,9 +62,9 @@ function stripLeadingSqlComments(queryText: string) {
   } while (statement !== previousStatement);
 
   return statement;
-}
+};
 
-function skipQuotedSql(statement: string, index: number, quote: string) {
+const skipQuotedSql = (statement: string, index: number, quote: string) => {
   let nextIndex = index + 1;
 
   while (nextIndex < statement.length) {
@@ -92,9 +84,9 @@ function skipQuotedSql(statement: string, index: number, quote: string) {
   }
 
   return statement.length;
-}
+};
 
-function skipSqlComment(statement: string, index: number) {
+const skipSqlComment = (statement: string, index: number) => {
   const character = statement[index];
   const nextCharacter = statement[index + 1];
 
@@ -111,9 +103,9 @@ function skipSqlComment(statement: string, index: number) {
   }
 
   return null;
-}
+};
 
-function skipProtectedSql(statement: string, index: number) {
+const skipProtectedSql = (statement: string, index: number) => {
   const character = statement[index];
 
   if (character === "'" || character === '"') {
@@ -138,9 +130,12 @@ function skipProtectedSql(statement: string, index: number) {
   }
 
   return skipSqlComment(statement, index);
-}
+};
 
-function updateParenthesesDepth(character: string | undefined, depth: number) {
+const updateParenthesesDepth = (
+  character: string | undefined,
+  depth: number
+) => {
   if (character === "(") {
     return depth + 1;
   }
@@ -150,7 +145,7 @@ function updateParenthesesDepth(character: string | undefined, depth: number) {
   }
 
   return depth;
-}
+};
 
 interface CopyScanState {
   direction: "from" | "to" | null;
@@ -158,11 +153,11 @@ interface CopyScanState {
   parenthesesDepth: number;
 }
 
-function scanCopySegment(
+const scanCopySegment = (
   statement: string,
   index: number,
   parenthesesDepth: number
-) {
+) => {
   const protectedSqlEnd = skipProtectedSql(statement, index);
 
   if (protectedSqlEnd !== null) {
@@ -211,9 +206,9 @@ function scanCopySegment(
     index: index + wordMatch[0].length,
     parenthesesDepth: nextDepth,
   } satisfies CopyScanState;
-}
+};
 
-function copyDirection(statement: string) {
+const copyDirection = (statement: string) => {
   const copyKeyword = COPY_KEYWORD_RE.exec(statement);
 
   if (!copyKeyword) {
@@ -234,9 +229,9 @@ function copyDirection(statement: string) {
   }
 
   return null;
-}
+};
 
-function classifyQuery(query: QueryRuntimeInsight) {
+const classifyQuery = (query: QueryRuntimeInsight) => {
   const queryText = query.query.trim();
 
   if (!queryText) {
@@ -266,20 +261,27 @@ function classifyQuery(query: QueryRuntimeInsight) {
   }
 
   return "other";
-}
+};
 
-function queryMatchesKind(query: QueryRuntimeInsight, filter: QueryKindFilter) {
+const queryMatchesKind = (
+  query: QueryRuntimeInsight,
+  filter: QueryKindFilter
+) => {
   switch (filter) {
-    case "all":
+    case "all": {
       return true;
-    case "reads":
+    }
+    case "reads": {
       return classifyQuery(query) === "read";
-    case "writes":
+    }
+    case "writes": {
       return classifyQuery(query) === "write";
-    default:
+    }
+    default: {
       return filter satisfies never;
+    }
   }
-}
+};
 
 export type { QueryKindFilter };
 

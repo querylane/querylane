@@ -9,23 +9,17 @@ import {
   GrantsHeaderLeft,
   GrantsTopBar,
 } from "@/components/console-pages/role/grants/grants-header";
-import {
-  type DefaultPrivilegeRule,
-  groupDefaultPrivileges,
-} from "@/components/console-pages/role/grants/model/default-privileges";
+import type { DefaultPrivilegeRule } from "@/components/console-pages/role/grants/model/default-privileges";
+import { groupDefaultPrivileges } from "@/components/console-pages/role/grants/model/default-privileges";
 import type { FacetStates } from "@/components/console-pages/role/grants/model/facets";
-import {
-  aggregateGrants,
-  type GrantedObject,
-} from "@/components/console-pages/role/grants/model/role-grants-shared";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
+import { aggregateGrants } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import type {
   RoleGrantsTableSlice,
   SetRoleGrantsTableFilter,
 } from "@/components/console-pages/role/grants/model/role-grants-table-filter";
-import {
-  buildSchemaIndex,
-  type SchemaGrantGroup,
-} from "@/components/console-pages/role/grants/model/schema-index";
+import type { SchemaGrantGroup } from "@/components/console-pages/role/grants/model/schema-index";
+import { buildSchemaIndex } from "@/components/console-pages/role/grants/model/schema-index";
 import { PublicDrillView } from "@/components/console-pages/role/grants/public-grants-view";
 import { GrantsOverview } from "@/components/console-pages/role/grants/role-grants-overview";
 import { OwnsGrantsView } from "@/components/console-pages/role/grants/role-grants-owns-view";
@@ -39,7 +33,7 @@ import type {
   RoleDefaultPrivilege,
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function grantsLoadState({
+const grantsLoadState = ({
   databaseName,
   databases,
   error,
@@ -52,7 +46,7 @@ function grantsLoadState({
   }[];
   error: unknown;
   isPending: boolean;
-}) {
+}) => {
   if (isPending) {
     return <p className="text-sm text-muted-foreground">Loading grants…</p>;
   }
@@ -67,7 +61,9 @@ function grantsLoadState({
     );
   }
 
-  if (Boolean(error)) {
+  const hasError = Boolean(error);
+
+  if (hasError) {
     return (
       <p className="text-sm text-destructive">
         Could not load grants for{" "}
@@ -77,9 +73,9 @@ function grantsLoadState({
   }
 
   return null;
-}
+};
 
-function GrantsViewBody({
+const GrantsViewBody = ({
   databaseName,
   defaultPrivilegesPartial,
   defaultRules,
@@ -117,7 +113,7 @@ function GrantsViewBody({
   schemaIndex: SchemaGrantGroup[];
   tableSlice?: RoleGrantsTableSlice | undefined;
   view: GrantsView;
-}) {
+}) => {
   if (view.kind === "schema" && schemaGroup) {
     return (
       <SchemaGrantsView
@@ -191,9 +187,9 @@ function GrantsViewBody({
       schemaIndex={schemaIndex}
     />
   );
-}
+};
 
-function GrantsSectionView({
+const GrantsSectionView = ({
   builtinInfo,
   databaseName,
   databases,
@@ -242,7 +238,7 @@ function GrantsSectionView({
   roleName: string;
   selectedDatabaseId: string | undefined;
   tableSlice?: RoleGrantsTableSlice | undefined;
-}) {
+}) => {
   const loadState = grantsLoadState({
     databaseName,
     databases,
@@ -272,7 +268,11 @@ function GrantsSectionView({
       : grantsView;
 
   const isOverview = view.kind === "overview";
-  const showOverviewChrome = isOverview && !Boolean(loadState);
+  const showOverviewChrome = isOverview && !loadState;
+
+  const handleBackToOverview = () => {
+    onNavigateGrants({ kind: "overview" });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -286,9 +286,7 @@ function GrantsSectionView({
             grantsPartial={grantsPartial}
             isOverview={isOverview}
             loading={Boolean(loadState)}
-            onBack={() => {
-              onNavigateGrants({ kind: "overview" });
-            }}
+            onBack={handleBackToOverview}
             ownedObjects={ownedObjects}
             publicObjects={publicObjects}
             schemaIndex={schemaIndex}
@@ -336,6 +334,6 @@ function GrantsSectionView({
       )}
     </div>
   );
-}
+};
 
 export { GrantsSectionView };

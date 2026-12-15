@@ -16,9 +16,11 @@ interface TableColumnLayoutController {
   fetchVisibleColumns: boolean;
   hiddenColumnKeys: ReadonlySet<string>;
   isCustomized: boolean;
-  reorderColumns: (sourceColumnKey: string, targetColumnKey: string) => void;
-  reset: () => void;
-  setColumnOrder: (order: string[]) => void;
+  reorderColumns?:
+    | ((sourceColumnKey: string, targetColumnKey: string) => void)
+    | undefined;
+  reset?: (() => void) | undefined;
+  setColumnOrder?: ((order: string[]) => void) | undefined;
   /** Absent when the layout cannot hide columns (no "Hide column" item). */
   setColumnVisibility?:
     | ((columnKey: string, visible: boolean) => void)
@@ -34,7 +36,7 @@ interface UseTableColumnLayoutOptions {
   tableName: string;
 }
 
-function useSelectedTableColumns(tableName: string) {
+const useSelectedTableColumns = (tableName: string) => {
   const { selection } = useListColumns(`table-data:${tableName}`);
 
   const savedLayout = useTableColumnLayoutSettingsStore(
@@ -44,14 +46,14 @@ function useSelectedTableColumns(tableName: string) {
   return selection !== undefined && savedLayout?.fetchVisibleColumns === true
     ? selection
     : resolveSelectedColumns(savedLayout);
-}
+};
 
-function useTableColumnLayout({
+const useTableColumnLayout = ({
   availableColumns,
   columns,
   hasColumnMetadata,
   tableName,
-}: UseTableColumnLayoutOptions) {
+}: UseTableColumnLayoutOptions) => {
   const { selection, setSelection } = useListColumns(`table-data:${tableName}`);
   const sharedLayout = useListLayout(`table-data:${tableName}`);
 
@@ -114,24 +116,25 @@ function useTableColumnLayout({
       (columnName, index) => columnName !== availableColumnNames[index]
     );
 
-  useEffect(
-    function reconcileSavedLayout() {
-      if (!hasColumnMetadata) {
-        return;
-      }
+  const reconcileSavedLayout = function reconcileSavedLayout() {
+    if (!hasColumnMetadata) {
+      return;
+    }
 
-      reconcileLayout(tableName, availableColumnNames);
-    },
-    [availableColumnNames, hasColumnMetadata, reconcileLayout, tableName]
-  );
+    reconcileLayout(tableName, availableColumnNames);
+  };
 
-  function nextProjectionSetting() {
-    return layout.fetchVisibleColumns
-      ? ({ fetchVisibleColumns: true } as const)
-      : {};
-  }
+  useEffect(reconcileSavedLayout, [
+    availableColumnNames,
+    hasColumnMetadata,
+    reconcileLayout,
+    tableName,
+  ]);
 
-  function setColumnVisibility(columnKey: string, visible: boolean) {
+  const nextProjectionSetting = () =>
+    layout.fetchVisibleColumns ? ({ fetchVisibleColumns: true } as const) : {};
+
+  const setColumnVisibility = (columnKey: string, visible: boolean) => {
     const nextHiddenColumns = new Set(hiddenColumnKeys);
 
     if (visible) {
@@ -153,9 +156,9 @@ function useTableColumnLayout({
       ),
       order: layout.order,
     });
-  }
+  };
 
-  function setColumnOrder(order: string[]) {
+  const setColumnOrder = (order: string[]) => {
     sharedLayout.setOrder(order);
 
     setLayout(tableName, {
@@ -163,9 +166,9 @@ function useTableColumnLayout({
       hiddenColumns: layout.hiddenColumns,
       order,
     });
-  }
+  };
 
-  function setFetchVisibleColumns(enabled: boolean) {
+  const setFetchVisibleColumns = (enabled: boolean) => {
     if (!(enabled || hasColumnCustomization)) {
       resetLayout(tableName);
 
@@ -177,9 +180,9 @@ function useTableColumnLayout({
       hiddenColumns: layout.hiddenColumns,
       order: layout.order,
     });
-  }
+  };
 
-  function reorderColumns(sourceColumnKey: string, targetColumnKey: string) {
+  const reorderColumns = (sourceColumnKey: string, targetColumnKey: string) => {
     setColumnOrder(
       reorderVisibleTableColumns({
         hiddenColumns: layout.hiddenColumns,
@@ -188,7 +191,7 @@ function useTableColumnLayout({
         targetColumnKey,
       })
     );
-  }
+  };
 
   return {
     columnOrder: layout.order,
@@ -216,33 +219,26 @@ function useTableColumnLayout({
     setColumnVisibility,
     setFetchVisibleColumns,
   } satisfies TableColumnLayoutController;
-}
+};
 
 const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
-
-function ignoreLayoutChange() {
-  return undefined;
-}
 
 /**
  * Read-only baseline for grids without a managed layout: original order,
  * no hidden columns. SQL results override presentation visibility while
  * retaining the complete backing result. These setters are not UI actions.
  */
-function staticColumnLayout(columns: readonly TableResultColumn[]) {
+const staticColumnLayout = (columns: readonly TableResultColumn[]) => {
   const layout: TableColumnLayoutController = {
     columnOrder: columns.map((column) => column.columnName),
     displayColumns: [...columns],
     fetchVisibleColumns: false,
     hiddenColumnKeys: NO_HIDDEN_COLUMNS,
     isCustomized: false,
-    reorderColumns: ignoreLayoutChange,
-    reset: ignoreLayoutChange,
-    setColumnOrder: ignoreLayoutChange,
   };
 
   return layout;
-}
+};
 
 export type { TableColumnLayoutController };
 

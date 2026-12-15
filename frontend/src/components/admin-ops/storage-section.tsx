@@ -15,17 +15,17 @@ import type {
 const rowCountFormatter = new Intl.NumberFormat("en-US");
 const SECONDS_PER_DAY = 86_400n;
 
-function formatEstimatedRows(estimatedRowCount: bigint) {
+const formatEstimatedRows = (estimatedRowCount: bigint) => {
   if (estimatedRowCount < 0n) {
     return "not analyzed yet";
   }
 
   return `~${rowCountFormatter.format(Number(estimatedRowCount))}`;
-}
+};
 
-function formatRetention(
+const formatRetention = (
   retention: GetMetricsStorageStatsResponse["retentionPeriod"]
-) {
+) => {
   if (!retention) {
     return "—";
   }
@@ -37,7 +37,7 @@ function formatRetention(
   }
 
   return `${retention.seconds} seconds`;
-}
+};
 
 const STORAGE_COLUMNS: DataTableColumnDef<SampleTableStats>[] = [
   {
@@ -74,7 +74,7 @@ const STORAGE_COLUMNS: DataTableColumnDef<SampleTableStats>[] = [
   },
 ];
 
-export function StorageSection() {
+export const StorageSection = () => {
   const { data, error, isPending, refetch } = useGetMetricsStorageStatsQuery();
   const tables = data?.sampleTables ?? [];
   const totalBytes = tables.reduce((sum, table) => sum + table.totalBytes, 0n);
@@ -119,4 +119,4 @@ export function StorageSection() {
       )}
     </SectionCard>
   );
-}
+};

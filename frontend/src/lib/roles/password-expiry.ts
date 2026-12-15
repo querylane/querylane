@@ -13,10 +13,10 @@ interface PasswordExpiry {
   state: ExpiryState;
 }
 
-export function passwordExpiryStatus(
+export const passwordExpiryStatus = (
   validUntil: Timestamp | undefined,
   now: Date = new Date()
-) {
+) => {
   if (!validUntil) {
     return { label: "No expiry", state: "none" } satisfies PasswordExpiry;
   }
@@ -43,16 +43,12 @@ export function passwordExpiryStatus(
     label: `Expires ${relative}`,
     state: "valid",
   } satisfies PasswordExpiry;
-}
+};
 
-export function expiryPresentation(state: ExpiryState) {
+export const expiryPresentation = (state: ExpiryState) => {
   if (state === "expired") {
     return "expiry-expired";
   }
 
-  if (state === "soon") {
-    return "expiry-soon";
-  }
-
-  return undefined;
-}
+  return state === "soon" ? "expiry-soon" : undefined;
+};

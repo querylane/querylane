@@ -1,10 +1,5 @@
-import {
-  accessedName,
-  type Context,
-  type Node,
-  propertyName,
-  type Rule,
-} from "./syntax.ts";
+import type { Context, Node, Rule } from "./syntax.ts";
+import { accessedName, propertyName } from "./syntax.ts";
 import {
   importsRegistration,
   isRunnerModule,
@@ -14,13 +9,10 @@ import { projectPath, testFile, testSupport } from "./test-paths.ts";
 
 const rstestControls = new Set(["rs", "rstest"]);
 
-function importsRstestControls(specifier: Node) {
-  return (
-    specifier.type !== "ImportSpecifier" ||
-    (specifier.importKind !== "type" &&
-      rstestControls.has(propertyName(specifier.imported) ?? ""))
-  );
-}
+const importsRstestControls = (specifier: Node) =>
+  specifier.type !== "ImportSpecifier" ||
+  (specifier.importKind !== "type" &&
+    rstestControls.has(propertyName(specifier.imported) ?? ""));
 
 const noRstestDoubles: Rule = {
   meta: {
@@ -32,9 +24,9 @@ const noRstestDoubles: Rule = {
     },
   },
   create(context) {
-    function reject(node: Node) {
+    const reject = (node: Node) => {
       context.report({ node, messageId: "doubles" });
-    }
+    };
 
     return {
       ImportDeclaration: (node) => {
@@ -87,16 +79,13 @@ const runnerOptions = new Set([
   "navigationTimeout",
 ]);
 
-function hasRunnerOptions(argument: Node) {
-  return (
-    argument.type === "ObjectExpression" &&
-    argument.properties.some(
-      (property) =>
-        property.type === "Property" &&
-        runnerOptions.has(accessedName(property.key, property.computed) ?? "")
-    )
+const hasRunnerOptions = (argument: Node) =>
+  argument.type === "ObjectExpression" &&
+  argument.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      runnerOptions.has(accessedName(property.key, property.computed) ?? "")
   );
-}
 
 const bypassMethods = new Set([
   "fail",
@@ -116,26 +105,39 @@ const timeoutMethods = new Set([
   "slow",
 ]);
 
-function runnerRoot(node: Node) {
-  let current = node;
+type RunnerBinding = "registration" | "context" | "for" | "each";
+
+const parametersFor = (node: Extract<Node, { type: "MemberExpression" }>) => {
+  const name = accessedName(node.property, node.computed);
+
+  return name === "for" || name === "each" ? name : undefined;
+};
+
+const runnerReference = (node: Node) => {
+  let root = node;
+  let parameterization: "each" | "for" | undefined;
 
   while (
-    current.type === "MemberExpression" ||
-    current.type === "CallExpression"
+    root.type === "MemberExpression" ||
+    root.type === "CallExpression" ||
+    root.type === "TaggedTemplateExpression"
   ) {
-    current =
-      current.type === "MemberExpression" ? current.object : current.callee;
+    if (root.type === "MemberExpression") {
+      parameterization = parametersFor(root) ?? parameterization;
+
+      root = root.object;
+    } else {
+      root = root.type === "CallExpression" ? root.callee : root.tag;
+    }
   }
 
-  return current;
-}
+  return { root, parameterization };
+};
 
-type RunnerBinding = "registration" | "context";
-
-function checkRunnerPattern(
+const checkRunnerPattern = (
   context: Context,
   binding: Extract<Node, { type: "ObjectPattern" }>
-) {
+) => {
   for (const part of binding.properties) {
     if (part.type !== "Property") {
       continue;
@@ -149,27 +151,28 @@ function checkRunnerPattern(
       context.report({ node: part, messageId: "override" });
     }
   }
-}
+};
 
-function createRunnerTracker(context: Context) {
+const createRunnerTracker = (context: Context) => {
   const references = new WeakMap<Node, RunnerBinding>();
 
-  function lookup(node: Node) {
-    const root = runnerRoot(node);
+  const lookup = (node: Node) => {
+    const { root, parameterization } = runnerReference(node);
 
-    return (
+    const binding =
       references.get(root) ??
       (runnerRegistrations.has(propertyName(root) ?? "")
         ? "registration"
-        : undefined)
-    );
-  }
+        : undefined);
 
-  function bind(
+    return binding === "registration" ? (parameterization ?? binding) : binding;
+  };
+
+  const bind = (
     declaration: Node,
     binding: Node | undefined,
     kind: RunnerBinding
-  ) {
+  ) => {
     if (binding?.type === "ObjectPattern") {
       checkRunnerPattern(context, binding);
 
@@ -191,27 +194,26 @@ function createRunnerTracker(context: Context) {
     for (const ref of variable.references) {
       references.set(ref.identifier, kind);
     }
-  }
+  };
 
   return { bind, lookup };
-}
+};
 
 type Call = Extract<Node, { type: "CallExpression" }>;
 
-function runnerCallback(node: Call) {
-  for (const argument of node.arguments) {
-    if (
+const runnerCallback = (node: Call) =>
+  node.arguments.find(
+    (
+      argument
+    ): argument is Extract<
+      Call["arguments"][number],
+      { type: "ArrowFunctionExpression" | "FunctionExpression" }
+    > =>
       argument.type === "ArrowFunctionExpression" ||
       argument.type === "FunctionExpression"
-    ) {
-      return argument;
-    }
-  }
+  );
 
-  return undefined;
-}
-
-function hasPositionalTimeout(node: Call) {
+const hasPositionalTimeout = (node: Call) => {
   const [, callback, timeout] = node.arguments;
 
   return (
@@ -220,9 +222,9 @@ function hasPositionalTimeout(node: Call) {
       callback?.type === "FunctionExpression" ||
       (timeout.type === "Literal" && typeof timeout.value === "number"))
   );
-}
+};
 
-function overridesRunner(node: Call, playwright: boolean) {
+const overridesRunner = (node: Call, playwright: boolean) => {
   const { callee } = node;
 
   const configuresSuite =
@@ -234,7 +236,17 @@ function overridesRunner(node: Call, playwright: boolean) {
     node.arguments.some(hasRunnerOptions) ||
     (!playwright && hasPositionalTimeout(node))
   );
-}
+};
+
+const testContext = (
+  callback: NonNullable<ReturnType<typeof runnerCallback>>,
+  binding: RunnerBinding,
+  playwright: boolean
+) => {
+  const index = playwright || binding === "for" ? 1 : 0;
+
+  return binding === "each" ? undefined : callback.params[index];
+};
 
 const noRunnerOverrides: Rule = {
   meta: {
@@ -293,14 +305,20 @@ const noRunnerOverrides: Rule = {
       CallExpression: (node) => {
         const { callee } = node;
 
-        if (runner.lookup(callee) !== "registration") {
+        const binding = runner.lookup(callee);
+
+        if (!binding || binding === "context") {
           return;
         }
 
         const callback = runnerCallback(node);
 
-        if (callee.type === "Identifier" && callback) {
-          runner.bind(callback, callback.params[playwright ? 1 : 0], "context");
+        if (callback) {
+          runner.bind(
+            callback,
+            testContext(callback, binding, playwright),
+            "context"
+          );
         }
 
         if (overridesRunner(node, playwright)) {

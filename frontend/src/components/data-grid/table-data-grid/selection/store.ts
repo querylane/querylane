@@ -33,7 +33,7 @@ const EMPTY_CELL_SELECTION_STATE: CellSelectionState = {
   ranges: [],
 };
 
-function createCellSelectionStore() {
+const createCellSelectionStore = () => {
   let state = EMPTY_CELL_SELECTION_STATE;
   const listeners = new Set<() => void>();
 
@@ -45,13 +45,13 @@ function createCellSelectionStore() {
     }
   };
 
-  function clear() {
+  const clear = () => {
     if (state.ranges.length === 0 && !state.isDragging) {
       return;
     }
 
     setState(EMPTY_CELL_SELECTION_STATE);
-  }
+  };
 
   return {
     clear,
@@ -153,7 +153,7 @@ function createCellSelectionStore() {
       };
     },
   } satisfies CellSelectionStore;
-}
+};
 
 export type { CellSelectionState, CellSelectionStore };
 

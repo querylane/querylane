@@ -1,5 +1,5 @@
+import { cn } from "cn";
 import { QuerylaneLogoAnimated } from "@/components/branding/querylane-logo";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface BrandedLoadingStateProps {
@@ -23,35 +23,33 @@ const LOGO_CLASS_BY_VARIANT = {
   section: "size-8",
 } as const;
 
-function BrandedLoadingState({
+const BrandedLoadingState = ({
   description,
   title,
   variant,
-}: BrandedLoadingStateProps) {
-  return (
-    <div
-      aria-live="polite"
-      className={cn(
-        "flex items-center justify-center p-4",
-        CONTAINER_CLASS_BY_VARIANT[variant]
-      )}
-      data-testid="branded-loading-state"
-    >
-      <div className="flex max-w-md flex-col items-center gap-3 text-center">
-        <QuerylaneLogoAnimated
-          alt={title}
-          aria-hidden="true"
-          className={cn(LOGO_CLASS_BY_VARIANT[variant], "text-foreground")}
-        />
-        <div className="space-y-1">
-          <h1 className={TITLE_CLASS_BY_VARIANT[variant]}>{title}</h1>
-          {isNonEmptyString(description) ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
+}: BrandedLoadingStateProps) => (
+  <div
+    aria-live="polite"
+    className={cn(
+      "flex items-center justify-center p-4",
+      CONTAINER_CLASS_BY_VARIANT[variant]
+    )}
+    data-testid="branded-loading-state"
+  >
+    <div className="flex max-w-md flex-col items-center gap-3 text-center">
+      <QuerylaneLogoAnimated
+        alt={title}
+        aria-hidden="true"
+        className={cn(LOGO_CLASS_BY_VARIANT[variant], "text-foreground")}
+      />
+      <div className="space-y-1">
+        <h1 className={TITLE_CLASS_BY_VARIANT[variant]}>{title}</h1>
+        {isNonEmptyString(description) ? (
+          <p className="text-sm text-muted-foreground">{description}</p>
+        ) : null}
       </div>
     </div>
-  );
-}
+  </div>
+);
 
 export { BrandedLoadingState };

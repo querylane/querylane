@@ -1,14 +1,14 @@
-import {
-  type CuratedExtensionDocs,
-  curatedDocsForExtension,
-  type ExtensionScope,
-  type ExtensionSource,
-  extensionDisplayName,
+import type {
+  CuratedExtensionDocs,
+  ExtensionScope,
+  ExtensionSource,
 } from "@/components/console-pages/database/extensions/extension-metadata";
 import {
-  type ExtensionStatusFilter,
-  extensionStatusFilterValue,
-} from "@/components/console-pages/database/extensions/extension-status";
+  curatedDocsForExtension,
+  extensionDisplayName,
+} from "@/components/console-pages/database/extensions/extension-metadata";
+import type { ExtensionStatusFilter } from "@/components/console-pages/database/extensions/extension-status";
+import { extensionStatusFilterValue } from "@/components/console-pages/database/extensions/extension-status";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { Extension } from "@/protogen/querylane/console/v1alpha1/extension_pb";
 
@@ -55,36 +55,31 @@ const SOURCE_LABELS = {
 
 const VERSION_PREFIX_PATTERN = /^v(?=\d)/iu;
 
-function versionLabel(version: string) {
-  return version.replace(VERSION_PREFIX_PATTERN, "") || "";
-}
+const versionLabel = (version: string) =>
+  version.replace(VERSION_PREFIX_PATTERN, "") || "";
 
-function extensionVersionLabel(extension: Extension) {
-  return (
-    versionLabel(extension.installedVersion) ||
-    versionLabel(extension.defaultVersion) ||
-    "\u2014"
-  );
-}
+const extensionVersionLabel = (extension: Extension) =>
+  versionLabel(extension.installedVersion) ||
+  versionLabel(extension.defaultVersion) ||
+  "\u2014";
 
-function extensionKey(extension: Extension) {
-  return extension.name || extensionDisplayName(extension);
-}
+const extensionKey = (extension: Extension) =>
+  extension.name || extensionDisplayName(extension);
 
 const UNQUOTED_EXTENSION_NAME_PATTERN = /^[a-z_][a-z0-9_]*$/u;
 
-function extensionInstallSql(displayName: string) {
+const extensionInstallSql = (displayName: string) => {
   const identifier = UNQUOTED_EXTENSION_NAME_PATTERN.test(displayName)
     ? displayName
     : `"${displayName}"`;
 
   return `CREATE EXTENSION ${identifier};`;
-}
+};
 
-function extensionFacts(
+const extensionFacts = (
   extension: Extension,
   curated: CuratedExtensionDocs | undefined
-) {
+) => {
   const facts: {
     label: string;
     value: string;
@@ -114,9 +109,9 @@ function extensionFacts(
   }
 
   return facts;
-}
+};
 
-function presentExtension(extension: Extension) {
+const presentExtension = (extension: Extension) => {
   const displayName = extensionDisplayName(extension);
   const curated = curatedDocsForExtension(extension);
 
@@ -157,11 +152,10 @@ function presentExtension(extension: Extension) {
     statusLabel: extension.installed ? "Installed" : "Available",
     versionLabel: extensionVersionLabel(extension),
   } satisfies PresentedExtension;
-}
+};
 
-function presentExtensions(extensions: Extension[]) {
-  return extensions.map((value) => presentExtension(value));
-}
+const presentExtensions = (extensions: Extension[]) =>
+  extensions.map((value) => presentExtension(value));
 
 export type { PresentedExtension };
 

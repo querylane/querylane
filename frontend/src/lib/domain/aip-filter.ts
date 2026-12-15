@@ -14,11 +14,9 @@ const buildContainsFilter: (
 ) => string | undefined = (field, value) => {
   const trimmed = value.trim();
 
-  if (trimmed.length < MIN_SERVER_SUBSTRING_LENGTH) {
-    return undefined;
-  }
-
-  return `${field}:${quoteFilterValue(trimmed)}`;
+  return trimmed.length < MIN_SERVER_SUBSTRING_LENGTH
+    ? undefined
+    : `${field}:${quoteFilterValue(trimmed)}`;
 };
 
 const joinFilterConditions: (

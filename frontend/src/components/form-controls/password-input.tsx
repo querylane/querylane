@@ -1,14 +1,23 @@
 import { Eye, EyeOff } from "lucide-react";
-import { type ComponentProps, useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
+import type { ComponentProps } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 
-function PasswordInput({
+const preserveInputFocus = (event: React.PointerEvent<HTMLButtonElement>) => {
+  event.preventDefault();
+};
+
+const PasswordInput = ({
   className,
   disabled,
   ...props
-}: Omit<ComponentProps<typeof Input>, "type">) {
+}: Omit<ComponentProps<typeof Input>, "type">) => {
   const [isVisible, setIsVisible] = useState(false);
+
+  const toggleVisibility = () => {
+    setIsVisible((current) => !current);
+  };
 
   return (
     <div className="relative w-full min-w-0">
@@ -25,12 +34,8 @@ function PasswordInput({
         aria-pressed={isVisible}
         className="absolute top-1/2 right-2 size-8 -translate-y-1/2"
         disabled={disabled ?? false}
-        onClick={() => {
-          setIsVisible((current) => !current);
-        }}
-        onPointerDown={(event) => {
-          event.preventDefault();
-        }}
+        onClick={toggleVisibility}
+        onPointerDown={preserveInputFocus}
         presentation="quiet"
         type="button"
         variant="ghost"
@@ -43,6 +48,6 @@ function PasswordInput({
       </Button>
     </div>
   );
-}
+};
 
 export { PasswordInput };

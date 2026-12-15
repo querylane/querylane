@@ -24,8 +24,8 @@ interface KeyboardShortcutDefinition extends KeyboardShortcutConflictCandidate {
   kind: "handled" | "native";
 }
 
-function keyboardShortcutBindingKey(binding: KeyboardShortcutBinding) {
-  return binding
+const keyboardShortcutBindingKey = (binding: KeyboardShortcutBinding) =>
+  binding
     .map((stroke) => {
       const modifiers = [
         stroke.primary ? "mod" : null,
@@ -35,11 +35,10 @@ function keyboardShortcutBindingKey(binding: KeyboardShortcutBinding) {
       return [...modifiers, stroke.key.toLowerCase()].join("+");
     })
     .join(" ");
-}
 
-function findKeyboardShortcutConflicts(
+const findKeyboardShortcutConflicts = (
   candidates: readonly KeyboardShortcutConflictCandidate[]
-) {
+) => {
   const bindings = new Map<
     string,
     { binding: string; ids: string[]; scope: KeyboardShortcutScope }
@@ -64,7 +63,7 @@ function findKeyboardShortcutConflicts(
   }
 
   return [...bindings.values()].filter(({ ids }) => ids.length > 1);
-}
+};
 
 const KEYBOARD_SHORTCUTS = [
   {

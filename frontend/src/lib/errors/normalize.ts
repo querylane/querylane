@@ -12,11 +12,10 @@ import {
 
 const APP_UI_ERROR_CONTEXT = Symbol.for("querylane.app-ui-error-context");
 
-function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
-  return typeof value === "object" && value !== null;
-}
+const isRecord = (value: unknown): value is Record<PropertyKey, unknown> =>
+  typeof value === "object" && value !== null;
 
-function readAttachedContext(error: unknown) {
+const readAttachedContext = (error: unknown) => {
   if (!isRecord(error)) {
     return {} satisfies AppUiErrorContext;
   }
@@ -24,9 +23,12 @@ function readAttachedContext(error: unknown) {
   const attached = error[APP_UI_ERROR_CONTEXT];
 
   return isRecord(attached) ? attached : {};
-}
+};
 
-function attachAppUiErrorContext(error: unknown, context: AppUiErrorContext) {
+const attachAppUiErrorContext = (
+  error: unknown,
+  context: AppUiErrorContext
+) => {
   if (!isRecord(error)) {
     return;
   }
@@ -35,13 +37,12 @@ function attachAppUiErrorContext(error: unknown, context: AppUiErrorContext) {
     ...readAttachedContext(error),
     ...context,
   };
-}
+};
 
-function isManualRetryableError(source: AppErrorSource) {
-  return !["mutation", "runtime", "unknown"].includes(source);
-}
+const isManualRetryableError = (source: AppErrorSource) =>
+  !["mutation", "runtime", "unknown"].includes(source);
 
-function normalizeAppUiError(error: unknown, context?: AppUiErrorContext) {
+const normalizeAppUiError = (error: unknown, context?: AppUiErrorContext) => {
   const mergedContext = { ...readAttachedContext(error), ...context };
   const source = mergedContext.source ?? "unknown";
   const connectError = error instanceof ConnectError ? error : null;
@@ -114,9 +115,9 @@ function normalizeAppUiError(error: unknown, context?: AppUiErrorContext) {
     title,
     unexpectedResponse,
   } satisfies AppUiError;
-}
+};
 
-function isAppDatabaseUnavailableError(error: unknown) {
+const isAppDatabaseUnavailableError = (error: unknown) => {
   if (error === null || error === undefined) {
     return false;
   }
@@ -128,9 +129,9 @@ function isAppDatabaseUnavailableError(error: unknown) {
       surface: "silent",
     }).connectReason
   );
-}
+};
 
-function getBlockingRoutePath(blockingReason: BlockingErrorReason | null) {
+const getBlockingRoutePath = (blockingReason: BlockingErrorReason | null) => {
   if (blockingReason === "setup_required") {
     return "/setup";
   }
@@ -143,7 +144,7 @@ function getBlockingRoutePath(blockingReason: BlockingErrorReason | null) {
   }
 
   return null;
-}
+};
 
 export {
   attachAppUiErrorContext,

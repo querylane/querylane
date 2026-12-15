@@ -2,9 +2,9 @@ import type { TableForeignKeyReference } from "@/components/data-grid/table-data
 import type { TableConstraint } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { ConstraintType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function deriveForeignKeyReferences(
+const deriveForeignKeyReferences = (
   constraints: readonly TableConstraint[] | undefined
-) {
+) => {
   if (!constraints) {
     return [] satisfies TableForeignKeyReference[];
   }
@@ -27,6 +27,6 @@ function deriveForeignKeyReferences(
       },
     ];
   });
-}
+};
 
 export { deriveForeignKeyReferences };

@@ -1,9 +1,8 @@
-import {
-  type RoleMapKindVisibility,
-  roleMatchesSearch,
-} from "@/components/console-pages/role/access-map/role-visibility";
+import type { RoleMapKindVisibility } from "@/components/console-pages/role/access-map/role-visibility";
+import { roleMatchesSearch } from "@/components/console-pages/role/access-map/role-visibility";
 import { assertNever } from "@/lib/assert-never";
-import { deriveRoleKind, type RoleKind } from "@/lib/roles/kinds";
+import type { RoleKind } from "@/lib/roles/kinds";
+import { deriveRoleKind } from "@/lib/roles/kinds";
 import { roleIdOf } from "@/lib/roles/members";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
@@ -23,24 +22,30 @@ const PUBLIC_ROLE_NODE: RolesAccessMapRoleNode = {
   title: "PUBLIC",
 };
 
-function roleSubtitle(kind: RoleKind) {
+const roleSubtitle = (kind: RoleKind) => {
   switch (kind) {
-    case "builtin":
+    case "builtin": {
       return "built-in";
-    case "group":
+    }
+    case "group": {
       return "group";
-    case "login":
+    }
+    case "login": {
       return "user";
-    case "repl":
+    }
+    case "repl": {
       return "replicator";
-    case "super":
+    }
+    case "super": {
       return "superuser";
-    default:
+    }
+    default: {
       return assertNever(kind);
+    }
   }
-}
+};
 
-function roleToNode(role: Role, kind: RoleKind) {
+const roleToNode = (role: Role, kind: RoleKind) => {
   const roleId = roleIdOf(role);
 
   return {
@@ -50,12 +55,12 @@ function roleToNode(role: Role, kind: RoleKind) {
     subtitle: roleSubtitle(kind),
     title: role.roleName,
   } satisfies RolesAccessMapRoleNode;
-}
+};
 
-function sortRoles(
+const sortRoles = (
   left: RolesAccessMapRoleNode,
   right: RolesAccessMapRoleNode
-) {
+) => {
   const kindRank: Record<RolesAccessMapRoleNode["kind"], number> = {
     builtin: 5,
     group: 3,
@@ -66,9 +71,9 @@ function sortRoles(
   };
 
   return kindRank[left.kind] - kindRank[right.kind];
-}
+};
 
-function buildVisibleRoleNodes({
+const buildVisibleRoleNodes = ({
   roles,
   search,
   visibleKinds,
@@ -76,7 +81,7 @@ function buildVisibleRoleNodes({
   roles: Role[];
   search: string;
   visibleKinds: RoleMapKindVisibility;
-}) {
+}) => {
   const nodes: RolesAccessMapRoleNode[] = [];
 
   for (const role of roles) {
@@ -92,7 +97,7 @@ function buildVisibleRoleNodes({
   nodes.sort(sortRoles);
 
   return nodes;
-}
+};
 
 export type { RolesAccessMapRoleNode };
 

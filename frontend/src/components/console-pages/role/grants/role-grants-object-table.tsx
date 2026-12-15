@@ -1,5 +1,6 @@
 import type { RowData, SortingState } from "@tanstack/react-table";
-import { type ReactNode, useDeferredValue } from "react";
+import type { ReactNode } from "react";
+import { useDeferredValue } from "react";
 import { grantorSummary } from "@/components/console-pages/role/grants/model/grantors";
 import { slugForObjectType } from "@/components/console-pages/role/grants/model/object-kind-filters";
 import {
@@ -8,17 +9,17 @@ import {
   RELATION_TYPES,
 } from "@/components/console-pages/role/grants/model/object-meta";
 import { columnsFor } from "@/components/console-pages/role/grants/model/privilege-density";
-import {
-  type GrantedObject,
-  objectDisplayName,
-} from "@/components/console-pages/role/grants/model/role-grants-shared";
+import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
+import { objectDisplayName } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { HeldPillStrip } from "@/components/console-pages/role/grants/role-grants-pills";
-import { Badge } from "@/components/querylane-ui/content/badge";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import { DataTable } from "@/components/ui/tables/data-table/data-table";
 import { DataTableFilterToolbar } from "@/components/ui/tables/data-table/filter-toolbar";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
 import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
+
+const getGrantObjectKind = (object: GrantedObject) => object.objectType;
 
 const GRANT_TYPE_ORDER: GrantObjectType[] = [
   GrantObjectType.DATABASE,
@@ -34,7 +35,7 @@ const GRANT_TYPE_ORDER: GrantObjectType[] = [
 
 const EM_DASH = "—";
 
-function RoleGrantsTableStatus({
+const RoleGrantsTableStatus = ({
   children,
   error,
   isPending,
@@ -44,15 +45,17 @@ function RoleGrantsTableStatus({
   error: unknown;
   isPending: boolean;
   partial: boolean;
-}) {
+}) => {
+  const hasError = Boolean(error);
+
   return (
     <>
       {isPending ? (
-        <p className="text-sm text-muted-foreground" role="status">
+        <output className="block text-sm text-muted-foreground">
           Loading results…
-        </p>
+        </output>
       ) : null}
-      {Boolean(error) ? (
+      {hasError ? (
         <p className="text-sm text-destructive" role="alert">
           Could not load filtered results.
         </p>
@@ -66,9 +69,9 @@ function RoleGrantsTableStatus({
       ) : null}
     </>
   );
-}
+};
 
-function ObjectNameCell({ object }: { object: GrantedObject }) {
+const ObjectNameCell = ({ object }: { object: GrantedObject }) => {
   const showSchema =
     RELATION_TYPES.has(object.objectType) && Boolean(object.schemaName);
 
@@ -91,9 +94,9 @@ function ObjectNameCell({ object }: { object: GrantedObject }) {
       </span>
     </span>
   );
-}
+};
 
-function GrantObjectKindBadge({ type }: { type: GrantObjectType }) {
+const GrantObjectKindBadge = ({ type }: { type: GrantObjectType }) => {
   const meta =
     GRANT_OBJECT_META[type] ?? GRANT_OBJECT_META[GrantObjectType.UNSPECIFIED];
 
@@ -103,9 +106,9 @@ function GrantObjectKindBadge({ type }: { type: GrantObjectType }) {
       {getObjectTypeLabel(type)}
     </Badge>
   );
-}
+};
 
-function GrantorCell({ object }: { object: GrantedObject }) {
+const GrantorCell = ({ object }: { object: GrantedObject }) => {
   const grantor = grantorSummary(object.grantors);
 
   if (!grantor) {
@@ -120,9 +123,9 @@ function GrantorCell({ object }: { object: GrantedObject }) {
       {grantor.text}
     </span>
   );
-}
+};
 
-function KindFilteredTable<T extends RowData>({
+const KindFilteredTable = <T extends RowData>({
   activeKind,
   columns,
   data,
@@ -152,7 +155,7 @@ function KindFilteredTable<T extends RowData>({
   searchPlaceholder: string;
   tableKey: string;
   typeOrder: GrantObjectType[];
-}) {
+}) => {
   const deferredSearch = useDeferredValue(search);
 
   const presentKinds = typeOrder.filter((type) =>
@@ -169,6 +172,18 @@ function KindFilteredTable<T extends RowData>({
 
     return slug ? [{ label: getObjectTypeLabel(type), value: slug }] : [];
   });
+
+  const handleClearFilters = () => {
+    if (onClearAll) {
+      onClearAll();
+
+      return;
+    }
+
+    onKindChange("all");
+
+    onSearchChange("");
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -195,17 +210,7 @@ function KindFilteredTable<T extends RowData>({
                 singleSelect: true,
               },
             ]}
-            onClearAll={() => {
-              if (onClearAll) {
-                onClearAll();
-
-                return;
-              }
-
-              onKindChange("all");
-
-              onSearchChange("");
-            }}
+            onClearAll={handleClearFilters}
             onSearchChange={onSearchChange}
             searchPlaceholder={searchPlaceholder}
             searchValue={search}
@@ -214,7 +219,7 @@ function KindFilteredTable<T extends RowData>({
       />
     </div>
   );
-}
+};
 
 const grantedColumns: DataTableColumnDef<GrantedObject>[] = [
   {
@@ -258,7 +263,7 @@ const grantedColumns: DataTableColumnDef<GrantedObject>[] = [
   },
 ];
 
-function GrantedObjectsTable({
+const GrantedObjectsTable = ({
   activeKind,
   facetObjects,
   objects,
@@ -274,26 +279,24 @@ function GrantedObjectsTable({
   onKindChange: (slug: string) => void;
   onSearchChange: (value: string) => void;
   search: string;
-}) {
-  return (
-    <KindFilteredTable
-      activeKind={activeKind}
-      columns={grantedColumns}
-      data={objects}
-      {...(facetObjects ? { facetData: facetObjects } : {})}
-      filterColumnId="object"
-      initialSorting={[{ desc: false, id: "object" }]}
-      kindOf={(object) => object.objectType}
-      onClearAll={onClearAll}
-      onKindChange={onKindChange}
-      onSearchChange={onSearchChange}
-      search={search}
-      searchPlaceholder="Search objects…"
-      tableKey="role-grants-objects"
-      typeOrder={GRANT_TYPE_ORDER}
-    />
-  );
-}
+}) => (
+  <KindFilteredTable
+    activeKind={activeKind}
+    columns={grantedColumns}
+    data={objects}
+    {...(facetObjects ? { facetData: facetObjects } : {})}
+    filterColumnId="object"
+    initialSorting={[{ desc: false, id: "object" }]}
+    kindOf={getGrantObjectKind}
+    onClearAll={onClearAll}
+    onKindChange={onKindChange}
+    onSearchChange={onSearchChange}
+    search={search}
+    searchPlaceholder="Search objects…"
+    tableKey="role-grants-objects"
+    typeOrder={GRANT_TYPE_ORDER}
+  />
+);
 
 export {
   GrantedObjectsTable,

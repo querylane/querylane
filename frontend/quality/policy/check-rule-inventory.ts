@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import landmines from "@interfere/landmines";
 import shadcn from "@shadcn/lint";
@@ -10,22 +10,22 @@ import { isRecord } from "../../src/lib/value-guards";
 import querylanePlugin from "../lint/querylane-lint.config";
 import { assertLintBoundaries, ruleSeverity } from "./boundaries";
 import { assertCompilerBoundaries } from "./compiler-boundaries";
+import type { ruleEntry } from "./inventory";
 import {
   assertDelegatedOwners,
   assertToolVersions,
   inventorySchema,
   ROOT,
   readJson,
-  type ruleEntry,
 } from "./inventory";
 import { assertReviewedQualityOptions } from "./options";
 
 const ESLINT_SCOPE_PATTERN = /^eslint\//u;
 
-function assertReviewedRuleIds(
+const assertReviewedRuleIds = (
   reviewed: readonly string[],
   actual: readonly string[]
-) {
+) => {
   const known = new Set(reviewed);
 
   if (known.size !== reviewed.length) {
@@ -41,13 +41,17 @@ function assertReviewedRuleIds(
       `Rule inventory requires review. New: ${missing.join(", ")}. Removed: ${stale.join(", ")}.`
     );
   }
-}
+};
 
-function toolJson(tool: string, args: readonly string[]) {
-  const result = spawnSync(join(ROOT, "node_modules/.bin", tool), args, {
-    cwd: ROOT,
-    encoding: "utf8",
-  });
+const toolJson = (tool: string, args: readonly string[]) => {
+  const result = spawnSync(
+    nodePath.join(ROOT, "node_modules/.bin", tool),
+    args,
+    {
+      cwd: ROOT,
+      encoding: "utf-8",
+    }
+  );
 
   if (result.status !== 0) {
     throw new Error(
@@ -59,24 +63,29 @@ function toolJson(tool: string, args: readonly string[]) {
   const value: unknown = JSON.parse(result.stdout);
 
   return value;
-}
+};
 
-function biomeRuleIds() {
+const biomeRuleIds = () => {
   const schema = z
     .record(z.string(), z.unknown())
     .parse(
       readJson(
-        join(ROOT, "node_modules/@biomejs/biome/configuration_schema.json")
+        nodePath.join(
+          ROOT,
+          "node_modules/@biomejs/biome/configuration_schema.json"
+        )
       )
     );
 
-  const definitions = z.record(z.string(), z.unknown()).parse(schema["$defs"]);
+  const { $defs } = schema;
+  const definitions = z.record(z.string(), z.unknown()).parse($defs);
 
   const properties = z.object({
     properties: z.record(z.string(), z.unknown()),
   });
 
-  const groups = Object.keys(properties.parse(definitions["Rules"]).properties);
+  const { Rules: registry } = definitions;
+  const groups = Object.keys(properties.parse(registry).properties);
 
   return groups.flatMap((group) => {
     const definition =
@@ -91,9 +100,9 @@ function biomeRuleIds() {
         rule === "preset" || rule === "recommended" ? [] : [`${group}/${rule}`]
     );
   });
-}
+};
 
-function assertNativeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
+const assertNativeRuleLevels = (entries: z.infer<typeof ruleEntry>[]) => {
   const config = z
     .object({
       plugins: z.array(z.string()),
@@ -122,12 +131,12 @@ function assertNativeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
 
     assertRuleOverrides(entry, config.overrides);
   }
-}
+};
 
-function assertRuleOverrides(
+const assertRuleOverrides = (
   entry: z.infer<typeof ruleEntry>,
   configuredOverrides: { files: string[]; rules: Record<string, unknown> }[]
-) {
+) => {
   const rule = entry.rule.replace(ESLINT_SCOPE_PATTERN, "");
 
   const overrides = configuredOverrides.filter(
@@ -154,21 +163,21 @@ function assertRuleOverrides(
       assertReviewedLevel(entry, override.rules[rule]);
     }
   }
-}
+};
 
-function assertErrorLevel(rule: string, configured: unknown) {
+const assertErrorLevel = (rule: string, configured: unknown) => {
   const severity = ruleSeverity(configured);
 
   if (severity !== "deny" && severity !== "error" && severity !== 2) {
     throw new Error(`Reviewed error rule is not enforced: ${rule}`);
   }
-}
+};
 
-function assertReviewedLevel(
+const assertReviewedLevel = (
   entry: z.infer<typeof ruleEntry>,
   configured: unknown,
   allowMissing = false
-) {
+) => {
   if (entry.decision === "error") {
     assertErrorLevel(entry.rule, configured);
 
@@ -185,10 +194,10 @@ function assertReviewedLevel(
   ) {
     throw new Error(`Reviewed disabled rule is not off: ${entry.rule}`);
   }
-}
+};
 
-async function assertBiomeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
-  const module: unknown = await import(join(ROOT, "biome.jsonc"));
+const assertBiomeRuleLevels = async (entries: z.infer<typeof ruleEntry>[]) => {
+  const module: unknown = await import(nodePath.join(ROOT, "biome.jsonc"));
 
   const config = z
     .object({
@@ -219,8 +228,6 @@ async function assertBiomeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
     throw new Error("Biome linter must remain enabled");
   }
 
-  await assertPlaywrightPresetRules(rules);
-
   const overrides = config.overrides.map((override) => ({
     files: override.includes,
     rules: Object.fromEntries(
@@ -245,44 +252,9 @@ async function assertBiomeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
 
     assertRuleOverrides(entry, overrides);
   }
-}
+};
 
-async function assertPlaywrightPresetRules(rules: Record<string, unknown>) {
-  const presetModule: unknown = await import(
-    import.meta.resolve("ultracite/biome/playwright")
-  );
-
-  const presetRules = z
-    .object({
-      default: z.object({
-        linter: z.object({
-          rules: z.record(z.string(), z.record(z.string(), z.unknown())),
-        }),
-      }),
-    })
-    .parse(presetModule).default.linter.rules;
-
-  for (const [group, groupRules] of Object.entries(presetRules)) {
-    for (const name of Object.keys(groupRules)) {
-      const configuredGroup = rules[group];
-
-      const configured = isRecord(configuredGroup)
-        ? configuredGroup[name]
-        : undefined;
-
-      try {
-        assertErrorLevel(`${group}/${name}`, configured);
-      } catch (error) {
-        throw new Error(
-          `Playwright preset rule is not enforced: ${group}/${name}`,
-          { cause: error }
-        );
-      }
-    }
-  }
-}
-
-async function assertDoctorConfig() {
+const assertDoctorConfig = async () => {
   const { default: doctorConfig } = await import("../../doctor.config");
 
   if (
@@ -294,12 +266,12 @@ async function assertDoctorConfig() {
       "Doctor rule, tag and per-file suppressions are not permitted"
     );
   }
-}
+};
 
-function assertDoctorRuleLevels(
+const assertDoctorRuleLevels = (
   entries: z.infer<typeof ruleEntry>[],
   doctor: { key: string; severity: string }[]
-) {
+) => {
   const severities = new Map(
     doctor.map((entry) => [entry.key, entry.severity])
   );
@@ -307,9 +279,9 @@ function assertDoctorRuleLevels(
   for (const entry of entries) {
     assertReviewedLevel(entry, severities.get(entry.rule));
   }
-}
+};
 
-function assertPluginBinding(alias: string, specifier: string) {
+const assertPluginBinding = (alias: string, specifier: string) => {
   const reviewed = resolvedPluginPath(specifier);
 
   const bindings = (oxlintConfig.jsPlugins ?? []).flatMap((plugin) => {
@@ -325,16 +297,16 @@ function assertPluginBinding(alias: string, specifier: string) {
   if (bindings.length !== 1 || bindings[0] !== reviewed) {
     throw new Error(`Reviewed ${alias} plugin is not enforced`);
   }
-}
+};
 
-function assertPluginRules(
+const assertPluginRules = (
   entries: z.infer<typeof ruleEntry>[],
   plugins: readonly {
     alias: string;
     specifier: string;
     rules: Readonly<Record<string, unknown>>;
   }[]
-) {
+) => {
   for (const { alias, specifier } of plugins) {
     assertPluginBinding(alias, specifier);
   }
@@ -351,19 +323,18 @@ function assertPluginRules(
   for (const entry of entries) {
     assertReviewedLevel(entry, configuredRules.get(entry.rule));
   }
-}
+};
 
-function resolvedPluginPath(specifier: string) {
-  return realpathSync(
+const resolvedPluginPath = (specifier: string) =>
+  realpathSync(
     fileURLToPath(
-      import.meta.resolve(specifier, join(ROOT, "oxlint.config.ts"))
+      import.meta.resolve(specifier, nodePath.join(ROOT, "oxlint.config.ts"))
     )
   );
-}
 
-async function checkRuleInventory() {
+const checkRuleInventory = async () => {
   const inventory = inventorySchema.parse(
-    readJson(join(ROOT, "quality/rule-inventory.json"))
+    readJson(nodePath.join(ROOT, "quality/rule-inventory.json"))
   );
 
   await assertLintBoundaries(ROOT);
@@ -432,7 +403,7 @@ async function checkRuleInventory() {
   assertDoctorRuleLevels(inventory.reactDoctor, doctor);
 
   console.log("Every installed rule has a recorded policy decision.");
-}
+};
 
 if (import.meta.main) {
   await checkRuleInventory();

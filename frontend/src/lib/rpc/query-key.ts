@@ -21,11 +21,15 @@ interface ConnectListAllQueryKeyOptions<
   input?: MessageInitShape<Input> | undefined;
 }
 
-export function createConnectListAllQueryKey<
+export const createConnectListAllQueryKey = <
   Input extends DescMessage,
   Output extends DescMessage,
->({ input, method, transport }: ConnectListAllQueryKeyOptions<Input, Output>) {
-  return [
+>({
+  input,
+  method,
+  transport,
+}: ConnectListAllQueryKeyOptions<Input, Output>) =>
+  [
     ...createConnectQueryKey({
       cardinality: undefined,
       input,
@@ -34,15 +38,16 @@ export function createConnectListAllQueryKey<
     }),
     "list-all",
   ] as const;
-}
 
-export function createConnectMethodQueryKey<
+export const createConnectMethodQueryKey = <
   Input extends DescMessage,
   Output extends DescMessage,
->({ method, transport }: ConnectMethodKeyOptions<Input, Output>) {
-  return createConnectQueryKey({
+>({
+  method,
+  transport,
+}: ConnectMethodKeyOptions<Input, Output>) =>
+  createConnectQueryKey({
     cardinality: undefined,
     schema: method,
     transport,
   });
-}

@@ -1,5 +1,6 @@
 import { createClient } from "@connectrpc/connect";
-import { create, type StateCreator } from "zustand";
+import type { StateCreator } from "zustand";
+import { create } from "zustand";
 
 import { captureException, logger } from "@/lib/diagnostics";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
@@ -7,15 +8,11 @@ import { reportAppUiError } from "@/lib/errors/reporting";
 import type { AppUiError } from "@/lib/errors/types";
 import { transport } from "@/lib/rpc/transport";
 import { AppDatabaseStatus_State } from "@/protogen/querylane/console/v1alpha1/console_pb";
-import {
-  type GetOnboardingStateResponse,
-  OnboardingService,
-} from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import type { GetOnboardingStateResponse } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import { OnboardingService } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import { registerSetupRequiredHandler } from "@/stores/setup/required-signal";
-import {
-  type RoutingWarningCode,
-  resolveRoutingDecision,
-} from "@/stores/setup/routing";
+import type { RoutingWarningCode } from "@/stores/setup/routing";
+import { resolveRoutingDecision } from "@/stores/setup/routing";
 
 type SetupStatus =
   | "booting"
@@ -45,7 +42,7 @@ type SetupStoreSet = Parameters<SetupStoreCreator>[0];
 
 type SetupStoreGet = Parameters<SetupStoreCreator>[1];
 
-function warnIfNeeded(warningCode: RoutingWarningCode | null) {
+const warnIfNeeded = (warningCode: RoutingWarningCode | null) => {
   if (!warningCode) {
     return;
   }
@@ -54,15 +51,15 @@ function warnIfNeeded(warningCode: RoutingWarningCode | null) {
     area: "setup-store",
     warningCode,
   });
-}
+};
 
-function createBootError(
+const createBootError = (
   error: unknown,
   context: {
     action: string;
     source: "boot" | "setup";
   }
-) {
+) => {
   const uiError = normalizeAppUiError(error, {
     action: context.action,
     area: "setup-store",
@@ -72,26 +69,26 @@ function createBootError(
   reportAppUiError(uiError);
 
   return uiError;
-}
+};
 
-function setBootError(
+const setBootError = (
   set: SetupStoreSet,
   error: unknown,
   context: {
     action: string;
     source: "boot" | "setup";
   }
-) {
+) => {
   set({
     bootError: createBootError(error, context),
     status: "boot_error",
   });
-}
+};
 
-function applyOnboardingState(
+const applyOnboardingState = (
   set: SetupStoreSet,
   response: GetOnboardingStateResponse
-) {
+) => {
   const dbState =
     response.appDatabaseStatus?.state ?? AppDatabaseStatus_State.UNSPECIFIED;
 
@@ -107,13 +104,13 @@ function applyOnboardingState(
     status: decision.routeTarget === "ready" ? "ready" : "onboarding",
     warningCode: decision.warningCode,
   });
-}
+};
 
-function createRefreshOnboardingStateAction(
+const createRefreshOnboardingStateAction = (
   set: SetupStoreSet,
   requestSequence: { current: number }
-) {
-  return (async () => {
+) =>
+  (async () => {
     requestSequence.current += 1;
 
     const requestId = requestSequence.current;
@@ -137,10 +134,9 @@ function createRefreshOnboardingStateAction(
       });
     }
   }) satisfies SetupState["refreshOnboardingState"];
-}
 
-function createBootstrapAction(set: SetupStoreSet, get: SetupStoreGet) {
-  return (async () => {
+const createBootstrapAction = (set: SetupStoreSet, get: SetupStoreGet) =>
+  (async () => {
     set({
       bootError: null,
       status: "booting",
@@ -148,13 +144,12 @@ function createBootstrapAction(set: SetupStoreSet, get: SetupStoreGet) {
 
     await get().refreshOnboardingState();
   }) satisfies SetupState["bootstrap"];
-}
 
-function createVerifyAfterSetupAction(
+const createVerifyAfterSetupAction = (
   set: SetupStoreSet,
   requestSequence: { current: number }
-) {
-  return (async () => {
+) =>
+  (async () => {
     set({
       bootError: null,
       status: "verifying",
@@ -183,10 +178,9 @@ function createVerifyAfterSetupAction(
       });
     }
   }) satisfies SetupState["verifyAfterSetup"];
-}
 
-function createSetSetupRequiredAction(set: SetupStoreSet, get: SetupStoreGet) {
-  return (() => {
+const createSetSetupRequiredAction = (set: SetupStoreSet, get: SetupStoreGet) =>
+  (() => {
     set({
       bootError: null,
       onboardingState: null,
@@ -197,13 +191,12 @@ function createSetSetupRequiredAction(set: SetupStoreSet, get: SetupStoreGet) {
 
     get()
       .refreshOnboardingState()
-      .catch((error: unknown) => {
-        captureException(error);
+      .catch((refreshError: unknown) => {
+        captureException(refreshError);
       });
   }) satisfies SetupState["setSetupRequired"];
-}
 
-function createSetupStore() {
+const createSetupStore = () => {
   const requestSequence = { current: 0 };
 
   return create<SetupState>()((set, get) => ({
@@ -221,7 +214,7 @@ function createSetupStore() {
     verifyAfterSetup: createVerifyAfterSetupAction(set, requestSequence),
     warningCode: null,
   }));
-}
+};
 
 const setupStore = createSetupStore();
 

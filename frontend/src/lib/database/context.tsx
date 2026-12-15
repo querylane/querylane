@@ -2,6 +2,10 @@
 
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import React from "react";
+import {
+  CONSOLE_CONFIG_STATIC_QUERY_OPTIONS,
+  useGetConsoleConfigQuery,
+} from "@/hooks/api/console";
 import { useGetDatabaseQuery } from "@/hooks/api/database/detail";
 import {
   databasesForInstanceQueryInput,
@@ -13,157 +17,165 @@ import {
   useListAllInstancesQuery,
 } from "@/hooks/api/instance/list";
 import { resolveCurrentAdminPage } from "@/lib/admin/page";
-import { DbContext, type DbContextType } from "@/lib/database/context-state";
+import type { DbContextType } from "@/lib/database/context-state";
+import { DbContext } from "@/lib/database/context-state";
+import type { RouteSelectionIds } from "@/lib/database/navigation";
 import {
-  type RouteSelectionIds,
   resolveScopeLevel,
   useNavigationCallbacks,
 } from "@/lib/database/navigation";
+import type {
+  PersistedNavigationSelection,
+  PersistedNavigationSelectionStore,
+} from "@/lib/database/persistence";
 import {
   arePersistedSelectionsEqual,
-  type PersistedNavigationSelection,
-  type PersistedNavigationSelectionStore,
   readPersistedNavigationSelectionStore,
   writePersistedNavigationSelectionStore,
 } from "@/lib/database/persistence";
-import { buildResourceCollectionQueryState } from "@/lib/database/query-state";
+import {
+  buildResourceCollectionQueryState,
+  resolveDatabaseCollectionState,
+} from "@/lib/database/query-state";
+import type {
+  PostgresDatabase,
+  PostgresInstance,
+} from "@/lib/database/resource-mappers";
 import {
   createFallbackDatabase,
   mapDatabase,
   mapInstance,
-  type PostgresDatabase,
-  type PostgresInstance,
 } from "@/lib/database/resource-mappers";
 import {
   pickSelectedResource,
   resolveSelectedResource,
   resolveValidSelectionId,
-  shouldEnableDatabaseSelectionQuery,
 } from "@/lib/domain/db-selection-utils";
 import { buildDatabaseName, buildInstanceName } from "@/lib/resources/names";
 import { useCurrentRouteIds } from "@/lib/routes/ids";
 import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 const EMPTY_DB_ARRAY: PostgresDatabase[] = [];
 const EMPTY_INSTANCE_ARRAY: PostgresInstance[] = [];
 
-function useSelectedInstanceResource({
-  effectiveInstanceId,
+const useSelectedInstanceResource = ({
+  canReadInstances,
   instances,
   routeInstanceId,
 }: {
-  effectiveInstanceId?: string | undefined;
+  canReadInstances: boolean;
   instances: PostgresInstance[];
   routeInstanceId?: string | undefined;
-}) {
+}) => {
+  const enabled = canReadInstances && isNonEmptyString(routeInstanceId);
+
   const selectedInstanceQuery = useGetInstanceQuery(
-    isNonEmptyString(routeInstanceId)
-      ? { name: buildInstanceName(routeInstanceId) }
-      : undefined,
+    enabled ? { name: buildInstanceName(routeInstanceId) } : undefined,
     {
-      enabled: Boolean(routeInstanceId),
+      enabled,
       refetchOnReconnect: true,
     }
   );
 
-  const queryInstance = selectedInstanceQuery.data?.instance;
+  const queryInstance = enabled
+    ? selectedInstanceQuery.data?.instance
+    : undefined;
 
   const selectedInstance = queryInstance
     ? mapInstance(queryInstance)
-    : pickSelectedResource(instances, effectiveInstanceId);
+    : pickSelectedResource(instances, routeInstanceId);
 
   return {
     selectedInstance,
     selectedInstanceQuery,
   };
-}
+};
 
-function useSelectedDatabase({
+const useSelectedDatabase = ({
   databases,
-  effectiveDatabaseId,
-  effectiveInstanceId,
-  hydrateSelectedDatabaseFromQuery,
-  selectedInstanceResolved,
+  databasesQueryEnabled,
+  databaseId,
+  instanceId,
+  routeDatabaseId,
 }: {
   databases: PostgresDatabase[];
-  effectiveDatabaseId?: string | undefined;
-  effectiveInstanceId?: string | undefined;
-  hydrateSelectedDatabaseFromQuery: boolean;
-  selectedInstanceResolved: boolean;
-}) {
-  const databaseQueryEnabled = shouldEnableDatabaseSelectionQuery({
-    effectiveDatabaseId,
-    effectiveInstanceId,
-    hydrateSelectedDatabaseFromQuery,
+  databasesQueryEnabled: boolean;
+  databaseId?: string | undefined;
+  instanceId?: string | undefined;
+  routeDatabaseId?: string | undefined;
+}) => {
+  const listedDatabase = pickSelectedResource(databases, databaseId);
+
+  const hydrateSelection =
+    databasesQueryEnabled &&
+    !isNonEmptyString(routeDatabaseId) &&
+    listedDatabase === null;
+
+  const input =
+    hydrateSelection &&
+    isNonEmptyString(instanceId) &&
+    isNonEmptyString(databaseId)
+      ? { name: buildDatabaseName(instanceId, databaseId) }
+      : undefined;
+
+  const selectedDatabaseQuery = useGetDatabaseQuery(input, {
+    enabled: input !== undefined,
   });
 
-  const selectedDatabaseQuery = useGetDatabaseQuery(
-    isNonEmptyString(effectiveInstanceId) &&
-      typeof effectiveDatabaseId === "string" &&
-      effectiveDatabaseId.length > 0
-      ? {
-          name: buildDatabaseName(effectiveInstanceId, effectiveDatabaseId),
-        }
-      : undefined,
-    {
-      enabled: databaseQueryEnabled,
-    }
-  );
+  const queryDatabase = input
+    ? selectedDatabaseQuery.data?.database
+    : undefined;
 
-  const queryDatabase = selectedDatabaseQuery.data?.database;
-
-  const databaseFallback =
-    !databaseQueryEnabled &&
-    selectedInstanceResolved &&
-    typeof effectiveInstanceId === "string" &&
-    effectiveInstanceId.length > 0 &&
-    typeof effectiveDatabaseId === "string" &&
-    effectiveDatabaseId.length > 0
-      ? createFallbackDatabase(effectiveInstanceId, effectiveDatabaseId)
+  const routeDatabase =
+    isNonEmptyString(instanceId) && isNonEmptyString(routeDatabaseId)
+      ? createFallbackDatabase(instanceId, routeDatabaseId)
       : null;
 
-  const selectedDatabase = resolveSelectedResource({
-    fallbackItem: databaseFallback,
+  return resolveSelectedResource({
+    fallbackItem: routeDatabase,
     items: databases,
     queryItem: queryDatabase ? mapDatabase(queryDatabase) : null,
-    selectedId: effectiveDatabaseId,
+    selectedId: databaseId,
   });
+};
 
-  return selectedDatabase;
-}
-
-function resolveDatabaseCandidate(
-  routeDatabaseId: string | undefined,
-  persistedDatabaseId: string | undefined,
-  databases: PostgresDatabase[]
-) {
-  return (
-    routeDatabaseId ??
-    persistedDatabaseId ??
-    databases.find((database) => !database.isSystemDatabase)?.id ??
-    databases[0]?.id
-  );
-}
-
-function shouldHydrateSelectedDatabase(
-  routeDatabaseId: string | undefined,
-  effectiveDatabaseId: string | undefined,
-  databases: PostgresDatabase[]
-) {
-  if ((routeDatabaseId ?? "") || !isNonEmptyString(effectiveDatabaseId)) {
-    return false;
+const resolveDatabaseSelectionId = ({
+  databases,
+  enabled,
+  isPending,
+  persistedDatabaseId,
+  routeDatabaseId,
+}: {
+  databases: PostgresDatabase[];
+  enabled: boolean;
+  isPending: boolean;
+  persistedDatabaseId?: string | undefined;
+  routeDatabaseId?: string | undefined;
+}) => {
+  if (isNonEmptyString(routeDatabaseId)) {
+    return routeDatabaseId;
   }
 
-  return databases.every((database) => database.id !== effectiveDatabaseId);
-}
+  return enabled
+    ? resolveValidSelectionId({
+        candidateId:
+          persistedDatabaseId ??
+          databases.find((database) => !database.isSystemDatabase)?.id ??
+          databases[0]?.id,
+        items: databases,
+        loaded: !isPending,
+      })
+    : undefined;
+};
 
-function usePersistedNavigationSelections() {
+const usePersistedNavigationSelections = (canReadCatalog: boolean) => {
   const [store, setStore] = React.useState<PersistedNavigationSelectionStore>(
     () => readPersistedNavigationSelectionStore()
   );
 
   const persistSelection = (ids: RouteSelectionIds) => {
-    if (!isNonEmptyString(ids.instanceId)) {
+    if (!(canReadCatalog && isNonEmptyString(ids.instanceId))) {
       return;
     }
 
@@ -189,45 +201,14 @@ function usePersistedNavigationSelections() {
   };
 
   return { persistSelection, store };
-}
+};
 
-function getPersistedSelection(
+const getPersistedSelection = (
   store: PersistedNavigationSelectionStore,
   instanceId: string | undefined
-) {
-  return isNonEmptyString(instanceId) ? (store[instanceId] ?? {}) : {};
-}
+) => (isNonEmptyString(instanceId) ? (store[instanceId] ?? {}) : {});
 
-function deriveInstanceQueryPolicy({
-  effectiveInstanceId,
-  routeInstanceId,
-  selectedInstancePending,
-  selectedInstanceStatus,
-}: {
-  effectiveInstanceId: string | undefined;
-  routeInstanceId: string | undefined;
-  selectedInstancePending: boolean;
-  selectedInstanceStatus: PostgresInstance["status"] | undefined;
-}) {
-  const selectedInstanceResolved =
-    selectedInstanceStatus !== undefined ||
-    !isNonEmptyString(routeInstanceId) ||
-    !selectedInstancePending;
-
-  const suppressChildAutoQueries =
-    selectedInstanceResolved && selectedInstanceStatus !== "connected";
-
-  return {
-    databasesQueryEnabled:
-      isNonEmptyString(effectiveInstanceId) &&
-      selectedInstanceStatus === "connected",
-    selectedInstanceResolved,
-    suppressDatabasesQuery:
-      isNonEmptyString(effectiveInstanceId) && suppressChildAutoQueries,
-  };
-}
-
-function useDbProviderValue() {
+const useDbProviderValue = () => {
   const navigate = useNavigate({ from: "/" });
 
   const location = useLocation({
@@ -238,6 +219,7 @@ function useDbProviderValue() {
   });
 
   const routeIds = useCurrentRouteIds();
+  const { instanceId, databaseId: routeDatabaseId } = routeIds;
   const viewLevel = resolveScopeLevel(routeIds);
 
   const currentPage = resolveCurrentAdminPage({
@@ -246,145 +228,137 @@ function useDbProviderValue() {
     value: location.search.page,
   });
 
+  const permissionsQuery = useGetConsoleConfigQuery(
+    undefined,
+    CONSOLE_CONFIG_STATIC_QUERY_OPTIONS
+  );
+
+  const permissions = permissionsQuery.isSuccess
+    ? permissionsQuery.data.effectivePermissions
+    : [];
+
+  const canReadInstances = permissions.includes(Permission.INSTANCES_READ);
+  const canReadCatalog = permissions.includes(Permission.CATALOG_READ);
+
   const { persistSelection, store: persistedNavigationSelectionStore } =
-    usePersistedNavigationSelections();
+    usePersistedNavigationSelections(canReadCatalog);
 
   const instancesQuery = useListAllInstancesQuery(
     DEFAULT_ALL_INSTANCES_QUERY_INPUT,
     {
+      enabled: canReadInstances,
       refetchOnReconnect: true,
     }
   );
 
-  const instances =
-    instancesQuery.data?.instances.map(mapInstance) ?? EMPTY_INSTANCE_ARRAY;
-
-  const routeInstanceId = routeIds.instanceId;
-
-  const effectiveInstanceId = resolveValidSelectionId({
-    candidateId: routeInstanceId,
-    items: instances,
-    loaded: !instancesQuery.isPending,
-  });
+  const instances = canReadInstances
+    ? (instancesQuery.data?.instances.map(mapInstance) ?? EMPTY_INSTANCE_ARRAY)
+    : EMPTY_INSTANCE_ARRAY;
 
   const { selectedInstance, selectedInstanceQuery } =
     useSelectedInstanceResource({
-      effectiveInstanceId,
+      canReadInstances,
       instances,
-      routeInstanceId,
+      routeInstanceId: instanceId,
     });
 
-  const persistedSelection = getPersistedSelection(
-    persistedNavigationSelectionStore,
-    routeInstanceId
-  );
-
-  const selectedInstanceStatus = selectedInstance?.status;
-
-  const {
-    databasesQueryEnabled,
-    selectedInstanceResolved,
-    suppressDatabasesQuery,
-  } = deriveInstanceQueryPolicy({
-    effectiveInstanceId,
-    routeInstanceId,
-    selectedInstancePending: selectedInstanceQuery.isPending,
-    selectedInstanceStatus,
-  });
+  const databasesQueryEnabled =
+    canReadCatalog &&
+    isNonEmptyString(instanceId) &&
+    selectedInstance?.status === "connected";
 
   const databasesQuery = useListAllDatabasesQuery(
-    isNonEmptyString(effectiveInstanceId)
-      ? databasesForInstanceQueryInput(effectiveInstanceId)
+    isNonEmptyString(instanceId)
+      ? databasesForInstanceQueryInput(instanceId)
       : undefined,
     {
       enabled: databasesQueryEnabled,
     }
   );
 
-  const databases =
-    databasesQuery.data?.databases.map(mapDatabase) ?? EMPTY_DB_ARRAY;
+  const databases = databasesQueryEnabled
+    ? (databasesQuery.data?.databases.map(mapDatabase) ?? EMPTY_DB_ARRAY)
+    : EMPTY_DB_ARRAY;
 
-  const databaseCandidate = resolveDatabaseCandidate(
-    routeIds.databaseId,
-    persistedSelection.databaseId,
-    databases
+  const persistedSelection = getPersistedSelection(
+    persistedNavigationSelectionStore,
+    instanceId
   );
 
-  const effectiveDatabaseId = isNonEmptyString(effectiveInstanceId)
-    ? resolveValidSelectionId({
-        candidateId: databaseCandidate,
-        items: databases,
-        loaded: databasesQueryEnabled ? !databasesQuery.isPending : false,
-      })
-    : undefined;
+  const databaseId = resolveDatabaseSelectionId({
+    databases,
+    enabled: databasesQueryEnabled,
+    isPending: databasesQuery.isPending,
+    persistedDatabaseId: persistedSelection.databaseId,
+    routeDatabaseId,
+  });
 
   const effectiveIds: RouteSelectionIds = {
-    databaseId: effectiveDatabaseId,
-    instanceId: effectiveInstanceId,
+    databaseId,
+    instanceId,
   };
 
   const persistSelectionRef = React.useRef(persistSelection);
 
-  React.useEffect(function syncPersistSelectionRef() {
+  const syncPersistSelectionRef = function syncPersistSelectionRef() {
     persistSelectionRef.current = persistSelection;
-  });
+  };
 
-  React.useEffect(
-    function persistEffectiveSelection() {
-      persistSelectionRef.current({
-        databaseId: effectiveDatabaseId,
-        instanceId: effectiveInstanceId,
-      });
-    },
-    [effectiveDatabaseId, effectiveInstanceId]
-  );
+  React.useEffect(syncPersistSelectionRef);
+
+  const persistEffectiveSelection = function persistEffectiveSelection() {
+    if (databasesQueryEnabled) {
+      persistSelectionRef.current({ databaseId, instanceId });
+    }
+  };
+
+  React.useEffect(persistEffectiveSelection, [
+    databaseId,
+    databasesQueryEnabled,
+    instanceId,
+  ]);
 
   const queryStates = {
-    databases: buildResourceCollectionQueryState({
-      enabled: databasesQueryEnabled,
-      error: databasesQuery.error,
-      isFetching: databasesQuery.isFetching,
-      isPending: databasesQuery.isPending,
-      items: databases,
-      suppressedReason: suppressDatabasesQuery
-        ? "instance-not-connected"
-        : null,
+    databases: resolveDatabaseCollectionState({
+      canReadCatalog,
+      databasesQuery,
+      databasesQueryEnabled,
+      hasData: databases.length > 0,
+      instanceId,
+      permissionsQuery,
+      selectedInstanceQuery,
     }),
     instances: buildResourceCollectionQueryState({
-      enabled: true,
-      error: instancesQuery.error,
-      isFetching: instancesQuery.isFetching,
-      isPending: instancesQuery.isPending,
-      items: instances,
+      hasData: instances.length > 0,
+      query: canReadInstances ? instancesQuery : permissionsQuery,
+      suppressedReason:
+        permissionsQuery.isSuccess && !canReadInstances
+          ? "permission-denied"
+          : null,
     }),
   };
 
   const selectedDatabase = useSelectedDatabase({
+    databaseId,
     databases,
-    effectiveDatabaseId,
-    effectiveInstanceId,
-    hydrateSelectedDatabaseFromQuery: shouldHydrateSelectedDatabase(
-      routeIds.databaseId,
-      effectiveDatabaseId,
-      databases
-    ),
-    selectedInstanceResolved,
+    databasesQueryEnabled,
+    instanceId,
+    routeDatabaseId,
   });
 
-  const refetchDatabases = databasesQuery.refetch;
-  const refetchInstances = instancesQuery.refetch;
-  const refetchSelectedInstance = selectedInstanceQuery.refetch;
-
   const retryInstanceCatalog = async () => {
-    await Promise.allSettled([refetchDatabases()]);
-
-    await Promise.allSettled([refetchInstances(), refetchSelectedInstance()]);
+    await Promise.allSettled([
+      permissionsQuery.isError && permissionsQuery.refetch(),
+      instancesQuery.isEnabled && instancesQuery.refetch(),
+      selectedInstanceQuery.isEnabled && selectedInstanceQuery.refetch(),
+      databasesQuery.isEnabled && databasesQuery.refetch(),
+    ]);
   };
 
   const navigationCallbacks = useNavigationCallbacks({
     currentPage,
-    effDatabaseId: effectiveDatabaseId,
-    instanceId: effectiveInstanceId,
+    effDatabaseId: databaseId,
+    instanceId,
     navigate,
     persistSelection,
   });
@@ -407,12 +381,12 @@ function useDbProviderValue() {
   };
 
   return value;
-}
+};
 
-function DbProvider({ children }: { children: React.ReactNode }) {
+const DbProvider = ({ children }: { children: React.ReactNode }) => {
   const value = useDbProviderValue();
 
   return <DbContext.Provider value={value}>{children}</DbContext.Provider>;
-}
+};
 
 export { DbProvider };

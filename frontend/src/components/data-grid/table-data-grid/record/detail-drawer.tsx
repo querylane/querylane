@@ -1,6 +1,7 @@
+import type { ChangeDetails } from "@ui-sdk/core";
 import { parseNumber } from "@ui-sdk/core/number";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { RecordField } from "@/components/data-grid/table-data-grid/record/field";
 import {
   InputGroup,
@@ -8,16 +9,16 @@ import {
   InputGroupButton,
   InputGroupInput,
   InputGroupText,
-} from "@/components/querylane-ui/forms/input-group";
+} from "@/components/ui/querylane/forms/input-group";
 import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
+} from "@/components/ui/querylane/overlays/sheet/layout";
 import {
   Sheet,
   SheetContent,
-} from "@/components/querylane-ui/overlays/sheet/sheet";
+} from "@/components/ui/querylane/overlays/sheet/sheet";
 import { formatCellForClipboard } from "@/features/data-explorer/table-data/export/cell-value";
 import type { QualifiedTableName } from "@/lib/resources/parse";
 import type {
@@ -27,13 +28,22 @@ import type {
 
 const DIGITS_PATTERN = /^\p{Decimal_Number}*$/u;
 
-function clampRowNumber(rowNumber: number, rowCount: number) {
+const clampRowNumber = (rowNumber: number, rowCount: number) => {
   const maxRowNumber = Math.max(rowCount, 1);
 
   return Math.min(Math.max(rowNumber, 1), maxRowNumber);
-}
+};
 
-function RowNumberNavigator({
+const validateRowNumberDraft = (
+  value: string,
+  details: ChangeDetails<"input-change" | "none">
+) => {
+  if (!DIGITS_PATTERN.test(value)) {
+    details.cancel();
+  }
+};
+
+const RowNumberNavigator = ({
   hasNext,
   hasPrev,
   onNext,
@@ -49,10 +59,10 @@ function RowNumberNavigator({
   onRowIndexChange: (nextRowIndex: number) => void;
   rowCount: number;
   rowIndex: number;
-}) {
+}) => {
   const currentRowNumber = String(rowIndex + 1);
 
-  function commitRowNumber(rowNumber: number) {
+  const commitRowNumber = (rowNumber: number) => {
     const nextRowNumber = clampRowNumber(rowNumber, rowCount);
     const nextRowIndex = nextRowNumber - 1;
 
@@ -61,9 +71,9 @@ function RowNumberNavigator({
     }
 
     return nextRowNumber;
-  }
+  };
 
-  function commitDraftRowNumber(input: HTMLInputElement) {
+  const commitDraftRowNumber = (input: HTMLInputElement) => {
     const locale = input.ownerDocument.defaultView?.navigator.language;
 
     const parsed = DIGITS_PATTERN.test(input.value)
@@ -79,9 +89,9 @@ function RowNumberNavigator({
     const nextRowNumber = commitRowNumber(parsed);
 
     input.value = String(nextRowNumber);
-  }
+  };
 
-  function handleRowNumberKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  const handleRowNumberKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") {
       return;
     }
@@ -89,7 +99,11 @@ function RowNumberNavigator({
     event.preventDefault();
 
     commitDraftRowNumber(event.currentTarget);
-  }
+  };
+
+  const commitRowNumberOnBlur = (event: FocusEvent<HTMLInputElement>) => {
+    commitDraftRowNumber(event.currentTarget);
+  };
 
   return (
     <InputGroup
@@ -115,15 +129,9 @@ function RowNumberNavigator({
         disabled={rowCount <= 1}
         inputMode="numeric"
         key={currentRowNumber}
-        onBlur={(event) => {
-          commitDraftRowNumber(event.currentTarget);
-        }}
+        onBlur={commitRowNumberOnBlur}
         onKeyDown={handleRowNumberKeyDown}
-        onValueChange={(value, details) => {
-          if (!DIGITS_PATTERN.test(value)) {
-            details.cancel();
-          }
-        }}
+        onValueChange={validateRowNumberDraft}
         presentation="identifier"
         type="text"
       />
@@ -143,7 +151,7 @@ function RowNumberNavigator({
       </InputGroupAddon>
     </InputGroup>
   );
-}
+};
 
 interface RecordDetailDrawerProps {
   columns: TableResultColumn[];
@@ -164,7 +172,7 @@ interface RecordDetailDrawerProps {
   title?: string | undefined;
 }
 
-function RecordDetailDrawer({
+const RecordDetailDrawer = ({
   columns,
   hasNext,
   hasPrev,
@@ -180,7 +188,7 @@ function RecordDetailDrawer({
   rowIndex,
   tableName,
   title,
-}: RecordDetailDrawerProps) {
+}: RecordDetailDrawerProps) => {
   const primaryKeyValues: string[] = [];
 
   for (const column of columns) {
@@ -243,6 +251,6 @@ function RecordDetailDrawer({
       </SheetContent>
     </Sheet>
   );
-}
+};
 
 export { RecordDetailDrawer };

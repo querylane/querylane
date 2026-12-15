@@ -3,11 +3,10 @@ import type { QueryRuntimeInsight } from "@/protogen/querylane/console/v1alpha1/
 const MILLISECONDS_PER_SECOND = 1000;
 const PERCENT_RATIO_MULTIPLIER = 100;
 
-export function formatInsightInteger(value: bigint | number) {
-  return value.toLocaleString();
-}
+export const formatInsightInteger = (value: bigint | number) =>
+  value.toLocaleString();
 
-export function formatInsightMs(value: number) {
+export const formatInsightMs = (value: number) => {
   if (!Number.isFinite(value) || value < 0) {
     return "—";
   }
@@ -21,29 +20,28 @@ export function formatInsightMs(value: number) {
   }
 
   return `${value.toFixed(1)} ms`;
-}
+};
 
-export function formatInsightPercent(value: number) {
+export const formatInsightPercent = (value: number) => {
   if (!Number.isFinite(value) || value < 0) {
     return "—";
   }
 
   return `${Math.round(value * PERCENT_RATIO_MULTIPLIER).toLocaleString()}%`;
-}
+};
 
-export function formatQualifiedTable(schemaName: string, tableName: string) {
-  return `${schemaName}.${tableName}`;
-}
+export const formatQualifiedTable = (schemaName: string, tableName: string) =>
+  `${schemaName}.${tableName}`;
 
-export function insightProgressValue(ratio: number) {
+export const insightProgressValue = (ratio: number) => {
   if (!Number.isFinite(ratio) || ratio <= 0) {
     return 0;
   }
 
   return Math.min(ratio * PERCENT_RATIO_MULTIPLIER, PERCENT_RATIO_MULTIPLIER);
-}
+};
 
-export function queryInsightLabel(query: QueryRuntimeInsight) {
+export const queryInsightLabel = (query: QueryRuntimeInsight) => {
   const queryText = query.query.trim();
 
   if (queryText) {
@@ -55,4 +53,4 @@ export function queryInsightLabel(query: QueryRuntimeInsight) {
   }
 
   return "Query text unavailable";
-}
+};

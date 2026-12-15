@@ -1,7 +1,7 @@
 import type { HealthRowModel } from "@/components/console-pages/instance/health/health-status";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function unavailableRow({
+const unavailableRow = ({
   id,
   label,
   reason,
@@ -9,7 +9,7 @@ function unavailableRow({
   id: string;
   label: string;
   reason: string | undefined;
-}) {
+}) => {
   const value = isNonEmptyString(reason?.trim())
     ? reason?.trim()
     : "Not reported by the latest health check.";
@@ -21,6 +21,6 @@ function unavailableRow({
     summary: isNonEmptyString(reason?.trim()) ? reason?.trim() : "No data",
     tone: isNonEmptyString(reason?.trim()) ? "error" : "muted",
   } satisfies HealthRowModel;
-}
+};
 
 export { unavailableRow };

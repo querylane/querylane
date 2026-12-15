@@ -1,6 +1,6 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { cn } from "cn";
 import { BaseUiAgent } from "@/features/ui-agent/base/adapter";
-import { cn } from "@/lib/utils";
 
 type DataGridPopoverContentProps = PopoverPrimitive.Popup.Props &
   Pick<
@@ -13,10 +13,10 @@ type DataGridPopoverContentProps = PopoverPrimitive.Popup.Props &
     | "sideOffset"
   >;
 
-function gridBoundary(
+const gridBoundary = (
   collisionBoundary: DataGridPopoverContentProps["collisionBoundary"]
-) {
-  return collisionBoundary instanceof HTMLElement
+) =>
+  collisionBoundary instanceof HTMLElement
     ? {
         get x() {
           return collisionBoundary.getBoundingClientRect().left;
@@ -30,9 +30,8 @@ function gridBoundary(
         },
       }
     : collisionBoundary;
-}
 
-function DataGridPopoverContent({
+const DataGridPopoverContent = ({
   align = "center",
   alignOffset = 0,
   className,
@@ -41,7 +40,7 @@ function DataGridPopoverContent({
   side = "bottom",
   sideOffset = 4,
   ...props
-}: DataGridPopoverContentProps) {
+}: DataGridPopoverContentProps) => {
   const boundary = gridBoundary(collisionBoundary);
 
   return (
@@ -70,6 +69,6 @@ function DataGridPopoverContent({
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );
-}
+};
 
 export { DataGridPopoverContent };

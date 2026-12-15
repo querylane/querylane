@@ -2,9 +2,6 @@
 
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useSidebar } from "@/components/querylane-ui/sidebar/context";
-import { SidebarFooter } from "@/components/querylane-ui/sidebar/layout";
-import { Sidebar } from "@/components/querylane-ui/sidebar/sidebar";
 import { SidebarBrandHeader } from "@/components/shell/workspace-sidebar/brand-header";
 import { ExplorerRailContent } from "@/components/shell/workspace-sidebar/explorer-rail";
 import { SidebarFooterContent } from "@/components/shell/workspace-sidebar/footer";
@@ -14,19 +11,20 @@ import {
   getNextStepHint,
 } from "@/components/shell/workspace-sidebar/navigation";
 import { SidebarNavigationContent } from "@/components/shell/workspace-sidebar/navigation-content";
-import {
-  buildSidebarPaths,
-  type NavigationIds,
-} from "@/components/shell/workspace-sidebar/paths";
+import type { NavigationIds } from "@/components/shell/workspace-sidebar/paths";
+import { buildSidebarPaths } from "@/components/shell/workspace-sidebar/paths";
 import { resolveActivePage } from "@/components/shell/workspace-sidebar/resolve-active-page";
 import { useSidebarFooterState } from "@/components/shell/workspace-sidebar/use-footer-state";
+import { useSidebar } from "@/components/ui/querylane/sidebar/context";
+import { SidebarFooter } from "@/components/ui/querylane/sidebar/layout";
+import { Sidebar } from "@/components/ui/querylane/sidebar/sidebar";
 import { usePermissions } from "@/hooks/api/console";
 import { resolveCurrentAdminPage } from "@/lib/admin/page";
 import { pageFeatures, pages } from "@/lib/admin/permissions";
 import type { AdminPageId } from "@/lib/admin/scope";
 import { useDb } from "@/lib/database/context-state";
 
-export function AppSidebar({ page }: { page?: AdminPageId | undefined }) {
+export const AppSidebar = ({ page }: { page?: AdminPageId | undefined }) => {
   const location = useLocation({
     select: (loc) => ({
       pathname: loc.pathname,
@@ -37,22 +35,24 @@ export function AppSidebar({ page }: { page?: AdminPageId | undefined }) {
   const router = useRouter();
   const { hoverRevealOpen, isMobile, setOpenMobile, state } = useSidebar();
 
-  useEffect(
+  const dismissMobileSidebarAfterNavigation =
     function dismissMobileSidebarAfterNavigation() {
-      if (!isMobile) {
-        return undefined;
-      }
+      return isMobile
+        ? router.subscribe("onResolved", (event) => {
+            if (event.hrefChanged || event.pathChanged) {
+              setOpenMobile(false);
+            }
+          })
+        : undefined;
+    };
 
-      return router.subscribe("onResolved", (event) => {
-        if (event.hrefChanged || event.pathChanged) {
-          setOpenMobile(false);
-        }
-      });
-    },
-    [isMobile, router, setOpenMobile]
-  );
+  useEffect(dismissMobileSidebarAfterNavigation, [
+    isMobile,
+    router,
+    setOpenMobile,
+  ]);
 
-  const { navigationIds, scopeLevel, viewLevel } = useDb();
+  const { navigationIds, queryStates, scopeLevel, viewLevel } = useDb();
   const ids: NavigationIds = navigationIds;
   const paths = buildSidebarPaths(ids);
 
@@ -92,7 +92,10 @@ export function AppSidebar({ page }: { page?: AdminPageId | undefined }) {
     }),
   }));
 
-  const nextStepHint = getNextStepHint(scopeLevel);
+  const nextStepHint = getNextStepHint(
+    scopeLevel,
+    queryStates.databases.isSuppressed
+  );
 
   const isDrillInMode =
     page === "database.explorer" ||
@@ -124,4 +127,4 @@ export function AppSidebar({ page }: { page?: AdminPageId | undefined }) {
       </nav>
     </Sidebar>
   );
-}
+};

@@ -1,7 +1,5 @@
-import {
-  type UseQueryOptions as ConnectUseQueryOptions,
-  useQuery as useConnectQuery,
-} from "@connectrpc/connect-query";
+import type { UseQueryOptions as ConnectUseQueryOptions } from "@connectrpc/connect-query";
+import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import {
   buildDatabaseMetricsInput,
   buildInstanceMetricsInput,
@@ -20,9 +18,8 @@ const ANCHOR_QUANTUM_MS = 60_000;
  * forever. Both the current- and previous-window queries must share ONE anchor
  * value so their windows tile exactly.
  */
-export function quantizedMetricsAnchor() {
-  return Math.floor(Date.now() / ANCHOR_QUANTUM_MS) * ANCHOR_QUANTUM_MS;
-}
+export const quantizedMetricsAnchor = () =>
+  Math.floor(Date.now() / ANCHOR_QUANTUM_MS) * ANCHOR_QUANTUM_MS;
 
 /**
  * Queries the featured overview metrics for an instance over a trailing
@@ -30,7 +27,7 @@ export function quantizedMetricsAnchor() {
  * comparison. Changing `rangeHours` or `anchorMs` rebuilds the request (and
  * its query key) so range switches and refreshes refetch.
  */
-export function useInstanceMetricsQuery({
+export const useInstanceMetricsQuery = ({
   instanceId,
   anchorMs,
   rangeHours,
@@ -40,7 +37,7 @@ export function useInstanceMetricsQuery({
   anchorMs: number;
   rangeHours: number;
   options?: ConnectUseQueryOptions<(typeof queryMetrics)["output"]>;
-}) {
+}) => {
   const input = buildInstanceMetricsInput(
     buildInstanceName(instanceId),
     anchorMs,
@@ -48,14 +45,14 @@ export function useInstanceMetricsQuery({
   );
 
   return useConnectQuery(queryMetrics, input, options);
-}
+};
 
 /**
  * Queries the window immediately before the one `useInstanceMetricsQuery`
  * covers, for the comparison overlay. Pass the SAME `anchorMs` as the current
  * window's query so the two windows tile exactly.
  */
-export function useInstancePreviousMetricsQuery({
+export const useInstancePreviousMetricsQuery = ({
   instanceId,
   anchorMs,
   rangeHours,
@@ -65,7 +62,7 @@ export function useInstancePreviousMetricsQuery({
   anchorMs: number;
   rangeHours: number;
   options?: ConnectUseQueryOptions<(typeof queryMetrics)["output"]>;
-}) {
+}) => {
   const input = buildPreviousInstanceMetricsInput(
     buildInstanceName(instanceId),
     anchorMs,
@@ -73,14 +70,14 @@ export function useInstancePreviousMetricsQuery({
   );
 
   return useConnectQuery(queryMetrics, input, options);
-}
+};
 
 /**
  * Queries the database-scoped stat-strip series (size, live/dead tuples) for
  * the database overview over a trailing `rangeHours` window ending at
  * `anchorMs`.
  */
-export function useDatabaseMetricsQuery({
+export const useDatabaseMetricsQuery = ({
   anchorMs,
   databaseId,
   instanceId,
@@ -92,7 +89,7 @@ export function useDatabaseMetricsQuery({
   instanceId: string;
   options?: ConnectUseQueryOptions<(typeof queryMetrics)["output"]>;
   rangeHours: number;
-}) {
+}) => {
   const input = buildDatabaseMetricsInput(
     buildDatabaseName(instanceId, databaseId),
     anchorMs,
@@ -100,4 +97,4 @@ export function useDatabaseMetricsQuery({
   );
 
   return useConnectQuery(queryMetrics, input, options);
-}
+};

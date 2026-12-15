@@ -30,18 +30,18 @@ import type {
 } from "@/hooks/api/table/structure";
 import { ColumnsInventoryTable } from "./inventory-table";
 
-function selectedFacetValues<Value extends string>(
+const selectedFacetValues = <Value extends string>(
   options: readonly { value: Value }[],
   selected: readonly string[]
-) {
+) => {
   const selectedValues = new Set(selected);
 
   return options.flatMap((option) =>
     selectedValues.has(option.value) ? [option.value] : []
   );
-}
+};
 
-function ColumnsTab({
+const ColumnsTab = ({
   columnsQuery,
   constraintsQuery,
   indexesQuery,
@@ -49,7 +49,7 @@ function ColumnsTab({
   columnsQuery: ReturnType<typeof useListTableColumnsQuery>;
   constraintsQuery: ReturnType<typeof useListTableConstraintsQuery>;
   indexesQuery: ReturnType<typeof useListTableIndexesQuery>;
-}) {
+}) => {
   const [typeCategories, setTypeCategories] = useState<string[]>([]);
   const [keyKinds, setKeyKinds] = useState<string[]>([]);
   const [nullability, setNullability] = useState<string[]>([]);
@@ -175,6 +175,6 @@ function ColumnsTab({
       toolbar={toolbar}
     />
   );
-}
+};
 
 export { ColumnsTab };

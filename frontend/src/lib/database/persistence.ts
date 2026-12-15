@@ -11,19 +11,15 @@ type PersistedNavigationSelectionStore = Record<
   PersistedNavigationSelection
 >;
 
-function readSearchString(search: Record<string, unknown>, key: string) {
+const readSearchString = (search: Record<string, unknown>, key: string) => {
   const value = search[key];
 
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
+  const trimmed = typeof value === "string" ? value.trim() : "";
 
   return trimmed.length > 0 ? trimmed : undefined;
-}
+};
 
-function normalizePersistedNavigationSelection(value: unknown) {
+const normalizePersistedNavigationSelection = (value: unknown) => {
   if (!isRecord(value)) {
     return {} satisfies PersistedNavigationSelection;
   }
@@ -33,10 +29,10 @@ function normalizePersistedNavigationSelection(value: unknown) {
   return {
     databaseId,
   } satisfies PersistedNavigationSelection;
-}
+};
 
-function readPersistedNavigationSelectionStore() {
-  if (globalThis.window === undefined) {
+const readPersistedNavigationSelectionStore = () => {
+  if (!("window" in globalThis)) {
     return {} satisfies PersistedNavigationSelectionStore;
   }
 
@@ -64,12 +60,12 @@ function readPersistedNavigationSelectionStore() {
   } catch {
     return {} satisfies PersistedNavigationSelectionStore;
   }
-}
+};
 
-function writePersistedNavigationSelectionStore(
+const writePersistedNavigationSelectionStore = (
   store: PersistedNavigationSelectionStore
-) {
-  if (globalThis.window === undefined) {
+) => {
+  if (!("window" in globalThis)) {
     return false;
   }
 
@@ -83,14 +79,12 @@ function writePersistedNavigationSelectionStore(
   } catch {
     return false;
   }
-}
+};
 
-function arePersistedSelectionsEqual(
+const arePersistedSelectionsEqual = (
   left: PersistedNavigationSelection,
   right: PersistedNavigationSelection
-) {
-  return left.databaseId === right.databaseId;
-}
+) => left.databaseId === right.databaseId;
 
 export type { PersistedNavigationSelection, PersistedNavigationSelectionStore };
 

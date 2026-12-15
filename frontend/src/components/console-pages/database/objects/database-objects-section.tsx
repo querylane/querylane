@@ -1,9 +1,9 @@
+import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
   CalendarClock,
   Languages,
   ListOrdered,
-  type LucideIcon,
   Puzzle,
   Radio,
   Server,
@@ -12,12 +12,12 @@ import {
   Zap,
 } from "lucide-react";
 import { useState } from "react";
-import type { OtherObjectsSummary } from "@/components/console-pages/database/objects/catalog-fetchers";
-import {
-  OBJECT_CATEGORIES,
-  type OtherDatabaseObject,
-  type OtherObjectCategory,
+import { Can, UnavailableNotice } from "@/components/access/permission-gate";
+import type {
+  OtherDatabaseObject,
+  OtherObjectCategory,
 } from "@/components/console-pages/database/objects/database-object-categories";
+import { OBJECT_CATEGORIES } from "@/components/console-pages/database/objects/database-object-categories";
 import {
   ExtensionRow,
   ObjectRow,
@@ -34,9 +34,14 @@ import {
   OverviewCardHeader,
   OverviewFooterLinkContent,
 } from "@/components/console-pages/layout/overview-kit";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
-import type { Extension } from "@/protogen/querylane/console/v1alpha1/extension_pb";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { usePermissions } from "@/hooks/api/console";
+import {
+  extensionsForDatabaseQueryInput,
+  useListAllExtensionsQuery,
+} from "@/hooks/api/extension";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
 interface DatabaseParams {
   databaseId: string;
@@ -54,7 +59,7 @@ const CATEGORY_ICONS: Partial<Record<OtherObjectCategory, LucideIcon>> = {
   types: Shapes,
 };
 
-function ViewAllButton({
+const ViewAllButton = ({
   label,
   onOpen,
   total,
@@ -62,21 +67,19 @@ function ViewAllButton({
   label: string;
   onOpen: () => void;
   total: number;
-}) {
-  return (
-    <Button
-      aria-label={`View all ${total} ${label.toLowerCase()}`}
-      onClick={onOpen}
-      presentation="overview-footer"
-      type="button"
-      variant="ghost"
-    >
-      <OverviewFooterLinkContent>View all {total}</OverviewFooterLinkContent>
-    </Button>
-  );
-}
+}) => (
+  <Button
+    aria-label={`View all ${total} ${label.toLowerCase()}`}
+    onClick={onOpen}
+    presentation="overview-footer"
+    type="button"
+    variant="ghost"
+  >
+    <OverviewFooterLinkContent>View all {total}</OverviewFooterLinkContent>
+  </Button>
+);
 
-function ObjectCategoryCard({
+const ObjectCategoryCard = ({
   category,
   label,
   objects,
@@ -88,8 +91,12 @@ function ObjectCategoryCard({
   objects: OtherDatabaseObject[];
   params: DatabaseParams;
   total: number;
-}) {
+}) => {
   const [isBrowseOpen, setIsBrowseOpen] = useState(false);
+
+  const handleOpenBrowse = () => {
+    setIsBrowseOpen(true);
+  };
 
   return (
     <OverviewCard>
@@ -107,13 +114,7 @@ function ObjectCategoryCard({
         ))}
       </OverviewCardBody>
       {total > objects.length ? (
-        <ViewAllButton
-          label={label}
-          onOpen={() => {
-            setIsBrowseOpen(true);
-          }}
-          total={total}
-        />
+        <ViewAllButton label={label} onOpen={handleOpenBrowse} total={total} />
       ) : null}
       {isBrowseOpen ? (
         <CategoryBrowseDialog
@@ -128,38 +129,62 @@ function ObjectCategoryCard({
       ) : null}
     </OverviewCard>
   );
-}
+};
 
 const EXTENSIONS_ROW_LIMIT = 5;
 
-function ExtensionsCard({
-  extensions,
-  isPending,
-}: {
-  extensions: Extension[];
-  isPending: boolean;
-}) {
+const ExtensionsCard = ({ databaseId, instanceId }: DatabaseParams) => {
   const [isBrowseOpen, setIsBrowseOpen] = useState(false);
-  const installed = extensions.filter((extension) => extension.installed);
+
+  const {
+    data,
+    fetchStatus,
+    refetch: handleRetryExtensions,
+    status,
+  } = useListAllExtensionsQuery(
+    extensionsForDatabaseQueryInput({ databaseId, instanceId }),
+    { refetchOnWindowFocus: false }
+  );
+
+  const installed = (data?.extensions ?? []).filter(
+    (extension) => extension.installed
+  );
+
   const visible = installed.slice(0, EXTENSIONS_ROW_LIMIT);
 
-  const emptyText =
-    installed.length === 0 && !isPending
-      ? "No extensions are installed in this database."
-      : null;
+  const empty = data !== undefined && installed.length === 0;
+  const loading = status === "pending" && fetchStatus === "fetching";
+  const loadFailed = status === "error" && data === undefined;
+
+  const handleOpenBrowse = () => {
+    setIsBrowseOpen(true);
+  };
 
   return (
     <OverviewCard>
       <OverviewCardHeader
         icon={Puzzle}
-        meta={isPending ? undefined : String(installed.length)}
+        meta={data ? String(installed.length) : undefined}
         title="Extensions"
       />
       <OverviewCardBody className="flex flex-col">
-        {isPending ? <CardLoadingRows label="Loading extensions" /> : null}
-        {emptyText ? (
+        {loading ? <CardLoadingRows label="Loading extensions" /> : null}
+        {loadFailed ? (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-(length:--text-caption) text-muted-foreground">
+              Failed to load extensions.
+            </p>
+            <RetryActionButton
+              label="Retry"
+              onRetry={handleRetryExtensions}
+              size="xs"
+              variant="outline"
+            />
+          </div>
+        ) : null}
+        {empty ? (
           <p className="py-2 text-(length:--text-caption) text-muted-foreground">
-            {emptyText}
+            No extensions are installed in this database.
           </p>
         ) : null}
         {visible.map((extension) => (
@@ -169,9 +194,7 @@ function ExtensionsCard({
       {installed.length > visible.length ? (
         <ViewAllButton
           label="Extensions"
-          onOpen={() => {
-            setIsBrowseOpen(true);
-          }}
+          onOpen={handleOpenBrowse}
           total={installed.length}
         />
       ) : null}
@@ -184,79 +207,55 @@ function ExtensionsCard({
       ) : null}
     </OverviewCard>
   );
-}
+};
 
-interface DatabaseObjectsPanelProps {
-  error?: unknown;
-  extensions: Extension[];
-  extensionsPending: boolean;
-  isLoading: boolean;
-  onRetry?: (() => Promise<unknown>) | undefined;
-  params: DatabaseParams;
-  summary: OtherObjectsSummary;
-}
+const ObjectsErrorCard = ({ onRetry }: { onRetry: () => Promise<unknown> }) => (
+  <OverviewCard>
+    <OverviewCardHeader icon={Boxes} title="Other objects" />
+    <OverviewCardBody className="flex flex-col items-start gap-3">
+      <p className="text-(length:--text-caption) text-muted-foreground">
+        Failed to load other database objects.
+      </p>
+      <RetryActionButton
+        label="Retry"
+        onRetry={onRetry}
+        size="xs"
+        variant="outline"
+      />
+    </OverviewCardBody>
+  </OverviewCard>
+);
 
-function ObjectsErrorCard({
-  onRetry,
-}: {
-  onRetry?: (() => Promise<unknown>) | undefined;
-}) {
-  return (
-    <OverviewCard>
-      <OverviewCardHeader icon={Boxes} title="Other objects" />
-      <OverviewCardBody className="flex flex-col items-start gap-3">
-        <p className="text-(length:--text-caption) text-muted-foreground">
-          Failed to load other database objects.
-        </p>
-        {onRetry ? (
-          <RetryActionButton
-            label="Retry"
-            onRetry={onRetry}
-            size="xs"
-            variant="outline"
-          />
-        ) : null}
-      </OverviewCardBody>
-    </OverviewCard>
-  );
-}
+const ObjectsLoadingCard = () => (
+  <OverviewCard>
+    <OverviewCardHeader icon={Boxes} title="Other objects" />
+    <OverviewCardBody>
+      <CardLoadingRows label="Loading other database objects" />
+    </OverviewCardBody>
+  </OverviewCard>
+);
 
-function ObjectsLoadingCard() {
-  return (
-    <OverviewCard>
-      <OverviewCardHeader icon={Boxes} title="Other objects" />
-      <OverviewCardBody>
-        <CardLoadingRows label="Loading other database objects" />
-      </OverviewCardBody>
-    </OverviewCard>
-  );
-}
+const SqlObjectCategoryCards = ({ databaseId, instanceId }: DatabaseParams) => {
+  const {
+    data,
+    error,
+    fetchStatus,
+    refetch: handleRetryObjects,
+    status,
+  } = useOtherDatabaseObjectsSummaryQuery({ databaseId, instanceId });
 
-function CategoryCards({
-  error,
-  isLoading,
-  params,
-  summary,
-  onRetry,
-}: {
-  error: unknown;
-  isLoading: boolean;
-  onRetry?: (() => Promise<unknown>) | undefined;
-  params: DatabaseParams;
-  summary: OtherObjectsSummary;
-}) {
-  if (Boolean(error)) {
-    return <ObjectsErrorCard onRetry={onRetry} />;
+  if (error) {
+    return <ObjectsErrorCard onRetry={handleRetryObjects} />;
   }
 
-  if (isLoading) {
+  if (status === "pending" && fetchStatus === "fetching") {
     return <ObjectsLoadingCard />;
   }
 
   return (
     <>
       {OBJECT_CATEGORIES.map((category) => {
-        const categorySummary = summary[category.key];
+        const categorySummary = data?.[category.key];
 
         if (!categorySummary || categorySummary.total === 0) {
           return null;
@@ -268,24 +267,32 @@ function CategoryCards({
             key={category.key}
             label={category.label}
             objects={categorySummary.objects}
-            params={params}
+            params={{ databaseId, instanceId }}
             total={categorySummary.total}
           />
         );
       })}
     </>
   );
-}
+};
 
-function DatabaseObjectsPanel({
-  error,
-  extensions,
-  extensionsPending,
-  isLoading,
-  onRetry,
-  params,
-  summary,
-}: DatabaseObjectsPanelProps) {
+const DatabaseObjectsSection = (params: DatabaseParams) => {
+  const { unavailableReason } = usePermissions();
+
+  if (!(params.databaseId && params.instanceId)) {
+    return null;
+  }
+
+  const sqlDenied = unavailableReason(
+    Permission.SQL_QUERY,
+    "Browsing other database objects"
+  );
+
+  const extensionsDenied = unavailableReason(
+    Permission.EXTENSIONS_READ,
+    "Browsing extensions"
+  );
+
   return (
     <section className="mt-3 flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -298,43 +305,29 @@ function DatabaseObjectsPanel({
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <CategoryCards
-          error={error}
-          isLoading={isLoading}
-          onRetry={onRetry}
-          params={params}
-          summary={summary}
-        />
-        <ExtensionsCard extensions={extensions} isPending={extensionsPending} />
+        <Can
+          fallback={
+            sqlDenied === undefined ? null : (
+              <UnavailableNotice reason={sqlDenied} title="Other objects" />
+            )
+          }
+          permission={Permission.SQL_QUERY}
+        >
+          <SqlObjectCategoryCards {...params} />
+        </Can>
+        <Can
+          fallback={
+            extensionsDenied === undefined ? null : (
+              <UnavailableNotice reason={extensionsDenied} title="Extensions" />
+            )
+          }
+          permission={Permission.EXTENSIONS_READ}
+        >
+          <ExtensionsCard {...params} />
+        </Can>
       </div>
     </section>
   );
-}
+};
 
-function DatabaseObjectsSection({
-  databaseId,
-  extensions,
-  extensionsPending,
-  instanceId,
-}: {
-  databaseId: string;
-  extensions: Extension[];
-  extensionsPending: boolean;
-  instanceId: string;
-}) {
-  const query = useOtherDatabaseObjectsSummaryQuery({ databaseId, instanceId });
-
-  return (
-    <DatabaseObjectsPanel
-      error={query.error}
-      extensions={extensions}
-      extensionsPending={extensionsPending}
-      isLoading={query.isLoading}
-      onRetry={() => query.refetch()}
-      params={{ databaseId, instanceId }}
-      summary={query.data ?? {}}
-    />
-  );
-}
-
-export { DatabaseObjectsPanel, DatabaseObjectsSection };
+export { DatabaseObjectsSection };

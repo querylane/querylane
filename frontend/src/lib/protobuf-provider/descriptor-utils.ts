@@ -11,9 +11,8 @@ type ListField = Extract<DescField, { fieldKind: "list" }>;
 
 type MapField = Extract<DescField, { fieldKind: "map" }>;
 
-function tracksPresence(field: DescField) {
-  return field.presence !== FeatureSet_FieldPresence.IMPLICIT;
-}
+const tracksPresence = (field: DescField) =>
+  field.presence !== FeatureSet_FieldPresence.IMPLICIT;
 
 export {
   type EnumField,

@@ -1,14 +1,10 @@
-import {
-  act,
-  type RenderOptions,
-  type RenderResult,
-  render as renderReact,
-} from "@rstest/browser-react";
+import type { RenderOptions, RenderResult } from "@rstest/browser-react";
+import { act, render as renderReact } from "@rstest/browser-react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { TooltipProvider } from "@/components/ui/overlays/tooltip";
 
-async function render(ui: ReactNode, options?: RenderOptions) {
+const render = async (ui: ReactNode, options?: RenderOptions) => {
   let result: RenderResult | undefined;
 
   await act(async () => {
@@ -29,6 +25,6 @@ async function render(ui: ReactNode, options?: RenderOptions) {
       });
     },
   };
-}
+};
 
 export { render };

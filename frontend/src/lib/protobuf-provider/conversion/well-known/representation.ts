@@ -13,8 +13,7 @@ const PROTO_JSON_FALLBACK_TYPES = new Set<string>([
   ANY_TYPE,
 ]);
 
-function usesSpecialFormRepresentation(typeName: string) {
-  return PROTO_JSON_FALLBACK_TYPES.has(typeName);
-}
+const usesSpecialFormRepresentation = (typeName: string) =>
+  PROTO_JSON_FALLBACK_TYPES.has(typeName);
 
 export { usesSpecialFormRepresentation };

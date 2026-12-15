@@ -6,9 +6,8 @@ type TableFilterLogic = (typeof FILTER_LOGICS)[number];
 
 const FILTER_LOGIC_SET = new Set<string>(FILTER_LOGICS);
 
-function isFilterLogic(value: string): value is TableFilterLogic {
-  return FILTER_LOGIC_SET.has(value);
-}
+const isFilterLogic = (value: string): value is TableFilterLogic =>
+  FILTER_LOGIC_SET.has(value);
 
 export type { TableFilterLogic };
 

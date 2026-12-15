@@ -5,49 +5,53 @@ import type { AdminPageId } from "@/lib/admin/scope";
 import type { InstanceLayoutSearch } from "@/lib/admin/search";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-const BackendDatabasePage = lazy(() =>
-  import("@/components/console-pages/database/database-page").then(
-    (module) => ({
-      default: module.BackendDatabasePage,
-    })
-  )
-);
+const BackendDatabasePage = lazy(async () => {
+  const { BackendDatabasePage: Page } = await import(
+    "@/components/console-pages/database/database-page"
+  );
 
-const BackendDatabaseExtensionsPage = lazy(() =>
-  import(
+  return { default: Page };
+});
+
+const BackendDatabaseExtensionsPage = lazy(async () => {
+  const { BackendDatabaseExtensionsPage: Page } = await import(
     "@/components/console-pages/database/extensions/database-extensions-page"
-  ).then((module) => ({
-    default: module.BackendDatabaseExtensionsPage,
-  }))
-);
+  );
 
-const BackendInstancePage = lazy(() =>
-  import("@/components/console-pages/instance/instance-page").then(
-    (module) => ({
-      default: module.BackendInstancePage,
-    })
-  )
-);
+  return { default: Page };
+});
 
-const DataExplorerPage = lazy(() =>
-  import("@/features/data-explorer/data-explorer-page").then((module) => ({
-    default: module.DataExplorerPage,
-  }))
-);
+const BackendInstancePage = lazy(async () => {
+  const { BackendInstancePage: Page } = await import(
+    "@/components/console-pages/instance/instance-page"
+  );
 
-const SqlWorkbenchPage = lazy(() =>
-  import("@/features/sql-workbench/page").then((module) => ({
-    default: module.SqlWorkbenchPage,
-  }))
-);
+  return { default: Page };
+});
 
-const InstanceRolesPage = lazy(() =>
-  import("@/components/console-pages/role/directory/instance-roles-page").then(
-    (module) => ({
-      default: module.InstanceRolesPage,
-    })
-  )
-);
+const DataExplorerPage = lazy(async () => {
+  const { DataExplorerPage: Page } = await import(
+    "@/features/data-explorer/data-explorer-page"
+  );
+
+  return { default: Page };
+});
+
+const SqlWorkbenchPage = lazy(async () => {
+  const { SqlWorkbenchPage: Page } = await import(
+    "@/features/sql-workbench/page"
+  );
+
+  return { default: Page };
+});
+
+const InstanceRolesPage = lazy(async () => {
+  const { InstanceRolesPage: Page } = await import(
+    "@/components/console-pages/role/directory/instance-roles-page"
+  );
+
+  return { default: Page };
+});
 
 interface RouteIds {
   databaseId?: string;
@@ -60,37 +64,42 @@ interface AdminPageRendererProps {
   search: InstanceLayoutSearch;
 }
 
-function AdminPageFallback() {
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="space-y-3">
-        <div className="h-4 w-24 rounded bg-muted" />
-        <div className="h-8 w-64 rounded bg-muted" />
-        <div className="h-4 w-full max-w-xl rounded bg-muted" />
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="h-28 rounded-xl border bg-card" />
-        <div className="h-28 rounded-xl border bg-card" />
-        <div className="h-28 rounded-xl border bg-card" />
-      </div>
-      <span className="sr-only">Loading page content</span>
+const AdminPageFallback = () => (
+  <div className="flex flex-col gap-6">
+    <div className="space-y-3">
+      <div className="h-4 w-24 rounded bg-muted" />
+      <div className="h-8 w-64 rounded bg-muted" />
+      <div className="h-4 w-full max-w-xl rounded bg-muted" />
     </div>
-  );
-}
+    <div className="grid gap-4 md:grid-cols-3">
+      <div className="h-28 rounded-xl border bg-card" />
+      <div className="h-28 rounded-xl border bg-card" />
+      <div className="h-28 rounded-xl border bg-card" />
+    </div>
+    <span className="sr-only">Loading page content</span>
+  </div>
+);
 
-function InstanceAdminPageContent({
-  instanceId,
+const getDatabaseScope = (
+  instanceId: string,
+  databaseId: string | undefined
+) => (isNonEmptyString(databaseId) ? { databaseId, instanceId } : null);
+
+const AdminPageContent = ({
   page,
-}: {
-  instanceId: string | undefined;
-  page: AdminPageId;
-}) {
+  routeIds,
+  search,
+}: AdminPageRendererProps) => {
+  const { instanceId, databaseId } = routeIds;
+
   if (!isNonEmptyString(instanceId)) {
     return null;
   }
 
+  const databaseScope = getDatabaseScope(instanceId, databaseId);
+
   switch (page) {
-    case "instance.activity":
+    case "instance.activity": {
       return (
         <BackendInstancePage
           instanceId={instanceId}
@@ -98,7 +107,8 @@ function InstanceAdminPageContent({
           section="activity"
         />
       );
-    case "instance.overview":
+    }
+    case "instance.overview": {
       return (
         <BackendInstancePage
           instanceId={instanceId}
@@ -106,14 +116,16 @@ function InstanceAdminPageContent({
           section="overview"
         />
       );
-    case "instance.roles":
+    }
+    case "instance.roles": {
       return (
         <InstanceRolesPage
           instanceId={instanceId}
           searchRoute="/instances/$instanceId"
         />
       );
-    case "instance.configuration":
+    }
+    case "instance.configuration": {
       return (
         <BackendInstancePage
           instanceId={instanceId}
@@ -121,104 +133,45 @@ function InstanceAdminPageContent({
           section="configuration"
         />
       );
-    case "database.explorer":
-    case "database.extensions":
-    case "database.overview":
-    case "database.sql":
-    case "database.workbench":
-    default:
-      return null;
-  }
-}
+    }
 
-function DatabaseAdminPageContent({
-  databaseId,
-  instanceId,
-  page,
-  search,
-}: {
-  databaseId: string | undefined;
-  instanceId: string | undefined;
-  page: AdminPageId;
-  search: InstanceLayoutSearch;
-}) {
-  if (
-    !(
-      isNonEmptyString(instanceId) &&
-      typeof databaseId === "string" &&
-      databaseId.length > 0
-    )
-  ) {
-    return null;
-  }
-
-  switch (page) {
-    case "database.overview":
-      return (
-        <BackendDatabasePage
-          databaseId={databaseId}
-          instanceId={instanceId}
-          section="overview"
-        />
-      );
-    case "database.extensions":
-      return (
+    case "database.overview": {
+      return databaseScope ? (
+        <BackendDatabasePage {...databaseScope} section="overview" />
+      ) : null;
+    }
+    case "database.extensions": {
+      return databaseScope ? (
         <BackendDatabaseExtensionsPage
-          databaseId={databaseId}
-          instanceId={instanceId}
+          {...databaseScope}
           searchRoute="/instances/$instanceId"
         />
-      );
-    case "database.workbench":
-      return (
-        <SqlWorkbenchPage databaseId={databaseId} instanceId={instanceId} />
-      );
-    case "database.explorer":
-      return (
+      ) : null;
+    }
+    case "database.sql":
+    case "database.workbench": {
+      return databaseScope ? <SqlWorkbenchPage {...databaseScope} /> : null;
+    }
+    case "database.explorer": {
+      return databaseScope ? (
         <DataExplorerPage
-          databaseId={databaseId}
-          instanceId={instanceId}
+          {...databaseScope}
           search={{
             category: search.category,
             name: search.name,
             schema: search.schema,
           }}
         />
-      );
-    case "database.sql":
-      return (
-        <SqlWorkbenchPage databaseId={databaseId} instanceId={instanceId} />
-      );
-    case "instance.activity":
-    case "instance.configuration":
-    case "instance.overview":
-    case "instance.roles":
-    default:
+      ) : null;
+    }
+    default: {
       return null;
+    }
   }
-}
+};
 
-function AdminPageContent({ page, routeIds, search }: AdminPageRendererProps) {
-  if (page.startsWith("instance.")) {
-    return (
-      <InstanceAdminPageContent instanceId={routeIds.instanceId} page={page} />
-    );
-  }
-
-  return (
-    <DatabaseAdminPageContent
-      databaseId={routeIds.databaseId}
-      instanceId={routeIds.instanceId}
-      page={page}
-      search={search}
-    />
-  );
-}
-
-export function AdminPageRenderer(props: AdminPageRendererProps) {
-  return (
-    <Suspense fallback={<AdminPageFallback />}>
-      <AdminPageContent {...props} />
-    </Suspense>
-  );
-}
+export const AdminPageRenderer = (props: AdminPageRendererProps) => (
+  <Suspense fallback={<AdminPageFallback />}>
+    <AdminPageContent {...props} />
+  </Suspense>
+);

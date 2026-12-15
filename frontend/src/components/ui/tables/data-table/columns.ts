@@ -6,7 +6,7 @@ const WORD_BOUNDARY_PATTERN = /(?<lower>[a-z])(?<upper>[A-Z])/gu;
 
 const FIRST_LETTER_PATTERN = /^./u;
 
-function columnId<Row extends RowData>(column: DataTableColumnDef<Row>) {
+const columnId = <Row extends RowData>(column: DataTableColumnDef<Row>) => {
   if (column.id !== undefined) {
     return column.id;
   }
@@ -16,12 +16,12 @@ function columnId<Row extends RowData>(column: DataTableColumnDef<Row>) {
   }
 
   return typeof column.header === "string" ? column.header : undefined;
-}
+};
 
-function columnLabel<Row extends RowData>(
+const columnLabel = <Row extends RowData>(
   column: DataTableColumnDef<Row>,
   id: string
-) {
+) => {
   if (column.meta?.label !== undefined && column.meta.label !== "") {
     return column.meta.label;
   }
@@ -34,11 +34,11 @@ function columnLabel<Row extends RowData>(
     .replaceAll(WORD_BOUNDARY_PATTERN, "$<lower> $<upper>")
     .replaceAll("_", " ")
     .replace(FIRST_LETTER_PATTERN, (letter) => letter.toUpperCase());
-}
+};
 
-function listColumnDefinitions<Row extends RowData>(
+const listColumnDefinitions = <Row extends RowData>(
   columns: readonly DataTableColumnDef<Row>[]
-) {
+) => {
   const definitions: ListColumnOption[] = [];
 
   for (const column of columns) {
@@ -65,6 +65,6 @@ function listColumnDefinitions<Row extends RowData>(
   }
 
   return definitions;
-}
+};
 
 export { listColumnDefinitions };

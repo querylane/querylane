@@ -1,7 +1,5 @@
-import {
-  type CatalogObjectKindRow,
-  catalogObjectKindValue,
-} from "@/components/console-pages/database/overview/catalog-object-kind";
+import type { CatalogObjectKindRow } from "@/components/console-pages/database/overview/catalog-object-kind";
+import { catalogObjectKindValue } from "@/components/console-pages/database/overview/catalog-object-kind";
 import {
   matchesSelectedFacet,
   ownerFilterLabel,
@@ -39,11 +37,10 @@ const CATALOG_OBJECT_SYSTEM_OPTIONS = [
   { label: "System", value: "system" },
 ] as const satisfies FacetedFilterOption[];
 
-function catalogObjectSystemValue(object: CatalogObjectFacetRow) {
-  return object.isSystem ? "system" : "user";
-}
+const catalogObjectSystemValue = (object: CatalogObjectFacetRow) =>
+  object.isSystem ? "system" : "user";
 
-function presentCatalogObjectKindOptions(objects: CatalogObjectKindRow[]) {
+const presentCatalogObjectKindOptions = (objects: CatalogObjectKindRow[]) => {
   const presentKinds = new Set(
     objects.map((value) => catalogObjectKindValue(value))
   );
@@ -51,16 +48,17 @@ function presentCatalogObjectKindOptions(objects: CatalogObjectKindRow[]) {
   return CATALOG_OBJECT_KIND_OPTIONS.filter((option) =>
     presentKinds.has(option.value)
   );
-}
+};
 
-function presentCatalogObjectSchemaOptions(objects: CatalogObjectFacetRow[]) {
-  return uniqueSortedOptions(
+const presentCatalogObjectSchemaOptions = (objects: CatalogObjectFacetRow[]) =>
+  uniqueSortedOptions(
     objects.map((value) => schemaFilterValue(value)),
     schemaFilterLabel
   );
-}
 
-function presentCatalogObjectSystemOptions(objects: CatalogObjectFacetRow[]) {
+const presentCatalogObjectSystemOptions = (
+  objects: CatalogObjectFacetRow[]
+) => {
   const presentKinds = new Set(
     objects.map((value) => catalogObjectSystemValue(value))
   );
@@ -68,22 +66,21 @@ function presentCatalogObjectSystemOptions(objects: CatalogObjectFacetRow[]) {
   return CATALOG_OBJECT_SYSTEM_OPTIONS.filter((option) =>
     presentKinds.has(option.value)
   );
-}
+};
 
-function presentCatalogObjectOwnerOptions(objects: CatalogObjectFacetRow[]) {
-  return uniqueSortedOptions(
+const presentCatalogObjectOwnerOptions = (objects: CatalogObjectFacetRow[]) =>
+  uniqueSortedOptions(
     objects.map((value) => ownerFilterValue(value)),
     ownerFilterLabel
   );
-}
 
-function filterCatalogObjectsByFacets<RowType extends CatalogObjectFacetRow>({
+const filterCatalogObjectsByFacets = <RowType extends CatalogObjectFacetRow>({
   kindFilters,
   objects,
   ownerFilters,
   schemaFilters,
   systemFilters,
-}: CatalogObjectFacetFilters & { objects: RowType[] }) {
+}: CatalogObjectFacetFilters & { objects: RowType[] }) => {
   const kindFilterSet = new Set(kindFilters);
   const ownerFilterSet = new Set(ownerFilters);
   const schemaFilterSet = new Set(schemaFilters);
@@ -116,7 +113,7 @@ function filterCatalogObjectsByFacets<RowType extends CatalogObjectFacetRow>({
 
     return matchesKind && matchesSystem && matchesSchema && matchesOwner;
   });
-}
+};
 
 export type { CatalogObjectFacetRow };
 

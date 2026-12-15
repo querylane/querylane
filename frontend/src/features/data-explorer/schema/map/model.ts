@@ -52,14 +52,14 @@ interface BuildSchemaMapModelInput {
   views: View[];
 }
 
-function buildSchemaMapModel({
+const buildSchemaMapModel = ({
   columnsByTable,
   constraintsByTable,
   filter,
   schemas,
   tables,
   views,
-}: BuildSchemaMapModelInput) {
+}: BuildSchemaMapModelInput) => {
   const schemaOrder = buildSchemaOrder(schemas, tables, views);
 
   const schemaTone = new Map(
@@ -116,12 +116,12 @@ function buildSchemaMapModel({
     worldHeight: layout.worldHeight,
     worldWidth: layout.worldWidth,
   } satisfies SchemaMapModel;
-}
+};
 
-function matchesTableQuery(
+const matchesTableQuery = (
   table: ReturnType<typeof tableInfo>,
   normalizedQuery: string
-) {
+) => {
   if (!normalizedQuery) {
     return true;
   }
@@ -135,12 +135,12 @@ function matchesTableQuery(
         column.rawType.toLowerCase().includes(normalizedQuery)
     )
   );
-}
+};
 
-function matchesViewQuery(
+const matchesViewQuery = (
   view: ReturnType<typeof viewInfo>,
   normalizedQuery: string
-) {
+) => {
   if (!normalizedQuery) {
     return true;
   }
@@ -150,7 +150,7 @@ function matchesViewQuery(
     view.schemaName.toLowerCase().includes(normalizedQuery) ||
     view.definitionLabel.toLowerCase().includes(normalizedQuery)
   );
-}
+};
 
 export type { BuildSchemaMapModelInput, SchemaMapModel, SchemaMapSchemaOption };
 

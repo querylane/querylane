@@ -1,5 +1,6 @@
 "use client";
 
+import type { SubmitEvent } from "react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/buttons/button";
 import { Field, FieldLabel } from "@/components/ui/forms/field/field";
@@ -15,7 +16,7 @@ import { summarizeStatement } from "@/features/sql-workbench/display-format";
 
 const STATEMENT_PREVIEW_MAX_LENGTH = 240;
 
-function SqlSaveQueryDialog({
+const SqlSaveQueryDialog = ({
   defaultName,
   onOpenChange,
   onSave,
@@ -27,23 +28,27 @@ function SqlSaveQueryDialog({
   onSave: (name: string) => void;
   open: boolean;
   statement: string;
-}) {
+}) => {
   const [name, setName] = useState(defaultName);
   const nameId = useId();
   const trimmed = name.trim();
 
+  const save = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (trimmed) {
+      onSave(trimmed);
+    }
+  };
+
+  const cancel = () => {
+    onOpenChange(false);
+  };
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-md">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            if (trimmed) {
-              onSave(trimmed);
-            }
-          }}
-        >
+        <form onSubmit={save}>
           <DialogHeader>
             <DialogTitle>Save query</DialogTitle>
             <DialogDescription>
@@ -57,9 +62,7 @@ function SqlSaveQueryDialog({
               <Input
                 autoFocus={true}
                 id={nameId}
-                onValueChange={(value) => {
-                  setName(value);
-                }}
+                onValueChange={setName}
                 placeholder="Slow orders by customer"
                 value={name}
               />
@@ -69,13 +72,7 @@ function SqlSaveQueryDialog({
             </p>
           </div>
           <DialogFooter>
-            <Button
-              onClick={() => {
-                onOpenChange(false);
-              }}
-              type="button"
-              variant="outline"
-            >
+            <Button onClick={cancel} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={!trimmed} type="submit">
@@ -86,6 +83,6 @@ function SqlSaveQueryDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
 
 export { SqlSaveQueryDialog };

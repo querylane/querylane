@@ -10,17 +10,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import nodePath from "node:path";
 import { beforeAll, expect, test } from "@rstest/core";
 
-function addAuthoredDeclaration(root: string, extension?: string) {
+const addAuthoredDeclaration = (root: string, extension?: string) => {
   if (extension !== undefined) {
     writeFileSync(
-      join(root, `src/extra.d.${extension}`),
+      nodePath.join(root, `src/extra.d.${extension}`),
       "declare const extra: string;\n"
     );
   }
-}
+};
 
 const policyCases = [
   {
@@ -171,10 +171,10 @@ const policyCases = [
     config: "quality/rule-inventory.json",
     original: '"tool": "biome",\n        "rule": "suspicious/noConsole"',
     replacement:
-      '"tool": "biome",\n        "rule": "suspicious/noLeakedRender"',
+      '"tool": "biome",\n        "rule": "suspicious/noReactSpecificProps"',
     rule: "eslint/no-console",
     message:
-      "Delegated owner is not enforced: eslint/no-console -> biome/suspicious/noLeakedRender",
+      "Delegated owner is not enforced: eslint/no-console -> biome/suspicious/noReactSpecificProps",
   },
   {
     config: "oxlint.config.ts",
@@ -211,15 +211,33 @@ const policyCases = [
       replacement: '"rule": "react/todo",\n      "decision": "inapplicable"',
     },
     rule: "coordinated Ultracite downgrade",
-    message: "Reviewed quality options changed",
+    message: "Ultracite requires an error: react/todo",
+  },
+  {
+    config: "biome.jsonc",
+    original: '"noJsxPropsBind": "error"',
+    replacement: '"noJsxPropsBind": "off"',
+    inventoryChange: {
+      original:
+        '"rule": "performance/noJsxPropsBind",\n      "decision": "error"',
+      replacement:
+        '"rule": "performance/noJsxPropsBind",\n      "decision": "inapplicable"',
+    },
+    rule: "coordinated Biome preset downgrade",
+    message: "Ultracite requires an error: performance/noJsxPropsBind",
   },
   {
     config: "oxlint.config.ts",
     original: "overrides: [",
     replacement:
       'overrides: [{ files: ["src/features/**"], rules: { "landmines/no-fixed-sleep": "off" } },',
-    rule: "hidden Landmines waiver",
-    message: "Unreviewed Oxlint override",
+    inventoryChange: {
+      original: '"oxlint": [\n      {\n        "scope":',
+      replacement:
+        '"oxlint": [{"scope":["src/features/**"],"rules":["landmines/no-fixed-sleep"]}, {\n        "scope":',
+    },
+    rule: "coordinated Landmines override",
+    message: "Landmines rules cannot be overridden",
   },
 ].map((scenario) => ({
   status: 1,
@@ -227,15 +245,15 @@ const policyCases = [
   ...scenario,
 }));
 
-const source = resolve(import.meta.dirname, "../..");
+const source = nodePath.resolve(import.meta.dirname, "../..");
 
 const policySources = globSync("quality/{policy,lint}/*.ts", {
   cwd: source,
   exclude: ["**/*.unit.test.ts"],
 });
 
-function runPolicy(scenario: (typeof policyCases)[number]) {
-  const root = mkdtempSync(join(tmpdir(), "querylane-rule-policy-"));
+const runPolicy = (scenario: (typeof policyCases)[number]) => {
+  const root = mkdtempSync(nodePath.join(tmpdir(), "querylane-rule-policy-"));
 
   try {
     for (const file of [
@@ -259,22 +277,27 @@ function runPolicy(scenario: (typeof policyCases)[number]) {
       "oxlint.config.ts",
       "doctor.config.ts",
     ]) {
-      mkdirSync(dirname(join(root, file)), { recursive: true });
+      mkdirSync(nodePath.dirname(nodePath.join(root, file)), {
+        recursive: true,
+      });
 
-      copyFileSync(join(source, file), join(root, file));
+      copyFileSync(nodePath.join(source, file), nodePath.join(root, file));
     }
 
-    symlinkSync(join(source, "node_modules"), join(root, "node_modules"));
+    symlinkSync(
+      nodePath.join(source, "node_modules"),
+      nodePath.join(root, "node_modules")
+    );
 
-    mkdirSync(join(root, "public"), { recursive: true });
+    mkdirSync(nodePath.join(root, "public"), { recursive: true });
 
     writeFileSync(
-      join(root, "public/quality-probe.js"),
+      nodePath.join(root, "public/quality-probe.js"),
       "export const ready = true;\n"
     );
 
     writeFileSync(
-      join(root, "quality/unreviewed-oxlint.json"),
+      nodePath.join(root, "quality/unreviewed-oxlint.json"),
       JSON.stringify({
         overrides: [
           {
@@ -287,8 +310,8 @@ function runPolicy(scenario: (typeof policyCases)[number]) {
 
     addAuthoredDeclaration(root, scenario.extraDeclaration);
 
-    const config = join(root, scenario.config);
-    const original = readFileSync(config, "utf8");
+    const config = nodePath.join(root, scenario.config);
+    const original = readFileSync(config, "utf-8");
 
     const modified = original.replace(scenario.original, scenario.replacement);
 
@@ -301,8 +324,8 @@ function runPolicy(scenario: (typeof policyCases)[number]) {
     writeFileSync(config, modified);
 
     if (scenario.inventoryChange !== undefined) {
-      const inventoryPath = join(root, "quality/rule-inventory.json");
-      const inventory = readFileSync(inventoryPath, "utf8");
+      const inventoryPath = nodePath.join(root, "quality/rule-inventory.json");
+      const inventory = readFileSync(inventoryPath, "utf-8");
 
       const changedInventory = inventory.replace(
         scenario.inventoryChange.original,
@@ -320,15 +343,15 @@ function runPolicy(scenario: (typeof policyCases)[number]) {
 
     const result = spawnSync(
       "bun",
-      [join(root, "quality/policy/check-rule-inventory.ts")],
-      { cwd: root, encoding: "utf8" }
+      [nodePath.join(root, "quality/policy/check-rule-inventory.ts")],
+      { cwd: root, encoding: "utf-8" }
     );
 
     return result;
   } finally {
     rmSync(root, { recursive: true });
   }
-}
+};
 
 const results = new Map<string, ReturnType<typeof runPolicy>>();
 

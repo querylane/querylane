@@ -1,11 +1,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function quoteIdentifier(name: string) {
-  return `"${name.replaceAll('"', '""')}"`;
-}
+const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-function roleAttributeOptions(attributes: Role["attributes"]) {
+const roleAttributeOptions = (attributes: Role["attributes"]) => {
   const options: string[] = [
     attributes?.canLogin === true ? "LOGIN" : "NOLOGIN",
   ];
@@ -39,13 +37,13 @@ function roleAttributeOptions(attributes: Role["attributes"]) {
   }
 
   return options;
-}
+};
 
-function membershipGrantStatements(
+const membershipGrantStatements = (
   memberships: Role["memberOf"],
   name: string
-) {
-  return memberships.map((membership) => {
+) =>
+  memberships.map((membership) => {
     const grantOptions: string[] = [];
 
     if (membership.adminOption) {
@@ -59,12 +57,11 @@ function membershipGrantStatements(
 
     return `GRANT ${quoteIdentifier(membership.roleName)} TO ${name} WITH ${grantOptions.join(", ")};`;
   });
-}
 
-function configParameterStatements(
+const configParameterStatements = (
   attributes: Role["attributes"],
   name: string
-) {
+) => {
   const statements: string[] = [];
   const parameters = attributes?.configParameters ?? [];
 
@@ -84,9 +81,9 @@ function configParameterStatements(
   }
 
   return statements;
-}
+};
 
-export function buildRoleSql(role: Role) {
+export const buildRoleSql = (role: Role) => {
   const name = quoteIdentifier(role.roleName);
   const options = roleAttributeOptions(role.attributes);
 
@@ -95,4 +92,4 @@ export function buildRoleSql(role: Role) {
     ...membershipGrantStatements(role.memberOf, name),
     ...configParameterStatements(role.attributes, name),
   ].join("\n");
-}
+};

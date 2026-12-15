@@ -21,15 +21,17 @@ const defaultReactRootErrorReporterDependencies: ReactRootErrorReporterDependenc
     reportAppUiError,
   };
 
-function getComponentStack(errorInfo: { componentStack?: string | undefined }) {
+const getComponentStack = (errorInfo: {
+  componentStack?: string | undefined;
+}) => {
   const componentStack = errorInfo.componentStack?.trim();
 
   return isNonEmptyString(componentStack) && componentStack.length > 0
     ? componentStack
     : null;
-}
+};
 
-function reportReactRootError({
+const reportReactRootError = ({
   lifecycle,
   error,
   errorInfo,
@@ -39,7 +41,7 @@ function reportReactRootError({
   error: unknown;
   errorInfo: { componentStack?: string | undefined };
   dependencies?: ReactRootErrorReporterDependencies;
-}) {
+}) => {
   const componentStack = getComponentStack(errorInfo);
 
   const appError = dependencies.normalizeAppUiError(error, {
@@ -58,11 +60,11 @@ function reportReactRootError({
         : "false",
     },
   });
-}
+};
 
-function createReactRootErrorHandlers(
+const createReactRootErrorHandlers = (
   dependencies?: ReactRootErrorReporterDependencies
-) {
+) => {
   const dependencyOptions = dependencies === undefined ? {} : { dependencies };
 
   return {
@@ -94,6 +96,6 @@ function createReactRootErrorHandlers(
     RootOptions,
     "onCaughtError" | "onRecoverableError" | "onUncaughtError"
   >;
-}
+};
 
 export { createReactRootErrorHandlers, reportReactRootError };

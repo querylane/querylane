@@ -1,4 +1,5 @@
 import { Maximize2 } from "lucide-react";
+import type { MouseEvent } from "react";
 import {
   formatJsonPreview,
   formatPrettyJson,
@@ -6,7 +7,7 @@ import {
   truncateForAttribute,
 } from "@/components/data-grid/table-data-grid/value/preview-format";
 import { useDataValueDialogState } from "@/components/data-grid/table-data-grid/value/use-dialog-state";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { DataValuePreviewDialog } from "./preview-dialog";
 
 interface JsonPreviewProps {
@@ -16,16 +17,26 @@ interface JsonPreviewProps {
   rawType: string;
 }
 
-function JsonPreview({
+const stopJsonMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+  event.stopPropagation();
+};
+
+const JsonPreview = ({
   columnName,
   isTruncated,
   raw,
   rawType,
-}: JsonPreviewProps) {
+}: JsonPreviewProps) => {
   const { mounted, onOpenChange, open, openDialog } = useDataValueDialogState();
   const preview = formatJsonPreview(raw);
   const pretty = open ? formatPrettyJson(raw) : "";
   const title = truncateForAttribute(raw, JSON_TITLE_MAX_LENGTH);
+
+  const openJsonPreview = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+
+    openDialog();
+  };
 
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -39,14 +50,8 @@ function JsonPreview({
       <Button
         aria-label={`View full JSON for ${columnName}`}
         className="h-5 shrink-0"
-        onClick={(event) => {
-          event.stopPropagation();
-
-          openDialog();
-        }}
-        onMouseDown={(event) => {
-          event.stopPropagation();
-        }}
+        onClick={openJsonPreview}
+        onMouseDown={stopJsonMouseDown}
         presentation="preview-toolbar"
         size="xs"
         type="button"
@@ -69,6 +74,6 @@ function JsonPreview({
       ) : null}
     </span>
   );
-}
+};
 
 export { JsonPreview };

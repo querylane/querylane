@@ -1,6 +1,6 @@
 import type { ChartRow } from "@/components/charts/chart-context";
 
-function averageBucket(bucket: ChartRow[], seriesKey: string) {
+const averageBucket = (bucket: ChartRow[], seriesKey: string) => {
   let sum = 0;
   let finiteCount = 0;
 
@@ -15,15 +15,15 @@ function averageBucket(bucket: ChartRow[], seriesKey: string) {
   }
 
   return finiteCount > 0 ? sum / finiteCount : null;
-}
+};
 
-function hasFiniteSeriesValue(row: ChartRow, seriesKey: string) {
+const hasFiniteSeriesValue = (row: ChartRow, seriesKey: string) => {
   const value = row[seriesKey];
 
   return typeof value === "number" && Number.isFinite(value);
-}
+};
 
-function observedTrendSpan(data: ChartRow[], seriesKey: string) {
+const observedTrendSpan = (data: ChartRow[], seriesKey: string) => {
   const firstObservedIndex = data.findIndex((row) =>
     hasFiniteSeriesValue(row, seriesKey)
   );
@@ -41,7 +41,7 @@ function observedTrendSpan(data: ChartRow[], seriesKey: string) {
   }
 
   return data.slice(firstObservedIndex, lastObservedIndex + 1);
-}
+};
 
 /**
  * Downsamples chart rows to at most `maxPoints` by averaging fixed-size
@@ -51,11 +51,11 @@ function observedTrendSpan(data: ChartRow[], seriesKey: string) {
  * span fills the glyph. Gaps inside that span survive, so outages still break
  * the line.
  */
-export function downsampleTrend(
+export const downsampleTrend = (
   data: ChartRow[],
   seriesKey: string,
   maxPoints: number
-) {
+) => {
   const observedData = observedTrendSpan(data, seriesKey);
 
   if (observedData.length <= maxPoints || maxPoints <= 0) {
@@ -78,4 +78,4 @@ export function downsampleTrend(
   }
 
   return sampled;
-}
+};

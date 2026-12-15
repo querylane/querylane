@@ -55,10 +55,10 @@ interface ResolveSetupFailureOptions {
   failedEvent: SetupProgressEvent | null;
 }
 
-function resolveSetupFailureAction({
+const resolveSetupFailureAction = ({
   error,
   failedEvent,
-}: ResolveSetupFailureOptions) {
+}: ResolveSetupFailureOptions) => {
   const connectError = toConnectError(error);
 
   const failureContext = {
@@ -99,9 +99,9 @@ function resolveSetupFailureAction({
       }
     ),
   } satisfies SetupFailureResolution;
-}
+};
 
-async function executeSetupRequest({
+const executeSetupRequest = async ({
   controller,
   runSetupMutation,
   selectedMethod,
@@ -115,7 +115,7 @@ async function executeSetupRequest({
   selectedMethod: "embedded" | "ui_configured";
   submittedEmbeddedConfig: EmbeddedSetupConfig | null;
   submittedPostgresConfig: PostgresConfig | null;
-}) {
+}) => {
   const request =
     selectedMethod === "ui_configured" && submittedPostgresConfig
       ? buildSetupAppDatabaseRequest(submittedPostgresConfig)
@@ -134,9 +134,9 @@ async function executeSetupRequest({
     request,
     signal: controller.signal,
   });
-}
+};
 
-function useSetupExecution({
+const useSetupExecution = ({
   getFailedEvent,
   onSuccess,
   phase,
@@ -147,7 +147,7 @@ function useSetupExecution({
   setStreamFailure,
   submittedEmbeddedConfig,
   submittedPostgresConfig,
-}: SetupExecutionOptions) {
+}: SetupExecutionOptions) => {
   const setupAbortRef = useRef<AbortController | null>(null);
 
   const setupRequestOptionsRef = useRef({
@@ -164,15 +164,13 @@ function useSetupExecution({
     setupAbortRef.current?.abort();
   };
 
-  const handleSetupSuccess = useEffectEvent(function notifySetupSuccess() {
+  const handleSetupSuccess = useEffectEvent(() => {
     onSuccess();
   });
 
-  const handleSetupFailure = useEffectEvent(function resolveSetupFailure(
-    error: unknown
-  ) {
+  const handleSetupFailure = useEffectEvent((requestError: unknown) => {
     const resolution = resolveSetupFailureAction({
-      error,
+      error: requestError,
       failedEvent: getFailedEvent(),
     });
 
@@ -191,7 +189,7 @@ function useSetupExecution({
     setStreamFailure(resolution.streamError);
   });
 
-  useEffect(function syncSetupExecutionOptions() {
+  const syncSetupExecutionOptions = function syncSetupExecutionOptions() {
     setupRequestOptionsRef.current = {
       phase,
       runSetupMutation,
@@ -199,49 +197,48 @@ function useSetupExecution({
       submittedEmbeddedConfig,
       submittedPostgresConfig,
     };
-  });
+  };
 
-  useEffect(
-    function executeSetupRun() {
-      const currentOptions = setupRequestOptionsRef.current;
+  useEffect(syncSetupExecutionOptions);
 
-      if (
-        setupRunToken === 0 ||
-        !shouldAutoRunSetup(currentOptions.phase, currentOptions.selectedMethod)
-      ) {
-        return undefined;
-      }
+  useEffect(() => {
+    const currentOptions = setupRequestOptionsRef.current;
+    const { selectedMethod: method } = currentOptions;
+    const controller = new AbortController();
 
-      const controller = new AbortController();
-
+    if (
+      setupRunToken !== 0 &&
+      shouldAutoRunSetup(currentOptions.phase, method)
+    ) {
       setupAbortRef.current = controller;
 
-      executeSetupRequest({
-        controller,
-        runSetupMutation: currentOptions.runSetupMutation,
-        selectedMethod: currentOptions.selectedMethod,
-        submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
-        submittedPostgresConfig: currentOptions.submittedPostgresConfig,
-      })
-        .then(() => {
-          handleSetupSuccess();
-
-          return undefined;
-        })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) {
-            handleSetupFailure(error);
-          }
+      const submit = async () => {
+        await executeSetupRequest({
+          controller,
+          runSetupMutation: currentOptions.runSetupMutation,
+          selectedMethod: method,
+          submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
+          submittedPostgresConfig: currentOptions.submittedPostgresConfig,
         });
 
-      return (() => {
-        controller.abort();
-      }) satisfies (() => void) | undefined;
-    },
-    [setupRunToken]
-  );
+        if (!controller.signal.aborted) {
+          handleSetupSuccess();
+        }
+      };
+
+      submit().catch((setupError: unknown) => {
+        if (!controller.signal.aborted) {
+          handleSetupFailure(setupError);
+        }
+      });
+    }
+
+    return () => {
+      controller.abort();
+    };
+  }, [setupRunToken]);
 
   return { abortSetup, setupRunning };
-}
+};
 
 export { resolveSetupFailureAction, useSetupExecution };

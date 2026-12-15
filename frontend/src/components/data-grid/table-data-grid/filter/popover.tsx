@@ -2,7 +2,6 @@ import { Funnel, Plus } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useReducer } from "react";
 import { RulesEditor } from "@/components/data-grid/table-data-grid/filter/rules-editor";
 import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/value/popover-content";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import { Button } from "@/components/ui/buttons/button";
 import { Popover, PopoverTrigger } from "@/components/ui/overlays/popover";
 import {
@@ -10,15 +9,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
 import {
   createFilterRule,
   MAX_FILTER_RULES,
-  type TableFilterRule,
 } from "@/features/data-explorer/table-data/filters/filter-state";
-import {
-  isFilterLogic,
-  type TableFilterLogic,
-} from "@/features/data-explorer/table-data/filters/logic";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
+import { isFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import {
   getInvalidFilterRules,
   isIncompleteFilterRule,
@@ -44,21 +42,19 @@ interface FilterPopoverState {
   open: boolean;
 }
 
-function mergeFilterPopoverState(
+const mergeFilterPopoverState = (
   state: FilterPopoverState,
   patch: Partial<FilterPopoverState>
-) {
-  return { ...state, ...patch } satisfies FilterPopoverState;
-}
+) => ({ ...state, ...patch }) satisfies FilterPopoverState;
 
-function FilterPopover({
+const FilterPopover = ({
   columns,
   logic,
   onChange,
   popoverBoundary,
   rules,
   title = "Filter rows",
-}: FilterPopoverProps) {
+}: FilterPopoverProps) => {
   const addFilterDisabledReasonId = useId();
 
   const [state, updateState] = useReducer(mergeFilterPopoverState, {
@@ -84,7 +80,7 @@ function FilterPopover({
     ])
   );
 
-  function resetDraftsFromCommitted() {
+  const resetDraftsFromCommitted = () => {
     const firstColumn = columns[0]?.columnName;
 
     updateState({
@@ -95,9 +91,9 @@ function FilterPopover({
           : [createFilterRule(firstColumn)],
       open: true,
     });
-  }
+  };
 
-  function handleOpenChange(nextOpen: boolean) {
+  const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       resetDraftsFromCommitted();
 
@@ -105,9 +101,9 @@ function FilterPopover({
     }
 
     updateState({ open: false });
-  }
+  };
 
-  function updateAt(index: number, patch: Partial<TableFilterRule>) {
+  const updateAt = (index: number, patch: Partial<TableFilterRule>) => {
     const next = [...draftRules];
     const current = next[index];
 
@@ -118,17 +114,17 @@ function FilterPopover({
     next[index] = { ...current, ...patch };
 
     updateState({ draftRules: next });
-  }
+  };
 
-  function removeAt(index: number) {
+  const removeAt = (index: number) => {
     const next = [...draftRules];
 
     next.splice(index, 1);
 
     updateState({ draftRules: next });
-  }
+  };
 
-  function addRule() {
+  const addRule = () => {
     const firstColumn = columns[0]?.columnName;
 
     if (!isNonEmptyString(firstColumn)) {
@@ -138,9 +134,9 @@ function FilterPopover({
     updateState({
       draftRules: [...draftRules, createFilterRule(firstColumn, draftLogic)],
     });
-  }
+  };
 
-  function clearFilters() {
+  const clearFilters = () => {
     const firstColumn = columns[0]?.columnName;
 
     updateState({
@@ -151,9 +147,9 @@ function FilterPopover({
     });
 
     onChange([], DEFAULT_FILTER_LOGIC);
-  }
+  };
 
-  function applyRules() {
+  const applyRules = () => {
     const committedIds = new Set(rules.map((rule) => rule.id));
 
     const nextRules = draftRules.filter(
@@ -167,26 +163,23 @@ function FilterPopover({
     onChange(nextRules, draftLogic);
 
     updateState({ open: false });
-  }
+  };
 
   const runRequestedApply = useEffectEvent(applyRules);
 
-  useEffect(
-    function applyAfterDraftCommit() {
-      if (!applyRequested) {
-        return;
-      }
+  useEffect(() => {
+    if (!applyRequested) {
+      return;
+    }
 
-      updateState({ applyRequested: false });
+    updateState({ applyRequested: false });
 
-      runRequestedApply();
-    },
-    [applyRequested]
-  );
+    runRequestedApply();
+  }, [applyRequested]);
 
-  function requestApply() {
+  const requestApply = () => {
     updateState({ applyRequested: true });
-  }
+  };
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
@@ -282,6 +275,6 @@ function FilterPopover({
       </DataGridPopoverContent>
     </Popover>
   );
-}
+};
 
 export { FilterPopover };

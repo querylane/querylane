@@ -1,8 +1,8 @@
+import { cn } from "cn";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/buttons/button";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import { handleQueryActionError } from "@/lib/query/action-errors";
-import { cn } from "@/lib/utils";
 
 interface RefreshControlProps {
   ariaLabel?: string;
@@ -18,15 +18,23 @@ interface RefreshControlProps {
  * and the metadata-tab data tables, so the two parallel explorer surfaces keep
  * identical spin/aria-live/disabled behavior from a single source.
  */
-function RefreshControl({
+const RefreshControl = ({
   ariaLabel = "Refresh",
   className,
   isRefreshing = false,
   labelClassName,
   lastFetchedLabel,
   onRefresh,
-}: RefreshControlProps) {
+}: RefreshControlProps) => {
   const isSpinning = useMinimumSpin(isRefreshing);
+
+  const refresh = async () => {
+    try {
+      await onRefresh();
+    } catch (error) {
+      handleQueryActionError(error, { action: "refresh", area: "table" });
+    }
+  };
 
   return (
     <span className={cn("flex shrink-0 items-center gap-1", className)}>
@@ -39,11 +47,7 @@ function RefreshControl({
       <Button
         aria-label={ariaLabel}
         disabled={isRefreshing}
-        onClick={() => {
-          onRefresh()?.catch((error: unknown) => {
-            handleQueryActionError(error, { action: "refresh", area: "table" });
-          });
-        }}
+        onClick={refresh}
         size="icon-xs"
         type="button"
         variant="ghost"
@@ -58,6 +62,6 @@ function RefreshControl({
       </Button>
     </span>
   );
-}
+};
 
 export { RefreshControl };

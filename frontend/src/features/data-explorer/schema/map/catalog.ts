@@ -18,11 +18,11 @@ type TableInfo = ReturnType<typeof tableInfo>;
 
 type ViewInfo = ReturnType<typeof viewInfo>;
 
-function buildSchemaOrder(
+const buildSchemaOrder = (
   schemas: SchemaSummary[],
   tables: Table[],
   views: View[]
-) {
+) => {
   const ordered = new Set(schemas.map((schema) => schema.name));
 
   for (const table of tables) {
@@ -34,12 +34,12 @@ function buildSchemaOrder(
   }
 
   return [...ordered] satisfies string[];
-}
+};
 
-function buildSchemaOptions(
+const buildSchemaOptions = (
   schemaOrder: string[],
   tableInfos: ReturnType<typeof tableInfo>[]
-) {
+) => {
   const counts = new Map(schemaOrder.map((schema) => [schema, 0]));
 
   for (const table of tableInfos) {
@@ -51,13 +51,13 @@ function buildSchemaOptions(
     label: schema,
     value: schema,
   }));
-}
+};
 
-function tableInfo(
+const tableInfo = (
   table: Table,
   columns: Column[],
   constraintsByTable: Record<string, TableConstraint[]>
-) {
+) => {
   const qualified = tableSafeQualifiedName(table.name);
   const foreignKeyColumns = new Set<string>();
   const constraints = constraintsByTable[table.name] ?? [];
@@ -87,24 +87,21 @@ function tableInfo(
     schemaName: qualified.schema,
     visibleColumns,
   };
-}
+};
 
-function viewInfo(view: View) {
-  return {
-    definitionLabel: view.definition
-      ? view.definition.replaceAll(/\s+/gu, " ").trim()
-      : "View definition",
-    displayName: view.displayName || parseResourceLeafId(view.name),
-    id: view.name,
-    schemaName: viewSchemaName(view),
-  };
-}
+const viewInfo = (view: View) => ({
+  definitionLabel: view.definition
+    ? view.definition.replaceAll(/\s+/gu, " ").trim()
+    : "View definition",
+  displayName: view.displayName || parseResourceLeafId(view.name),
+  id: view.name,
+  schemaName: viewSchemaName(view),
+});
 
-function schemaNameForTable(table: Table) {
-  return tableSafeQualifiedName(table.name).schema;
-}
+const schemaNameForTable = (table: Table) =>
+  tableSafeQualifiedName(table.name).schema;
 
-function viewSchemaName(view: View) {
+const viewSchemaName = (view: View) => {
   const segments = view.name.split("/");
   const schemaIndex = segments.indexOf("schemas");
   const schemaSegment = segments[schemaIndex + 1];
@@ -118,23 +115,21 @@ function viewSchemaName(view: View) {
   }
 
   return "public";
-}
+};
 
-function tableSafeQualifiedName(name: string) {
+const tableSafeQualifiedName = (name: string) => {
   try {
     return parseTableQualifiedName(name);
   } catch {
     return { schema: "public", table: parseResourceLeafId(name) };
   }
-}
+};
 
-function decodeResourceSegment(segment: string) {
-  return segment.replaceAll("%2F", "/").replaceAll("%25", "%");
-}
+const decodeResourceSegment = (segment: string) =>
+  segment.replaceAll("%2F", "/").replaceAll("%25", "%");
 
-function simplifyType(rawType: string) {
-  return rawType.replace(TYPE_MODIFIER_PATTERN, "");
-}
+const simplifyType = (rawType: string) =>
+  rawType.replace(TYPE_MODIFIER_PATTERN, "");
 
 export type { TableInfo, ViewInfo };
 

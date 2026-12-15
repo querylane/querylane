@@ -1,21 +1,20 @@
-import { type Diagnostic, linter, lintKeymap } from "@codemirror/lint";
-import { type Extension, StateEffect } from "@codemirror/state";
-import { type EditorView, keymap } from "@codemirror/view";
-import {
-  type SqlStatement,
-  splitSqlStatements,
-} from "@/features/sql-workbench/editor/statements";
-import {
-  problemRange,
-  type SqlProblem,
-} from "@/features/sql-workbench/editor/validation/diagnostics";
+import type { Diagnostic } from "@codemirror/lint";
+import { linter, lintKeymap } from "@codemirror/lint";
+import type { Extension } from "@codemirror/state";
+import { StateEffect } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { keymap } from "@codemirror/view";
+import type { SqlStatement } from "@/features/sql-workbench/editor/statements";
+import { splitSqlStatements } from "@/features/sql-workbench/editor/statements";
+import type { SqlProblem } from "@/features/sql-workbench/editor/validation/diagnostics";
+import { problemRange } from "@/features/sql-workbench/editor/validation/diagnostics";
 import type { SqlValidator } from "@/features/sql-workbench/editor/validation/use-validator";
 
 const LINT_DELAY_MS = 600;
 const RESULT_CACHE_LIMIT = 200;
 const MAX_CONCURRENT_CHECKS = 2;
 
-function renderProblem(problem: SqlProblem) {
+const renderProblem = (problem: SqlProblem) => {
   const root = document.createElement("div");
   const message = document.createElement("div");
 
@@ -35,9 +34,9 @@ function renderProblem(problem: SqlProblem) {
   }
 
   return root;
-}
+};
 
-function toDiagnostic(statement: SqlStatement, problem: SqlProblem) {
+const toDiagnostic = (statement: SqlStatement, problem: SqlProblem) => {
   const range = problemRange(statement, problem);
 
   return {
@@ -47,7 +46,7 @@ function toDiagnostic(statement: SqlStatement, problem: SqlProblem) {
     severity: "error",
     to: range.to,
   } satisfies Diagnostic;
-}
+};
 
 class ScopedSqlProblemCache {
   private readonly results = new Map<string, SqlProblem | null>();
@@ -66,29 +65,27 @@ class ScopedSqlProblemCache {
 
     const problem = await validator.check(statement, signal);
 
-    if (signal.aborted || problem === undefined) {
-      return undefined;
+    if (!signal.aborted && problem !== undefined) {
+      if (this.results.size >= RESULT_CACHE_LIMIT) {
+        this.results.clear();
+      }
+
+      this.results.set(key, problem);
     }
 
-    if (this.results.size >= RESULT_CACHE_LIMIT) {
-      this.results.clear();
-    }
-
-    this.results.set(key, problem);
-
-    return problem;
+    return signal.aborted ? undefined : problem;
   }
 }
 
-async function mapWithConcurrency<T, R>(
+const mapWithConcurrency = async <T, R>(
   items: readonly T[],
   limit: number,
   task: (item: T) => Promise<R>
-) {
+) => {
   const results: R[] = [];
   const pending = items.entries();
 
-  async function worker() {
+  const worker = async () => {
     const next = pending.next();
 
     if (next.done === true) {
@@ -100,14 +97,14 @@ async function mapWithConcurrency<T, R>(
     results[index] = await task(item);
 
     await worker();
-  }
+  };
 
   await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => worker())
+    Array.from({ length: Math.min(limit, items.length) }, worker)
   );
 
   return results;
-}
+};
 
 /**
  * Re-checks the document without an edit, e.g. after the default schema
@@ -122,11 +119,11 @@ const refreshSqlLint = StateEffect.define();
  * `MAX_CONCURRENT_CHECKS` at a time). A new lint run aborts the previous one
  * so a fast typist never queues stale checks.
  */
-function sqlLinter(getValidator: () => SqlValidator | undefined) {
+const sqlLinter = (getValidator: () => SqlValidator | undefined) => {
   const cache = new ScopedSqlProblemCache();
   let inFlight: AbortController | null = null;
 
-  async function lint(view: EditorView) {
+  const lint = async (view: EditorView) => {
     const validator = getValidator();
 
     if (!validator) {
@@ -144,10 +141,10 @@ function sqlLinter(getValidator: () => SqlValidator | undefined) {
     const problems = await mapWithConcurrency(
       statements,
       MAX_CONCURRENT_CHECKS,
-      (statement) =>
+      async (statement) =>
         controller.signal.aborted
-          ? Promise.resolve(undefined)
-          : cache.lookup(statement.text, validator, controller.signal)
+          ? undefined
+          : await cache.lookup(statement.text, validator, controller.signal)
     );
 
     if (controller.signal.aborted) {
@@ -159,7 +156,7 @@ function sqlLinter(getValidator: () => SqlValidator | undefined) {
 
       return problem ? [toDiagnostic(statement, problem)] : [];
     });
-  }
+  };
 
   return [
     linter(lint, {
@@ -171,6 +168,6 @@ function sqlLinter(getValidator: () => SqlValidator | undefined) {
     }),
     keymap.of(lintKeymap),
   ] satisfies Extension;
-}
+};
 
 export { refreshSqlLint, sqlLinter };

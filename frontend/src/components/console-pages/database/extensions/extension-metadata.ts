@@ -223,7 +223,7 @@ const EXTENSION_METADATA: Record<string, CuratedExtensionDocs> = {
   },
 } satisfies Record<string, CuratedExtensionDocs>;
 
-function extensionDisplayName(extension: Extension) {
+const extensionDisplayName = (extension: Extension) => {
   const fromName = extension.name.split("/").at(-1);
 
   if (isNonEmptyString(extension.displayName)) {
@@ -231,11 +231,10 @@ function extensionDisplayName(extension: Extension) {
   }
 
   return isNonEmptyString(fromName) ? fromName : "unknown";
-}
+};
 
-function curatedDocsForExtension(extension: Extension) {
-  return EXTENSION_METADATA[extensionDisplayName(extension).toLowerCase()];
-}
+const curatedDocsForExtension = (extension: Extension) =>
+  EXTENSION_METADATA[extensionDisplayName(extension).toLowerCase()];
 
 export type { CuratedExtensionDocs, ExtensionScope, ExtensionSource };
 

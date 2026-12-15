@@ -22,7 +22,7 @@ const DATABASE_EXPLORER =
 const CREATE = "InstanceService/CreateInstance";
 const STANDALONE_CONNECTION_TEST = "InstanceService/TestInstanceConnection";
 
-async function testConnection(page: Page) {
+const testConnection = async (page: Page) => {
   const request = waitForRpc(page, STANDALONE_CONNECTION_TEST);
 
   await page.getByRole("button", { name: "Test connection" }).click();
@@ -30,7 +30,7 @@ async function testConnection(page: Page) {
   await expect(page.getByText("Connection successful.")).toBeVisible();
 
   return await request;
-}
+};
 
 test("creates an SSL-configured instance only after retesting edited credentials", {
   tag: ["@smoke", "@feat:instances", "@flow:create"],

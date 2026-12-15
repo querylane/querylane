@@ -2,14 +2,16 @@ import { create as createProto } from "@bufbuild/protobuf";
 import { attachAppUiErrorContext } from "@/lib/errors/normalize";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { PostgresConfigSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
+import type {
+  SetupAppDatabaseResponse,
+  SetupProgressEvent,
+  WatchConfigChangesResponse,
+} from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import {
   EmbeddedSetupConfigSchema,
   SetupAppDatabaseRequestSchema,
-  type SetupAppDatabaseResponse,
-  type SetupProgressEvent,
   SetupStep,
   StepState,
-  type WatchConfigChangesResponse,
 } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 
 type StepProgressCallback = (event: SetupProgressEvent) => void;
@@ -19,8 +21,8 @@ interface SetupStreamFailure {
   message: string;
 }
 
-function buildPostgresConfig(config: PostgresConfig) {
-  return createProto(PostgresConfigSchema, {
+const buildPostgresConfig = (config: PostgresConfig) =>
+  createProto(PostgresConfigSchema, {
     database: config.database,
     host: config.host,
     password: config.password,
@@ -29,21 +31,19 @@ function buildPostgresConfig(config: PostgresConfig) {
     sslNegotiation: config.sslNegotiation,
     username: config.username,
   });
-}
 
-function buildSetupAppDatabaseRequest(config: PostgresConfig) {
-  return createProto(SetupAppDatabaseRequestSchema, {
+const buildSetupAppDatabaseRequest = (config: PostgresConfig) =>
+  createProto(SetupAppDatabaseRequestSchema, {
     setup: {
       case: "postgresConfig",
       value: buildPostgresConfig(config),
     },
   });
-}
 
-function buildEmbeddedSetupRequest(config?: {
+const buildEmbeddedSetupRequest = (config?: {
   mode?: "ephemeral" | "persistent" | undefined;
-}) {
-  return createProto(SetupAppDatabaseRequestSchema, {
+}) =>
+  createProto(SetupAppDatabaseRequestSchema, {
     setup: {
       case: "embeddedConfig",
       value: createProto(EmbeddedSetupConfigSchema, {
@@ -51,9 +51,8 @@ function buildEmbeddedSetupRequest(config?: {
       }),
     },
   });
-}
 
-function getProgressFailureMessage(event: SetupProgressEvent | undefined) {
+const getProgressFailureMessage = (event: SetupProgressEvent | undefined) => {
   if (!event || event.state !== StepState.FAILED) {
     return null;
   }
@@ -62,9 +61,9 @@ function getProgressFailureMessage(event: SetupProgressEvent | undefined) {
     failedEvent: event,
     message: event.error || event.displayName || "Database setup failed",
   } satisfies SetupStreamFailure | null;
-}
+};
 
-function createSetupStreamFailureError(failure: SetupStreamFailure) {
+const createSetupStreamFailureError = (failure: SetupStreamFailure) => {
   const error = new Error(failure.message);
 
   attachAppUiErrorContext(error, {
@@ -77,19 +76,16 @@ function createSetupStreamFailureError(failure: SetupStreamFailure) {
   return Object.assign(error, {
     failedEvent: failure.failedEvent,
   });
-}
+};
 
-function isSetupCompletionEvent(event: SetupProgressEvent) {
-  return (
-    event.stepId === SetupStep.PERSISTING_CONFIG &&
-    event.state === StepState.SUCCEEDED
-  );
-}
+const isSetupCompletionEvent = (event: SetupProgressEvent) =>
+  event.stepId === SetupStep.PERSISTING_CONFIG &&
+  event.state === StepState.SUCCEEDED;
 
-async function consumeSetupStreamWithProgress(
+const consumeSetupStreamWithProgress = async (
   stream: AsyncIterable<SetupAppDatabaseResponse>,
   onProgress: StepProgressCallback
-) {
+) => {
   let failureMessage: SetupStreamFailure | null = null;
   let setupCompleted = false;
 
@@ -120,19 +116,16 @@ async function consumeSetupStreamWithProgress(
   }
 
   return null;
-}
+};
 
-function isWatchCompletionEvent(event: SetupProgressEvent) {
-  return (
-    event.stepId === SetupStep.INITIALIZING_SERVICES &&
-    event.state === StepState.SUCCEEDED
-  );
-}
+const isWatchCompletionEvent = (event: SetupProgressEvent) =>
+  event.stepId === SetupStep.INITIALIZING_SERVICES &&
+  event.state === StepState.SUCCEEDED;
 
-async function consumeWatchStreamWithProgress(
+const consumeWatchStreamWithProgress = async (
   stream: AsyncIterable<WatchConfigChangesResponse>,
   onProgress: StepProgressCallback
-) {
+) => {
   let failureMessage: SetupStreamFailure | null = null;
 
   for await (const response of stream) {
@@ -154,7 +147,7 @@ async function consumeWatchStreamWithProgress(
   }
 
   return failureMessage;
-}
+};
 
 export type { StepProgressCallback };
 

@@ -53,7 +53,7 @@ Use `task --list-all` for the full list. Pass runner flags after `--`, for examp
 ## Finding code
 
 - `src/routes/` wires navigation. Feature folders own behavior, with direct imports rather than re-export barrels. Explorer loads the schema map, view panels and table grid only when needed.
-- `src/components/ui/` owns Base UI controls. The matching families in `src/components/querylane-ui/` add SDK behavior. Keep permission decisions in the feature or its API hooks, not the visual adapter.
+- `src/components/ui/` owns Base UI controls. The matching families in `src/components/ui/querylane/` add SDK behavior. Keep permission decisions in the feature or its API hooks, not the visual adapter.
 - [quality/](quality/README.md) owns lint, CI, bundle contracts and test discovery. Source tests live beside their subjects; [e2e/](e2e/README.md) owns cross-route journeys.
 
 ## Agent-friendly test output

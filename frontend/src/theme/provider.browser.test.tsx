@@ -8,44 +8,42 @@ import { ThemeProvider } from "@/theme/provider";
 const STORAGE_KEY = "querylane-ui-theme";
 const CUSTOM_KEY = "custom-theme";
 
-function ThemeProbe() {
+const ThemeProbe = () => {
   const { resolvedTheme, setTheme, theme } = useTheme();
+
+  const chooseDarkMode = () => {
+    setTheme("dark");
+  };
+
+  const chooseSystemMode = () => {
+    setTheme("system");
+  };
 
   return (
     <>
       <output aria-label="Theme">{theme}</output>
       <output aria-label="Resolved theme">{resolvedTheme}</output>
-      <Button
-        onClick={() => {
-          setTheme("dark");
-        }}
-        type="button"
-      >
+      <Button onClick={chooseDarkMode} type="button">
         Dark
       </Button>
-      <Button
-        onClick={() => {
-          setTheme("system");
-        }}
-        type="button"
-      >
+      <Button onClick={chooseSystemMode} type="button">
         System
       </Button>
     </>
   );
-}
+};
 
-function clearPreferences() {
+const clearPreferences = () => {
   localStorage.removeItem(STORAGE_KEY);
 
   localStorage.removeItem(CUSTOM_KEY);
-}
+};
 
 beforeEach(clearPreferences);
 
 afterEach(clearPreferences);
 
-async function expectTheme(choice: string, resolved: string) {
+const expectTheme = async (choice: string, resolved: string) => {
   await expect
     .element(page.getByRole("status", { name: "Theme", exact: true }))
     .toHaveText(choice);
@@ -56,7 +54,7 @@ async function expectTheme(choice: string, resolved: string) {
 
   expect(document.documentElement.classList.contains(resolved)).toBe(true);
   expect(document.documentElement.style.colorScheme).toBe(resolved);
-}
+};
 
 test("restores the saved theme and follows preferences from another document", async () => {
   localStorage.setItem(STORAGE_KEY, "dark");

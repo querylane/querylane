@@ -5,7 +5,7 @@ import { GrantsSection } from "@/components/console-pages/role/grants/role-grant
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function RoleGrantsTab({
+const RoleGrantsTab = ({
   builtinInfo,
   databases,
   defaultPrivileges,
@@ -27,40 +27,38 @@ function RoleGrantsTab({
   publicGrants,
   publicGrantsPartial,
   role,
-}: RoleDetailViewProps) {
-  return (
-    <GrantsSection
-      builtinInfo={builtinInfo}
-      databaseName={effectiveDb?.name}
-      databases={databases}
-      defaultPrivileges={defaultPrivileges}
-      defaultPrivilegesPartial={defaultPrivilegesPartial}
-      error={grantsError}
-      facetStates={facetStates}
-      grantsPartial={grantsPartial}
-      grantsView={grantsView}
-      isPending={grantsPending}
-      kind={kind}
-      objects={grantObjects}
-      onNavigateGrants={onNavigateGrants}
-      onSelectDatabase={onSelectGrantsDatabase}
-      ownedObjects={ownedObjects}
-      ownedPartial={ownedPartial}
-      publicGrants={publicGrants}
-      publicGrantsPartial={publicGrantsPartial}
-      {...(isNonEmptyString(effectiveDbId)
-        ? {
-            queryScope: {
-              databaseId: effectiveDbId,
-              instanceId,
-              roleId: parseResourceLeafId(role.name),
-            },
-          }
-        : {})}
-      roleName={role.roleName}
-      selectedDatabaseId={effectiveDbId ?? undefined}
-    />
-  );
-}
+}: RoleDetailViewProps) => (
+  <GrantsSection
+    builtinInfo={builtinInfo}
+    databaseName={effectiveDb?.name}
+    databases={databases}
+    defaultPrivileges={defaultPrivileges}
+    defaultPrivilegesPartial={defaultPrivilegesPartial}
+    error={grantsError}
+    facetStates={facetStates}
+    grantsPartial={grantsPartial}
+    grantsView={grantsView}
+    isPending={grantsPending}
+    kind={kind}
+    objects={grantObjects}
+    onNavigateGrants={onNavigateGrants}
+    onSelectDatabase={onSelectGrantsDatabase}
+    ownedObjects={ownedObjects}
+    ownedPartial={ownedPartial}
+    publicGrants={publicGrants}
+    publicGrantsPartial={publicGrantsPartial}
+    {...(isNonEmptyString(effectiveDbId)
+      ? {
+          queryScope: {
+            databaseId: effectiveDbId,
+            instanceId,
+            roleId: parseResourceLeafId(role.name),
+          },
+        }
+      : {})}
+    roleName={role.roleName}
+    selectedDatabaseId={effectiveDbId ?? undefined}
+  />
+);
 
 export { RoleGrantsTab };

@@ -5,27 +5,18 @@ import {
   ClipboardCopy,
   Copy,
 } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useOnboardingWizardControllerContext } from "@/components/onboarding-wizard/hooks/use-onboarding-wizard-controller-context";
 import { buildConfigPreview } from "@/components/onboarding-wizard/phases/manual-yaml-config-preview";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { handleAsyncAction } from "@/lib/ui-action";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { useClipboardFeedback } from "@/hooks/use-clipboard-feedback";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
 import { useSetupStore } from "@/stores/setup/store";
 
 const COPY_RESET_DELAY_MS = 1500;
 
-const writeClipboard = async (value: string) => {
-  if (!Boolean(navigator.clipboard)) {
-    throw new Error("Clipboard unavailable");
-  }
-
-  await navigator.clipboard.writeText(value);
-};
-
-export function ManualYamlPhase() {
+export const ManualYamlPhase = () => {
   const onboardingState = useSetupStore((state) => state.onboardingState);
 
   const startProgress = useOnboardingWizardStore(
@@ -37,53 +28,17 @@ export function ManualYamlPhase() {
   const configFilePath =
     onboardingState?.configFilePath ?? "~/.querylane/config.yaml";
 
-  const [copyState, setCopyState] = useState<"copied" | "idle">("idle");
-  const [pathCopyState, setPathCopyState] = useState<"copied" | "idle">("idle");
   const configPreview = buildConfigPreview(configFilePath);
 
-  useEffect(
-    function resetCopyFeedback() {
-      if (copyState === "idle") {
-        return undefined;
-      }
-
-      const timer = globalThis.window.setTimeout(() => {
-        setCopyState("idle");
-      }, COPY_RESET_DELAY_MS);
-
-      return (() => {
-        globalThis.window.clearTimeout(timer);
-      }) satisfies (() => void) | undefined;
-    },
-    [copyState]
+  const { copy: copyPath, state: pathCopyState } = useClipboardFeedback(
+    configFilePath,
+    COPY_RESET_DELAY_MS
   );
 
-  useEffect(
-    function resetPathCopyFeedback() {
-      if (pathCopyState === "idle") {
-        return undefined;
-      }
-
-      const timer = globalThis.window.setTimeout(() => {
-        setPathCopyState("idle");
-      }, COPY_RESET_DELAY_MS);
-
-      return (() => {
-        globalThis.window.clearTimeout(timer);
-      }) satisfies (() => void) | undefined;
-    },
-    [pathCopyState]
+  const { copy: copyConfig, state: copyState } = useClipboardFeedback(
+    configPreview,
+    COPY_RESET_DELAY_MS
   );
-
-  const copyPath = async () => {
-    try {
-      await writeClipboard(configFilePath);
-
-      setPathCopyState("copied");
-    } catch {
-      setPathCopyState("idle");
-    }
-  };
 
   return (
     <WizardPage
@@ -128,7 +83,7 @@ export function ManualYamlPhase() {
             <Button
               aria-label="Copy config file path"
               className="h-8 shrink-0"
-              onClick={handleAsyncAction(copyPath)}
+              onClick={copyPath}
               presentation="onboarding-copy"
               variant="ghost"
             >
@@ -140,6 +95,11 @@ export function ManualYamlPhase() {
               {pathCopyState === "copied" ? "Copied" : "Copy path"}
             </Button>
           </div>
+          {pathCopyState === "error" ? (
+            <p className="mt-2 text-sm text-white/84" role="alert">
+              Couldn’t copy the path. Select it above and copy it manually.
+            </p>
+          ) : null}
           <p className="mt-3 text-sm leading-6 text-white/54">
             Override with{" "}
             <code className="rounded bg-white/6 px-1.5 py-0.5 text-xs text-white/72">
@@ -158,15 +118,7 @@ export function ManualYamlPhase() {
             <div className="text-base font-medium text-white">config.yaml</div>
             <Button
               className="h-8"
-              onClick={handleAsyncAction(async () => {
-                try {
-                  await writeClipboard(configPreview);
-
-                  setCopyState("copied");
-                } catch {
-                  setCopyState("idle");
-                }
-              })}
+              onClick={copyConfig}
               presentation="onboarding-download"
               variant="ghost"
             >
@@ -178,6 +130,12 @@ export function ManualYamlPhase() {
               {copyState === "copied" ? "Copied" : "Copy"}
             </Button>
           </div>
+          {copyState === "error" ? (
+            <p className="px-5 py-2 text-sm text-white/84" role="alert">
+              Couldn’t copy the configuration. Select the text below and copy it
+              manually.
+            </p>
+          ) : null}
           <pre className="overflow-x-auto p-4 font-mono text-xs leading-6 text-white/84">
             <code data-testid="manual-yaml-config-preview">
               {configPreview}
@@ -193,4 +151,4 @@ export function ManualYamlPhase() {
       </div>
     </WizardPage>
   );
-}
+};

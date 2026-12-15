@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import process, { env } from "node:process";
-import { defineConfig, type RsbuildPlugin } from "@rsbuild/core";
+import type { RsbuildPlugin } from "@rsbuild/core";
+import { defineConfig } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import { pluginTailwindcss } from "@rsbuild/plugin-tailwindcss";
 import { RsdoctorRspackPlugin } from "@rsdoctor/core";

@@ -15,9 +15,7 @@ const FETCHED_AT = new Date("2024-01-01T23:00:00Z");
 
 const SCHEMA_MAP_WIDE_VIEWPORT = { height: 1320, width: 1420 };
 
-function pageContent(page: Page) {
-  return page.getByRole("main").last();
-}
+const pageContent = (page: Page) => page.getByRole("main").last();
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(FETCHED_AT);

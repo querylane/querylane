@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { HardDrive } from "lucide-react";
 import {
   formatCatalogCount,
@@ -6,10 +7,8 @@ import {
 } from "@/components/console-pages/database/overview/catalog-measures";
 import { toSortedSchemas } from "@/components/console-pages/database/overview/database-overview-model";
 import { CardLoadingRows } from "@/components/console-pages/database/overview/overview-measures";
-import {
-  EXPLORER_ROUTE,
-  type ExplorerParams,
-} from "@/components/console-pages/database/overview/overview-routes";
+import type { ExplorerParams } from "@/components/console-pages/database/overview/overview-routes";
+import { EXPLORER_ROUTE } from "@/components/console-pages/database/overview/overview-routes";
 import {
   DeltaChip,
   InlineMeter,
@@ -28,7 +27,6 @@ import type {
 } from "@/hooks/api/database/catalog/model";
 import { formatTrend } from "@/lib/metrics/trend";
 import { formatBytes } from "@/lib/resources/format";
-import { cn } from "@/lib/utils";
 import type { MetricSeries } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
 
 const MAX_SCHEMA_ROWS = 12;
@@ -48,7 +46,7 @@ interface RankedSchema {
   swatch: string;
 }
 
-function rankedSchemas(catalog: DatabaseCatalogResult | undefined) {
+const rankedSchemas = (catalog: DatabaseCatalogResult | undefined) => {
   let userRank = 0;
 
   return toSortedSchemas(catalog).map((schema) => {
@@ -62,9 +60,15 @@ function rankedSchemas(catalog: DatabaseCatalogResult | undefined) {
 
     return { schema, swatch };
   });
-}
+};
 
-function StorageBar({ rows, total }: { rows: RankedSchema[]; total: number }) {
+const StorageBar = ({
+  rows,
+  total,
+}: {
+  rows: RankedSchema[];
+  total: number;
+}) => {
   if (total <= 0) {
     return <span className="block h-2 rounded-full bg-muted" />;
   }
@@ -106,12 +110,12 @@ function StorageBar({ rows, total }: { rows: RankedSchema[]; total: number }) {
       ))}
     </div>
   );
-}
+};
 
 const SCHEMA_GRID =
   "grid grid-cols-[minmax(0,1fr)_3rem_3rem_4.5rem] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_5rem_6rem]";
 
-function SchemaRow({
+const SchemaRow = ({
   maxBytes,
   params,
   row,
@@ -119,7 +123,7 @@ function SchemaRow({
   maxBytes: number;
   params: ExplorerParams;
   row: RankedSchema;
-}) {
+}) => {
   const { schema, swatch } = row;
 
   return (
@@ -166,9 +170,9 @@ function SchemaRow({
       />
     </Link>
   );
-}
+};
 
-function StorageBySchemaBody({
+const StorageBySchemaBody = ({
   catalog,
   params,
   sizeSeries,
@@ -176,7 +180,7 @@ function StorageBySchemaBody({
   catalog: DatabaseCatalogResult | undefined;
   params: ExplorerParams;
   sizeSeries: MetricSeries | undefined;
-}) {
+}) => {
   const rows = rankedSchemas(catalog);
 
   if (rows.length === 0) {
@@ -251,9 +255,9 @@ function StorageBySchemaBody({
       ) : null}
     </>
   );
-}
+};
 
-function StorageBySchemaCard({
+const StorageBySchemaCard = ({
   catalog,
   className,
   isPending,
@@ -265,7 +269,7 @@ function StorageBySchemaCard({
   isPending: boolean;
   params: ExplorerParams;
   sizeSeries: MetricSeries | undefined;
-}) {
+}) => {
   let meta: string | undefined;
 
   if (catalog && !isPending) {
@@ -294,6 +298,6 @@ function StorageBySchemaCard({
       )}
     </OverviewCard>
   );
-}
+};
 
 export { StorageBySchemaCard };

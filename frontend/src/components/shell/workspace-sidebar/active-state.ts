@@ -1,13 +1,13 @@
 import type { SidebarPaths } from "@/components/shell/workspace-sidebar/paths";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function matchesPath(pathname: string, target?: string) {
+const matchesPath = (pathname: string, target?: string) => {
   if (!isNonEmptyString(target)) {
     return false;
   }
 
   return pathname === target || pathname === `${target}/`;
-}
+};
 
 export interface NavActiveState {
   databaseExplorer: boolean;
@@ -21,14 +21,14 @@ export interface NavActiveState {
   instanceRoles: boolean;
 }
 
-export function buildNavActiveState({
+export const buildNavActiveState = ({
   pathname,
   paths,
 }: {
   pathname: string;
   paths: SidebarPaths;
-}) {
-  return {
+}) =>
+  ({
     databaseExplorer: matchesPath(pathname, paths.databaseExplorer),
     databaseExtensions: matchesPath(pathname, paths.databaseExtensions),
     databaseOverview: matchesPath(pathname, paths.databaseOverview),
@@ -38,5 +38,4 @@ export function buildNavActiveState({
     instanceConfiguration: matchesPath(pathname, paths.instanceConfiguration),
     instanceOverview: matchesPath(pathname, paths.instanceOverview),
     instanceRoles: matchesPath(pathname, paths.instanceRoles),
-  } satisfies NavActiveState;
-}
+  }) satisfies NavActiveState;

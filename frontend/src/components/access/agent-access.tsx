@@ -7,27 +7,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlays/dialog/layout";
+import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 
-function registerAgentSession() {
+const registerAgentSession = () => {
   let active = true;
   let unregister: (() => void) | undefined;
 
-  import("@/features/user-settings/agent-tools")
-    .then(({ registerAgentTools }) => {
-      if (!active) {
-        return undefined;
-      }
+  const register = async () => {
+    const { registerAgentTools } = await import(
+      "@/features/user-settings/agent-tools"
+    );
 
+    if (active) {
       unregister = registerAgentTools();
+    }
+  };
 
-      return undefined;
-    })
-    .catch(() => {
-      if (active) {
-        useAgentAccessStore.getState().setEnabled(false);
-      }
-    });
+  register().catch(() => {
+    if (active) {
+      useAgentAccessStore.getState().setEnabled(false);
+    }
+  });
 
   return () => {
     active = false;
@@ -36,32 +37,36 @@ function registerAgentSession() {
 
     useAgentAccessStore.getState().approval?.decide(false);
   };
-}
+};
 
-function AgentAccessIntegration() {
+const AgentAccessIntegration = () => {
   const enabled = useAgentAccessStore((state) => state.enabled);
   const approval = useAgentAccessStore((state) => state.approval);
+  const reviewPending = useAgentDraftStore((state) => state.reviewPending);
 
-  useEffect(
+  const registerAgentToolsWhileEnabled =
     function registerAgentToolsWhileEnabled() {
-      if (!enabled) {
-        return undefined;
-      }
+      return enabled ? registerAgentSession() : undefined;
+    };
 
-      return registerAgentSession();
-    },
-    [enabled]
-  );
+  useEffect(registerAgentToolsWhileEnabled, [enabled]);
+
+  const changeVisibility = (open: boolean) => {
+    if (!open) {
+      approval?.decide(false);
+    }
+  };
+
+  const deny = () => approval?.decide(false);
+
+  const approve = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      approval?.decide(true);
+    }
+  };
 
   return (
-    <Dialog
-      onOpenChange={(open) => {
-        if (!open) {
-          approval?.decide(false);
-        }
-      }}
-      open={approval !== null}
-    >
+    <Dialog onOpenChange={changeVisibility} open={approval !== null}>
       <DialogContent
         data-agent-hidden={true}
         motion="none"
@@ -76,28 +81,22 @@ function AgentAccessIntegration() {
             must be performed manually.
           </DialogDescription>
         </DialogHeader>
+        {reviewPending ? (
+          <output className="text-sm text-muted-foreground">
+            Waiting for draft history before approval…
+          </output>
+        ) : null}
         <DialogFooter>
-          <Button
-            onClick={() => approval?.decide(false)}
-            type="button"
-            variant="outline"
-          >
+          <Button onClick={deny} type="button" variant="outline">
             Deny action
           </Button>
-          <Button
-            onClick={(event) => {
-              if (event.isTrusted) {
-                approval?.decide(true);
-              }
-            }}
-            type="button"
-          >
+          <Button disabled={reviewPending} onClick={approve} type="button">
             Approve action
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-}
+};
 
 export { AgentAccessIntegration };

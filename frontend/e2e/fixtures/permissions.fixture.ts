@@ -29,11 +29,11 @@ const dataViewerGrants = [
 
 const instanceViewerGrants = [Permission.INSTANCES_READ] satisfies Permission[];
 
-async function serveRestrictedConsole(
+const serveRestrictedConsole = async (
   page: Page,
   effectivePermissions: Permission[],
   { publicDemo = false } = {}
-) {
+) => {
   await serveService(page, ConsoleService, {
     getConsoleConfig: () =>
       create(GetConsoleConfigResponseSchema, {
@@ -46,7 +46,7 @@ async function serveRestrictedConsole(
         publicDemo,
       }),
   });
-}
+};
 
 export {
   adminGrants,

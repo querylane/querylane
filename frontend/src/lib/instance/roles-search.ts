@@ -36,9 +36,9 @@ interface InstanceRolesSearch {
   type?: RoleKind | undefined;
 }
 
-function normalizeInstanceRolesTab(
+const normalizeInstanceRolesTab = (
   value: z.infer<typeof instanceRolesSearchTabSchema> | undefined
-) {
+) => {
   if (value === "access-map") {
     return "map";
   }
@@ -48,7 +48,7 @@ function normalizeInstanceRolesTab(
   }
 
   return value;
-}
+};
 
 const instanceRolesSearchSchema = z.pipe(
   z.object({
@@ -76,15 +76,12 @@ const instanceRolesSearchSchema = z.pipe(
   })
 );
 
-function isInstanceRolesTab(
+const isInstanceRolesTab = (
   value: string | undefined
-): value is InstanceRolesTab {
-  return value === "details" || value === "map";
-}
+): value is InstanceRolesTab => value === "details" || value === "map";
 
-function isInstanceRolesType(value: string | undefined): value is RoleKind {
-  return instanceRolesTypeValueSchema.safeParse(value).success;
-}
+const isInstanceRolesType = (value: string | undefined): value is RoleKind =>
+  instanceRolesTypeValueSchema.safeParse(value).success;
 
 export type { InstanceRolesSearch, InstanceRolesTab };
 

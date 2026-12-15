@@ -115,10 +115,8 @@ export interface PredefinedRoleInfo {
   summary: string;
 }
 
-export function isPredefinedRoleName(roleName: string) {
-  return roleName.startsWith("pg_");
-}
+export const isPredefinedRoleName = (roleName: string) =>
+  roleName.startsWith("pg_");
 
-export function predefinedRoleInfo(roleName: string) {
-  return PREDEFINED_ROLES[roleName] ?? null;
-}
+export const predefinedRoleInfo = (roleName: string) =>
+  PREDEFINED_ROLES[roleName] ?? null;

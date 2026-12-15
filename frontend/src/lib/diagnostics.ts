@@ -2,9 +2,7 @@ type LogValue = string | number | boolean | bigint | null | undefined;
 
 type LogPayload = Record<string, unknown> | undefined;
 
-function ignoreLog(_message: string, _payload?: LogPayload) {
-  return null;
-}
+const ignoreLog = (_message: string, _payload?: LogPayload) => null;
 
 const logger = {
   debug: ignoreLog,
@@ -19,8 +17,11 @@ const logger = {
   warn: ignoreLog,
 };
 
-function captureException(error: unknown, _context?: Record<string, unknown>) {
+const captureException = (
+  error: unknown,
+  _context?: Record<string, unknown>
+) => {
   globalThis.reportError?.(error);
-}
+};
 
 export { captureException, logger };

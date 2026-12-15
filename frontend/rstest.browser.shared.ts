@@ -11,7 +11,7 @@ import {
 
 type BrowserTheme = "dark" | "light";
 
-export function createRstestBrowserConfig(browserTheme: BrowserTheme) {
+export const createRstestBrowserConfig = (browserTheme: BrowserTheme) => {
   const buildConfig = createQuerylaneRstestBuildConfig();
 
   return {
@@ -40,4 +40,4 @@ export function createRstestBrowserConfig(browserTheme: BrowserTheme) {
     slowTestThreshold: RSTEST_SLOW_TEST_THRESHOLDS.browser,
     testTimeout: RSTEST_TIMEOUTS.browser,
   } satisfies RstestConfig;
-}
+};

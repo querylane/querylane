@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { LockKeyhole } from "lucide-react";
 import type {
   ActivitySessionRow,
@@ -8,34 +9,31 @@ import {
   InstanceStatItem,
   InstanceStatsBar,
 } from "@/components/console-pages/layout/summary-stats";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
-import { WarningBadge } from "@/components/querylane-ui/feedback/warning-badge";
-import { SqlCodeBlock } from "@/components/querylane-ui/syntax/sql-code-block";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/content/card/heading";
+import { WarningBadge } from "@/components/ui/querylane/feedback/warning-badge";
+import { SqlCodeBlock } from "@/components/ui/querylane/syntax/sql-code-block";
 import type { ConnectionActivityHealth } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-function ActivityStatValue({ tone, value }: ActivityStat) {
-  return (
-    <span
-      className={cn(
-        "font-mono text-xl font-bold tracking-tight tabular-nums",
-        tone === "warning" && "text-warning-600 dark:text-warning-400",
-        tone === "danger" && "text-destructive"
-      )}
-    >
-      {value}
-    </span>
-  );
-}
+const ActivityStatValue = ({ tone, value }: ActivityStat) => (
+  <span
+    className={cn(
+      "font-mono text-xl font-bold tracking-tight tabular-nums",
+      tone === "warning" && "text-warning-600 dark:text-warning-400",
+      tone === "danger" && "text-destructive"
+    )}
+  >
+    {value}
+  </span>
+);
 
 const UTILIZATION_PERCENT_SCALE = 100;
 
-function ActivityStatsBar({
+const ActivityStatsBar = ({
   activity,
   hasActivity,
   stats,
@@ -43,7 +41,7 @@ function ActivityStatsBar({
   activity: ConnectionActivityHealth | undefined;
   hasActivity: boolean;
   stats: ActivityStat[];
-}) {
+}) => {
   const utilization = hasActivity
     ? Math.round((activity?.utilizationRatio ?? 0) * UTILIZATION_PERCENT_SCALE)
     : undefined;
@@ -73,36 +71,32 @@ function ActivityStatsBar({
       ))}
     </InstanceStatsBar>
   );
-}
+};
 
-function ActivityStateBadge({ row }: { row: ActivitySessionRow }) {
-  return (
-    <Badge presentation="activity" tone={row.stateTone} variant="secondary">
-      {row.state}
-    </Badge>
-  );
-}
+const ActivityStateBadge = ({ row }: { row: ActivitySessionRow }) => (
+  <Badge presentation="activity" tone={row.stateTone} variant="secondary">
+    {row.state}
+  </Badge>
+);
 
-function BlockedSessionRow({ row }: { row: ActivitySessionRow }) {
-  return (
-    <div className="mt-2 ml-4 flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-      <Badge variant="outline">waiting · pid {row.pid}</Badge>
-      <div className="min-w-0 flex-1">
-        <SqlCodeBlock
-          copyable={false}
-          presentation="compact"
-          sql={row.query}
-          variant="inline"
-        />
-      </div>
-      <span className="shrink-0 font-mono text-xs text-warning-700 tabular-nums dark:text-warning-300">
-        waiting {row.duration}
-      </span>
+const BlockedSessionRow = ({ row }: { row: ActivitySessionRow }) => (
+  <div className="mt-2 ml-4 flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+    <Badge variant="outline">waiting · pid {row.pid}</Badge>
+    <div className="min-w-0 flex-1">
+      <SqlCodeBlock
+        copyable={false}
+        presentation="compact"
+        sql={row.query}
+        variant="inline"
+      />
     </div>
-  );
-}
+    <span className="shrink-0 font-mono text-xs text-warning-700 tabular-nums dark:text-warning-300">
+      waiting {row.duration}
+    </span>
+  </div>
+);
 
-function BlockingChainGroup({ chain }: { chain: BlockingChain }) {
+const BlockingChainGroup = ({ chain }: { chain: BlockingChain }) => {
   if (!chain.blocker) {
     return (
       <div className="rounded-lg border border-border p-3">
@@ -142,9 +136,9 @@ function BlockingChainGroup({ chain }: { chain: BlockingChain }) {
       ))}
     </div>
   );
-}
+};
 
-function BlockingChainCard({ chains }: { chains: BlockingChain[] }) {
+const BlockingChainCard = ({ chains }: { chains: BlockingChain[] }) => {
   const waitingCount = chains.reduce(
     (total, chain) => total + chain.blocked.length,
     0
@@ -170,6 +164,6 @@ function BlockingChainCard({ chains }: { chains: BlockingChain[] }) {
       </CardContent>
     </Card>
   );
-}
+};
 
 export { ActivityStateBadge, ActivityStatsBar, BlockingChainCard };

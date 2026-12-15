@@ -1,12 +1,13 @@
-import { type ChangeDetails, dispatch } from "@ui-sdk/core";
+import type { ChangeDetails } from "@ui-sdk/core";
+import { dispatch } from "@ui-sdk/core";
 
-function dispatchBaseUiChange<Value, Reason extends string>(
+const dispatchBaseUiChange = <Value, Reason extends string>(
   callback:
     | ((value: Value, details: ChangeDetails<Reason>) => void)
     | undefined,
   value: Value,
   details: { event: Event; cancel: () => void; reason: Reason }
-) {
+) => {
   if (
     dispatch({ options: () => ({ onChange: callback }) }, "onChange", value, {
       reason: details.reason,
@@ -17,6 +18,6 @@ function dispatchBaseUiChange<Value, Reason extends string>(
 
     details.event.preventDefault();
   }
-}
+};
 
 export { dispatchBaseUiChange };

@@ -1,10 +1,5 @@
-import {
-  type ChangeDetails,
-  createChange,
-  createRovingFocus,
-  definePrimitive,
-  type PropSchema,
-} from "@ui-sdk/core";
+import type { ChangeDetails, PropSchema } from "@ui-sdk/core";
+import { createChange, createRovingFocus, definePrimitive } from "@ui-sdk/core";
 
 interface DraftRevisionsOptions {
   defaultValue?: string;

@@ -2,19 +2,18 @@ import type { TableIndex } from "@/protogen/querylane/console/v1alpha1/table_pb"
 
 const SIMPLE_SQL_IDENTIFIER_PATTERN = /^[a-z_][a-z0-9_]*$/u;
 
-function formatIndexSqlIdentifier(identifier: string) {
+const formatIndexSqlIdentifier = (identifier: string) => {
   if (SIMPLE_SQL_IDENTIFIER_PATTERN.test(identifier)) {
     return identifier;
   }
 
   return `"${identifier.replaceAll('"', '""')}"`;
-}
+};
 
-function formatIndexQualifiedTableName(schemaName: string, tableName: string) {
-  return `${formatIndexSqlIdentifier(schemaName)}.${formatIndexSqlIdentifier(tableName)}`;
-}
+const formatIndexQualifiedTableName = (schemaName: string, tableName: string) =>
+  `${formatIndexSqlIdentifier(schemaName)}.${formatIndexSqlIdentifier(tableName)}`;
 
-function formatIndexSqlColumns(index: TableIndex) {
+const formatIndexSqlColumns = (index: TableIndex) => {
   const keyParts = getIndexKeyParts(index);
 
   if (keyParts.length === 0) {
@@ -22,9 +21,9 @@ function formatIndexSqlColumns(index: TableIndex) {
   }
 
   return keyParts.map((value) => formatIndexKeyPartForSql(value)).join(", ");
-}
+};
 
-function createIndexSql({
+const createIndexSql = ({
   index,
   schemaName,
   tableName,
@@ -32,7 +31,7 @@ function createIndexSql({
   index: TableIndex;
   schemaName: string;
   tableName: string;
-}) {
+}) => {
   if (index.definition) {
     return index.definition;
   }
@@ -57,9 +56,9 @@ function createIndexSql({
     schemaName,
     tableName
   )} USING ${method} (${columns})${included}${predicate}`;
-}
+};
 
-function formatIndexKeyPartForSql(keyPart: string) {
+const formatIndexKeyPartForSql = (keyPart: string) => {
   if (SIMPLE_SQL_IDENTIFIER_PATTERN.test(keyPart)) {
     return keyPart;
   }
@@ -73,14 +72,14 @@ function formatIndexKeyPartForSql(keyPart: string) {
   }
 
   return formatIndexSqlIdentifier(keyPart);
-}
+};
 
-function getIndexKeyParts(index: TableIndex) {
+const getIndexKeyParts = (index: TableIndex) => {
   if (index.keyParts.length > 0) {
     return index.keyParts;
   }
 
   return index.keyColumns;
-}
+};
 
 export { createIndexSql, getIndexKeyParts };

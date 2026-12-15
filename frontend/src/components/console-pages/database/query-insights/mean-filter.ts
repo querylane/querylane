@@ -12,21 +12,16 @@ const MEAN_FILTER_OPTIONS = [
   value: Exclude<MeanFilterValue, "any">;
 }[];
 
-function meanFilterFromSelectedValues(values: string[]) {
-  switch (values.at(-1)) {
-    case "5":
-      return "5";
-    case "10":
-      return "10";
-    case "30":
-      return "30";
-    case undefined:
-    default:
-      return "any";
-  }
-}
+const meanFilterFromSelectedValues = (values: string[]) => {
+  const selected = values.at(-1);
 
-function meanFilterThreshold(value: MeanFilterValue) {
+  return (
+    MEAN_FILTER_OPTIONS.find((option) => option.value === selected)?.value ??
+    "any"
+  );
+};
+
+const meanFilterThreshold = (value: MeanFilterValue) => {
   if (value === "any") {
     return 0;
   }
@@ -34,7 +29,7 @@ function meanFilterThreshold(value: MeanFilterValue) {
   return (
     MEAN_FILTER_OPTIONS.find((filter) => filter.value === value)?.threshold ?? 0
   );
-}
+};
 
 export type { MeanFilterValue };
 

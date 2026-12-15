@@ -1,9 +1,7 @@
 import { describe, expect, test } from "@rstest/core";
 import { getOperatorsForColumn } from "@/features/data-explorer/table-data/filters/column-operators";
-import {
-  filterRulesForColumnNames,
-  type TableFilterRule,
-} from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import { filterRulesForColumnNames } from "@/features/data-explorer/table-data/filters/filter-state";
 import { buildRowFilter } from "@/features/data-explorer/table-data/filters/predicate";
 import {
   parseTableFilterSearch,

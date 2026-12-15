@@ -1,13 +1,27 @@
-import { CommandItem } from "@/components/querylane-ui/overlays/command/results";
-import { OverflowAwareText } from "@/components/querylane-ui/overlays/overflow-tooltip";
 import { BreadcrumbDropdown } from "@/components/shell/admin/header/breadcrumb/dropdown";
 import { PathSeparator } from "@/components/shell/admin/header/breadcrumb/path-separator";
 import { getBreadcrumbQueryState } from "@/components/shell/admin/header/breadcrumb/query-state";
 import { getDisabledReason } from "@/components/shell/admin/header/connection-status";
+import { CommandItem } from "@/components/ui/querylane/overlays/command/results";
+import { OverflowAwareText } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import { usePermissions } from "@/hooks/api/console";
 import type { useDb } from "@/lib/database/context-state";
 import { useCurrentRouteIds } from "@/lib/routes/ids";
+import { isNonEmptyString } from "@/lib/value-guards";
+import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 
-export function DatabaseSelector({
+const getDatabaseDisabledReason = (
+  queryState: ReturnType<typeof useDb>["queryStates"]["databases"],
+  status: ReturnType<typeof useDb>["instances"][number]["status"] | undefined
+) => {
+  if (queryState.status === "error" && !queryState.hasData) {
+    return "Could not load databases.";
+  }
+
+  return queryState.isSuppressed ? getDisabledReason(status) : null;
+};
+
+export const DatabaseSelector = ({
   databases,
   hideLeadingSeparatorOnMobile = false,
   navigateToDatabase,
@@ -21,20 +35,19 @@ export function DatabaseSelector({
   queryState: ReturnType<typeof useDb>["queryStates"]["databases"];
   selectedDatabase: ReturnType<typeof useDb>["selectedDatabase"];
   selectedInstance: ReturnType<typeof useDb>["selectedInstance"];
-}) {
+}) => {
   const { databaseId } = useCurrentRouteIds();
+  const { unavailableReason } = usePermissions();
 
-  if (
-    !(
-      selectedInstance &&
-      typeof databaseId === "string" &&
-      databaseId.length > 0
-    )
-  ) {
+  if (!isNonEmptyString(databaseId)) {
     return null;
   }
 
   const breadcrumbState = getBreadcrumbQueryState(queryState);
+
+  const disabledReason =
+    unavailableReason(Permission.CATALOG_READ, "Browsing databases") ??
+    getDatabaseDisabledReason(queryState, selectedInstance?.status);
 
   return (
     <>
@@ -43,7 +56,7 @@ export function DatabaseSelector({
       />
       <BreadcrumbDropdown
         contentWidth="database"
-        disabledReason={getDisabledReason(selectedInstance.status)}
+        disabledReason={disabledReason}
         emptyResourceName="databases"
         label="Database"
         loading={breadcrumbState.loading}
@@ -51,7 +64,7 @@ export function DatabaseSelector({
         placeholder="Select database"
         refreshing={breadcrumbState.refreshing}
         triggerWidth="database"
-        value={selectedDatabase?.name ?? null}
+        value={selectedDatabase?.name ?? databaseId}
         valuePrefix={
           <span className="shrink-0 text-sm font-medium text-muted-foreground">
             Database:
@@ -59,34 +72,41 @@ export function DatabaseSelector({
         }
       >
         {(close) =>
-          databases.map((database) => (
-            <CommandItem
-              data-checked={selectedDatabase?.id === database.id}
-              key={database.id}
-              onSelect={() => {
-                navigateToDatabase(database);
+          databases.map((database) => {
+            const selectDatabase = () => {
+              navigateToDatabase(database);
 
-                close();
-              }}
-              value={database.name}
-            >
-              <div className="flex min-w-0 flex-1 flex-col">
-                <OverflowAwareText className="min-w-0" presentation="resource">
-                  {database.name}
-                </OverflowAwareText>
-                {database.owner ? (
+              close();
+            };
+
+            return (
+              <CommandItem
+                data-checked={selectedDatabase?.id === database.id}
+                key={database.id}
+                onSelect={selectDatabase}
+                value={database.name}
+              >
+                <div className="flex min-w-0 flex-1 flex-col">
                   <OverflowAwareText
                     className="min-w-0"
-                    presentation="resource-hint"
+                    presentation="resource"
                   >
-                    owner {database.owner}
+                    {database.name}
                   </OverflowAwareText>
-                ) : null}
-              </div>
-            </CommandItem>
-          ))
+                  {database.owner ? (
+                    <OverflowAwareText
+                      className="min-w-0"
+                      presentation="resource-hint"
+                    >
+                      owner {database.owner}
+                    </OverflowAwareText>
+                  ) : null}
+                </div>
+              </CommandItem>
+            );
+          })
         }
       </BreadcrumbDropdown>
     </>
   );
-}
+};

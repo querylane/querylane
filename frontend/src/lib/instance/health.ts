@@ -14,28 +14,27 @@ type MetricKey = (typeof METRIC_KEYS)[number];
 
 type MetricPartialErrors = Partial<Record<MetricKey, Status>>;
 
-function isMetricKey(value: string | undefined): value is MetricKey {
-  return METRIC_KEYS.some((key) => key === value);
-}
+const isMetricKey = (value: string | undefined): value is MetricKey =>
+  METRIC_KEYS.some((key) => key === value);
 
-function getMetricKeyFromDetail(detail: Status["details"][number]) {
+const getMetricKeyFromDetail = (detail: Status["details"][number]) => {
   try {
     const errorInfo = anyUnpack(detail, ErrorInfoSchema);
-    const metric = errorInfo?.metadata["metric"];
+    const { metric } = errorInfo?.metadata ?? {};
 
-    return isMetricKey(metric) ? metric : undefined;
+    return isMetricKey(metric) ? metric : null;
   } catch {
-    return undefined;
+    return null;
   }
-}
+};
 
-function getMetricFromMessage(message: string) {
+const getMetricFromMessage = (message: string) => {
   const normalizedMessage = message.toLowerCase().replaceAll(/[^a-z0-9]/gu, "");
 
   return METRIC_KEYS.find((key) => normalizedMessage.includes(key));
-}
+};
 
-function getMetricPartialErrors(partialErrors: Status[]) {
+const getMetricPartialErrors = (partialErrors: Status[]) => {
   const errors: MetricPartialErrors = {};
 
   for (const partialError of partialErrors) {
@@ -55,7 +54,7 @@ function getMetricPartialErrors(partialErrors: Status[]) {
   }
 
   return errors;
-}
+};
 
 export type { MetricPartialErrors };
 

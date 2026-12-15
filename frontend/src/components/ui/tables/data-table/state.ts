@@ -1,25 +1,19 @@
-import {
-  functionalUpdate,
-  type RowData,
-  useTable,
-} from "@tanstack/react-table";
+import type { RowData } from "@tanstack/react-table";
+import { functionalUpdate, useTable } from "@tanstack/react-table";
 import { useEffect, useId, useRef } from "react";
 import { useListColumnSelection, useListSorting } from "@/lib/lists/columns";
 import { compareListCellValues } from "@/lib/lists/sort";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { listColumnDefinitions } from "./columns";
-import {
-  type DataTableFeatures,
-  type DataTableState,
-  dataTableFeatures,
-} from "./model";
+import type { DataTableFeatures, DataTableState } from "./model";
+import { dataTableFeatures } from "./model";
 import type { DataTableProps } from "./props";
 
 type DataTableInstance<Row extends RowData> = ReturnType<
   typeof useTable<DataTableFeatures, Row, DataTableState>
 >;
 
-function useDataTableState<Row extends RowData>({
+const useDataTableState = <Row extends RowData>({
   columns,
   columnSelection: providedColumnSelection,
   data,
@@ -29,7 +23,7 @@ function useDataTableState<Row extends RowData>({
   initialSorting,
   pageSize = DEFAULT_PAGE_SIZE,
   tableKey,
-}: DataTableProps<Row>) {
+}: DataTableProps<Row>) => {
   const fallbackTableId = useId();
   const controlled = filterColumn !== undefined && onFilterChange !== undefined;
   const controlledFilterValue = controlled ? (filterValue ?? "") : undefined;
@@ -92,7 +86,7 @@ function useDataTableState<Row extends RowData>({
   const filterKey = JSON.stringify(table.state.columnFilters);
   const previousPageInputsRef = useRef({ data, sortingKey, filterKey });
 
-  useEffect(
+  const resetPageAfterSortOrFilterChange =
     function resetPageAfterSortOrFilterChange() {
       const previous = previousPageInputsRef.current;
 
@@ -105,41 +99,49 @@ function useDataTableState<Row extends RowData>({
       }
 
       previousPageInputsRef.current = { data, sortingKey, filterKey };
-    },
-    [table, data, sortingKey, filterKey]
-  );
+    };
 
-  useEffect(
-    function syncControlledFilterValue() {
-      if (!controlled || filterColumn === undefined) {
-        return;
-      }
+  useEffect(resetPageAfterSortOrFilterChange, [
+    table,
+    data,
+    sortingKey,
+    filterKey,
+  ]);
 
-      const column = table.getColumn(filterColumn);
-      const currentFilterValue = column?.getFilterValue();
+  const syncControlledFilterValue = function syncControlledFilterValue() {
+    if (!controlled || filterColumn === undefined) {
+      return;
+    }
 
-      const nextValue =
-        controlledFilterValue === "" ? undefined : controlledFilterValue;
+    const column = table.getColumn(filterColumn);
+    const currentFilterValue = column?.getFilterValue();
 
-      if (currentFilterValue !== nextValue) {
-        column?.setFilterValue(nextValue);
-      }
-    },
-    [controlled, controlledFilterValue, filterColumn, table]
-  );
+    const nextValue =
+      controlledFilterValue === "" ? undefined : controlledFilterValue;
+
+    if (currentFilterValue !== nextValue) {
+      column?.setFilterValue(nextValue);
+    }
+  };
+
+  useEffect(syncControlledFilterValue, [
+    controlled,
+    controlledFilterValue,
+    filterColumn,
+    table,
+  ]);
 
   const pageCount = Math.max(1, table.getPageCount());
   const totalRows = table.getFilteredRowModel().rows.length;
   const { pageIndex, pageSize: currentPageSize } = table.state.pagination;
 
-  useEffect(
-    function clampPageToShrunkData() {
-      if (pageIndex > 0 && pageIndex >= pageCount) {
-        table.setPageIndex(pageCount - 1);
-      }
-    },
-    [pageIndex, pageCount, table]
-  );
+  const clampPageToShrunkData = function clampPageToShrunkData() {
+    if (pageIndex > 0 && pageIndex >= pageCount) {
+      table.setPageIndex(pageCount - 1);
+    }
+  };
+
+  useEffect(clampPageToShrunkData, [pageIndex, pageCount, table]);
 
   const start = pageIndex * currentPageSize + 1;
   const end = Math.min((pageIndex + 1) * currentPageSize, totalRows);
@@ -155,6 +157,6 @@ function useDataTableState<Row extends RowData>({
     start,
     end,
   };
-}
+};
 
 export { type DataTableInstance, useDataTableState };

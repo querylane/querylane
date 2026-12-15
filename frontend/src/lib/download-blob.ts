@@ -1,8 +1,8 @@
-function downloadBlob(
+const downloadBlob = (
   filename: string,
   contents: BlobPart | readonly BlobPart[],
   mimeType: string
-) {
+) => {
   const blobParts = Array.isArray(contents) ? contents : [contents];
   const blob = new Blob(blobParts, { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -20,6 +20,6 @@ function downloadBlob(
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 0);
-}
+};
 
 export { downloadBlob };

@@ -6,7 +6,7 @@ import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import { useAgentDraftStore } from "./agent-draft-state";
 import { initializeUiObservation } from "./ui-observation";
 
-function ObservationFields() {
+const ObservationFields = () => {
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
   const [rows, setRows] = useState("");
@@ -25,7 +25,7 @@ function ObservationFields() {
       </section>
     </>
   );
-}
+};
 
 test("page observation is opt-in, provenance-only, and never retains secrets or hidden data", async () => {
   useAgentAccessStore.getState().setEnabled(false);

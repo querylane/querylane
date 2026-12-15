@@ -1,9 +1,5 @@
-import {
-  fromJson,
-  isMessage,
-  type JsonValue,
-  toJson,
-} from "@bufbuild/protobuf";
+import type { JsonValue } from "@bufbuild/protobuf";
+import { fromJson, isMessage, toJson } from "@bufbuild/protobuf";
 import {
   ListValueSchema,
   StructSchema,
@@ -16,7 +12,7 @@ const STRUCT_TYPE = "google.protobuf.Struct";
 const VALUE_TYPE = "google.protobuf.Value";
 const LIST_VALUE_TYPE = "google.protobuf.ListValue";
 
-function isJsonValue(value: unknown): value is JsonValue {
+const isJsonValue = (value: unknown): value is JsonValue => {
   if (
     value === null ||
     typeof value === "string" ||
@@ -36,51 +32,50 @@ function isJsonValue(value: unknown): value is JsonValue {
   return (
     isRecord(value) && Object.values(value).every((item) => isJsonValue(item))
   );
-}
+};
 
-function jsonMessageToFormValue(field: MessageField, value: unknown) {
+const jsonMessageToFormValue = (field: MessageField, value: unknown) => {
   if (isMessage(value, field.message)) {
     return toJson(field.message, value);
   }
 
-  if (!isJsonValue(value)) {
-    return undefined;
-  }
+  const { typeName } = field.message;
 
-  switch (field.message.typeName) {
-    case STRUCT_TYPE:
-      return isRecord(value) ? structuredClone(value) : undefined;
-    case VALUE_TYPE:
-      return structuredClone(value);
-    case LIST_VALUE_TYPE:
-      return isUnknownArray(value) ? structuredClone(value) : undefined;
-    default:
-      return undefined;
-  }
-}
+  return isJsonValue(value) &&
+    (typeName === VALUE_TYPE ||
+      (typeName === STRUCT_TYPE && isRecord(value)) ||
+      (typeName === LIST_VALUE_TYPE && isUnknownArray(value)))
+    ? structuredClone(value)
+    : undefined;
+};
 
-function jsonMessageFromFormValue(field: MessageField, value: unknown) {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  const json = field.message.typeName === STRUCT_TYPE ? (value ?? {}) : value;
+const parseJsonMessage = (typeName: string, value: unknown) => {
+  const json = typeName === STRUCT_TYPE ? (value ?? {}) : value;
 
   if (!isJsonValue(json)) {
     throw new TypeError("Expected a JSON form value");
   }
 
-  switch (field.message.typeName) {
-    case STRUCT_TYPE:
+  switch (typeName) {
+    case STRUCT_TYPE: {
       return fromJson(StructSchema, json);
-    case VALUE_TYPE:
+    }
+    case VALUE_TYPE: {
       return fromJson(ValueSchema, json);
-    case LIST_VALUE_TYPE:
+    }
+    case LIST_VALUE_TYPE: {
       return fromJson(ListValueSchema, json);
-    default:
+    }
+    default: {
       throw new TypeError("Expected a JSON protobuf descriptor");
+    }
   }
-}
+};
+
+const jsonMessageFromFormValue = (field: MessageField, value: unknown) =>
+  value === undefined
+    ? undefined
+    : parseJsonMessage(field.message.typeName, value);
 
 export {
   isJsonValue,

@@ -11,9 +11,7 @@ const ROLES_URL = "/instances/production/roles";
 const ACCESS_MAP_URL = `${ROLES_URL}?tab=map`;
 const ROLE_DETAIL_URL = `${ROLES_URL}/app_user`;
 
-function pageContent(page: Page) {
-  return page.getByRole("main").last();
-}
+const pageContent = (page: Page) => page.getByRole("main").last();
 
 test.describe("roles list", () => {
   test("table shows an inline type filter and sortable role rows", async ({

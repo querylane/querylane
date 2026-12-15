@@ -1,9 +1,7 @@
+import { cn } from "cn";
 import { ArrowDown, ArrowUp, Columns3 } from "lucide-react";
 import { useId } from "react";
 import { DataGridPopoverContent } from "@/components/data-grid/table-data-grid/value/popover-content";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { Label } from "@/components/querylane-ui/forms/label";
 import { Checkbox } from "@/components/ui/forms/checkbox";
 import { Switch } from "@/components/ui/forms/switch";
 import { Popover, PopoverTrigger } from "@/components/ui/overlays/popover";
@@ -12,7 +10,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { Label } from "@/components/ui/querylane/forms/label";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
@@ -30,7 +30,7 @@ interface ColumnsPopoverProps {
   popoverBoundary?: HTMLElement | null | undefined;
 }
 
-function ColumnsPopover({
+const ColumnsPopover = ({
   columnOrder,
   columns,
   fetchVisibleColumns,
@@ -41,7 +41,7 @@ function ColumnsPopover({
   onReset,
   onVisibilityChange,
   popoverBoundary,
-}: ColumnsPopoverProps) {
+}: ColumnsPopoverProps) => {
   const fetchVisibleDescriptionId = useId();
   const lastVisibleReasonId = useId();
   const visibleCount = columns.length - hiddenColumnKeys.size;
@@ -56,7 +56,7 @@ function ColumnsPopover({
     return column ? [column] : [];
   });
 
-  function moveAt(from: number, to: number) {
+  const moveAt = (from: number, to: number) => {
     if (from === to || from < 0 || to < 0) {
       return;
     }
@@ -71,7 +71,7 @@ function ColumnsPopover({
     next.splice(to, 0, columnName);
 
     onOrderChange(next);
-  }
+  };
 
   return (
     <Popover>
@@ -146,6 +146,10 @@ function ColumnsPopover({
             const visible = !hiddenColumnKeys.has(column.columnName);
             const isLastVisible = visible && visibleCount === 1;
 
+            const changeVisibility = (checked: boolean) => {
+              onVisibilityChange(column.columnName, checked);
+            };
+
             const visibilityControl = (
               <Label
                 className={cn(
@@ -160,15 +164,21 @@ function ColumnsPopover({
                   }
                   checked={visible}
                   disabled={isLastVisible}
-                  onCheckedChange={(checked) => {
-                    onVisibilityChange(column.columnName, checked);
-                  }}
+                  onCheckedChange={changeVisibility}
                 />
                 <span className="min-w-0 truncate font-mono text-xs">
                   {column.columnName}
                 </span>
               </Label>
             );
+
+            const moveColumnEarlier = () => {
+              moveAt(index, index - 1);
+            };
+
+            const moveColumnLater = () => {
+              moveAt(index, index + 1);
+            };
 
             return (
               <li
@@ -197,9 +207,7 @@ function ColumnsPopover({
                     aria-label={`Move ${column.columnName} up`}
                     className="size-7"
                     disabled={index === 0}
-                    onClick={() => {
-                      moveAt(index, index - 1);
-                    }}
+                    onClick={moveColumnEarlier}
                     presentation="unpadded"
                     type="button"
                     variant="ghost"
@@ -210,9 +218,7 @@ function ColumnsPopover({
                     aria-label={`Move ${column.columnName} down`}
                     className="size-7"
                     disabled={index === orderedColumns.length - 1}
-                    onClick={() => {
-                      moveAt(index, index + 1);
-                    }}
+                    onClick={moveColumnLater}
                     presentation="unpadded"
                     type="button"
                     variant="ghost"
@@ -230,6 +236,6 @@ function ColumnsPopover({
       </DataGridPopoverContent>
     </Popover>
   );
-}
+};
 
 export { ColumnsPopover };

@@ -1,8 +1,8 @@
-import { InlineCode } from "@/components/querylane-ui/content/inline-code";
 import { DangerZoneSection } from "@/components/resource-controls/danger-zone-section";
+import { InlineCode } from "@/components/ui/querylane/content/inline-code";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-export function InstanceDangerZoneSection({
+export const InstanceDangerZoneSection = ({
   deleteDisabledReason = null,
   instanceDisplayName,
   onDelete,
@@ -12,7 +12,7 @@ export function InstanceDangerZoneSection({
   instanceDisplayName: string;
   onDelete: () => void;
   pending: boolean;
-}) {
+}) => {
   const deleteDisabled = pending || Boolean(deleteDisabledReason);
 
   return (
@@ -41,4 +41,4 @@ export function InstanceDangerZoneSection({
       testId="instance-danger-zone"
     />
   );
-}
+};

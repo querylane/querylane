@@ -14,31 +14,28 @@ interface ArrayScanState {
   itemWasQuoted: boolean;
 }
 
-function normalizeArrayItem(rawItem: string, wasQuoted: boolean) {
+const normalizeArrayItem = (rawItem: string, wasQuoted: boolean) => {
   if (!wasQuoted && rawItem === "NULL") {
     return { display: "NULL", isNull: true } satisfies PostgresArrayItem;
   }
 
   return { display: rawItem, isNull: false } satisfies PostgresArrayItem;
-}
+};
 
-function pushArrayItem(state: ArrayScanState) {
+const pushArrayItem = (state: ArrayScanState) => {
   state.items.push(normalizeArrayItem(state.buffer, state.itemWasQuoted));
 
   state.buffer = "";
   state.itemWasQuoted = false;
-}
+};
 
-function consumeEscapedCharacter(
+const consumeEscapedCharacter = (
   input: string,
   index: number,
   state: ArrayScanState
-) {
-  if (!(state.inQuotes && input.charAt(index) === "\\")) {
-    return undefined;
-  }
-
-  const next = input.charAt(index + 1);
+) => {
+  const isEscape = state.inQuotes && input.charAt(index) === "\\";
+  const next = isEscape ? input.charAt(index + 1) : "";
 
   if (next !== "") {
     state.buffer += next;
@@ -46,10 +43,10 @@ function consumeEscapedCharacter(
     return index + 1;
   }
 
-  return index;
-}
+  return isEscape ? index : undefined;
+};
 
-function consumeQuote(char: string, state: ArrayScanState) {
+const consumeQuote = (char: string, state: ArrayScanState) => {
   if (char !== '"') {
     return false;
   }
@@ -58,9 +55,9 @@ function consumeQuote(char: string, state: ArrayScanState) {
   state.itemWasQuoted = true;
 
   return true;
-}
+};
 
-function updateNestedArrayDepth(char: string, state: ArrayScanState) {
+const updateNestedArrayDepth = (char: string, state: ArrayScanState) => {
   if (state.inQuotes) {
     return true;
   }
@@ -78,17 +75,15 @@ function updateNestedArrayDepth(char: string, state: ArrayScanState) {
   state.depth -= 1;
 
   return state.depth >= 0;
-}
+};
 
-function isArrayItemSeparator(char: string, state: ArrayScanState) {
-  return !state.inQuotes && state.depth === 0 && char === ",";
-}
+const isArrayItemSeparator = (char: string, state: ArrayScanState) =>
+  !state.inQuotes && state.depth === 0 && char === ",";
 
-function hasUnclosedArrayItem(state: ArrayScanState) {
-  return state.inQuotes || state.depth !== 0;
-}
+const hasUnclosedArrayItem = (state: ArrayScanState) =>
+  state.inQuotes || state.depth !== 0;
 
-function scanArrayItems(inner: string) {
+const scanArrayItems = (inner: string) => {
   const state: ArrayScanState = {
     buffer: "",
     depth: 0,
@@ -132,9 +127,9 @@ function scanArrayItems(inner: string) {
   pushArrayItem(state);
 
   return { items: state.items, ok: true } satisfies PostgresArrayParseResult;
-}
+};
 
-function parsePostgresArrayLiteral(raw: string) {
+const parsePostgresArrayLiteral = (raw: string) => {
   if (!(raw.startsWith("{") && raw.endsWith("}"))) {
     return { ok: false } satisfies PostgresArrayParseResult;
   }
@@ -146,9 +141,9 @@ function parsePostgresArrayLiteral(raw: string) {
   }
 
   return scanArrayItems(inner);
-}
+};
 
-function keyPostgresArrayItems(items: PostgresArrayItem[]) {
+const keyPostgresArrayItems = (items: PostgresArrayItem[]) => {
   const countsByIdentity = new Map<string, number>();
 
   return items.map((item, zeroBasedPosition) => {
@@ -163,6 +158,6 @@ function keyPostgresArrayItems(items: PostgresArrayItem[]) {
       position: zeroBasedPosition + 1,
     };
   });
-}
+};
 
 export { keyPostgresArrayItems, parsePostgresArrayLiteral };

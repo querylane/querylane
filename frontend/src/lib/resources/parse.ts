@@ -16,21 +16,19 @@ const TABLE_RESOURCE_NAME_PATTERN =
 const RELATION_RESOURCE_NAME_PATTERN =
   /^instances\/[^/]+\/databases\/[^/]+\/schemas\/(?<capture1>[^/]+)\/(?:tables|views)\/(?<capture2>[^/]+)$/u;
 
-function decodeResourceSegment(segment: string) {
-  return segment.replaceAll("%2F", "/").replaceAll("%25", "%");
-}
+const decodeResourceSegment = (segment: string) =>
+  segment.replaceAll("%2F", "/").replaceAll("%25", "%");
 
-function splitResourceName(name: string) {
-  return name.split("/").filter((segment) => segment.length > 0);
-}
+const splitResourceName = (name: string) =>
+  name.split("/").filter((segment) => segment.length > 0);
 
-export function parseResourceLeafId(name: string) {
+export const parseResourceLeafId = (name: string) => {
   const segments = splitResourceName(name);
 
   return decodeResourceSegment(segments.at(-1) ?? name);
-}
+};
 
-export function parseTableQualifiedName(name: string) {
+export const parseTableQualifiedName = (name: string) => {
   const parsed = tryParseTableQualifiedName(name);
 
   if (!parsed) {
@@ -38,9 +36,9 @@ export function parseTableQualifiedName(name: string) {
   }
 
   return parsed;
-}
+};
 
-export function parseRelationQualifiedName(name: string) {
+export const parseRelationQualifiedName = (name: string) => {
   const parsed = tryParseRelationQualifiedName(name);
 
   if (!parsed) {
@@ -48,44 +46,28 @@ export function parseRelationQualifiedName(name: string) {
   }
 
   return parsed;
-}
+};
 
-export function tryParseRelationQualifiedName(name: string) {
-  const match = RELATION_RESOURCE_NAME_PATTERN.exec(name);
+export const tryParseRelationQualifiedName = (name: string) => {
+  const [, schema, relation] = RELATION_RESOURCE_NAME_PATTERN.exec(name) ?? [];
 
-  if (
-    !(
-      isNonEmptyString(match?.[1]) &&
-      typeof match[2] === "string" &&
-      match[2].length > 0
-    )
-  ) {
-    return undefined;
-  }
+  return isNonEmptyString(schema) && isNonEmptyString(relation)
+    ? ({
+        schema: decodeResourceSegment(schema),
+        relation: decodeResourceSegment(relation),
+      } satisfies QualifiedRelationName)
+    : undefined;
+};
 
-  return {
-    relation: decodeResourceSegment(match[2]),
-    schema: decodeResourceSegment(match[1]),
-  } satisfies QualifiedRelationName | undefined;
-}
+export const tryParseTableQualifiedName = (name: string) => {
+  const [, schema, table] = TABLE_RESOURCE_NAME_PATTERN.exec(name) ?? [];
 
-export function tryParseTableQualifiedName(name: string) {
-  const match = TABLE_RESOURCE_NAME_PATTERN.exec(name);
-
-  if (
-    !(
-      isNonEmptyString(match?.[1]) &&
-      typeof match[2] === "string" &&
-      match[2].length > 0
-    )
-  ) {
-    return undefined;
-  }
-
-  return {
-    schema: decodeResourceSegment(match[1]),
-    table: decodeResourceSegment(match[2]),
-  } satisfies QualifiedTableName | undefined;
-}
+  return isNonEmptyString(schema) && isNonEmptyString(table)
+    ? ({
+        schema: decodeResourceSegment(schema),
+        table: decodeResourceSegment(table),
+      } satisfies QualifiedTableName)
+    : undefined;
+};
 
 export type { QualifiedTableName };

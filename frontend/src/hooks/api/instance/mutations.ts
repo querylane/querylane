@@ -1,8 +1,5 @@
-import {
-  type UseMutationOptions,
-  useMutation,
-  useTransport,
-} from "@connectrpc/connect-query";
+import type { UseMutationOptions } from "@connectrpc/connect-query";
+import { useMutation, useTransport } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { buildInstanceName } from "@/lib/resources/names";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -15,26 +12,22 @@ import {
 } from "@/protogen/querylane/console/v1alpha1/instance-InstanceService_connectquery";
 import { runInstanceMutationCacheFollowUp } from "./cache";
 
-function orderInstancesByDisplayName(first: Instance, second: Instance) {
-  return (
-    first.displayName.localeCompare(second.displayName) ||
-    first.name.localeCompare(second.name)
-  );
-}
+const orderInstancesByDisplayName = (first: Instance, second: Instance) =>
+  first.displayName.localeCompare(second.displayName) ||
+  first.name.localeCompare(second.name);
 
-function upsertInstance(instances: Instance[], instance: Instance) {
-  return [
+const upsertInstance = (instances: Instance[], instance: Instance) =>
+  [
     ...instances.filter((item) => item.name !== instance.name),
     instance,
   ].toSorted(orderInstancesByDisplayName);
-}
 
-export function useCreateInstanceMutation(
+export const useCreateInstanceMutation = (
   options?: UseMutationOptions<
     (typeof createInstance)["input"],
     (typeof createInstance)["output"]
   >
-) {
+) => {
   const contextTransport = useTransport();
   const queryClient = useQueryClient();
   const transport = options?.transport ?? contextTransport;
@@ -61,23 +54,21 @@ export function useCreateInstanceMutation(
     },
     transport,
   });
-}
+};
 
-export function useTestInstanceConnectionMutation(
+export const useTestInstanceConnectionMutation = (
   options?: UseMutationOptions<
     (typeof testInstanceConnection)["input"],
     (typeof testInstanceConnection)["output"]
   >
-) {
-  return useMutation(testInstanceConnection, options);
-}
+) => useMutation(testInstanceConnection, options);
 
-export function useUpdateInstanceMutation(
+export const useUpdateInstanceMutation = (
   options?: UseMutationOptions<
     (typeof updateInstance)["input"],
     (typeof updateInstance)["output"]
   >
-) {
+) => {
   const contextTransport = useTransport();
   const queryClient = useQueryClient();
   const transport = options?.transport ?? contextTransport;
@@ -102,14 +93,14 @@ export function useUpdateInstanceMutation(
     },
     transport,
   });
-}
+};
 
-export function useDeleteInstanceMutation(
+export const useDeleteInstanceMutation = (
   options?: UseMutationOptions<
     (typeof deleteInstance)["input"],
     (typeof deleteInstance)["output"]
   >
-) {
+) => {
   const contextTransport = useTransport();
   const queryClient = useQueryClient();
   const transport = options?.transport ?? contextTransport;
@@ -131,4 +122,4 @@ export function useDeleteInstanceMutation(
     },
     transport,
   });
-}
+};

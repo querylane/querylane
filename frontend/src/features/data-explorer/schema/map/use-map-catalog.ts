@@ -18,7 +18,7 @@ import {
 } from "@/protogen/querylane/console/v1alpha1/table-TableService_connectquery";
 import { listViews } from "@/protogen/querylane/console/v1alpha1/view-ViewService_connectquery";
 
-function useSchemaMapCatalog({
+const useSchemaMapCatalog = ({
   databaseId,
   enabled,
   instanceId,
@@ -28,7 +28,7 @@ function useSchemaMapCatalog({
   enabled: boolean;
   instanceId: string;
   schemas: SchemaSummary[];
-}) {
+}) => {
   const transport = useTransport();
 
   const tableQueries = useQueries({
@@ -130,6 +130,6 @@ function useSchemaMapCatalog({
     tables: tables.filter((table) => !failedTableNames.has(table.name)),
     views,
   };
-}
+};
 
 export { useSchemaMapCatalog };

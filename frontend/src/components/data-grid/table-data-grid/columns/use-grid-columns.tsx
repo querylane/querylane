@@ -1,5 +1,6 @@
 import { Maximize2 } from "lucide-react";
-import { type Column, SelectColumn, type SortColumn } from "react-data-grid";
+import type { Column, SortColumn } from "react-data-grid";
+import { SelectColumn } from "react-data-grid";
 import { writeClipboard } from "@/components/data-grid/table-data-grid/cell/clipboard";
 import type {
   RenderOpenReferencedTableLink,
@@ -14,7 +15,7 @@ import {
 } from "@/components/data-grid/table-data-grid/columns/action-columns";
 import { buildColumn } from "@/components/data-grid/table-data-grid/grid-helpers";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { toggleColumnSortDirection } from "@/features/data-explorer/table-data/sort-state";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { RowIdentity_Source } from "@/protogen/querylane/console/v1alpha1/table_pb";
@@ -38,7 +39,7 @@ const ROW_NUMBER_COLUMN: Column<GridRow> = {
   width: ROW_NUMBER_COLUMN_WIDTH,
 };
 
-function useGridColumns({
+const useGridColumns = ({
   columnMenu = true,
   displayColumns,
   foreignKeyReferences,
@@ -75,7 +76,7 @@ function useGridColumns({
   /** Adds a frozen 1-based row-number column after the expand column. */
   showRowNumbers?: boolean | undefined;
   sortColumns: SortColumn[];
-}) {
+}) => {
   "use memo";
 
   const pkColumnSet = new Set(
@@ -84,7 +85,7 @@ function useGridColumns({
       : []
   );
 
-  function toggleColumnSort(columnKey: string, direction: "ASC" | "DESC") {
+  const toggleColumnSort = (columnKey: string, direction: "ASC" | "DESC") => {
     setSortColumns(
       toggleColumnSortDirection({
         columnKey,
@@ -92,9 +93,9 @@ function useGridColumns({
         sortColumns,
       })
     );
-  }
+  };
 
-  function toggleColumnFreeze(columnKey: string) {
+  const toggleColumnFreeze = (columnKey: string) => {
     const next = new Set(frozenColumns);
 
     if (next.has(columnKey)) {
@@ -104,7 +105,7 @@ function useGridColumns({
     }
 
     onFrozenColumnsChange(next);
-  }
+  };
 
   const selectColumn: Column<GridRow>[] = rowSelection
     ? [
@@ -130,20 +131,24 @@ function useGridColumns({
       maxWidth: EXPAND_COLUMN_WIDTH,
       minWidth: EXPAND_COLUMN_WIDTH,
       name: "Row actions",
-      renderCell: ({ rowIdx }) => (
-        <Button
-          aria-label="Expand row"
-          onClick={() => {
-            setOpenRowIndex(rowIdx);
-          }}
-          presentation="expand-cell"
-          size="icon-xs"
-          type="button"
-          variant="ghost"
-        >
-          <Maximize2 />
-        </Button>
-      ),
+      renderCell: ({ rowIdx }) => {
+        const openRecord = () => {
+          setOpenRowIndex(rowIdx);
+        };
+
+        return (
+          <Button
+            aria-label="Expand row"
+            onClick={openRecord}
+            presentation="expand-cell"
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
+            <Maximize2 />
+          </Button>
+        );
+      },
       renderHeaderCell: () => <span className="sr-only">Row actions</span>,
       resizable: false,
       sortable: false,
@@ -197,6 +202,6 @@ function useGridColumns({
     columns: Column<GridRow>[];
     pkColumnSet: Set<string>;
   };
-}
+};
 
 export { useGridColumns };

@@ -1,7 +1,8 @@
 "use client";
 
 import { create } from "@bufbuild/protobuf";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
 import type {
   RenderOpenReferencedTableLink,
@@ -24,12 +25,12 @@ import {
 } from "@/features/data-explorer/table-data/table-data-query";
 import { useListLayout } from "@/lib/lists/columns";
 import { parseRelationQualifiedName } from "@/lib/resources/parse";
-import {
-  type ReadRowsResponse,
-  type TableCell,
-  type TableResultColumn,
-  TableResultColumnSchema,
+import type {
+  ReadRowsResponse,
+  TableCell,
+  TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import { TableResultColumnSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import type { Column as TableColumn } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { TableDataGridAlerts } from "./table/alerts";
 import {
@@ -59,10 +60,10 @@ const EMPTY_RESULT_ROWS: {
   values: TableCell[];
 }[] = [];
 
-function buildAvailableColumns(
+const buildAvailableColumns = (
   columnCatalog: readonly TableColumn[],
   resultColumns: TableResultColumn[]
-) {
+) => {
   if (columnCatalog.length === 0) {
     return resultColumns;
   }
@@ -75,16 +76,14 @@ function buildAvailableColumns(
       rawType: column.rawType,
     })
   );
-}
+};
 
-function hasColumnMetadata(
+const hasColumnMetadata = (
   availableColumns: readonly TableResultColumn[],
   resultSet: unknown
-) {
-  return availableColumns.length > 0 || resultSet !== undefined;
-}
+) => availableColumns.length > 0 || resultSet !== undefined;
 
-function availableNextPageToken({
+const availableNextPageToken = ({
   error,
   isFetching,
   response,
@@ -92,15 +91,17 @@ function availableNextPageToken({
   error: unknown;
   isFetching: boolean;
   response: ReadRowsResponse | undefined;
-}) {
-  if (Boolean(error) || isFetching) {
+}) => {
+  const readFailed = Boolean(error);
+
+  if (readFailed || isFetching) {
     return "";
   }
 
   return response?.nextPageToken ?? "";
-}
+};
 
-function resolveReadRowsVisibility({
+const resolveReadRowsVisibility = ({
   current,
   error,
   lastSuccessful,
@@ -108,17 +109,19 @@ function resolveReadRowsVisibility({
   current: ReadRowsResponse | undefined;
   error: unknown;
   lastSuccessful: ReadRowsResponse | undefined;
-}) {
-  const data = current ?? (Boolean(error) ? lastSuccessful : undefined);
+}) => {
+  const readFailed = Boolean(error);
+  const data = current ?? (readFailed ? lastSuccessful : undefined);
 
   return {
     data,
-    hasStaleRows: Boolean(Boolean(error) && data),
-    isPreviousRequestFallback: Boolean(Boolean(error) && !current && data),
+    hasStaleRows: readFailed && data !== undefined,
+    isPreviousRequestFallback:
+      readFailed && current === undefined && data !== undefined,
   };
-}
+};
 
-function shouldSuppressStatusAndPagination({
+const shouldSuppressStatusAndPagination = ({
   error,
   isPreviousRequestFallback,
   rowCount,
@@ -126,18 +129,16 @@ function shouldSuppressStatusAndPagination({
   error: unknown;
   isPreviousRequestFallback: boolean;
   rowCount: number;
-}) {
-  return isPreviousRequestFallback || (Boolean(error) && rowCount === 0);
-}
+}) => isPreviousRequestFallback || (Boolean(error) && rowCount === 0);
 
-function TableDataGrid({
+const TableDataGrid = ({
   allowSqlExport = true,
   children,
   foreignKeyReferences,
   name,
   initialPageSize = DEFAULT_PAGE_SIZE,
   renderOpenReferencedTableLink,
-}: TableDataGridProps) {
+}: TableDataGridProps) => {
   const relationQualifiedName = parseRelationQualifiedName(name);
   const [filterSearch, setFilterSearch] = useState<string>();
   const sharedLayout = useListLayout(`table-data:${name}`);
@@ -149,14 +150,14 @@ function TableDataGrid({
     }))
   );
 
-  function setSortSearch(next: string | undefined) {
+  const setSortSearch = (next: string | undefined) => {
     const sorting = parseSortSearch(next).map((sort) => ({
       id: sort.columnKey,
       desc: sort.direction === "DESC",
     }));
 
     sharedLayout.setSorting(sorting.length > 0 ? sorting : undefined);
-  }
+  };
 
   const [pageSize, setPageSize] = useState(initialPageSize);
   const selectedColumns = useSelectedTableColumns(name);
@@ -279,7 +280,7 @@ function TableDataGrid({
     setFilterSearch(undefined);
   };
 
-  const handleRefresh = () => refreshState.refreshNow();
+  const handleRefresh = refreshState.refreshNow;
 
   const handleSortChange = (next: SortColumn[]) => {
     controller.setSortColumns(next);
@@ -364,6 +365,6 @@ function TableDataGrid({
   }
 
   return grid;
-}
+};
 
 export { TableDataGrid };

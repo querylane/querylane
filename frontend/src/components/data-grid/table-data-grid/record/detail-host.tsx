@@ -9,10 +9,10 @@ import type {
   TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-function buildOpenRowCells(
+const buildOpenRowCells = (
   openRow: GridRow | undefined,
   resultColumns: TableResultColumn[]
-) {
+) => {
   const openRowCells = new Map<string, TableCell | undefined>();
 
   if (!openRow) {
@@ -24,9 +24,9 @@ function buildOpenRowCells(
   }
 
   return openRowCells;
-}
+};
 
-function RecordDetailDrawerHost({
+const RecordDetailDrawerHost = ({
   name,
   openRowIndex,
   pkColumnSet,
@@ -42,7 +42,7 @@ function RecordDetailDrawerHost({
   rows: GridRow[];
   setOpenRowIndex: (next: number | null) => void;
   title?: string | undefined;
-}) {
+}) => {
   const relationQualifiedName = tryParseRelationQualifiedName(name) ?? {
     relation: "",
     schema: "",
@@ -55,30 +55,34 @@ function RecordDetailDrawerHost({
 
   const openRowCells = buildOpenRowCells(openRow, resultColumns);
 
+  const openNextRow = () => {
+    if (openRowIndex !== null && openRowIndex < rows.length - 1) {
+      setOpenRowIndex(openRowIndex + 1);
+    }
+  };
+
+  const handleDrawerOpenChange = (next: boolean) => {
+    if (!next) {
+      setOpenRowIndex(null);
+    }
+  };
+
+  const openPreviousRow = () => {
+    if (openRowIndex !== null && openRowIndex > 0) {
+      setOpenRowIndex(openRowIndex - 1);
+    }
+  };
+
   return (
     <RecordDetailDrawer
       columns={resultColumns}
       hasNext={openRowIndex !== null && openRowIndex < rows.length - 1}
       hasPrev={openRowIndex !== null && openRowIndex > 0}
       name={name}
-      onNext={() => {
-        if (openRowIndex !== null && openRowIndex < rows.length - 1) {
-          setOpenRowIndex(openRowIndex + 1);
-        }
-      }}
-      onOpenChange={(next) => {
-        if (!next) {
-          setOpenRowIndex(null);
-        }
-      }}
-      onPrev={() => {
-        if (openRowIndex !== null && openRowIndex > 0) {
-          setOpenRowIndex(openRowIndex - 1);
-        }
-      }}
-      onRowIndexChange={(nextRowIndex) => {
-        setOpenRowIndex(nextRowIndex);
-      }}
+      onNext={openNextRow}
+      onOpenChange={handleDrawerOpenChange}
+      onPrev={openPreviousRow}
+      onRowIndexChange={setOpenRowIndex}
       open={openRow !== undefined}
       pkColumnSet={pkColumnSet}
       rowCells={openRowCells}
@@ -91,6 +95,6 @@ function RecordDetailDrawerHost({
       title={title}
     />
   );
-}
+};
 
 export { RecordDetailDrawerHost };

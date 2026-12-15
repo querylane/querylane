@@ -1,10 +1,11 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import {
   DataValueDialogOpenContext,
   DataValueDialogSetterContext,
 } from "@/components/data-grid/table-data-grid/value/use-dialog-state";
 
-function DataValueDialogProvider({ children }: { children: ReactNode }) {
+const DataValueDialogProvider = ({ children }: { children: ReactNode }) => {
   const [openDialogId, setOpenDialogId] = useState<string | null>(null);
 
   return (
@@ -14,6 +15,6 @@ function DataValueDialogProvider({ children }: { children: ReactNode }) {
       </DataValueDialogOpenContext.Provider>
     </DataValueDialogSetterContext.Provider>
   );
-}
+};
 
 export { DataValueDialogProvider };

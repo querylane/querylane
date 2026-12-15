@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BackendInstancePage } from "@/components/console-pages/instance/instance-page";
 
-function InstanceActivityPage() {
+const InstanceActivityPage = () => {
   const { instanceId } = Route.useParams();
 
   return (
@@ -11,7 +11,7 @@ function InstanceActivityPage() {
       section="activity"
     />
   );
-}
+};
 
 export const Route = createFileRoute("/instances/$instanceId/activity")({
   component: InstanceActivityPage,

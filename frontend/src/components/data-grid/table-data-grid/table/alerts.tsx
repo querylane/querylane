@@ -1,15 +1,15 @@
 "use client";
 
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@/components/ui/feedback/alert";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 
-function TableDataGridAlerts({
+const TableDataGridAlerts = ({
   hasStaleRows,
   invalidFilterRules,
   onClearFilters,
@@ -24,7 +24,7 @@ function TableDataGridAlerts({
   onClearFilters: () => void;
   onRetry: () => Promise<unknown> | undefined;
   queryError: Error | null;
-}) {
+}) => {
   if (queryError) {
     return (
       <div className="space-y-2">
@@ -40,9 +40,9 @@ function TableDataGridAlerts({
           retryLabel="Retry"
         />
         {hasStaleRows ? (
-          <p className="text-xs text-muted-foreground" role="status">
+          <output className="block text-xs text-muted-foreground">
             Showing the last loaded rows until retry succeeds.
-          </p>
+          </output>
         ) : null}
       </div>
     );
@@ -51,8 +51,8 @@ function TableDataGridAlerts({
   if (invalidFilterRules.length > 0) {
     return (
       <Alert variant="destructive">
-        <AlertTitle aria-level={2} role="heading">
-          Filter not applied
+        <AlertTitle>
+          <h2>Filter not applied</h2>
         </AlertTitle>
         <AlertDescription>
           <ul className="list-disc space-y-1 pl-4">
@@ -75,6 +75,6 @@ function TableDataGridAlerts({
   }
 
   return null;
-}
+};
 
 export { TableDataGridAlerts };

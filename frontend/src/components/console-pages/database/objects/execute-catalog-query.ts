@@ -1,9 +1,8 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { EXECUTE_BATCH_SIZE } from "@/components/console-pages/database/objects/catalog-fetchers";
-import {
-  type QueryRow,
-  rowToRecord,
-} from "@/components/console-pages/database/objects/object-projections";
+import type { QueryRow } from "@/components/console-pages/database/objects/object-projections";
+import { rowToRecord } from "@/components/console-pages/database/objects/object-projections";
 import { SQLService } from "@/protogen/querylane/console/v1alpha1/sql_pb";
 
 type OtherObjectsRowExecutor = (input: {
@@ -12,27 +11,29 @@ type OtherObjectsRowExecutor = (input: {
   statement: string;
 }) => Promise<QueryRow[]>;
 
-async function executeRows({
+const executeRows = async ({
   parent,
   rowLimit,
+  signal,
   statement,
   transport,
 }: {
   parent: string;
   rowLimit: number;
+  signal: AbortSignal;
   statement: string;
   transport: Transport;
-}) {
+}) => {
+  signal.throwIfAborted();
+
   const client = createClient(SQLService, transport);
   const rows: QueryRow[] = [];
   let columns: string[] = [];
 
-  const responses = client.executeQuery({
-    batchSize: EXECUTE_BATCH_SIZE,
-    parent,
-    rowLimit,
-    statement,
-  });
+  const responses = client.executeQuery(
+    { batchSize: EXECUTE_BATCH_SIZE, parent, rowLimit, statement },
+    { signal }
+  );
 
   for await (const response of responses) {
     const { result } = response;
@@ -42,10 +43,11 @@ async function executeRows({
     }
 
     switch (result.case) {
-      case "columnMetadata":
+      case "columnMetadata": {
         columns = result.value.columns.map((column) => column.columnName);
 
         break;
+      }
       case "rowBatch": {
         const batchColumns = columns;
 
@@ -55,19 +57,21 @@ async function executeRows({
 
         break;
       }
-      case "stats":
+      case "stats": {
         break;
-      default:
+      }
+      default: {
         assertNeverExecuteResult(result);
+      }
     }
   }
 
   return rows;
-}
+};
 
-function assertNeverExecuteResult(_result: never): never {
+const assertNeverExecuteResult = (_result: never): never => {
   throw new Error("Unexpected execute query result");
-}
+};
 
 export type { OtherObjectsRowExecutor };
 

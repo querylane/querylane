@@ -23,7 +23,7 @@ import { useSetupStore } from "@/stores/setup/store";
 
 const GENERIC_ERROR_TITLES = new Set(["Unexpected error", "Request failed"]);
 
-function presentBootError(error: AppUiError) {
+const presentBootError = (error: AppUiError) => {
   const isBootPathFailure =
     error.connectReason === null &&
     (error.code === Code.DeadlineExceeded ||
@@ -47,9 +47,9 @@ function presentBootError(error: AppUiError) {
     summary,
     title: "Cannot reach Querylane",
   } satisfies AppUiError;
-}
+};
 
-function FullscreenMessage({
+const FullscreenMessage = ({
   action,
   description,
   title,
@@ -57,32 +57,28 @@ function FullscreenMessage({
   action?: React.ReactNode | undefined;
   description?: string | undefined;
   title: string;
-}) {
-  return (
-    <div
-      aria-live="polite"
-      className="flex min-h-dvh items-center justify-center p-4"
-    >
-      <div className="max-w-md space-y-4 text-center">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {isNonEmptyString(description) ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        ) : null}
-        {action}
-      </div>
+}) => (
+  <div
+    aria-live="polite"
+    className="flex min-h-dvh items-center justify-center p-4"
+  >
+    <div className="max-w-md space-y-4 text-center">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {isNonEmptyString(description) ? (
+        <p className="text-sm text-muted-foreground">{description}</p>
+      ) : null}
+      {action}
     </div>
-  );
-}
+  </div>
+);
 
-function shouldRenderBlockingRoute(
+const shouldRenderBlockingRoute = (
   hasBootError: boolean,
   blockingRoute: string | null,
   pathname: string
-) {
-  return hasBootError && blockingRoute !== null && pathname === blockingRoute;
-}
+) => hasBootError && blockingRoute !== null && pathname === blockingRoute;
 
-export function BootGate({ children }: { children: React.ReactNode }) {
+export const BootGate = ({ children }: { children: React.ReactElement }) => {
   const bootError = useSetupStore((state) => state.bootError);
   const bootstrap = useSetupStore((state) => state.bootstrap);
 
@@ -93,7 +89,7 @@ export function BootGate({ children }: { children: React.ReactNode }) {
 
   const status = useSetupStore((state) => state.status);
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
-  const bootstrappedRef = useRef(false);
+  const bootstrappedRef = useRef<boolean>(false);
 
   const blockingRoute = getBlockingRoutePath(
     blockingError?.blockingReason ?? null
@@ -119,17 +115,17 @@ export function BootGate({ children }: { children: React.ReactNode }) {
     onRetry: bootstrap,
   });
 
-  useEffect(() => {
+  const bootstrapOnce = function bootstrapOnce() {
     if (bootstrappedRef.current) {
       return;
     }
 
     bootstrappedRef.current = true;
 
-    bootstrap().catch((error: unknown) => {
-      captureException(error);
-    });
-  }, [bootstrap]);
+    bootstrap().catch(captureException);
+  };
+
+  useEffect(bootstrapOnce, [bootstrap]);
 
   if (
     shouldRenderBlockingRoute(status === "boot_error", blockingRoute, pathname)
@@ -190,4 +186,4 @@ export function BootGate({ children }: { children: React.ReactNode }) {
   }
 
   return children;
-}
+};

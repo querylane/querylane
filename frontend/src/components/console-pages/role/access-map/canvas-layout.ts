@@ -31,23 +31,18 @@ const OBJECT_CURVE_START_X = 420;
 
 const OBJECT_CURVE_END_X = 500;
 
-function roleY(index: number) {
-  return ROLE_TOP + index * ROLE_ROW_GAP;
-}
+const roleY = (index: number) => ROLE_TOP + index * ROLE_ROW_GAP;
 
-function objectY(index: number) {
-  return OBJECT_TOP + index * OBJECT_ROW_GAP;
-}
+const objectY = (index: number) => OBJECT_TOP + index * OBJECT_ROW_GAP;
 
-function canvasHeight(model: RolesAccessMapModel) {
-  return Math.max(
+const canvasHeight = (model: RolesAccessMapModel) =>
+  Math.max(
     CANVAS_BASE_HEIGHT,
     ROLE_TOP + model.roles.length * ROLE_ROW_GAP + ROLE_NODE_HEIGHT,
     OBJECT_TOP + model.objects.length * OBJECT_ROW_GAP + OBJECT_NODE_HEIGHT
   );
-}
 
-function edgePath({
+const edgePath = ({
   objectIndex,
   roleIndex,
   targetRoleIndex,
@@ -55,7 +50,7 @@ function edgePath({
   objectIndex: number | null;
   roleIndex: number;
   targetRoleIndex: number | null;
-}) {
+}) => {
   const startY = roleY(roleIndex) + ROLE_NODE_HEIGHT / 2;
 
   if (targetRoleIndex !== null) {
@@ -71,6 +66,6 @@ function edgePath({
   const endY = objectY(objectIndex) + OBJECT_NODE_HEIGHT / 2;
 
   return `M ${ROLE_ANCHOR_X} ${startY} C ${OBJECT_CURVE_START_X} ${startY}, ${OBJECT_CURVE_END_X} ${endY}, ${OBJECT_X} ${endY}`;
-}
+};
 
 export { CANVAS_WIDTH, canvasHeight, edgePath, OBJECT_TOP, objectY, roleY };

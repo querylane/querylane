@@ -78,26 +78,25 @@ const JOB_QUEUE_COLUMNS: DataTableColumnDef<AdminRunnerExecution>[] = [
   },
 ];
 
-function RunnerFilterSelect({
+const RunnerFilterSelect = ({
   onChange,
   value,
 }: {
   onChange: (value: string) => void;
   value: string;
-}) {
+}) => {
+  const label = value === ALL_RUNNERS_FILTER_VALUE ? "All runners" : value;
+
+  const changeRunner = (next: string | null) => {
+    if (isNonEmptyString(next)) {
+      onChange(next);
+    }
+  };
+
   return (
-    <Select
-      onValueChange={(next) => {
-        if (isNonEmptyString(next)) {
-          onChange(next);
-        }
-      }}
-      value={value}
-    >
+    <Select onValueChange={changeRunner} value={value}>
       <SelectTrigger aria-label="Filter by runner" className="h-8 w-56">
-        <SelectValue>
-          {value === ALL_RUNNERS_FILTER_VALUE ? "All runners" : value}
-        </SelectValue>
+        <SelectValue>{label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL_RUNNERS_FILTER_VALUE}>All runners</SelectItem>
@@ -109,9 +108,9 @@ function RunnerFilterSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
-export function JobQueueSection() {
+export const JobQueueSection = () => {
   const [selectedRunner, setSelectedRunner] = useState<string>(
     ALL_RUNNERS_FILTER_VALUE
   );
@@ -123,10 +122,13 @@ export function JobQueueSection() {
     hasNextPage,
     isFetchingNextPage,
     isPending,
+    isSuccess,
     refetch,
   } = useAdminRunnerExecutionsInfiniteQuery(buildRunnerFilter(selectedRunner));
 
-  const executions = data?.pages.flatMap((page) => page.runnerExecutions) ?? [];
+  const executions = isSuccess
+    ? data.pages.flatMap((page) => page.runnerExecutions)
+    : [];
 
   return (
     <SectionCard
@@ -141,7 +143,7 @@ export function JobQueueSection() {
         />
       ) : (
         <AsyncSectionState
-          hasContent={data !== undefined}
+          hasContent={isSuccess}
           isPending={isPending}
           loadingMessage="Loading job queue…"
         >
@@ -161,7 +163,7 @@ export function JobQueueSection() {
             {hasNextPage ? (
               <Button
                 disabled={isFetchingNextPage}
-                onClick={handleAsyncAction(() => fetchNextPage())}
+                onClick={handleAsyncAction(async () => await fetchNextPage())}
                 size="sm"
                 variant="outline"
               >
@@ -173,4 +175,4 @@ export function JobQueueSection() {
       )}
     </SectionCard>
   );
-}
+};

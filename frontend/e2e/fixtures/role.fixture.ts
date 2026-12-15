@@ -1,11 +1,18 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import type { ServiceImpl } from "@connectrpc/connect";
+import type { DatabaseService } from "../../src/protogen/querylane/console/v1alpha1/database_pb";
 import {
   DatabaseSchema,
-  type DatabaseService,
   GetDatabaseResponseSchema,
   ListDatabasesResponseSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/database_pb";
+import type {
+  ObjectGrantSchema,
+  OwnedObjectSchema,
+  RoleDefaultPrivilegeSchema,
+  RoleService,
+} from "../../src/protogen/querylane/console/v1alpha1/role_pb";
 import {
   DefaultPrivilegeObjectType,
   GrantObjectType,
@@ -14,12 +21,11 @@ import {
   ListRoleGrantsResponseSchema,
   ListRoleOwnedObjectsResponseSchema,
   ListRolesResponseSchema,
-  type ObjectGrantSchema,
-  type OwnedObjectSchema,
-  type RoleDefaultPrivilegeSchema,
   RoleSchema,
-  type RoleService,
 } from "../../src/protogen/querylane/console/v1alpha1/role_pb";
+import databaseLocale from "./database-locale.fixture.json" with {
+  type: "json",
+};
 
 const ROLE_FIXTURE_INSTANCE_ID = "production";
 const INSTANCE = `instances/${ROLE_FIXTURE_INSTANCE_ID}`;
@@ -45,18 +51,16 @@ interface RoleFixture {
   roles: RoleInit[];
 }
 
-function membership(roleName: string) {
-  return {
-    grantor: "postgres",
-    grantorRole: `${INSTANCE}/roles/postgres`,
-    inheritOption: true,
-    role: `${INSTANCE}/roles/${roleName}`,
-    roleName,
-    setOption: true,
-  };
-}
+const membership = (roleName: string) => ({
+  grantor: "postgres",
+  grantorRole: `${INSTANCE}/roles/postgres`,
+  inheritOption: true,
+  role: `${INSTANCE}/roles/${roleName}`,
+  roleName,
+  setOption: true,
+});
 
-function role({
+const role = ({
   attributes = {},
   comment = "Primary application login role.",
   isSystemRole = false,
@@ -68,29 +72,30 @@ function role({
   isSystemRole?: boolean;
   memberOf?: string[];
   roleName: string;
-}) {
-  return {
-    attributes: {
-      canLogin: true,
-      connectionLimit: -1,
-      inheritsByDefault: true,
-      ...attributes,
-    },
-    comment,
-    isSystemRole,
-    memberOf: memberOf.map((value) => membership(value)),
-    name: `${INSTANCE}/roles/${roleName}`,
-    roleName,
-  };
-}
+}) => ({
+  attributes: {
+    canLogin: true,
+    connectionLimit: -1,
+    inheritsByDefault: true,
+    ...attributes,
+  },
+  comment,
+  isSystemRole,
+  memberOf: memberOf.map((value) => membership(value)),
+  name: `${INSTANCE}/roles/${roleName}`,
+  roleName,
+});
 
-function schemaGrant(schemaName: string, privilege: string) {
-  return { objectType: GrantObjectType.SCHEMA, privilege, schemaName };
-}
+const schemaGrant = (schemaName: string, privilege: string) => ({
+  objectType: GrantObjectType.SCHEMA,
+  privilege,
+  schemaName,
+});
 
-function ownedDatabase(id: string) {
-  return { objectName: id, objectType: GrantObjectType.DATABASE };
-}
+const ownedDatabase = (id: string) => ({
+  objectName: id,
+  objectType: GrantObjectType.DATABASE,
+});
 
 const ROLES_TABLE_ROLES = [
   role({
@@ -120,9 +125,9 @@ const ACCESS_MAP_ROLES = [
   }),
 ];
 
-function accessMapFixture(
+const accessMapFixture = (
   overrides: Partial<RoleFixture> & { extraDirectGrantCount?: number } = {}
-) {
+) => {
   const { extraDirectGrantCount = 0, ...rest } = overrides;
 
   return {
@@ -175,7 +180,7 @@ function accessMapFixture(
     roles: ACCESS_MAP_ROLES,
     ...rest,
   };
-}
+};
 
 const ROLE_DETAIL_ROLES = [
   role({ memberOf: ["app_writer"], roleName: "app_user" }),
@@ -187,78 +192,70 @@ const ROLE_DETAIL_ROLES = [
   role({ memberOf: ["app_user"], roleName: "reporting_reader" }),
 ];
 
-function tableGrant(objectName: string, privilege: string) {
-  return {
-    grantor: "postgres",
-    objectName,
-    objectType: GrantObjectType.TABLE,
-    privilege,
-    schemaName: "public",
-  };
-}
+const tableGrant = (objectName: string, privilege: string) => ({
+  grantor: "postgres",
+  objectName,
+  objectType: GrantObjectType.TABLE,
+  privilege,
+  schemaName: "public",
+});
 
-function roleDetailFixture({
+const roleDetailFixture = ({
   extraGrants = [],
   ...rest
-}: Partial<RoleFixture> & { extraGrants?: GrantInit[] } = {}) {
-  return {
-    access: {
-      "app_user@appdb": {
-        defaultPrivileges: [
-          {
-            creatorRole: `${INSTANCE}/roles/app_owner`,
-            creatorRoleName: "app_owner",
-            objectType: DefaultPrivilegeObjectType.TABLES,
-            privilege: "SELECT",
-            schemaName: "analytics",
-          },
-        ],
-        grants: [
-          tableGrant("orders", "SELECT"),
-          tableGrant("orders", "UPDATE"),
-          {
-            grantor: "postgres",
-            objectName: "daily_revenue",
-            objectType: GrantObjectType.VIEW,
-            privilege: "SELECT",
-            schemaName: "analytics",
-            withGrantOption: true,
-          },
-          ...extraGrants,
-        ],
-        ownedObjects: [
-          {
-            objectName: "job_runs",
-            objectType: GrantObjectType.TABLE,
-            schemaName: "internal",
-          },
-        ],
-      },
+}: Partial<RoleFixture> & { extraGrants?: GrantInit[] } = {}) => ({
+  access: {
+    "app_user@appdb": {
+      defaultPrivileges: [
+        {
+          creatorRole: `${INSTANCE}/roles/app_owner`,
+          creatorRoleName: "app_owner",
+          objectType: DefaultPrivilegeObjectType.TABLES,
+          privilege: "SELECT",
+          schemaName: "analytics",
+        },
+      ],
+      grants: [
+        tableGrant("orders", "SELECT"),
+        tableGrant("orders", "UPDATE"),
+        {
+          grantor: "postgres",
+          objectName: "daily_revenue",
+          objectType: GrantObjectType.VIEW,
+          privilege: "SELECT",
+          schemaName: "analytics",
+          withGrantOption: true,
+        },
+        ...extraGrants,
+      ],
+      ownedObjects: [
+        {
+          objectName: "job_runs",
+          objectType: GrantObjectType.TABLE,
+          schemaName: "internal",
+        },
+      ],
     },
-    databases: ["appdb"],
-    publicGrants: {
-      appdb: [{ ...schemaGrant("public", "USAGE"), grantor: "postgres" }],
-    },
-    roles: ROLE_DETAIL_ROLES,
-    ...rest,
-  };
-}
+  },
+  databases: ["appdb"],
+  publicGrants: {
+    appdb: [{ ...schemaGrant("public", "USAGE"), grantor: "postgres" }],
+  },
+  roles: ROLE_DETAIL_ROLES,
+  ...rest,
+});
 
-function leafId(resourceName: string) {
-  return resourceName.split("/").at(-1) ?? "";
-}
+const leafId = (resourceName: string) => resourceName.split("/").at(-1) ?? "";
 
-function roleFixtureDatabase(id: string) {
-  return create(DatabaseSchema, {
-    characterSet: "UTF8",
-    collation: "en_US.UTF-8",
+const roleFixtureDatabase = (id: string) =>
+  create(DatabaseSchema, {
+    ...databaseLocale,
     displayName: id,
     name: `${INSTANCE}/databases/${id}`,
     owner: "app_owner",
   });
-}
 
-function roleFixtureServices(fixture: RoleFixture) {
+const roleFixtureServices = (fixture: RoleFixture) => {
   const accessFor = (parent: string, database: string) =>
     fixture.access[`${leafId(parent)}@${leafId(database)}`];
 
@@ -297,10 +294,10 @@ function roleFixtureServices(fixture: RoleFixture) {
   };
 
   return { database: databaseService, role: roleService };
-}
+};
 
-function filteredRoleGrantsFixture() {
-  return roleDetailFixture({
+const filteredRoleGrantsFixture = () =>
+  roleDetailFixture({
     extraGrants: [
       {
         grantor: "postgres",
@@ -312,7 +309,6 @@ function filteredRoleGrantsFixture() {
       },
     ],
   });
-}
 
 export type { RoleFixture };
 

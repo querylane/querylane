@@ -21,13 +21,11 @@ type SslNegotiationOption = (typeof SSL_NEGOTIATION_OPTIONS)[number];
 
 type SslNegotiationOptionValue = SslNegotiationOption["value"];
 
-function getSslNegotiationOption(value: string | undefined) {
-  return SSL_NEGOTIATION_OPTIONS.find((option) => option.value === value);
-}
+const getSslNegotiationOption = (value: string | undefined) =>
+  SSL_NEGOTIATION_OPTIONS.find((option) => option.value === value);
 
-function isDirectSslNegotiationMode(sslMode: string) {
-  return DIRECT_SSL_NEGOTIATION_SSL_MODES.some((mode) => mode === sslMode);
-}
+const isDirectSslNegotiationMode = (sslMode: string) =>
+  DIRECT_SSL_NEGOTIATION_SSL_MODES.some((mode) => mode === sslMode);
 
 export type { SslNegotiationOptionValue };
 

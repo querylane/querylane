@@ -1,16 +1,13 @@
-import { OverflowTooltip } from "@/components/querylane-ui/overlays/overflow-tooltip";
 import { Spinner } from "@/components/ui/feedback/spinner";
 import { StatusIndicator } from "@/components/ui/feedback/status-indicator";
-import {
-  formatRelativeTimestamp,
-  type JobExecutionStatus,
-  shortReplicaId,
-} from "@/lib/admin/ops";
+import { OverflowTooltip } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import type { JobExecutionStatus } from "@/lib/admin/ops";
+import { formatRelativeTimestamp, shortReplicaId } from "@/lib/admin/ops";
 import type { AdminRunnerExecution } from "@/protogen/querylane/console/v1alpha1/admin_pb";
 
 const EMPTY_CELL = "—";
 
-export function JobStatusCell({ status }: { status: JobExecutionStatus }) {
+export const JobStatusCell = ({ status }: { status: JobExecutionStatus }) => {
   if (status === "running") {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm">
@@ -29,9 +26,13 @@ export function JobStatusCell({ status }: { status: JobExecutionStatus }) {
   }
 
   return <StatusIndicator label="Pending" status="disconnected" />;
-}
+};
 
-export function LeaseCell({ execution }: { execution: AdminRunnerExecution }) {
+export const LeaseCell = ({
+  execution,
+}: {
+  execution: AdminRunnerExecution;
+}) => {
   const owner = execution.leaseOwner;
 
   if (!(execution.leaseHeld && owner)) {
@@ -49,9 +50,9 @@ export function LeaseCell({ execution }: { execution: AdminRunnerExecution }) {
       </span>
     </span>
   );
-}
+};
 
-export function LastErrorCell({ lastError }: { lastError: string }) {
+export const LastErrorCell = ({ lastError }: { lastError: string }) => {
   if (!lastError) {
     return <span className="text-muted-foreground">{EMPTY_CELL}</span>;
   }
@@ -61,16 +62,14 @@ export function LastErrorCell({ lastError }: { lastError: string }) {
       {lastError}
     </OverflowTooltip>
   );
-}
+};
 
-export function RunnerNameCell({ runnerName }: { runnerName: string }) {
-  return <span className="font-mono text-xs">{runnerName}</span>;
-}
+export const RunnerNameCell = ({ runnerName }: { runnerName: string }) => (
+  <span className="font-mono text-xs">{runnerName}</span>
+);
 
-export function TargetCell({ target }: { target: string }) {
-  return (
-    <OverflowTooltip className="block max-w-64" presentation="identifier">
-      {target}
-    </OverflowTooltip>
-  );
-}
+export const TargetCell = ({ target }: { target: string }) => (
+  <OverflowTooltip className="block max-w-64" presentation="identifier">
+    {target}
+  </OverflowTooltip>
+);

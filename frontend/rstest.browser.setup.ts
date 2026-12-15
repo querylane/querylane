@@ -8,7 +8,9 @@ document.documentElement.classList.remove("light", "dark");
 
 document.documentElement.classList.add(browserTheme);
 
-document.documentElement.dataset["visualTheme"] = browserTheme;
-document.documentElement.dataset["testMotion"] = "reduced";
+Object.assign(document.documentElement.dataset, {
+  visualTheme: browserTheme,
+  testMotion: "reduced",
+});
 
 document.documentElement.style.colorScheme = browserTheme;

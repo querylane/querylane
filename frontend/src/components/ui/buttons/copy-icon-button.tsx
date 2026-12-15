@@ -22,7 +22,7 @@ interface CopyIconButtonProps {
   variant?: "ghost" | "outline";
 }
 
-async function copyText(value: string) {
+const copyText = async (value: string) => {
   try {
     await globalThis.navigator.clipboard.writeText(value);
 
@@ -30,48 +30,20 @@ async function copyText(value: string) {
   } catch {
     return false;
   }
-}
+};
 
-function copyLabel(
+const copyLabel = (
   state: CopyState,
   labels: { ariaLabel: string; copiedLabel: string }
-) {
+) => {
   if (state === "copied") {
     return labels.copiedLabel;
   }
 
   return state === "failed" ? "Copy failed" : labels.ariaLabel;
-}
+};
 
-function CopyFeedback({
-  state,
-  children,
-  copiedLabel,
-}: {
-  state: CopyState;
-  children?: ReactNode;
-  copiedLabel: string;
-}) {
-  if (state === "idle") {
-    return children ?? <Copy className="size-3" />;
-  }
-
-  const Icon = state === "copied" ? Check : TriangleExclamationPoint;
-  const label = state === "copied" ? copiedLabel : "Copy failed";
-
-  return (
-    <>
-      <Icon
-        className={
-          state === "copied" ? "size-3 text-success" : "size-3 text-destructive"
-        }
-      />
-      {Boolean(children) ? label : null}
-    </>
-  );
-}
-
-function CopyIconButton({
+const CopyIconButton = ({
   ariaLabel,
   children,
   className,
@@ -79,22 +51,25 @@ function CopyIconButton({
   size = "icon-xs",
   value,
   variant = "ghost",
-}: CopyIconButtonProps) {
+}: CopyIconButtonProps) => {
   const [copyState, setCopyState] = useState<CopyState>("idle");
 
-  useEffect(() => {
-    if (copyState === "idle") {
-      return undefined;
-    }
+  const resetCopyFeedback = function resetCopyFeedback() {
+    const timeout =
+      copyState === "idle"
+        ? undefined
+        : globalThis.setTimeout(() => {
+            setCopyState("idle");
+          }, COPY_FEEDBACK_TIMEOUT_MS);
 
-    const timeout = globalThis.setTimeout(() => {
-      setCopyState("idle");
-    }, COPY_FEEDBACK_TIMEOUT_MS);
+    return timeout === undefined
+      ? undefined
+      : () => {
+          globalThis.clearTimeout(timeout);
+        };
+  };
 
-    return () => {
-      globalThis.clearTimeout(timeout);
-    };
-  }, [copyState]);
+  useEffect(resetCopyFeedback, [copyState]);
 
   const handleCopyText = async () => {
     const copied = await copyText(value);
@@ -103,12 +78,27 @@ function CopyIconButton({
   };
 
   const stateLabel = copyLabel(copyState, { ariaLabel, copiedLabel });
+  const hasChildren = Boolean(children);
+  const tooltipAlign = hasChildren ? "center" : "end";
 
-  const content = (
-    <CopyFeedback copiedLabel={copiedLabel} state={copyState}>
-      {children}
-    </CopyFeedback>
-  );
+  const FeedbackIcon =
+    copyState === "copied" ? Check : TriangleExclamationPoint;
+
+  const content =
+    copyState === "idle" ? (
+      (children ?? <Copy className="size-3" />)
+    ) : (
+      <>
+        <FeedbackIcon
+          className={
+            copyState === "copied"
+              ? "size-3 text-success"
+              : "size-3 text-destructive"
+          }
+        />
+        {hasChildren ? stateLabel : null}
+      </>
+    );
 
   return (
     <Tooltip>
@@ -127,11 +117,9 @@ function CopyIconButton({
       >
         {content}
       </TooltipTrigger>
-      <TooltipContent align={Boolean(children) ? "center" : "end"}>
-        {stateLabel}
-      </TooltipContent>
+      <TooltipContent align={tooltipAlign}>{stateLabel}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
 export { CopyIconButton };

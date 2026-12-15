@@ -6,26 +6,31 @@ interface CatalogObjectKindRow {
   tableType?: Table_TableType | undefined;
 }
 
-function catalogObjectKindValue(object: CatalogObjectKindRow) {
+const catalogObjectKindValue = (object: CatalogObjectKindRow) => {
   if (object.kind === "view") {
     return object.isMaterialized ? "materialized-view" : "view";
   }
 
   switch (object.tableType) {
-    case Table_TableType.TEMPORARY:
+    case Table_TableType.TEMPORARY: {
       return "temporary-table";
-    case Table_TableType.EXTERNAL:
+    }
+    case Table_TableType.EXTERNAL: {
       return "external-table";
-    case Table_TableType.PARTITIONED:
+    }
+    case Table_TableType.PARTITIONED: {
       return "partitioned-table";
+    }
     case Table_TableType.BASE_TABLE:
     case Table_TableType.UNSPECIFIED:
-    case undefined:
+    case undefined: {
       return "table";
-    default:
+    }
+    default: {
       return object.tableType satisfies never;
+    }
   }
-}
+};
 
 export type { CatalogObjectKindRow };
 

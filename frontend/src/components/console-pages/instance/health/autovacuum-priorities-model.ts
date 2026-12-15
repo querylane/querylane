@@ -4,7 +4,7 @@ const scoreFormatter = new Intl.NumberFormat(undefined, {
   maximumSignificantDigits: 4,
 });
 
-export function autovacuumEligibility(table: AutovacuumTablePriority) {
+export const autovacuumEligibility = (table: AutovacuumTablePriority) => {
   if (table.forWraparound) {
     return "Wraparound prevention";
   }
@@ -18,10 +18,9 @@ export function autovacuumEligibility(table: AutovacuumTablePriority) {
   }
 
   return table.doAnalyze ? "Analyze eligible" : "Not currently eligible";
-}
+};
 
-export function formatAutovacuumScore(value: number) {
-  return Number.isFinite(value) && value >= 0
+export const formatAutovacuumScore = (value: number) =>
+  Number.isFinite(value) && value >= 0
     ? scoreFormatter.format(value)
     : "Unknown";
-}

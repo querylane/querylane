@@ -10,7 +10,7 @@ const SECONDS_PER_DAY = 86_400;
 
 const MS_PER_SECOND = 1000;
 
-function formatShortDuration(totalSeconds: number) {
+const formatShortDuration = (totalSeconds: number) => {
   if (totalSeconds < SECONDS_PER_MINUTE) {
     return `${totalSeconds}s`;
   }
@@ -24,11 +24,11 @@ function formatShortDuration(totalSeconds: number) {
   }
 
   return `${Math.floor(totalSeconds / SECONDS_PER_DAY)}d`;
-}
+};
 
-function formatTimeAgo(
+const formatTimeAgo = (
   timestamp: Parameters<typeof timestampDate>[0] | undefined
-) {
+) => {
   if (!timestamp) {
     return null;
   }
@@ -50,10 +50,8 @@ function formatTimeAgo(
   } catch {
     return null;
   }
-}
+};
 
-function formatYesNo(value: boolean) {
-  return value ? "Yes" : "No";
-}
+const formatYesNo = (value: boolean) => (value ? "Yes" : "No");
 
 export { formatShortDuration, formatTimeAgo, formatYesNo, PERCENT_MULTIPLIER };

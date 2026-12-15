@@ -6,19 +6,17 @@ import {
   ContentHead,
   GrantsEmptyState,
 } from "@/components/console-pages/role/grants/drilldown-chrome";
-import {
-  DEFAULT_PRIV_OBJECT_LABEL,
-  type DefaultPrivilegeRule,
-} from "@/components/console-pages/role/grants/model/default-privileges";
+import type { DefaultPrivilegeRule } from "@/components/console-pages/role/grants/model/default-privileges";
+import { DEFAULT_PRIV_OBJECT_LABEL } from "@/components/console-pages/role/grants/model/default-privileges";
 import { AbbrPill } from "@/components/console-pages/role/grants/role-grants-pills";
 
-function DefaultsBody({
+const DefaultsBody = ({
   partial,
   rules,
 }: {
   partial: boolean;
   rules: DefaultPrivilegeRule[];
-}) {
+}) => {
   if (rules.length === 0) {
     return (
       <GrantsEmptyState
@@ -84,34 +82,32 @@ function DefaultsBody({
       ))}
     </div>
   );
-}
+};
 
-function DefaultsDrillView({
+const DefaultsDrillView = ({
   partial,
   rules,
 }: {
   partial: boolean;
   rules: DefaultPrivilegeRule[];
-}) {
-  return (
-    <div className="flex flex-col">
-      <ContentHead
-        count={rules.length}
-        countUnit="rule"
-        icon={Clock}
-        iconClassName="text-permission-600 dark:text-permission-300"
-        partial={partial}
-        title="Default privileges"
-      />
-      <div className="-mt-3.5 pb-3.5 text-xs text-muted-foreground">
-        <span className="font-mono text-foreground/75">
-          ALTER DEFAULT PRIVILEGES
-        </span>{" "}
-        rules that grant privileges on objects that don&apos;t exist yet.
-      </div>
-      <DefaultsBody partial={partial} rules={rules} />
+}) => (
+  <div className="flex flex-col">
+    <ContentHead
+      count={rules.length}
+      countUnit="rule"
+      icon={Clock}
+      iconClassName="text-permission-600 dark:text-permission-300"
+      partial={partial}
+      title="Default privileges"
+    />
+    <div className="-mt-3.5 pb-3.5 text-xs text-muted-foreground">
+      <span className="font-mono text-foreground/75">
+        ALTER DEFAULT PRIVILEGES
+      </span>{" "}
+      rules that grant privileges on objects that don&apos;t exist yet.
     </div>
-  );
-}
+    <DefaultsBody partial={partial} rules={rules} />
+  </div>
+);
 
 export { DefaultsDrillView };

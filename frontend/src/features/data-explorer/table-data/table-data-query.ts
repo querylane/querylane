@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 import type { SortColumn } from "react-data-grid";
 import type { FilterColumnMeta } from "@/features/data-explorer/table-data/filters/column-operators";
-import {
-  filterStateForColumnNames,
-  type TableFilterRule,
-} from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import { filterStateForColumnNames } from "@/features/data-explorer/table-data/filters/filter-state";
 import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import { buildRowFilter } from "@/features/data-explorer/table-data/filters/predicate";
 import {
@@ -36,24 +34,22 @@ const SORT_COLUMN_KEY_QUERY_META_PATTERN = /[&=+]/gu;
 const HEX_RADIX = 16;
 const FILTER_SEARCH_ERROR_ID = "filter-search";
 
-function encodeQueryMetaCharacter(value: string) {
-  return `%${(value.codePointAt(0) ?? 0).toString(HEX_RADIX).toUpperCase()}`;
-}
+const encodeQueryMetaCharacter = (value: string) =>
+  `%${(value.codePointAt(0) ?? 0).toString(HEX_RADIX).toUpperCase()}`;
 
-function decodeSortColumnKey(value: string) {
+const decodeSortColumnKey = (value: string) => {
   const querySafeValue = value.replaceAll(
     SORT_COLUMN_KEY_QUERY_META_PATTERN,
     encodeQueryMetaCharacter
   );
 
   return new URLSearchParams(`column=${querySafeValue}`).get("column") ?? "";
-}
+};
 
-function hasInvalidSortSeparator(separator: number, valueLength: number) {
-  return separator <= 0 || separator === valueLength - 1;
-}
+const hasInvalidSortSeparator = (separator: number, valueLength: number) =>
+  separator <= 0 || separator === valueLength - 1;
 
-function parseSortSearch(value: string | undefined) {
+const parseSortSearch = (value: string | undefined) => {
   if (!isNonEmptyString(value)) {
     return [] satisfies SortColumn[];
   }
@@ -95,34 +91,30 @@ function parseSortSearch(value: string | undefined) {
   }
 
   return parsed;
-}
+};
 
-function serializeSortSearch(sortColumns: readonly SortColumn[]) {
-  if (sortColumns.length === 0) {
-    return undefined;
-  }
-
+const serializeSortSearch = (sortColumns: readonly SortColumn[]) => {
   const parts = sortColumns.map(
     (sort) =>
       `${encodeURIComponent(sort.columnKey)}:${sort.direction.toLowerCase()}`
   );
 
   return parts.length > 0 ? parts.join(",") : undefined;
-}
+};
 
-function filterSortColumnsForNames(
+const filterSortColumnsForNames = (
   sortColumns: readonly SortColumn[],
   columnNames: readonly string[]
-) {
+) => {
   const allowed = new Set(columnNames);
 
   return sortColumns.filter((sort) => allowed.has(sort.columnKey));
-}
+};
 
-function filterSelectedColumnsForNames(
+const filterSelectedColumnsForNames = (
   selectedColumns: readonly string[],
   columnNames: readonly string[]
-) {
+) => {
   if (selectedColumns.length === 0) {
     return [] satisfies string[];
   }
@@ -136,9 +128,9 @@ function filterSelectedColumnsForNames(
   return selectedKnownColumns.length > 0
     ? selectedKnownColumns
     : [...columnNames];
-}
+};
 
-function resolveTableDataQueryState({
+const resolveTableDataQueryState = ({
   columnCatalog,
   filterSearch,
   selectedColumns = [],
@@ -148,7 +140,7 @@ function resolveTableDataQueryState({
   filterSearch?: string | undefined;
   selectedColumns?: readonly string[] | undefined;
   sortSearch?: string | undefined;
-}) {
+}) => {
   const parsedSortColumns = parseSortSearch(sortSearch);
   const parsedFilterSearch = parseTableFilterSearchResult(filterSearch);
   const parsedFilterState = parsedFilterSearch.state;
@@ -214,9 +206,9 @@ function resolveTableDataQueryState({
     shouldLoadColumnCatalog: boolean;
     sortColumns: SortColumn[];
   };
-}
+};
 
-function useTableDataQuery({
+const useTableDataQuery = ({
   filterSearch,
   name,
   onFilterSearchChange,
@@ -225,7 +217,7 @@ function useTableDataQuery({
   pageSize,
   selectedColumns = [],
   sortSearch,
-}: UseTableDataQueryArgs) {
+}: UseTableDataQueryArgs) => {
   const parsed = resolveTableDataQueryState({
     filterSearch,
     selectedColumns,
@@ -282,52 +274,50 @@ function useTableDataQuery({
     keepPreviousData: true,
   });
 
-  useEffect(
-    function normalizeSortSearch() {
-      if (
-        (queryState.shouldLoadColumnCatalog && !columnCatalog.data) ||
-        queryState.normalizedSortSearch === sortSearch
-      ) {
-        return;
-      }
-
-      onSortSearchChange(queryState.normalizedSortSearch);
-    },
-    [
-      columnCatalog.data,
-      onSortSearchChange,
-      queryState.normalizedSortSearch,
-      queryState.shouldLoadColumnCatalog,
-      sortSearch,
-    ]
-  );
-
-  useEffect(
-    function normalizeFilterSearch() {
-      if (
-        (queryState.shouldLoadColumnCatalog && !columnCatalog.data) ||
-        queryState.normalizedFilterSearch === filterSearch
-      ) {
-        return;
-      }
-
-      onFilterSearchChange(queryState.normalizedFilterSearch);
-    },
-    [
-      columnCatalog.data,
-      filterSearch,
-      onFilterSearchChange,
-      queryState.normalizedFilterSearch,
-      queryState.shouldLoadColumnCatalog,
-    ]
-  );
-
-  const refetch = () => {
-    if (columnCatalog.error) {
-      return columnCatalog.refetch();
+  const normalizeSortSearch = function normalizeSortSearch() {
+    if (
+      (queryState.shouldLoadColumnCatalog && !columnCatalog.data) ||
+      queryState.normalizedSortSearch === sortSearch
+    ) {
+      return;
     }
 
-    return rowsQuery.refetch();
+    onSortSearchChange(queryState.normalizedSortSearch);
+  };
+
+  useEffect(normalizeSortSearch, [
+    columnCatalog.data,
+    onSortSearchChange,
+    queryState.normalizedSortSearch,
+    queryState.shouldLoadColumnCatalog,
+    sortSearch,
+  ]);
+
+  const normalizeFilterSearch = function normalizeFilterSearch() {
+    if (
+      (queryState.shouldLoadColumnCatalog && !columnCatalog.data) ||
+      queryState.normalizedFilterSearch === filterSearch
+    ) {
+      return;
+    }
+
+    onFilterSearchChange(queryState.normalizedFilterSearch);
+  };
+
+  useEffect(normalizeFilterSearch, [
+    columnCatalog.data,
+    filterSearch,
+    onFilterSearchChange,
+    queryState.normalizedFilterSearch,
+    queryState.shouldLoadColumnCatalog,
+  ]);
+
+  const refetch = async () => {
+    if (columnCatalog.error) {
+      return await columnCatalog.refetch();
+    }
+
+    return await rowsQuery.refetch();
   };
 
   return {
@@ -344,7 +334,7 @@ function useTableDataQuery({
     refetch,
     rowsQuery,
   };
-}
+};
 
 export type { TableDataSearchState };
 

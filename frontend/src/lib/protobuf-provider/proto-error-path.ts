@@ -1,7 +1,7 @@
 import type { DescField, DescMessage, DescOneof } from "@bufbuild/protobuf";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function protoPathToFormPath(schema: DescMessage, serverPath: string) {
+const protoPathToFormPath = (schema: DescMessage, serverPath: string) => {
   if (!serverPath) {
     return null;
   }
@@ -13,8 +13,8 @@ function protoPathToFormPath(schema: DescMessage, serverPath: string) {
 
     const mapped = mapFieldPath(field, serverPath);
 
-    if (mapped !== undefined) {
-      return mapped;
+    if (mapped) {
+      return mapped.path;
     }
   }
 
@@ -24,16 +24,16 @@ function protoPathToFormPath(schema: DescMessage, serverPath: string) {
   );
 
   return path ? path.join(".") : null;
-}
+};
 
-function mapFieldPath(field: DescField, serverPath: string) {
+const mapFieldPath = (field: DescField, serverPath: string) => {
   const dotted = `${field.name}.`;
   const bracketed = `${field.name}[`;
 
   if (serverPath.startsWith(dotted)) {
     const key = serverPath.slice(dotted.length);
 
-    return key ? `${field.localName}.${key}` : null;
+    return { path: key ? `${field.localName}.${key}` : null };
   }
 
   if (serverPath.startsWith(bracketed) && serverPath.endsWith("]")) {
@@ -42,16 +42,17 @@ function mapFieldPath(field: DescField, serverPath: string) {
     try {
       const key: unknown = JSON.parse(encoded);
 
-      return typeof key === "string" && key
-        ? `${field.localName}.${key}`
-        : null;
+      return {
+        path:
+          typeof key === "string" && key ? `${field.localName}.${key}` : null,
+      };
     } catch {
-      return null;
+      return { path: null };
     }
   }
 
-  return undefined;
-}
+  return null;
+};
 
 const LIST_INDEX_PATTERN = /\[(?<capture1>\d+)\]/gu;
 const INDEX_SEGMENT_PATTERN = /^\d+$/u;
@@ -168,7 +169,7 @@ const walkInto: (
 type Resolved =
   { kind: "field"; field: DescField } | { kind: "oneof"; oneof: DescOneof };
 
-function findOneofMember(member: DescOneof, protoName: string) {
+const findOneofMember = (member: DescOneof, protoName: string) => {
   if (member.name === protoName) {
     return { kind: "oneof", oneof: member } satisfies Resolved | undefined;
   }
@@ -176,9 +177,9 @@ function findOneofMember(member: DescOneof, protoName: string) {
   const field = member.fields.find((candidate) => candidate.name === protoName);
 
   return field ? ({ field, kind: "field" } satisfies Resolved) : undefined;
-}
+};
 
-function findMember(message: DescMessage, protoName: string) {
+const findMember = (message: DescMessage, protoName: string) => {
   for (const member of message.members) {
     if (member.kind === "oneof") {
       const resolved = findOneofMember(member, protoName);
@@ -187,11 +188,11 @@ function findMember(message: DescMessage, protoName: string) {
         return resolved;
       }
     } else if (member.name === protoName) {
-      return { field: member, kind: "field" } satisfies Resolved | undefined;
+      return { field: member, kind: "field" } satisfies Resolved;
     }
   }
 
-  return undefined;
-}
+  return null;
+};
 
 export { protoPathToFormPath };

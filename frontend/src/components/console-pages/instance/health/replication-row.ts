@@ -2,11 +2,11 @@ import {
   formatShortDuration,
   formatYesNo,
 } from "@/components/console-pages/instance/health/health-formatters";
-import {
-  type HealthRowDetail,
-  type HealthRowModel,
-  toneFromHealthCheckStatus,
+import type {
+  HealthRowDetail,
+  HealthRowModel,
 } from "@/components/console-pages/instance/health/health-status";
+import { toneFromHealthCheckStatus } from "@/components/console-pages/instance/health/health-status";
 import { observationAvailabilityLabel } from "@/components/console-pages/instance/health/pg19-observation";
 import { unavailableRow } from "@/components/console-pages/instance/health/unavailable-row";
 import { formatReplicationRole } from "@/lib/protobuf-enums";
@@ -21,17 +21,16 @@ import {
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import { ObservationAvailability } from "@/protogen/querylane/console/v1alpha1/observation_pb";
 
-function resolveReportedReplicationRole(
+const resolveReportedReplicationRole = (
   healthRole: ServerInfo_ReplicationRole,
   serverRole: ServerInfo_ReplicationRole | undefined
-) {
-  return serverRole === undefined ||
-    serverRole === ServerInfo_ReplicationRole.UNSPECIFIED
+) =>
+  serverRole === undefined ||
+  serverRole === ServerInfo_ReplicationRole.UNSPECIFIED
     ? healthRole
     : serverRole;
-}
 
-function recoveryNeedsAttention(recovery: RecoveryHealth | undefined) {
+const recoveryNeedsAttention = (recovery: RecoveryHealth | undefined) => {
   if (
     !recovery ||
     recovery.availability !== ObservationAvailability.AVAILABLE
@@ -44,9 +43,9 @@ function recoveryNeedsAttention(recovery: RecoveryHealth | undefined) {
     recovery.pauseState === "pause requested" ||
     recovery.promotionTriggered
   );
-}
+};
 
-function recoveryDetails(recovery: RecoveryHealth | undefined) {
+const recoveryDetails = (recovery: RecoveryHealth | undefined) => {
   const detail: HealthRowDetail[] = [
     {
       label: "Recovery",
@@ -79,10 +78,10 @@ function recoveryDetails(recovery: RecoveryHealth | undefined) {
           : "Unknown",
     },
   ] satisfies HealthRowDetail[];
-}
+};
 
-function primaryReplicationDetails(replication: ReplicationHealth) {
-  return [
+const primaryReplicationDetails = (replication: ReplicationHealth) =>
+  [
     {
       label: "Attached replicas",
       value: replication.statisticsVisible
@@ -108,10 +107,9 @@ function primaryReplicationDetails(replication: ReplicationHealth) {
         : "Unknown",
     },
   ] satisfies HealthRowDetail[];
-}
 
-function replicaReplicationDetails(replication: ReplicationHealth) {
-  return [
+const replicaReplicationDetails = (replication: ReplicationHealth) =>
+  [
     {
       label: "WAL receiver",
       value: replication.walReceiverActive ? "Active" : "Not active",
@@ -123,12 +121,11 @@ function replicaReplicationDetails(replication: ReplicationHealth) {
         : "Unknown",
     },
   ] satisfies HealthRowDetail[];
-}
 
-function replicationSummary(
+const replicationSummary = (
   replication: ReplicationHealth,
   role: ServerInfo_ReplicationRole
-) {
+) => {
   const roleLabel = formatReplicationRole(role);
 
   if (role !== replication.role) {
@@ -152,12 +149,12 @@ function replicationSummary(
   }
 
   return summary;
-}
+};
 
-function replicationTone(
+const replicationTone = (
   replication: ReplicationHealth,
   rolesDisagree: boolean
-) {
+) => {
   if (replication.status === HealthCheckStatus.ERROR) {
     return "error";
   }
@@ -169,13 +166,13 @@ function replicationTone(
   return replication.statisticsVisible
     ? toneFromHealthCheckStatus(replication.status)
     : "muted";
-}
+};
 
-function buildReplicationRow(
+const buildReplicationRow = (
   replication: ReplicationHealth | undefined,
   reason: string | undefined,
   serverReplicationRole: ServerInfo_ReplicationRole | undefined
-) {
+) => {
   if (!replication) {
     return unavailableRow({ id: "replication", label: "Replication", reason });
   }
@@ -201,6 +198,6 @@ function buildReplicationRow(
     summary: replicationSummary(replication, role),
     tone: replicationTone(replication, role !== replication.role),
   } satisfies HealthRowModel;
-}
+};
 
 export { buildReplicationRow };

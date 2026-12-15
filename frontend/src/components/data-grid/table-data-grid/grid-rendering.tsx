@@ -1,34 +1,33 @@
+import { cn } from "cn";
 import { Rows3, SearchX } from "lucide-react";
-import { type ClipboardEvent, type Key, useEffect, useRef } from "react";
-import {
-  type CellCopyArgs,
-  type CellKeyboardEvent,
-  type CellKeyDownArgs,
-  type CellMouseArgs,
-  type CellMouseEvent,
-  type Column,
-  DataGrid,
-  type DefaultColumnOptions,
-  type RenderCellProps,
-  type Renderers,
-  type SortColumn,
+import type { ClipboardEvent, Key } from "react";
+import { useEffect, useRef } from "react";
+import type {
+  CellCopyArgs,
+  CellKeyboardEvent,
+  CellKeyDownArgs,
+  CellMouseArgs,
+  CellMouseEvent,
+  Column,
+  DefaultColumnOptions,
+  RenderCellProps,
+  Renderers,
+  SortColumn,
 } from "react-data-grid";
+import { DataGrid } from "react-data-grid";
 import { usePinnedColumnWidths } from "@/components/data-grid/table-data-grid/columns/use-pinned-column-widths";
-import {
-  type GridRow,
-  ROW_KEY_FIELD,
-} from "@/components/data-grid/table-data-grid/grid-row-model";
+import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
+import { ROW_KEY_FIELD } from "@/components/data-grid/table-data-grid/grid-row-model";
 import type { GridEmptyMessage } from "@/components/data-grid/table-data-grid/result-data-grid-types";
 import type { CellSelectionStore } from "@/components/data-grid/table-data-grid/selection/store";
+import { Skeleton } from "@/components/ui/feedback/skeleton";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/querylane-ui/content/empty";
-import { Skeleton } from "@/components/ui/feedback/skeleton";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/content/empty";
 import { DataGridCheckbox } from "./columns/checkbox";
 import {
   CELL_SELECTION_CELL_SELECTOR,
@@ -51,35 +50,32 @@ const DATA_GRID_DEFAULT_COLUMN_OPTIONS = {
   sortable: false,
 } satisfies DefaultColumnOptions<GridRow, unknown>;
 
-function renderCell(key: Key, props: RenderCellProps<GridRow, unknown>) {
-  return <CellSelectionCell key={key} {...props} />;
-}
+const renderCell = (key: Key, props: RenderCellProps<GridRow, unknown>) => (
+  <CellSelectionCell key={key} {...props} />
+);
 
 const DATA_GRID_RENDERERS = {
   renderCell,
   renderCheckbox: DataGridCheckbox,
 } satisfies Renderers<GridRow, unknown>;
 
-function gridRowKeyGetter(row: GridRow) {
-  return row[ROW_KEY_FIELD];
-}
+const gridRowKeyGetter = (row: GridRow) => row[ROW_KEY_FIELD];
 
-function defaultEmptyMessage(hasActiveFilter: boolean) {
-  return {
+const defaultEmptyMessage = (hasActiveFilter: boolean) =>
+  ({
     description: hasActiveFilter
       ? "Try a different search or filter."
       : "This table is empty.",
     title: "No rows found",
-  } satisfies GridEmptyMessage;
-}
+  }) satisfies GridEmptyMessage;
 
-function NoRowsOverlay({
+const NoRowsOverlay = ({
   hasActiveFilter,
   message,
 }: {
   hasActiveFilter: boolean;
   message: GridEmptyMessage;
-}) {
+}) => {
   const Icon = hasActiveFilter ? SearchX : Rows3;
 
   return (
@@ -98,17 +94,15 @@ function NoRowsOverlay({
       </Empty>
     </div>
   );
-}
+};
 
-function LoadingSkeleton() {
-  return (
-    <div className="flex flex-col gap-1 rounded-md border p-2">
-      {SKELETON_ROW_IDS.map((rowId) => (
-        <Skeleton className="h-6 w-full" key={rowId} />
-      ))}
-    </div>
-  );
-}
+const LoadingSkeleton = () => (
+  <div className="flex flex-col gap-1 rounded-md border p-2">
+    {SKELETON_ROW_IDS.map((rowId) => (
+      <Skeleton className="h-6 w-full" key={rowId} />
+    ))}
+  </div>
+);
 
 interface GridBodyProps {
   /** Accessible name of the grid; defaults to "Table data". */
@@ -146,7 +140,175 @@ interface GridBodyProps {
   suppressEmptyState?: boolean;
 }
 
-function GridBody({
+const bindPointerCellSelection = (
+  gridRoot: HTMLDivElement,
+  gridElement: HTMLElement,
+  cellSelectionStore: CellSelectionStore
+) => {
+  const activeGridRoot: HTMLDivElement = gridRoot;
+  const activeGrid: HTMLElement = gridElement;
+
+  const pointerState: {
+    activePointerId: number | undefined;
+    animationFrameId: number | undefined;
+    position: { clientX: number; clientY: number } | undefined;
+  } = {
+    activePointerId: undefined,
+    animationFrameId: undefined,
+    position: undefined,
+  };
+
+  const extendSelectionAtPoint = (clientX: number, clientY: number) => {
+    const cell = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR);
+
+    extendCellSelectionToElement({
+      cell,
+      cellSelectionStore,
+      gridRoot: activeGridRoot,
+    });
+  };
+
+  const extendSelectionAtPointer = (event: PointerEvent) => {
+    const eventTargetCell =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR)
+        : null;
+
+    const capturedTarget =
+      eventTargetCell?.hasPointerCapture(event.pointerId) === true;
+
+    const cell =
+      !capturedTarget && eventTargetCell
+        ? eventTargetCell
+        : document
+            .elementFromPoint(event.clientX, event.clientY)
+            ?.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR);
+
+    extendCellSelectionToElement({
+      cell,
+      cellSelectionStore,
+      gridRoot: activeGridRoot,
+    });
+  };
+
+  const autoScrollCellSelection = () => {
+    pointerState.animationFrameId = undefined;
+
+    if (!pointerState.position) {
+      return;
+    }
+
+    const shouldContinue = runCellSelectionAutoScroll({
+      cellSelectionStore,
+      extendSelectionAtPoint,
+      grid: activeGrid,
+      pointerPosition: pointerState.position,
+    });
+
+    if (!shouldContinue) {
+      return;
+    }
+
+    pointerState.animationFrameId = requestAnimationFrame(
+      autoScrollCellSelection
+    );
+  };
+
+  const scheduleAutoScroll = () => {
+    pointerState.animationFrameId ??= requestAnimationFrame(
+      autoScrollCellSelection
+    );
+  };
+
+  const beginPointerSelection = (event: PointerEvent) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    pointerState.activePointerId = event.pointerId;
+
+    pointerState.position = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  };
+
+  const continuePointerSelection = (event: PointerEvent) => {
+    if (
+      event.pointerId !== pointerState.activePointerId ||
+      !cellSelectionStore.getState().isDragging
+    ) {
+      return;
+    }
+
+    pointerState.position = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+
+    extendSelectionAtPointer(event);
+
+    scheduleAutoScroll();
+  };
+
+  const finishSelection = () => {
+    pointerState.activePointerId = undefined;
+    pointerState.position = undefined;
+
+    if (pointerState.animationFrameId !== undefined) {
+      cancelAnimationFrame(pointerState.animationFrameId);
+
+      pointerState.animationFrameId = undefined;
+    }
+
+    cellSelectionStore.end();
+  };
+
+  const finishPointerSelection = (event: PointerEvent) => {
+    if (
+      pointerState.activePointerId !== undefined &&
+      event.pointerId !== pointerState.activePointerId
+    ) {
+      return;
+    }
+
+    finishSelection();
+  };
+
+  activeGridRoot.addEventListener("pointerdown", beginPointerSelection, true);
+
+  globalThis.addEventListener("blur", finishSelection);
+
+  globalThis.addEventListener("pointercancel", finishPointerSelection);
+
+  globalThis.addEventListener("pointermove", continuePointerSelection, {
+    passive: true,
+  });
+
+  globalThis.addEventListener("pointerup", finishPointerSelection);
+
+  return () => {
+    finishSelection();
+
+    activeGridRoot.removeEventListener(
+      "pointerdown",
+      beginPointerSelection,
+      true
+    );
+
+    globalThis.removeEventListener("blur", finishSelection);
+
+    globalThis.removeEventListener("pointercancel", finishPointerSelection);
+
+    globalThis.removeEventListener("pointermove", continuePointerSelection);
+
+    globalThis.removeEventListener("pointerup", finishPointerSelection);
+  };
+};
+
+const GridBody = ({
   ariaLabel = "Table data",
   columns,
   emptyMessage,
@@ -165,7 +327,7 @@ function GridBody({
   selectedRows,
   sortColumns,
   suppressEmptyState = false,
-}: GridBodyProps) {
+}: GridBodyProps) => {
   const gridRootRef = useRef<HTMLDivElement>(null);
 
   const { columnWidths, onColumnWidthsChange: handleColumnWidthsChange } =
@@ -174,192 +336,16 @@ function GridBody({
       hasRows: rows.length > 0,
     });
 
-  useEffect(
-    function trackPointerCellSelection() {
-      if (isLoading) {
-        return undefined;
-      }
+  const trackPointerCellSelection = function trackPointerCellSelection() {
+    const gridRoot = isLoading ? null : gridRootRef.current;
+    const gridElement = gridRoot?.querySelector<HTMLElement>(".rdg");
 
-      const gridRoot = gridRootRef.current;
+    return gridRoot && gridElement
+      ? bindPointerCellSelection(gridRoot, gridElement, cellSelectionStore)
+      : undefined;
+  };
 
-      if (!gridRoot) {
-        return undefined;
-      }
-
-      const gridElement = gridRoot.querySelector<HTMLElement>(".rdg");
-
-      if (!gridElement) {
-        return undefined;
-      }
-
-      const activeGridRoot: HTMLDivElement = gridRoot;
-      const activeGrid: HTMLElement = gridElement;
-
-      const pointerState: {
-        activePointerId: number | undefined;
-        animationFrameId: number | undefined;
-        position: { clientX: number; clientY: number } | undefined;
-      } = {
-        activePointerId: undefined,
-        animationFrameId: undefined,
-        position: undefined,
-      };
-
-      function extendSelectionAtPoint(clientX: number, clientY: number) {
-        const cell = document
-          .elementFromPoint(clientX, clientY)
-          ?.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR);
-
-        extendCellSelectionToElement({
-          cell,
-          cellSelectionStore,
-          gridRoot: activeGridRoot,
-        });
-      }
-
-      function extendSelectionAtPointer(event: PointerEvent) {
-        const eventTargetCell =
-          event.target instanceof Element
-            ? event.target.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR)
-            : null;
-
-        const capturedTarget =
-          eventTargetCell?.hasPointerCapture(event.pointerId) === true;
-
-        const cell =
-          !capturedTarget && eventTargetCell
-            ? eventTargetCell
-            : document
-                .elementFromPoint(event.clientX, event.clientY)
-                ?.closest<HTMLElement>(CELL_SELECTION_CELL_SELECTOR);
-
-        extendCellSelectionToElement({
-          cell,
-          cellSelectionStore,
-          gridRoot: activeGridRoot,
-        });
-      }
-
-      function autoScrollCellSelection() {
-        pointerState.animationFrameId = undefined;
-
-        if (!pointerState.position) {
-          return;
-        }
-
-        const shouldContinue = runCellSelectionAutoScroll({
-          cellSelectionStore,
-          extendSelectionAtPoint,
-          grid: activeGrid,
-          pointerPosition: pointerState.position,
-        });
-
-        if (!shouldContinue) {
-          return;
-        }
-
-        pointerState.animationFrameId = requestAnimationFrame(
-          autoScrollCellSelection
-        );
-      }
-
-      function scheduleAutoScroll() {
-        pointerState.animationFrameId ??= requestAnimationFrame(
-          autoScrollCellSelection
-        );
-      }
-
-      function beginPointerSelection(event: PointerEvent) {
-        if (event.button !== 0) {
-          return;
-        }
-
-        pointerState.activePointerId = event.pointerId;
-
-        pointerState.position = {
-          clientX: event.clientX,
-          clientY: event.clientY,
-        };
-      }
-
-      function continuePointerSelection(event: PointerEvent) {
-        if (
-          event.pointerId !== pointerState.activePointerId ||
-          !cellSelectionStore.getState().isDragging
-        ) {
-          return;
-        }
-
-        pointerState.position = {
-          clientX: event.clientX,
-          clientY: event.clientY,
-        };
-
-        extendSelectionAtPointer(event);
-
-        scheduleAutoScroll();
-      }
-
-      function finishSelection() {
-        pointerState.activePointerId = undefined;
-        pointerState.position = undefined;
-
-        if (pointerState.animationFrameId !== undefined) {
-          cancelAnimationFrame(pointerState.animationFrameId);
-
-          pointerState.animationFrameId = undefined;
-        }
-
-        cellSelectionStore.end();
-      }
-
-      function finishPointerSelection(event: PointerEvent) {
-        if (
-          pointerState.activePointerId !== undefined &&
-          event.pointerId !== pointerState.activePointerId
-        ) {
-          return;
-        }
-
-        finishSelection();
-      }
-
-      activeGridRoot.addEventListener(
-        "pointerdown",
-        beginPointerSelection,
-        true
-      );
-
-      globalThis.addEventListener("blur", finishSelection);
-
-      globalThis.addEventListener("pointercancel", finishPointerSelection);
-
-      globalThis.addEventListener("pointermove", continuePointerSelection, {
-        passive: true,
-      });
-
-      globalThis.addEventListener("pointerup", finishPointerSelection);
-
-      return (() => {
-        finishSelection();
-
-        activeGridRoot.removeEventListener(
-          "pointerdown",
-          beginPointerSelection,
-          true
-        );
-
-        globalThis.removeEventListener("blur", finishSelection);
-
-        globalThis.removeEventListener("pointercancel", finishPointerSelection);
-
-        globalThis.removeEventListener("pointermove", continuePointerSelection);
-
-        globalThis.removeEventListener("pointerup", finishPointerSelection);
-      }) satisfies (() => void) | undefined;
-    },
-    [cellSelectionStore, isLoading]
-  );
+  useEffect(trackPointerCellSelection, [cellSelectionStore, isLoading]);
 
   if (isLoading) {
     return (
@@ -378,7 +364,7 @@ function GridBody({
       >
         <DataGrid
           aria-label={ariaLabel}
-          className={cn("rdg-light", flush && "rounded-none! border-x-0!")}
+          className={cn(flush && "rounded-none! border-x-0!")}
           columns={columns}
           columnWidths={columnWidths}
           defaultColumnOptions={DATA_GRID_DEFAULT_COLUMN_OPTIONS}
@@ -408,6 +394,6 @@ function GridBody({
       </div>
     </CellSelectionContext>
   );
-}
+};
 
 export { GridBody };

@@ -14,7 +14,7 @@ import {
 test("a closed setup stream is not success before configuration is persisted", async () => {
   const acknowledged: PromiseWithResolvers<void> = Promise.withResolvers();
 
-  async function* stream() {
+  const stream = async function* stream() {
     yield create(SetupAppDatabaseResponseSchema, {
       event: {
         state: StepState.SUCCEEDED,
@@ -23,7 +23,7 @@ test("a closed setup stream is not success before configuration is persisted", a
     });
 
     await acknowledged.promise;
-  }
+  };
 
   await expect(
     consumeSetupStreamWithProgress(stream(), () => {
@@ -36,7 +36,7 @@ test("watch progress retains a failure after initialization appeared to succeed"
   const initialized: PromiseWithResolvers<void> = Promise.withResolvers();
   const progress: StepState[] = [];
 
-  async function* stream() {
+  const stream = async function* stream() {
     yield create(WatchConfigChangesResponseSchema, {
       event: {
         displayName: "Initializing services",
@@ -54,7 +54,7 @@ test("watch progress retains a failure after initialization appeared to succeed"
         state: StepState.FAILED,
       },
     });
-  }
+  };
 
   const failure = await consumeWatchStreamWithProgress(stream(), (event) => {
     progress.push(event.state);

@@ -1,15 +1,11 @@
-import {
-  type Table,
-  Table_TableType,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
-import {
-  type View,
-  View_ViewType,
-} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import type { CatalogObject } from "./model";
 
-export function tableToObject(table: Table, schemaId: string) {
-  return {
+export const tableToObject = (table: Table, schemaId: string) =>
+  ({
     comment: table.comment,
     isMaterialized: false,
     isPopulated: true,
@@ -23,11 +19,10 @@ export function tableToObject(table: Table, schemaId: string) {
     schemaId,
     sizeBytes: table.sizeBytes,
     tableType: table.tableType,
-  } satisfies CatalogObject;
-}
+  }) satisfies CatalogObject;
 
-export function viewToObject(view: View, schemaId: string) {
-  return {
+export const viewToObject = (view: View, schemaId: string) =>
+  ({
     comment: view.comment,
     isMaterialized: view.viewType === View_ViewType.MATERIALIZED,
     isPopulated: view.isPopulated,
@@ -41,5 +36,4 @@ export function viewToObject(view: View, schemaId: string) {
     schemaId,
     sizeBytes: view.sizeBytes,
     tableType: Table_TableType.UNSPECIFIED,
-  } satisfies CatalogObject;
-}
+  }) satisfies CatalogObject;

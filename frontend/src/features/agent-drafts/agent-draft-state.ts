@@ -14,10 +14,12 @@ interface AgentDraftState {
   activity: UiActivity[];
   approvalGuard: ((action: AgentAction) => boolean) | null;
   clearDraft: (() => void) | null;
+  reviewPending: boolean;
 }
 
 const useAgentDraftStore = create<AgentDraftState>()(() => ({
   activity: [],
+  reviewPending: false,
   approvalGuard: null,
   clearDraft: null,
 }));

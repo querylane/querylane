@@ -1,20 +1,19 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { env } from "node:process";
 import { beforeAll, expect, test } from "@rstest/core";
 
-function detect(paths: string[]) {
-  return execFileSync(
+const detect = (paths: string[]) =>
+  execFileSync(
     "bash",
-    [join(import.meta.dirname, "frontend-changes.sh")],
+    [nodePath.join(import.meta.dirname, "frontend-changes.sh")],
     {
-      encoding: "utf8",
+      encoding: "utf-8",
       input: [...paths, ""].join("\0"),
     }
   );
-}
 
 const backendPaths = Array.from(
   { length: 350 },
@@ -29,6 +28,9 @@ const inputs = [
     "package.json",
     ".github/workflows/frontend-ci.yml",
     ".github/workflows/release.yml",
+    ".github/scripts/example.sh",
+    ".github/actions/build/prepare.Ts",
+    ".github/check.PY",
     ".github/workflows/frontend-lighthouse.yml",
     ".github/workflows/frontend-browser-smoke.yml",
   ].map((path) => ({ name: path, paths: [path], expected: true })),
@@ -37,21 +39,26 @@ const inputs = [
     paths: [...backendPaths, "frontend/src/new\nfile.ts"],
     expected: true,
   },
+  {
+    name: "backend workflow",
+    paths: [".github/workflows/backend-ci.yml"],
+    expected: false,
+  },
   { name: "only backend changes", paths: backendPaths, expected: false },
   { name: "unchanged tree", paths: [], expected: false },
 ];
 
-function failedDiff() {
-  const directory = mkdtempSync(join(tmpdir(), "querylane-ci-paths-"));
-  const output = join(directory, "output");
+const failedDiff = () => {
+  const directory = mkdtempSync(nodePath.join(tmpdir(), "querylane-ci-paths-"));
+  const output = nodePath.join(directory, "output");
 
   try {
     const result = spawnSync(
       "bash",
-      [join(import.meta.dirname, "detect-changes.sh")],
+      [nodePath.join(import.meta.dirname, "detect-changes.sh")],
       {
         cwd: new URL("../../", import.meta.url),
-        encoding: "utf8",
+        encoding: "utf-8",
         env: {
           ...env,
           RUNNER_TEMP: directory,
@@ -64,12 +71,12 @@ function failedDiff() {
 
     return {
       result,
-      output: existsSync(output) ? readFileSync(output, "utf8") : "",
+      output: existsSync(output) ? readFileSync(output, "utf-8") : "",
     };
   } finally {
     rmSync(directory, { recursive: true });
   }
-}
+};
 
 const decisions = new Map<string, string>();
 let failure: ReturnType<typeof failedDiff>;

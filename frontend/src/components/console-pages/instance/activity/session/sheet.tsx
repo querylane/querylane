@@ -1,38 +1,36 @@
 import { Activity } from "lucide-react";
 import type { ActivitySessionRow } from "@/components/console-pages/instance/activity/activity-view-types";
 import { SessionInspector } from "@/components/console-pages/instance/activity/session/inspector";
+import { EmptyState } from "@/components/section-feedback/empty-state";
 import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
+} from "@/components/ui/querylane/overlays/sheet/layout";
 import {
   Sheet,
   SheetContent,
-} from "@/components/querylane-ui/overlays/sheet/sheet";
-import { EmptyState } from "@/components/section-feedback/empty-state";
+} from "@/components/ui/querylane/overlays/sheet/sheet";
 
-function SessionEndedContent({ pid }: { pid: number }) {
-  return (
-    <>
-      <SheetHeader presentation="inspector">
-        <SheetTitle presentation="query">Session {pid}</SheetTitle>
-        <SheetDescription>
-          This session is no longer visible in pg_stat_activity.
-        </SheetDescription>
-      </SheetHeader>
-      <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-        <EmptyState
-          description="It finished or was disconnected while this panel was open."
-          icon={Activity}
-          title="Session ended"
-        />
-      </div>
-    </>
-  );
-}
+const SessionEndedContent = ({ pid }: { pid: number }) => (
+  <>
+    <SheetHeader presentation="inspector">
+      <SheetTitle presentation="query">Session {pid}</SheetTitle>
+      <SheetDescription>
+        This session is no longer visible in pg_stat_activity.
+      </SheetDescription>
+    </SheetHeader>
+    <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+      <EmptyState
+        description="It finished or was disconnected while this panel was open."
+        icon={Activity}
+        title="Session ended"
+      />
+    </div>
+  </>
+);
 
-function SessionSheetContent({
+const SessionSheetContent = ({
   onRefresh,
   onSelectSession,
   pid,
@@ -46,7 +44,7 @@ function SessionSheetContent({
   refreshing: boolean;
   row: ActivitySessionRow | null;
   rows: ActivitySessionRow[];
-}) {
+}) => {
   if (pid === null) {
     return null;
   }
@@ -64,9 +62,9 @@ function SessionSheetContent({
       rows={rows}
     />
   );
-}
+};
 
-function ActivitySessionSheet({
+const ActivitySessionSheet = ({
   onRefresh,
   onSelectSession,
   refreshing,
@@ -80,14 +78,16 @@ function ActivitySessionSheet({
   selectedPid: number | null;
   selectedSession: ActivitySessionRow | null;
   rows: ActivitySessionRow[];
-}) {
+}) => {
+  const handleSessionSheetOpenChange = (open: boolean) => {
+    if (!open) {
+      onSelectSession(null);
+    }
+  };
+
   return (
     <Sheet
-      onOpenChange={(open) => {
-        if (!open) {
-          onSelectSession(null);
-        }
-      }}
+      onOpenChange={handleSessionSheetOpenChange}
       open={selectedPid !== null}
     >
       <SheetContent
@@ -107,6 +107,6 @@ function ActivitySessionSheet({
       </SheetContent>
     </Sheet>
   );
-}
+};
 
 export { ActivitySessionSheet };

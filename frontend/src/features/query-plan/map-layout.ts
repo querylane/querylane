@@ -6,7 +6,7 @@ const COLUMN = 232;
 const ROW = 142;
 const PADDING = 32;
 
-function layoutPlan(root: PlanNode) {
+const layoutPlan = (root: PlanNode) => {
   const positions: {
     node: PlanNode;
     depth: number;
@@ -47,7 +47,7 @@ function layoutPlan(root: PlanNode) {
     width: PADDING * 2 + maxDepth * COLUMN + NODE_WIDTH,
     height: PADDING * 2 + Math.max(0, leaves - 1) * ROW + NODE_HEIGHT,
   };
-}
+};
 
 type MapPosition = ReturnType<typeof layoutPlan>["positions"][number];
 

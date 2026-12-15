@@ -4,11 +4,11 @@ import { ColumnSelectionContext } from "@/lib/lists/columns";
 import type { ListSort } from "@/lib/lists/layout";
 import { handleNavigationError } from "@/lib/routes/navigation-errors";
 
-function withEntry<T>(
+const withEntry = <T,>(
   record: Record<string, T> | undefined,
   key: string,
   value: T | undefined
-) {
+) => {
   const next = new Map(Object.entries(record ?? {}));
 
   if (value === undefined) {
@@ -18,21 +18,21 @@ function withEntry<T>(
   }
 
   return next.size > 0 ? Object.fromEntries(next) : undefined;
-}
+};
 
-function UrlListColumnsProvider({ children }: { children: ReactNode }) {
+const UrlListColumnsProvider = ({ children }: { children: ReactNode }) => {
   const { columns, columnOrder, listSort } = useSearch({ from: "__root__" });
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate({ from: "/" });
 
-  function update(
+  const update = (
     key: string,
     patch: {
       columns?: string[] | undefined;
       order?: string[] | undefined;
       sorting?: ListSort[] | undefined;
     }
-  ) {
+  ) => {
     navigate({
       to: pathname,
       replace: true,
@@ -56,7 +56,7 @@ function UrlListColumnsProvider({ children }: { children: ReactNode }) {
           : {}),
       }),
     }).catch(handleNavigationError);
-  }
+  };
 
   return (
     <ColumnSelectionContext
@@ -83,6 +83,6 @@ function UrlListColumnsProvider({ children }: { children: ReactNode }) {
       {children}
     </ColumnSelectionContext>
   );
-}
+};
 
 export { UrlListColumnsProvider };

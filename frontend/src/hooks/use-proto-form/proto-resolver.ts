@@ -8,22 +8,18 @@ import {
   humanizeValidationError,
   isGenericValidationMessage,
 } from "../../lib/protobuf-provider/humanize-validation-error.js";
-import {
-  type FormErrorMessage,
-  formErrorTarget,
-} from "../../lib/protobuf-provider/map-error-target.js";
-import {
-  type NormalizedProtoIssue,
-  PROTO_FORM_ROOT_ERROR_KEY,
-} from "../../lib/protobuf-provider/validation/issue.js";
+import type { FormErrorMessage } from "../../lib/protobuf-provider/map-error-target.js";
+import { formErrorTarget } from "../../lib/protobuf-provider/map-error-target.js";
+import type { NormalizedProtoIssue } from "../../lib/protobuf-provider/validation/issue.js";
+import { PROTO_FORM_ROOT_ERROR_KEY } from "../../lib/protobuf-provider/validation/issue.js";
 import { validateFormValuesAgainstProtoSchema } from "../../lib/protobuf-provider/validation/validate.js";
 import { createDescriptorAwareStandardSchema } from "../../lib/protobuf-provider/validation-schema.js";
 
-function formatFieldIssues(
+const formatFieldIssues = (
   desc: DescMessage,
   issues: readonly NormalizedProtoIssue[],
   options: ProtoFormOptions
-) {
+) => {
   const rawErrors: Record<
     string,
     { message: string; isGeneric: boolean; messages: FormErrorMessage[] }
@@ -55,15 +51,15 @@ function formatFieldIssues(
   }
 
   return humanizeFieldIssues(rawErrors, options);
-}
+};
 
-function humanizeFieldIssues(
+const humanizeFieldIssues = (
   rawErrors: Record<
     string,
     { message: string; isGeneric: boolean; messages: FormErrorMessage[] }
   >,
   options: ProtoFormOptions
-) {
+) => {
   const flatErrors: Record<
     string,
     { message: string; type: string; types: Record<string, string> }
@@ -83,20 +79,19 @@ function humanizeFieldIssues(
   }
 
   return flatErrors;
-}
+};
 
-function rootIssueMessages(
+const rootIssueMessages = (
   issues: readonly NormalizedProtoIssue[],
   options: ProtoFormOptions
-) {
-  return issues.flatMap((issue) =>
+) =>
+  issues.flatMap((issue) =>
     issue.path.length === 0
       ? [humanizeValidationError(issue.message, options.formatMessage)]
       : []
   );
-}
 
-export function createProtoResolver<
+export const createProtoResolver = <
   Desc extends DescMessage,
   Values extends FormValues = FormValues,
 >({
@@ -109,7 +104,7 @@ export function createProtoResolver<
   options?: ProtoFormOptions;
   source?: MessageShape<Desc> | undefined;
   validationMask?: FieldMask | undefined;
-}) {
+}) => {
   const standardSchema = createDescriptorAwareStandardSchema(desc, options);
 
   return (async (values, _context, resolverOptions) => {
@@ -169,4 +164,4 @@ export function createProtoResolver<
       values: {},
     };
   }) satisfies Resolver<Values, unknown, MessageShape<Desc>>;
-}
+};

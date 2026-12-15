@@ -1,12 +1,9 @@
 import { expect, test } from "@rstest/core";
 import { getByRole } from "@testing-library/dom";
 import { checkDirection, checkPattern } from "@ui-sdk/core/testing";
-import {
-  DraftRevision,
-  DraftRevisions,
-} from "@/components/querylane-ui/content/draft-revisions";
 import { render } from "@/test/render-ui.test-utils";
 import { draftRevisions } from "./draft-revisions";
+import { DraftRevision, DraftRevisions } from "./revision-picker";
 
 test("the composed revision picker passes its WAI-ARIA radio pattern", async () => {
   await render(

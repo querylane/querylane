@@ -29,7 +29,7 @@ interface PostgresDatabase {
   resourceName: string;
 }
 
-function mapInstance(instance: Instance) {
+const mapInstance = (instance: Instance) => {
   const credentialsUnreadable =
     instance.credentialState !== Instance_CredentialState.UNSPECIFIED;
 
@@ -45,10 +45,10 @@ function mapInstance(instance: Instance) {
       ? "error"
       : toConnectionStatus(instance.connectionState),
   } satisfies PostgresInstance;
-}
+};
 
-function mapDatabase(database: Database) {
-  return {
+const mapDatabase = (database: Database) =>
+  ({
     characterSet: database.characterSet,
     collation: database.collation,
     id: parseResourceLeafId(database.name),
@@ -56,11 +56,10 @@ function mapDatabase(database: Database) {
     name: database.displayName || parseResourceLeafId(database.name),
     owner: database.owner,
     resourceName: database.name,
-  } satisfies PostgresDatabase;
-}
+  }) satisfies PostgresDatabase;
 
-function createFallbackDatabase(instanceId: string, databaseId: string) {
-  return {
+const createFallbackDatabase = (instanceId: string, databaseId: string) =>
+  ({
     characterSet: "",
     collation: "",
     id: databaseId,
@@ -68,8 +67,7 @@ function createFallbackDatabase(instanceId: string, databaseId: string) {
     name: databaseId,
     owner: "",
     resourceName: buildDatabaseName(instanceId, databaseId),
-  } satisfies PostgresDatabase;
-}
+  }) satisfies PostgresDatabase;
 
 export type { PostgresDatabase, PostgresInstance };
 

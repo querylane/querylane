@@ -24,18 +24,18 @@ import {
   createInstanceAndNavigate,
   testInstanceConnection,
 } from "@/features/new-instance/submission";
-import {
-  type CreateInstanceLabel,
-  createCreateInstanceWorkflowState,
-  type InlineNotice,
+import type {
+  CreateInstanceLabel,
+  InlineNotice,
 } from "@/features/new-instance/workflow";
+import { createCreateInstanceWorkflowState } from "@/features/new-instance/workflow";
 import {
   useCreateInstanceMutation,
   useTestInstanceConnectionMutation,
 } from "@/hooks/api/instance/mutations";
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
-import { handleNavigationError } from "@/lib/routes/navigation-errors";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import { runPendingAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { CreateInstanceSpecSchema } from "@/protogen/querylane/console/v1alpha1/instance_pb";
@@ -56,10 +56,10 @@ const CONNECTION_FIELDS = new Set<CreateInstanceFieldName>([
   "username",
 ]);
 
-function withoutFieldError(
+const withoutFieldError = (
   errors: CreateInstanceFormErrors,
   field: CreateInstanceInvalidFieldName
-) {
+) => {
   const { [field]: _removed, ...remaining } = errors;
 
   if (field === "labels") {
@@ -69,9 +69,9 @@ function withoutFieldError(
   }
 
   return remaining;
-}
+};
 
-function getSupplementalServerErrors(fieldErrors: CreateInstanceFormErrors) {
+const getSupplementalServerErrors = (fieldErrors: CreateInstanceFormErrors) => {
   const errors: CreateInstanceFormErrors = {};
 
   if (isNonEmptyString(fieldErrors.instanceId)) {
@@ -83,13 +83,12 @@ function getSupplementalServerErrors(fieldErrors: CreateInstanceFormErrors) {
   }
 
   return errors;
-}
+};
 
-function hasSupplementalServerError(errors: CreateInstanceFormErrors) {
-  return Boolean((errors.instanceId ?? "") || errors.labels);
-}
+const hasSupplementalServerError = (errors: CreateInstanceFormErrors) =>
+  Boolean((errors.instanceId ?? "") || errors.labels);
 
-function createServerNotice({
+const createServerNotice = ({
   action,
   error,
   generalErrors,
@@ -99,7 +98,7 @@ function createServerNotice({
   error: unknown;
   generalErrors: string[];
   handled: boolean;
-}) {
+}) => {
   if (generalErrors.length > 0) {
     return {
       message: generalErrors.join(" "),
@@ -122,9 +121,9 @@ function createServerNotice({
     message: uiError.message,
     variant: "error",
   } satisfies InlineNotice | null;
-}
+};
 
-export function useCreateInstancePageController() {
+export const useCreateInstancePageController = () => {
   const navigate = useNavigate({ from: "/new-instance" });
   const queryClient = useQueryClient();
   const transport = useTransport();
@@ -179,16 +178,16 @@ export function useCreateInstancePageController() {
     setInvalidFieldFocusRequest((request) => request + 1);
   };
 
-  useEffect(
+  const focusFirstInvalidFieldAfterCommit =
     function focusFirstInvalidFieldAfterCommit() {
       if (invalidFieldFocusRequest > 0) {
         focusFirstCreateInstanceInvalidField();
       }
-    },
-    [invalidFieldFocusRequest]
-  );
+    };
 
-  const actionPendingRef = useRef(false);
+  useEffect(focusFirstInvalidFieldAfterCommit, [invalidFieldFocusRequest]);
+
+  const actionPendingRef = useRef<boolean>(false);
   const connectionRevisionRef = useRef(0);
 
   const formState = readCreateInstanceFormState({
@@ -309,10 +308,8 @@ export function useCreateInstancePageController() {
   };
 
   const handleBack = () => {
-    navigate({ to: "/" }).catch((error: unknown) => {
-      handleNavigationError(error, {
-        area: "new-instance.back",
-      });
+    handleNavigationResult(navigate({ to: "/" }), {
+      area: "new-instance.back",
     });
   };
 
@@ -346,8 +343,8 @@ export function useCreateInstancePageController() {
     );
   };
 
-  const handleTestConnection = () =>
-    runValidatedAction(setIsTesting, async () => {
+  const handleTestConnection = async () => {
+    await runValidatedAction(setIsTesting, async () => {
       setTestResult(null);
 
       const revision = connectionRevisionRef.current;
@@ -361,7 +358,7 @@ export function useCreateInstancePageController() {
         return;
       }
 
-      if (Boolean(outcome.error)) {
+      if (!outcome.ok) {
         setTestResult(
           applyServerError(outcome.error, "test instance connection")
         );
@@ -377,6 +374,7 @@ export function useCreateInstancePageController() {
         getConnectionFingerprint(formState)
       );
     });
+  };
 
   const handleCreate = async () => {
     if (!canCreate) {
@@ -393,9 +391,9 @@ export function useCreateInstancePageController() {
       });
 
       setFormNotice(
-        Boolean(outcome.error)
-          ? applyServerError(outcome.error, "create instance")
-          : outcome.notice
+        outcome.ok
+          ? outcome.notice
+          : applyServerError(outcome.error, "create instance")
       );
     });
   };
@@ -419,4 +417,4 @@ export function useCreateInstancePageController() {
     },
     updateField,
   };
-}
+};

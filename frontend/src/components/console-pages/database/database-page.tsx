@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
   CircleExclamationPoint,
   CircleOff,
@@ -17,7 +18,6 @@ import { StorageBySchemaCard } from "@/components/console-pages/database/overvie
 import { TopTablesCard } from "@/components/console-pages/database/overview/top-tables";
 import { DatabaseQueryInsightsDrawer } from "@/components/console-pages/database/query-insights/database-query-insights-drawer";
 import { ResourcePageState } from "@/components/console-pages/layout/console-layout";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { EmptyState } from "@/components/section-feedback/empty-state";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { buttonVariants } from "@/components/ui/buttons/variants";
@@ -32,6 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { usePermissions } from "@/hooks/api/console";
 import { useDatabaseCatalogQuery } from "@/hooks/api/database/catalog/overview";
 import { useGetDatabaseQuery } from "@/hooks/api/database/detail";
@@ -41,26 +42,19 @@ import {
   useListAllDatabasesQuery,
 } from "@/hooks/api/database/list";
 import {
-  extensionsForDatabaseQueryInput,
-  useListAllExtensionsQuery,
-} from "@/hooks/api/extension";
-import {
   quantizedMetricsAnchor,
   useDatabaseMetricsQuery,
 } from "@/hooks/api/metrics";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { createResourceLoader } from "@/lib/resources/loader";
 import { buildDatabaseName } from "@/lib/resources/names";
-import { cn } from "@/lib/utils";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
 import type {
   Database,
   DatabaseQueryInsights,
 } from "@/protogen/querylane/console/v1alpha1/database_pb";
-import {
-  MetricId,
-  type MetricSeries,
-} from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import type { MetricSeries } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import { MetricId } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
 
 type DatabaseSection = "overview";
 
@@ -73,7 +67,7 @@ const EXPLORER_ROUTE =
 
 const METRICS_RANGE_HOURS = 24;
 
-function DatabaseOverviewHeader({
+const DatabaseOverviewHeader = ({
   database,
   databaseId,
   insightsUnavailable,
@@ -85,15 +79,17 @@ function DatabaseOverviewHeader({
   insightsUnavailable: boolean;
   instanceId: string;
   onViewQueryInsights: () => void;
-}) {
-  const insightsDenied = usePermissions().unavailableReason(
+}) => {
+  const { can, unavailableReason } = usePermissions();
+
+  const insightsDenied = unavailableReason(
     Permission.INSIGHTS_READ,
     "Viewing query insights"
   );
 
   const insightsButton = (
     <Button
-      disabled={insightsUnavailable || insightsDenied !== undefined}
+      disabled={insightsUnavailable || !can(Permission.INSIGHTS_READ)}
       focusableWhenDisabled={true}
       onClick={onViewQueryInsights}
       presentation="icon-label"
@@ -162,34 +158,32 @@ function DatabaseOverviewHeader({
       </div>
     </div>
   );
-}
+};
 
-function CatalogErrorNotice({
+const CatalogErrorNotice = ({
   error,
   onRetry,
 }: {
   error: unknown;
   onRetry: () => Promise<unknown>;
-}) {
-  return (
-    <AppInlineError
-      error={normalizeAppUiError(error, {
-        action: "load_database_catalog",
-        area: "console.database.catalog",
-        endpoint: "DatabaseCatalog",
-        source: "query",
-        surface: "inline",
-      })}
-      onRetry={onRetry}
-    />
-  );
-}
+}) => (
+  <AppInlineError
+    error={normalizeAppUiError(error, {
+      action: "load_database_catalog",
+      area: "console.database.catalog",
+      endpoint: "DatabaseCatalog",
+      source: "query",
+      surface: "inline",
+    })}
+    onRetry={onRetry}
+  />
+);
 
-function CatalogCoverageNotice({
+const CatalogCoverageNotice = ({
   catalog,
 }: {
   catalog: ReturnType<typeof useDatabaseCatalogQuery>["data"];
-}) {
+}) => {
   if (!catalogIsPartial(catalog)) {
     return null;
   }
@@ -197,36 +191,32 @@ function CatalogCoverageNotice({
   const objectUnit = catalog.objects.length === 1 ? "object" : "objects";
   const schemaUnit = catalog.schemas.length === 1 ? "schema" : "schemas";
 
+  const title = "Some catalog data is not shown";
+  const description = `Showing a bounded sample of ${catalog.objects.length.toLocaleString()} ${objectUnit} across ${catalog.schemas.length.toLocaleString()} ${schemaUnit}. Counts, sizes, and rankings are lower bounds.`;
+
   return (
-    <Alert aria-label="Some catalog data is not shown" role="status">
+    <Alert role="presentation">
       <CircleExclamationPoint aria-hidden="true" />
-      <AlertTitle>Some catalog data is not shown</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
-        Showing a bounded sample of {catalog.objects.length.toLocaleString()}{" "}
-        {objectUnit} across {catalog.schemas.length.toLocaleString()}{" "}
-        {schemaUnit}. Counts, sizes, and rankings are lower bounds.
+        <output aria-label={title}>{description}</output>
       </AlertDescription>
     </Alert>
   );
-}
+};
 
-function catalogIsPartial(
+const catalogIsPartial = (
   catalog: ReturnType<typeof useDatabaseCatalogQuery>["data"]
-): catalog is DatabaseCatalogData {
-  return Boolean(catalog?.coverage.isPartial);
-}
+): catalog is DatabaseCatalogData => Boolean(catalog?.coverage.isPartial);
 
-function catalogObjectsArePartial(
+const catalogObjectsArePartial = (
   catalog: ReturnType<typeof useDatabaseCatalogQuery>["data"]
-) {
-  return Boolean(catalog?.coverage.objectsPartial);
-}
+) => Boolean(catalog?.coverage.objectsPartial);
 
-function seriesFor(series: MetricSeries[] | undefined, metric: MetricId) {
-  return series?.find((candidate) => candidate.metric === metric);
-}
+const seriesFor = (series: MetricSeries[] | undefined, metric: MetricId) =>
+  series?.find((candidate) => candidate.metric === metric);
 
-function DatabaseOverviewGrid({
+const DatabaseOverviewGrid = ({
   catalog,
   catalogPending,
   currentDatabaseId,
@@ -248,7 +238,7 @@ function DatabaseOverviewGrid({
   metricSeries: MetricSeries[] | undefined;
   onOpenInsights: () => void;
   params: { databaseId: string; instanceId: string };
-}) {
+}) => {
   const { unavailableReason } = usePermissions();
 
   return (
@@ -263,6 +253,10 @@ function DatabaseOverviewGrid({
         liveTuplesSeries={seriesFor(
           metricSeries,
           MetricId.DATABASE_LIVE_TUPLES
+        )}
+        metricsDenied={unavailableReason(
+          Permission.METRICS_READ,
+          "Viewing metrics"
         )}
       />
 
@@ -280,7 +274,7 @@ function DatabaseOverviewGrid({
                 unavailableReason(
                   Permission.INSIGHTS_READ,
                   "Viewing query insights"
-                ) ?? ""
+                ) ?? "Query insights access could not be verified."
               }
               title="Slow queries"
             />
@@ -310,22 +304,21 @@ function DatabaseOverviewGrid({
       </div>
     </div>
   );
-}
+};
 
-function hasUnavailableInsights(insights: DatabaseQueryInsights | undefined) {
-  return Boolean(
+const hasUnavailableInsights = (insights: DatabaseQueryInsights | undefined) =>
+  Boolean(
     insights && !insights.queryStatsAvailable && !insights.tableStatsAvailable
   );
-}
 
-function BackendDatabasePage({
+const BackendDatabasePage = ({
   databaseId,
   instanceId,
 }: {
   databaseId: string;
   instanceId: string;
   section: DatabaseSection;
-}) {
+}) => {
   const databaseName = buildDatabaseName(instanceId, databaseId);
 
   const [queryInsightsDatabaseName, setQueryInsightsDatabaseName] = useState<
@@ -339,6 +332,8 @@ function BackendDatabasePage({
   const { can } = usePermissions();
   const queryInsightsOpen = queryInsightsDatabaseName === databaseName;
   const enabled = Boolean(instanceId && databaseId);
+  const insightsEnabled = enabled && can(Permission.INSIGHTS_READ);
+  const metricsEnabled = enabled && can(Permission.METRICS_READ);
 
   const databaseQuery = useGetDatabaseQuery(
     { name: databaseName },
@@ -350,15 +345,7 @@ function BackendDatabasePage({
   const insightsQuery = useGetDatabaseQueryInsightsQuery(
     { name: databaseName },
     {
-      enabled: enabled && can(Permission.INSIGHTS_READ),
-      refetchOnWindowFocus: false,
-    }
-  );
-
-  const extensionsQuery = useListAllExtensionsQuery(
-    extensionsForDatabaseQueryInput({ databaseId, instanceId }),
-    {
-      enabled: enabled && can(Permission.EXTENSIONS_READ),
+      enabled: insightsEnabled,
       refetchOnWindowFocus: false,
     }
   );
@@ -373,7 +360,7 @@ function BackendDatabasePage({
     databaseId,
     instanceId,
     options: {
-      enabled: enabled && can(Permission.METRICS_READ),
+      enabled: metricsEnabled,
       refetchOnWindowFocus: false,
     },
     rangeHours: METRICS_RANGE_HOURS,
@@ -383,21 +370,30 @@ function BackendDatabasePage({
   const database = databaseQuery.data?.database;
   const catalog = catalogQuery.data;
   const catalogPending = catalogQuery.isPending;
-  const insights = insightsQuery.data?.queryInsights;
+
+  const insights = insightsEnabled
+    ? insightsQuery.data?.queryInsights
+    : undefined;
+
   const insightsUnavailable = hasUnavailableInsights(insights);
-  const insightsPending = insightsQuery.isPending;
-  const extensions = extensionsQuery.data?.extensions ?? [];
-  const metricSeries = metricsQuery.data?.series;
+  const insightsPending = insightsEnabled && insightsQuery.isPending;
+  const metricSeries = metricsEnabled ? metricsQuery.data?.series : undefined;
   const params = { databaseId, instanceId };
 
   const openQueryInsights = () => {
     setQueryInsightsDatabaseName(databaseName);
   };
 
-  const handleCatalogRetry = () => {
+  const handleCatalogRetry = async () => {
     setMetricsAnchorMs(quantizedMetricsAnchor());
 
-    return catalogQuery.refetch();
+    return await catalogQuery.refetch();
+  };
+
+  const handleQueryInsightsOpenChange = (open: boolean) => {
+    if (!open) {
+      setQueryInsightsDatabaseName(null);
+    }
   };
 
   return (
@@ -434,23 +430,12 @@ function BackendDatabasePage({
             onOpenInsights={openQueryInsights}
             params={params}
           />
-          <DatabaseObjectsSection
-            databaseId={databaseId}
-            extensions={extensions}
-            extensionsPending={
-              can(Permission.EXTENSIONS_READ) && extensionsQuery.isPending
-            }
-            instanceId={instanceId}
-          />
+          <DatabaseObjectsSection {...params} />
           <Can permission={Permission.INSIGHTS_READ}>
             <DatabaseQueryInsightsDrawer
               databaseId={databaseId}
               instanceId={instanceId}
-              onOpenChange={(open) => {
-                if (!open) {
-                  setQueryInsightsDatabaseName(null);
-                }
-              }}
+              onOpenChange={handleQueryInsightsOpenChange}
               open={queryInsightsOpen}
             />
           </Can>
@@ -458,20 +443,18 @@ function BackendDatabasePage({
       ) : null}
     </ResourcePageState>
   );
-}
+};
 
-function DatabaseNotFoundState() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center p-4">
-      <div className="w-full max-w-lg">
-        <EmptyState
-          description="This database is no longer available from the backend. Select another database from the header or return to the instance overview."
-          icon={CircleOff}
-          title="Database not found"
-        />
-      </div>
+const DatabaseNotFoundState = () => (
+  <div className="flex min-h-[60vh] items-center justify-center p-4">
+    <div className="w-full max-w-lg">
+      <EmptyState
+        description="This database is no longer available from the backend. Select another database from the header or return to the instance overview."
+        icon={CircleOff}
+        title="Database not found"
+      />
     </div>
-  );
-}
+  </div>
+);
 
 export { BackendDatabasePage };

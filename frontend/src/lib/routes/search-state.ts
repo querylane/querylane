@@ -2,9 +2,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { handleNavigationError } from "@/lib/routes/navigation-errors";
 
-function normalizeSearchText(value: string) {
-  return value.trim() === "" ? "" : value;
-}
+const normalizeSearchText = (value: string) =>
+  value.trim() === "" ? "" : value;
 
 type UrlTableSearchRoute =
   | "/instances/$instanceId"
@@ -15,7 +14,7 @@ type UrlTableSearchRoute =
   | "/instances/$instanceId/roles/"
   | "/instances/$instanceId/databases/$databaseId/extensions";
 
-function useUrlTableSearch(from: UrlTableSearchRoute) {
+const useUrlTableSearch = (from: UrlTableSearchRoute) => {
   const routeSearchText = useSearch({
     from,
     select: (search) => (typeof search.q === "string" ? search.q : ""),
@@ -32,26 +31,25 @@ function useUrlTableSearch(from: UrlTableSearchRoute) {
   const settledRouteSearchTextRef = useRef(routeSearchText);
   const [draftSearchText, setDraftSearchText] = useState(routeSearchText);
 
-  useEffect(
-    function syncDraftFromSettledUrl() {
-      settledRouteRevisionRef.current += 1;
+  const syncDraftFromSettledUrl = function syncDraftFromSettledUrl() {
+    settledRouteRevisionRef.current += 1;
 
-      settledRouteSearchTextRef.current = routeSearchText;
+    settledRouteSearchTextRef.current = routeSearchText;
 
-      if (pendingNavigationRef.current?.text === routeSearchText) {
-        pendingNavigationRef.current = null;
-      }
+    if (pendingNavigationRef.current?.text === routeSearchText) {
+      pendingNavigationRef.current = null;
+    }
 
-      if (pendingNavigationRef.current !== null) {
-        return;
-      }
+    if (pendingNavigationRef.current !== null) {
+      return;
+    }
 
-      setDraftSearchText(routeSearchText);
-    },
-    [routeSearchText]
-  );
+    setDraftSearchText(routeSearchText);
+  };
 
-  function setUrlSearchText(value: string) {
+  useEffect(syncDraftFromSettledUrl, [routeSearchText]);
+
+  const setUrlSearchText = async (value: string) => {
     const nextValue = normalizeSearchText(value);
 
     const pendingNavigation = {
@@ -63,46 +61,44 @@ function useUrlTableSearch(from: UrlTableSearchRoute) {
 
     setDraftSearchText(nextValue);
 
-    return navigate({
-      hash: true,
-      ignoreBlocker: true,
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        q: nextValue === "" ? undefined : nextValue,
-      }),
-    })
-      .then(() => {
-        if (pendingNavigationRef.current === pendingNavigation) {
-          pendingNavigationRef.current = null;
+    try {
+      await navigate({
+        hash: true,
+        ignoreBlocker: true,
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({
+          ...previous,
+          q: nextValue === "" ? undefined : nextValue,
+        }),
+      });
 
-          if (
-            settledRouteRevisionRef.current !==
-            pendingNavigation.settledRevisionAtStart
-          ) {
-            setDraftSearchText(settledRouteSearchTextRef.current);
-          }
-        }
+      if (pendingNavigationRef.current === pendingNavigation) {
+        pendingNavigationRef.current = null;
 
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        handleNavigationError(error, { area: "url-table-search" });
-
-        if (pendingNavigationRef.current === pendingNavigation) {
-          pendingNavigationRef.current = null;
-
+        if (
+          settledRouteRevisionRef.current !==
+          pendingNavigation.settledRevisionAtStart
+        ) {
           setDraftSearchText(settledRouteSearchTextRef.current);
         }
-      });
-  }
+      }
+    } catch (error) {
+      handleNavigationError(error, { area: "url-table-search" });
+
+      if (pendingNavigationRef.current === pendingNavigation) {
+        pendingNavigationRef.current = null;
+
+        setDraftSearchText(settledRouteSearchTextRef.current);
+      }
+    }
+  };
 
   return [draftSearchText, setUrlSearchText] satisfies [
     string,
     (value: string) => Promise<void>,
   ];
-}
+};
 
 export type { UrlTableSearchRoute };
 

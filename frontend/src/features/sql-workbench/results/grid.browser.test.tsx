@@ -12,19 +12,17 @@ import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { BrowserSurface } from "@/test/browser-surface.test-utils";
 import "@/components/data-grid/table-data-grid/data-grid-theme.css";
 
-function textColumn(columnName: string) {
-  return create(TableResultColumnSchema, {
+const textColumn = (columnName: string) =>
+  create(TableResultColumnSchema, {
     columnName,
     dataType: DataType.STRING,
     rawType: "text",
   });
-}
 
-function textCell(value: string) {
-  return create(TableCellSchema, {
+const textCell = (value: string) =>
+  create(TableCellSchema, {
     value: { kind: { case: "stringValue", value } },
   });
-}
 
 test("query columns are display-only and duplicate names both stay visible", async () => {
   await render(

@@ -1,18 +1,14 @@
 "use client";
 
-import {
-  buildNavActiveState,
-  type NavActiveState,
-} from "@/components/shell/workspace-sidebar/active-state";
+import type { NavActiveState } from "@/components/shell/workspace-sidebar/active-state";
+import { buildNavActiveState } from "@/components/shell/workspace-sidebar/active-state";
 import type { SidebarPaths } from "@/components/shell/workspace-sidebar/paths";
-import {
-  type AdminPageId,
-  resolveRequestedAdminPageForScope,
-} from "@/lib/admin/scope";
+import type { AdminPageId } from "@/lib/admin/scope";
+import { resolveRequestedAdminPageForScope } from "@/lib/admin/scope";
 import type { InstanceLayoutSearch } from "@/lib/admin/search";
 import type { ScopeLevel } from "@/lib/database/navigation";
 
-export function resolveActivePage({
+export const resolveActivePage = ({
   search,
   pathname,
   paths,
@@ -22,7 +18,7 @@ export function resolveActivePage({
   pathname: string;
   paths: SidebarPaths;
   viewLevel: ScopeLevel;
-}) {
+}) => {
   const pageParam = resolveRequestedAdminPageForScope(search.page, viewLevel);
 
   if (pageParam) {
@@ -63,4 +59,4 @@ export function resolveActivePage({
     pathname,
     paths,
   });
-}
+};

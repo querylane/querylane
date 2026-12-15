@@ -8,25 +8,23 @@ import { buildTableName, buildViewName } from "@/lib/resources/names";
 
 type ExplorerSelection = ReturnType<typeof selectionFromSearch>;
 
-function selectedTableName(
+const selectedTableName = (
   selection: ExplorerSelection,
   selectedResourceName: string | undefined
-) {
-  return selection.kind === "resource" && selection.category === "tables"
+) =>
+  selection.kind === "resource" && selection.category === "tables"
     ? selectedResourceName
     : undefined;
-}
 
-function selectedViewName(
+const selectedViewName = (
   selection: ExplorerSelection,
   selectedResourceName: string | undefined
-) {
-  return selection.kind === "resource" && selection.category === "views"
+) =>
+  selection.kind === "resource" && selection.category === "views"
     ? selectedResourceName
     : undefined;
-}
 
-function selectedResourceQueryError({
+const selectedResourceQueryError = ({
   selectedTableError,
   selectedViewError,
   selection,
@@ -34,17 +32,16 @@ function selectedResourceQueryError({
   selectedTableError: unknown;
   selectedViewError: unknown;
   selection: ExplorerSelection;
-}) {
-  if (selection.kind !== "resource") {
-    return undefined;
-  }
+}) => {
+  const selectedResourceError =
+    selection.kind === "resource" && selection.category === "tables"
+      ? selectedTableError
+      : selectedViewError;
 
-  return selection.category === "tables"
-    ? selectedTableError
-    : selectedViewError;
-}
+  return selection.kind === "resource" ? selectedResourceError : undefined;
+};
 
-function buildSelectedResourceName({
+const buildSelectedResourceName = ({
   activeSchema,
   databaseId,
   instanceId,
@@ -54,31 +51,36 @@ function buildSelectedResourceName({
   databaseId: string;
   instanceId: string;
   selection: ExplorerSelection;
-}) {
-  if (!(activeSchema && selection.kind === "resource")) {
-    return undefined;
-  }
+}) => {
+  const schemaId = activeSchema?.id;
+  const targetName = selection.kind === "resource" ? selection.name : undefined;
 
-  if (selection.category === "tables") {
+  if (
+    schemaId !== undefined &&
+    targetName !== undefined &&
+    selection.kind === "resource" &&
+    selection.category === "tables"
+  ) {
     return buildTableName({
       instanceId,
       databaseId,
-      schemaId: activeSchema.id,
-      tableId: selection.name,
+      schemaId,
+      tableId: targetName,
     });
   }
 
-  return buildViewName({
-    instanceId,
-    databaseId,
-    schemaId: activeSchema.id,
-    viewId: selection.name,
-  });
-}
+  return schemaId !== undefined && targetName !== undefined
+    ? buildViewName({ instanceId, databaseId, schemaId, viewId: targetName })
+    : undefined;
+};
 
-function injectSelectedResource<
+const injectSelectedResource = <
   T extends { displayName?: string; name: string },
->(resources: T[], selected: T | undefined, query: string) {
+>(
+  resources: T[],
+  selected: T | undefined,
+  query: string
+) => {
   if (!(selected && matchesNameFilter(resourceDisplayName(selected), query))) {
     return resources;
   }
@@ -92,7 +94,7 @@ function injectSelectedResource<
   return [...resources, selected].toSorted((left, right) =>
     resourceDisplayName(left).localeCompare(resourceDisplayName(right))
   );
-}
+};
 
 export {
   buildSelectedResourceName,

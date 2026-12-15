@@ -1,7 +1,6 @@
 import { cva } from "class-variance-authority";
+import { cn } from "cn";
 import type { ComponentProps } from "react";
-
-import { cn } from "@/lib/utils";
 
 const statusBadgeVariants = cva(
   "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
@@ -17,20 +16,18 @@ const statusBadgeVariants = cva(
   }
 );
 
-function StatusBadge({
+const StatusBadge = ({
   className,
   variant,
   ...props
 }: ComponentProps<"span"> & {
   variant: "success" | "warning";
-}) {
-  return (
-    <span
-      className={cn(statusBadgeVariants({ variant }), className)}
-      data-querylane-slot="status-badge"
-      {...props}
-    />
-  );
-}
+}) => (
+  <span
+    className={cn(statusBadgeVariants({ variant }), className)}
+    data-querylane-slot="status-badge"
+    {...props}
+  />
+);
 
 export { StatusBadge };

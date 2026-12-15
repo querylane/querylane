@@ -8,11 +8,11 @@ const CELL_SELECTION_AUTO_SCROLL_MAX_STEP = 18;
 const CELL_SELECTION_CELL_SELECTOR =
   "[data-cell-selection-column-index][data-cell-selection-row-index]";
 
-function getCellSelectionAutoScrollDelta(
+const getCellSelectionAutoScrollDelta = (
   position: number,
   start: number,
   end: number
-) {
+) => {
   if (position < start + CELL_SELECTION_AUTO_SCROLL_EDGE_SIZE) {
     return -Math.ceil(
       (Math.min(
@@ -36,23 +36,22 @@ function getCellSelectionAutoScrollDelta(
   }
 
   return 0;
-}
+};
 
-function getCellCoordinateFromElement(cell: HTMLElement) {
-  const columnIndex = Number(cell.dataset["cellSelectionColumnIndex"]);
-  const rowIndex = Number(cell.dataset["cellSelectionRowIndex"]);
+const getCellCoordinateFromElement = (cell: HTMLElement) => {
+  const { cellSelectionColumnIndex, cellSelectionRowIndex } = cell.dataset;
+  const columnIndex = Number(cellSelectionColumnIndex);
+  const rowIndex = Number(cellSelectionRowIndex);
 
-  if (Number.isNaN(columnIndex) || Number.isNaN(rowIndex)) {
-    return undefined;
-  }
+  return Number.isNaN(columnIndex) || Number.isNaN(rowIndex)
+    ? undefined
+    : ({ columnIndex, rowIndex } satisfies CellCoordinate | undefined);
+};
 
-  return { columnIndex, rowIndex } satisfies CellCoordinate | undefined;
-}
-
-function getCellSelectionAutoScroll(
+const getCellSelectionAutoScroll = (
   grid: HTMLElement,
   pointerPosition: { clientX: number; clientY: number }
-) {
+) => {
   const bounds = grid.getBoundingClientRect();
 
   return {
@@ -67,16 +66,13 @@ function getCellSelectionAutoScroll(
       bounds.bottom
     ),
   };
-}
+};
 
-function cellCoordinatesEqual(first: CellCoordinate, second: CellCoordinate) {
-  return (
-    first.columnIndex === second.columnIndex &&
-    first.rowIndex === second.rowIndex
-  );
-}
+const cellCoordinatesEqual = (first: CellCoordinate, second: CellCoordinate) =>
+  first.columnIndex === second.columnIndex &&
+  first.rowIndex === second.rowIndex;
 
-function extendCellSelectionToElement({
+const extendCellSelectionToElement = ({
   cell,
   cellSelectionStore,
   gridRoot,
@@ -84,7 +80,7 @@ function extendCellSelectionToElement({
   cell: HTMLElement | null | undefined;
   cellSelectionStore: CellSelectionStore;
   gridRoot: HTMLElement;
-}) {
+}) => {
   if (!cell) {
     return;
   }
@@ -106,13 +102,12 @@ function extendCellSelectionToElement({
   }
 
   cellSelectionStore.extendTo(coordinate);
-}
+};
 
-function hasAutoScrollDelta(delta: { left: number; top: number }) {
-  return delta.left !== 0 || delta.top !== 0;
-}
+const hasAutoScrollDelta = (delta: { left: number; top: number }) =>
+  delta.left !== 0 || delta.top !== 0;
 
-function runCellSelectionAutoScroll({
+const runCellSelectionAutoScroll = ({
   cellSelectionStore,
   extendSelectionAtPoint,
   grid,
@@ -122,7 +117,7 @@ function runCellSelectionAutoScroll({
   extendSelectionAtPoint: (clientX: number, clientY: number) => void;
   grid: HTMLElement;
   pointerPosition: { clientX: number; clientY: number };
-}) {
+}) => {
   if (!cellSelectionStore.getState().isDragging) {
     return false;
   }
@@ -151,7 +146,7 @@ function runCellSelectionAutoScroll({
   extendSelectionAtPoint(pointerPosition.clientX, pointerPosition.clientY);
 
   return true;
-}
+};
 
 export {
   CELL_SELECTION_CELL_SELECTOR,

@@ -1,12 +1,15 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import type {
+  SchemaSummary,
+  TableSummary,
+  ViewSummary,
+} from "@/features/data-explorer/catalog/items";
 import {
   getItemsForCategory,
   pickDefaultSchema,
-  type SchemaSummary,
-  type TableSummary,
-  type ViewSummary,
 } from "@/features/data-explorer/catalog/items";
+import { queryPages } from "@/features/data-explorer/catalog/query-pages";
 import type { ResourceItem } from "@/features/data-explorer/catalog/resource-selection";
 import {
   buildSelectedResourceName,
@@ -14,10 +17,8 @@ import {
   selectedTableName,
   selectedViewName,
 } from "@/features/data-explorer/catalog/selected-resource";
-import {
-  type TableListSort,
-  tableListSortToOrderBy,
-} from "@/features/data-explorer/catalog/table-list-sort";
+import type { TableListSort } from "@/features/data-explorer/catalog/table-list-sort";
+import { tableListSortToOrderBy } from "@/features/data-explorer/catalog/table-list-sort";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
 import type { selectionFromSearch } from "@/features/data-explorer/use-data-explorer-state";
 import {
@@ -46,7 +47,7 @@ import {
 
 type ExplorerSelection = ReturnType<typeof selectionFromSearch>;
 
-function useExplorerSchemaState({
+const useExplorerSchemaState = ({
   databaseId,
   instanceId,
   search,
@@ -54,13 +55,13 @@ function useExplorerSchemaState({
   databaseId: string;
   instanceId: string;
   search: DataExplorerSearch;
-}) {
+}) => {
   const schemasQuery = useListSchemasInfiniteQuery(
     schemasForDatabaseQueryInput({ databaseId, instanceId }),
     {}
   );
 
-  const schemas = flattenSchemaSummaries(schemasQuery.data?.pages);
+  const schemas = flattenSchemaSummaries(queryPages(schemasQuery.data));
 
   const selectedSchemaName = isNonEmptyString(search.schema)
     ? buildSchemaName(instanceId, databaseId, search.schema)
@@ -107,9 +108,9 @@ function useExplorerSchemaState({
     schemasQuery,
     selectedSchemaError,
   };
-}
+};
 
-function useExplorerResourceState({
+const useExplorerResourceState = ({
   activeSchema,
   databaseId,
   debouncedQuery,
@@ -125,7 +126,7 @@ function useExplorerResourceState({
   listFilter: string | undefined;
   selection: ExplorerSelection;
   tableListSort: TableListSort;
-}) {
+}) => {
   const tablesQuery = useListTablesInfiniteQuery(
     tableListInput({
       activeSchema,
@@ -169,13 +170,13 @@ function useExplorerResourceState({
   );
 
   const rawTables = injectSelectedResource(
-    tablesQuery.data?.pages.flatMap((page) => page.tables) ?? [],
+    queryPages(tablesQuery.data).flatMap((page) => page.tables),
     selectedTableQuery.data?.table,
     debouncedQuery
   );
 
   const rawViews = injectSelectedResource(
-    viewsQuery.data?.pages.flatMap((page) => page.views) ?? [],
+    queryPages(viewsQuery.data).flatMap((page) => page.views),
     selectedViewQuery.data?.view ?? selectedViewListQuery.data?.view,
     debouncedQuery
   );
@@ -190,9 +191,9 @@ function useExplorerResourceState({
     views: viewSummaries(rawViews),
     viewsQuery,
   };
-}
+};
 
-function useSchemaOverviewState({
+const useSchemaOverviewState = ({
   activeSchema,
   databaseId,
   instanceId,
@@ -202,7 +203,7 @@ function useSchemaOverviewState({
   databaseId: string;
   instanceId: string;
   selection: ExplorerSelection;
-}) {
+}) => {
   const isSchemaOverview = selection.kind === "schema";
 
   const tablesQuery = useListTablesInfiniteQuery(
@@ -215,11 +216,13 @@ function useSchemaOverviewState({
     { enabled: Boolean(activeSchema) && isSchemaOverview }
   );
 
-  const overviewTables =
-    tablesQuery.data?.pages.flatMap((page) => page.tables) ?? [];
+  const overviewTables = queryPages(tablesQuery.data).flatMap(
+    (page) => page.tables
+  );
 
-  const overviewViews =
-    viewsQuery.data?.pages.flatMap((page) => page.views) ?? [];
+  const overviewViews = queryPages(viewsQuery.data).flatMap(
+    (page) => page.views
+  );
 
   return {
     rawTables: overviewTables,
@@ -229,9 +232,9 @@ function useSchemaOverviewState({
     views: viewSummaries(overviewViews),
     viewsQuery,
   };
-}
+};
 
-function tableListInput({
+const tableListInput = ({
   activeSchema,
   databaseId,
   filter,
@@ -243,8 +246,8 @@ function tableListInput({
   filter?: string | undefined;
   instanceId: string;
   tableListSort?: TableListSort | undefined;
-}) {
-  return activeSchema
+}) =>
+  activeSchema
     ? tablesForSchemaQueryInput({
         databaseId,
         filter,
@@ -255,9 +258,8 @@ function tableListInput({
         schemaId: activeSchema.id,
       })
     : undefined;
-}
 
-function viewListInput({
+const viewListInput = ({
   activeSchema,
   databaseId,
   filter,
@@ -267,8 +269,8 @@ function viewListInput({
   databaseId: string;
   filter?: string | undefined;
   instanceId: string;
-}) {
-  return activeSchema
+}) =>
+  activeSchema
     ? viewsForSchemaQueryInput({
         databaseId,
         filter,
@@ -276,9 +278,8 @@ function viewListInput({
         schemaId: activeSchema.id,
       })
     : undefined;
-}
 
-function resolveActiveSchema({
+const resolveActiveSchema = ({
   fallbackSchema,
   fetchedRequestedSchema,
   hasSchemaSearch,
@@ -296,24 +297,27 @@ function resolveActiveSchema({
     isLoading: boolean;
     error: unknown;
   };
-}) {
+}) => {
+  const schemaRequestFailed = Boolean(selectedSchemaQuery.error);
+  const schemaSelectionFailed = Boolean(selectedSchemaError);
+
   const isWaitingForRequestedSchema =
     hasSchemaSearch &&
     !requestedSchema &&
     !fetchedRequestedSchema &&
-    !Boolean(selectedSchemaQuery.error) &&
+    !schemaRequestFailed &&
     (selectedSchemaQuery.isLoading || selectedSchemaQuery.isFetching);
 
-  if (Boolean(selectedSchemaError) || isWaitingForRequestedSchema) {
+  if (schemaSelectionFailed || isWaitingForRequestedSchema) {
     return null;
   }
 
   return requestedSchema ?? fetchedRequestedSchema ?? fallbackSchema;
-}
+};
 
-function schemaSummaryFromQuery(
+const schemaSummaryFromQuery = (
   schema: { displayName: string; name: string; owner: string } | undefined
-) {
+) => {
   if (!schema) {
     return null;
   }
@@ -323,13 +327,12 @@ function schemaSummaryFromQuery(
     name: schema.displayName || parseResourceLeafId(schema.name),
     owner: schema.owner,
   } satisfies SchemaSummary | null;
-}
+};
 
-function isNotFoundError(error: unknown) {
-  return error instanceof ConnectError && error.code === Code.NotFound;
-}
+const isNotFoundError = (error: unknown) =>
+  error instanceof ConnectError && error.code === Code.NotFound;
 
-function tableSummaries(
+const tableSummaries = (
   rawTables: {
     displayName: string;
     name: string;
@@ -337,17 +340,16 @@ function tableSummaries(
     sizeBytes: bigint;
     tableType?: Table_TableType | undefined;
   }[]
-) {
-  return rawTables.map((table) => ({
+) =>
+  rawTables.map((table) => ({
     id: parseResourceLeafId(table.name),
     name: table.displayName || parseResourceLeafId(table.name),
     rowCount: table.rowCount,
     sizeBytes: table.sizeBytes,
     type: table.tableType ?? Table_TableType.UNSPECIFIED,
   }));
-}
 
-function viewSummaries(
+const viewSummaries = (
   rawViews: {
     displayName: string;
     name: string;
@@ -355,21 +357,20 @@ function viewSummaries(
     sizeBytes: bigint;
     viewType: View_ViewType;
   }[]
-) {
-  return rawViews.map((view) => ({
+) =>
+  rawViews.map((view) => ({
     id: parseResourceLeafId(view.name),
     name: view.displayName || parseResourceLeafId(view.name),
     rowCount: view.rowCount,
     sizeBytes: view.sizeBytes,
     type: view.viewType,
   }));
-}
 
-function itemsByCategory(
+const itemsByCategory = (
   activeSchema: SchemaSummary | null,
   tables: TableSummary[],
   views: ViewSummary[]
-) {
+) => {
   if (!activeSchema) {
     return null;
   }
@@ -378,18 +379,17 @@ function itemsByCategory(
     tables: getItemsForCategory("tables", tables, views),
     views: getItemsForCategory("views", tables, views),
   } satisfies Record<CategoryKey, ResourceItem[]>;
-}
+};
 
-function viewListItems(views: ViewSummary[]) {
-  return views.map((view) => ({
+const viewListItems = (views: ViewSummary[]) =>
+  views.map((view) => ({
     name: view.name,
     rowCount: view.rowCount,
     sizeBytes: view.sizeBytes,
     typeLabel: view.type === View_ViewType.MATERIALIZED ? "mat" : "view",
   }));
-}
 
-function flattenSchemaSummaries(
+const flattenSchemaSummaries = (
   pages:
     | {
         schemas: {
@@ -399,7 +399,7 @@ function flattenSchemaSummaries(
         }[];
       }[]
     | undefined
-) {
+) => {
   if (!pages) {
     return [] satisfies SchemaSummary[];
   }
@@ -417,7 +417,7 @@ function flattenSchemaSummaries(
   }
 
   return schemas;
-}
+};
 
 export {
   itemsByCategory,

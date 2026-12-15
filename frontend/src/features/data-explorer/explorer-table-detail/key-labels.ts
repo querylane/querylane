@@ -1,10 +1,9 @@
 import { parseTableQualifiedName } from "@/lib/resources/parse";
 
-function formatColumnList(columnNames: string[]) {
-  return columnNames.length > 0 ? columnNames.join(", ") : "—";
-}
+const formatColumnList = (columnNames: string[]) =>
+  columnNames.length > 0 ? columnNames.join(", ") : "—";
 
-function formatReferencedTable(referencedTable: string) {
+const formatReferencedTable = (referencedTable: string) => {
   if (!referencedTable) {
     return "";
   }
@@ -16,6 +15,6 @@ function formatReferencedTable(referencedTable: string) {
   } catch {
     return referencedTable;
   }
-}
+};
 
 export { formatColumnList, formatReferencedTable };

@@ -5,7 +5,7 @@ import type { Extension } from "@/protogen/querylane/console/v1alpha1/extension_
 const ROUTINE_SIGNATURE_RE = /^(?<capture1>[^(]+)(?<capture2>\(.*\))$/u;
 const QUALIFIED_NAME_RE = /^(?<capture1>[^.]+)\.(?<capture2>.+)$/u;
 
-function splitQualifiedName(name: string) {
+const splitQualifiedName = (name: string) => {
   const match = QUALIFIED_NAME_RE.exec(name);
 
   if (!match) {
@@ -19,9 +19,9 @@ function splitQualifiedName(name: string) {
     rest: string;
     schema: string;
   };
-}
+};
 
-function ObjectName({ name }: { name: string }) {
+const ObjectName = ({ name }: { name: string }) => {
   const { rest, schema } = splitQualifiedName(name);
 
   return (
@@ -30,34 +30,30 @@ function ObjectName({ name }: { name: string }) {
       <span className="font-medium text-foreground">{rest}</span>
     </>
   );
-}
+};
 
-function ObjectRowShell({
+const ObjectRowShell = ({
   children,
   tag,
 }: {
   children: React.ReactNode;
   tag: React.ReactNode;
-}) {
-  return (
-    <div className="-mx-2 flex min-h-9 items-center justify-between gap-4 rounded-lg px-2">
-      <code className="min-w-0 truncate font-mono text-(length:--text-caption)">
-        {children}
-      </code>
-      {tag}
-    </div>
-  );
-}
-
-function UppercaseTag({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="shrink-0 tracking-wide text-(length:--text-micro) text-muted-foreground uppercase">
+}) => (
+  <div className="-mx-2 flex min-h-9 items-center justify-between gap-4 rounded-lg px-2">
+    <code className="min-w-0 truncate font-mono text-(length:--text-caption)">
       {children}
-    </span>
-  );
-}
+    </code>
+    {tag}
+  </div>
+);
 
-function RoutineRow({ object }: { object: OtherDatabaseObject }) {
+const UppercaseTag = ({ children }: { children: React.ReactNode }) => (
+  <span className="shrink-0 tracking-wide text-(length:--text-micro) text-muted-foreground uppercase">
+    {children}
+  </span>
+);
+
+const RoutineRow = ({ object }: { object: OtherDatabaseObject }) => {
   const signature = ROUTINE_SIGNATURE_RE.exec(object.name);
   const qualifiedName = signature?.[1] ?? object.name;
   const args = signature?.[2] ?? "";
@@ -75,9 +71,9 @@ function RoutineRow({ object }: { object: OtherDatabaseObject }) {
       ) : null}
     </ObjectRowShell>
   );
-}
+};
 
-function SequenceRow({ object }: { object: OtherDatabaseObject }) {
+const SequenceRow = ({ object }: { object: OtherDatabaseObject }) => {
   const lastValue = object.summary.split(" · ")[0] ?? "";
 
   return (
@@ -91,20 +87,18 @@ function SequenceRow({ object }: { object: OtherDatabaseObject }) {
       <ObjectName name={object.name} />
     </ObjectRowShell>
   );
-}
+};
 
-function SummaryRow({ object }: { object: OtherDatabaseObject }) {
-  return (
-    <ObjectRowShell tag={<UppercaseTag>{object.badge}</UppercaseTag>}>
-      <ObjectName name={object.name} />
-      {object.summary ? (
-        <span className="text-muted-foreground"> — {object.summary}</span>
-      ) : null}
-    </ObjectRowShell>
-  );
-}
+const SummaryRow = ({ object }: { object: OtherDatabaseObject }) => (
+  <ObjectRowShell tag={<UppercaseTag>{object.badge}</UppercaseTag>}>
+    <ObjectName name={object.name} />
+    {object.summary ? (
+      <span className="text-muted-foreground"> — {object.summary}</span>
+    ) : null}
+  </ObjectRowShell>
+);
 
-function CronRow({ object }: { object: OtherDatabaseObject }) {
+const CronRow = ({ object }: { object: OtherDatabaseObject }) => {
   const schedule = object.summary.split(" · ")[0] ?? "";
 
   return (
@@ -121,40 +115,36 @@ function CronRow({ object }: { object: OtherDatabaseObject }) {
       ) : null}
     </ObjectRowShell>
   );
-}
+};
 
-function ObjectRow({ object }: { object: OtherDatabaseObject }) {
-  switch (object.category) {
-    case "routines":
-      return <RoutineRow object={object} />;
-    case "sequences":
-      return <SequenceRow object={object} />;
-    case "cronJobs":
-      return <CronRow object={object} />;
-    case "collations":
-    case "eventTriggers":
-    case "fdwServers":
-    case "replication":
-    case "types":
-    default:
-      return <SummaryRow object={object} />;
+const ObjectRow = ({ object }: { object: OtherDatabaseObject }) => {
+  if (object.category === "routines") {
+    return <RoutineRow object={object} />;
   }
-}
 
-function ExtensionRow({ extension }: { extension: Extension }) {
-  return (
-    <div
-      className="-mx-2 flex min-h-9 items-center justify-between gap-3 rounded-lg px-2"
-      title={extension.comment}
-    >
-      <code className="min-w-0 truncate font-mono font-medium text-(length:--text-caption) text-foreground">
-        {extension.displayName}
-      </code>
-      <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-        {extension.installedVersion}
-      </span>
-    </div>
-  );
-}
+  if (object.category === "sequences") {
+    return <SequenceRow object={object} />;
+  }
+
+  if (object.category === "cronJobs") {
+    return <CronRow object={object} />;
+  }
+
+  return <SummaryRow object={object} />;
+};
+
+const ExtensionRow = ({ extension }: { extension: Extension }) => (
+  <div
+    className="-mx-2 flex min-h-9 items-center justify-between gap-3 rounded-lg px-2"
+    title={extension.comment}
+  >
+    <code className="min-w-0 truncate font-mono font-medium text-(length:--text-caption) text-foreground">
+      {extension.displayName}
+    </code>
+    <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+      {extension.installedVersion}
+    </span>
+  </div>
+);
 
 export { ExtensionRow, ObjectRow };

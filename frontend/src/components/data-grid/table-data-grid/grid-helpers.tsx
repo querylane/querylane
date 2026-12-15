@@ -2,19 +2,19 @@ import type { Column } from "react-data-grid";
 import { getGridCell } from "@/components/data-grid/table-data-grid/cell/access";
 import { DataCell } from "@/components/data-grid/table-data-grid/cell/data-cell";
 import { ForeignKeyDataCell } from "@/components/data-grid/table-data-grid/cell/reference";
+import type {
+  ForeignKeyReferencePreview,
+  RenderOpenReferencedTableLink,
+  TableForeignKeyReference,
+} from "@/components/data-grid/table-data-grid/cell/reference-state";
 import {
   buildForeignKeyReferencePreview,
-  type ForeignKeyReferencePreview,
   foreignKeyReferencesForColumn,
-  type RenderOpenReferencedTableLink,
-  type TableForeignKeyReference,
 } from "@/components/data-grid/table-data-grid/cell/reference-state";
 import { ColumnHeader } from "@/components/data-grid/table-data-grid/columns/header";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
-import {
-  RowCount_Status,
-  type TableResultColumn,
-} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import { RowCount_Status } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
 interface BuildColumnArgs {
   canHide: boolean;
@@ -38,7 +38,7 @@ interface BuildColumnArgs {
 const MIN_COLUMN_WIDTH = 140;
 const MAX_COLUMN_WIDTH = 500;
 
-function buildColumn({
+const buildColumn = ({
   canHide,
   columnMenu = true,
   column,
@@ -54,7 +54,7 @@ function buildColumn({
   renderOpenReferencedTableLink,
   sortDirection,
   sortPriority,
-}: BuildColumnArgs) {
+}: BuildColumnArgs) => {
   const columnKey = column.columnName;
   const isPrimaryKey = pkColumnSet.has(columnKey);
 
@@ -68,7 +68,7 @@ function buildColumn({
     ForeignKeyReferencePreview | null
   >();
 
-  function getForeignKeyPreview(row: GridRow) {
+  const getForeignKeyPreview = (row: GridRow) => {
     const cachedPreview = previewByRow.get(row);
 
     if (cachedPreview !== undefined) {
@@ -94,7 +94,7 @@ function buildColumn({
     previewByRow.set(row, preview);
 
     return preview;
-  }
+  };
 
   return {
     cellClass: "",
@@ -146,7 +146,7 @@ function buildColumn({
     sortable: false,
     width: "auto",
   } satisfies Column<GridRow>;
-}
+};
 
 interface PageLabelArgs {
   pageIndex: number;
@@ -154,7 +154,7 @@ interface PageLabelArgs {
   rowCount: { status: RowCount_Status; value: bigint } | undefined;
 }
 
-function buildPageLabel({ pageIndex, pageSize, rowCount }: PageLabelArgs) {
+const buildPageLabel = ({ pageIndex, pageSize, rowCount }: PageLabelArgs) => {
   const currentPage = pageIndex + 1;
 
   if (!rowCount) {
@@ -177,6 +177,6 @@ function buildPageLabel({ pageIndex, pageSize, rowCount }: PageLabelArgs) {
   }
 
   return `Page ${currentPage}`;
-}
+};
 
 export { buildColumn, buildPageLabel };

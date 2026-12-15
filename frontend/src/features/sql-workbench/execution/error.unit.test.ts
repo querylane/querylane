@@ -1,4 +1,5 @@
-import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, test } from "@rstest/core";
 import {
@@ -12,9 +13,9 @@ import {
   PostgreSqlErrorRetryGuidance,
 } from "@/protogen/querylane/console/v1alpha1/errors_pb";
 
-function buildPostgresError(
+const buildPostgresError = (
   postgres: MessageInitShape<typeof PostgreSqlErrorDetailSchema>
-) {
+) => {
   const error = new ConnectError("Execute query", Code.FailedPrecondition);
 
   const detail = create(PostgreSqlErrorDetailSchema, {
@@ -32,7 +33,7 @@ function buildPostgresError(
   ];
 
   return normalizeAppUiError(error, { source: "query" });
-}
+};
 
 describe("describeSqlExecutionError", () => {
   test("rewrites the read-only transaction rejection into workbench copy", () => {

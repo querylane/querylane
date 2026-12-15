@@ -24,19 +24,17 @@ interface ConnectRequestLike {
 const EXPECTED_FAILURE_RPC_PATH =
   "querylane.console.v1alpha1.InstanceService/TestInstanceConnection";
 
-function getCurrentHref() {
-  const browser = globalThis.window;
-
-  if (browser === undefined) {
+const getCurrentHref = () => {
+  if (!("window" in globalThis)) {
     return null;
   }
 
-  const { pathname, search, hash } = browser.location;
+  const { pathname, search, hash } = globalThis.window.location;
 
   return `${pathname}${search}${hash}`;
-}
+};
 
-function getRpcEndpoint(req: unknown) {
+const getRpcEndpoint = (req: unknown) => {
   if (typeof req !== "object" || req === null) {
     return "unknown.endpoint";
   }
@@ -46,12 +44,12 @@ function getRpcEndpoint(req: unknown) {
   const methodName = connectRequest.method?.name ?? "unknown";
 
   return `${serviceName}/${methodName}`;
-}
+};
 
-async function applyBlockingDecision(
+const applyBlockingDecision = async (
   decision: ReturnType<typeof decideBlockingAppState>,
   endpoint: string
-) {
+) => {
   if (decision.setupRequired) {
     logger.info("Setup required detected from API response", {
       endpoint,
@@ -69,7 +67,7 @@ async function applyBlockingDecision(
       .getState()
       .setBlockingError(decision.blockingError, decision.returnTo);
   }
-}
+};
 
 const setupInterceptor: Interceptor = (next) => async (req) => {
   const endpoint = getRpcEndpoint(req);
@@ -111,11 +109,11 @@ interface ConnectBaseUrlOptions {
   locationOrigin: string | null;
 }
 
-function resolveConnectBaseUrl({
+const resolveConnectBaseUrl = ({
   configuredBaseUrl,
   isDevelopment,
   locationOrigin: currentOrigin,
-}: ConnectBaseUrlOptions) {
+}: ConnectBaseUrlOptions) => {
   const trimmedBaseUrl = configuredBaseUrl.trim();
 
   if (trimmedBaseUrl) {
@@ -127,7 +125,7 @@ function resolveConnectBaseUrl({
   }
 
   return currentOrigin;
-}
+};
 
 const DEFAULT_RPC_TIMEOUT_MS = 30_000;
 const LONG_RUNNING_RPC_TIMEOUT_MS = 90_000;
@@ -150,15 +148,14 @@ const errorDetailRegistry = createRegistry(
 
 const appConnectFetch = createUnexpectedResponseFetch();
 
-function createAppConnectTransport(defaultTimeoutMs: number) {
-  return createConnectTransport({
+const createAppConnectTransport = (defaultTimeoutMs: number) =>
+  createConnectTransport({
     baseUrl: connectBaseUrl,
     defaultTimeoutMs,
     fetch: appConnectFetch,
     interceptors: [setupInterceptor, instanceRpcConcurrencyInterceptor],
     jsonOptions: { registry: errorDetailRegistry },
   });
-}
 
 const transport = createAppConnectTransport(DEFAULT_RPC_TIMEOUT_MS);
 

@@ -1,32 +1,32 @@
+import { cn } from "cn";
 import { ChevronsUpDown } from "lucide-react";
 import React from "react";
-import { Spinner } from "@/components/querylane-ui/feedback/spinner";
-import {
-  Command,
-  CommandInput,
-} from "@/components/querylane-ui/overlays/command/command";
-import {
-  CommandEmpty,
-  CommandGroup,
-  CommandList,
-} from "@/components/querylane-ui/overlays/command/results";
-import { OverflowAwareText } from "@/components/querylane-ui/overlays/overflow-tooltip";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/querylane-ui/overlays/popover";
 import { SearchEmptyState } from "@/components/section-feedback/search-empty-state";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
-import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui/querylane/feedback/spinner";
+import {
+  Command,
+  CommandInput,
+} from "@/components/ui/querylane/overlays/command/command";
+import {
+  CommandEmpty,
+  CommandGroup,
+  CommandList,
+} from "@/components/ui/querylane/overlays/command/results";
+import { OverflowAwareText } from "@/components/ui/querylane/overlays/overflow-tooltip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/querylane/overlays/popover";
 
 type BreadcrumbDropdownChildren = (close: () => void) => React.ReactNode;
 
-function BreadcrumbDropdownList({
+const BreadcrumbDropdownList = ({
   children,
   close,
   emptyContent,
@@ -44,7 +44,7 @@ function BreadcrumbDropdownList({
   loading: boolean;
   loadingMessage: string | undefined;
   showRefreshingState: boolean;
-}) {
+}) => {
   if (loading) {
     return (
       <output
@@ -80,19 +80,15 @@ function BreadcrumbDropdownList({
       <CommandGroup>{children(close)}</CommandGroup>
     </>
   );
-}
+};
 
-function shouldShowBreadcrumbSpinner(loading: boolean, refreshing: boolean) {
-  return loading || refreshing;
-}
+const shouldShowBreadcrumbSpinner = (loading: boolean, refreshing: boolean) =>
+  loading || refreshing;
 
-function breadcrumbTriggerAriaLabel(label: string, value: string | null) {
-  return value === null
-    ? `Select ${label.toLowerCase()}`
-    : `${label}: ${value}`;
-}
+const breadcrumbTriggerAriaLabel = (label: string, value: string | null) =>
+  value === null ? `Select ${label.toLowerCase()}` : `${label}: ${value}`;
 
-function BreadcrumbTriggerBody({
+const BreadcrumbTriggerBody = ({
   disabled,
   hasValue,
   loading,
@@ -106,29 +102,30 @@ function BreadcrumbTriggerBody({
   refreshing: boolean;
   triggerValue: string;
   valuePrefix?: React.ReactNode;
-}) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {hasValue ? valuePrefix : null}
-      <OverflowAwareText
-        className="min-w-0"
-        disabled={disabled}
-        presentation={hasValue ? "breadcrumb" : "breadcrumb-empty"}
-      >
-        {triggerValue}
-      </OverflowAwareText>
-      {shouldShowBreadcrumbSpinner(loading, refreshing) ? (
-        <Spinner className="size-3 shrink-0" presentation="muted" />
-      ) : null}
-      <ChevronsUpDown
-        aria-hidden="true"
-        className="size-3 shrink-0 text-muted-foreground"
-      />
-    </span>
-  );
-}
+}) => (
+  <span className="flex min-w-0 items-center gap-1.5">
+    {hasValue ? valuePrefix : null}
+    <OverflowAwareText
+      className="min-w-0"
+      disabled={disabled}
+      presentation={hasValue ? "breadcrumb" : "breadcrumb-empty"}
+    >
+      {triggerValue}
+    </OverflowAwareText>
+    {shouldShowBreadcrumbSpinner(loading, refreshing) ? (
+      <Spinner className="size-3 shrink-0" presentation="muted" />
+    ) : null}
+    <ChevronsUpDown
+      aria-hidden="true"
+      className="size-3 shrink-0 text-muted-foreground"
+    />
+  </span>
+);
 
-export function BreadcrumbDropdown({
+const filterBreadcrumbOption = (option: { value: string }, search: string) =>
+  option.value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
+
+export const BreadcrumbDropdown = ({
   children,
   contentWidth,
   disabledReason,
@@ -156,7 +153,7 @@ export function BreadcrumbDropdown({
   value: string | null;
   valuePrefix?: React.ReactNode;
   placeholder: string;
-}) {
+}) => {
   const [open, setOpen] = React.useState(false);
   const hasValue = value !== null;
   const disabled = Boolean(disabledReason);
@@ -216,13 +213,7 @@ export function BreadcrumbDropdown({
         {triggerBody}
       </PopoverTrigger>
       <PopoverContent align="start" presentation="detail" width={contentWidth}>
-        <Command
-          filter={(optionValue, search) =>
-            optionValue.value.toLowerCase().includes(search.toLowerCase())
-              ? 1
-              : 0
-          }
-        >
+        <Command filter={filterBreadcrumbOption}>
           <CommandInput placeholder={`Search ${label.toLowerCase()}…`} />
           <CommandList presentation="search">
             <BreadcrumbDropdownList
@@ -241,4 +232,4 @@ export function BreadcrumbDropdown({
       </PopoverContent>
     </Popover>
   );
-}
+};

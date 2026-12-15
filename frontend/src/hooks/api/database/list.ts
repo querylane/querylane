@@ -1,5 +1,7 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { DATABASE_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
@@ -18,10 +20,10 @@ interface ListAllQueryOptions {
   refetchOnWindowFocus?: boolean;
 }
 
-async function fetchAllDatabases(
+const fetchAllDatabases = async (
   transport: Transport,
   input?: MessageInitShape<(typeof listDatabases)["input"]>
-) {
+) => {
   const client = createClient(DatabaseService, transport);
 
   const databases = await paginateAll(
@@ -37,17 +39,17 @@ async function fetchAllDatabases(
     databases,
     nextPageToken: "",
   });
-}
+};
 
-export function listAllDatabasesQueryOptions({
+export const listAllDatabasesQueryOptions = ({
   input,
   transport,
 }: {
   input?: MessageInitShape<(typeof listDatabases)["input"]>;
   transport: Transport;
-}) {
-  return queryOptions({
-    queryFn: () => fetchAllDatabases(transport, input),
+}) =>
+  queryOptions({
+    queryFn: async () => await fetchAllDatabases(transport, input),
     queryKey: createConnectListAllQueryKey({
       input,
       method: listDatabases,
@@ -55,21 +57,19 @@ export function listAllDatabasesQueryOptions({
     }),
     ...RESOURCE_QUERY_OPTIONS.databaseList,
   });
-}
 
-export function databasesForInstanceQueryInput(instanceId: string) {
-  return {
+export const databasesForInstanceQueryInput = (instanceId: string) =>
+  ({
     readMask: DATABASE_LIST_READ_MASK,
     orderBy: "name asc",
     pageSize: 1000,
     parent: buildInstanceName(instanceId),
-  } as const satisfies MessageInitShape<(typeof listDatabases)["input"]>;
-}
+  }) as const satisfies MessageInitShape<(typeof listDatabases)["input"]>;
 
-export function useListAllDatabasesQuery(
+export const useListAllDatabasesQuery = (
   input?: MessageInitShape<(typeof listDatabases)["input"]>,
   options?: ListAllQueryOptions
-) {
+) => {
   const transport = useTransport();
 
   return useQuery({
@@ -82,4 +82,4 @@ export function useListAllDatabasesQuery(
       ? {}
       : { refetchOnWindowFocus: options.refetchOnWindowFocus }),
   });
-}
+};

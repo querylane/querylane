@@ -30,15 +30,15 @@ const formErrorMessages: (error: unknown) => string[] = (error) => {
   ];
 };
 
-function labelRowErrors(
+const labelRowErrors = (
   error: unknown,
   labels: readonly {
     id: string;
     key: string;
   }[],
   blankKeyError?: string
-) {
-  return Object.fromEntries(
+) =>
+  Object.fromEntries(
     labels.flatMap((label) => {
       const key = label.key.trim();
       let messages = labelEntryMessages(error, key);
@@ -54,9 +54,8 @@ function labelRowErrors(
       return messages.length > 0 ? [[label.id, messages]] : [];
     })
   );
-}
 
-function labelEntryMessages(error: unknown, key: string) {
+const labelEntryMessages = (error: unknown, key: string) => {
   if (
     error !== null &&
     typeof error === "object" &&
@@ -72,18 +71,18 @@ function labelEntryMessages(error: unknown, key: string) {
   }
 
   return formErrorMessages(get(error, key));
-}
+};
 
-function unassignedLabelMessages(
+const unassignedLabelMessages = (
   error: string | undefined,
   rows: Record<string, string[]>
-) {
+) => {
   const displayed = new Set(Object.values(rows).flat());
 
   return error?.split("\n").filter((message) => !displayed.has(message)) ?? [];
-}
+};
 
-function errorCriteriaMessages(value: unknown) {
+const errorCriteriaMessages = (value: unknown) => {
   if (typeof value === "string") {
     return [value] satisfies string[];
   }
@@ -95,6 +94,6 @@ function errorCriteriaMessages(value: unknown) {
   }
 
   return [] satisfies string[];
-}
+};
 
 export { formErrorMessages, labelRowErrors, unassignedLabelMessages };

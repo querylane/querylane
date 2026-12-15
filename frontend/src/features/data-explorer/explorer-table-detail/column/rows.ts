@@ -15,7 +15,7 @@ interface ColumnRow {
   isIndexed: boolean;
 }
 
-function parseReferencedTable(referencedTable: string) {
+const parseReferencedTable = (referencedTable: string) => {
   if (!referencedTable) {
     return "";
   }
@@ -27,9 +27,9 @@ function parseReferencedTable(referencedTable: string) {
   } catch {
     return referencedTable;
   }
-}
+};
 
-function foreignKeysByColumn(constraints: TableConstraint[]) {
+const foreignKeysByColumn = (constraints: TableConstraint[]) => {
   const fksByColumn = new Map<
     string,
     {
@@ -67,13 +67,13 @@ function foreignKeysByColumn(constraints: TableConstraint[]) {
   }
 
   return fksByColumn;
-}
+};
 
-function deriveColumnRows(
+const deriveColumnRows = (
   columns: Column[],
   constraints: TableConstraint[],
   indexes: TableIndex[]
-) {
+) => {
   const indexedColumns = new Set<string>();
 
   for (const index of indexes) {
@@ -89,7 +89,7 @@ function deriveColumnRows(
     fks: fksByColumn.get(column.columnName) ?? [],
     isIndexed: indexedColumns.has(column.columnName),
   }));
-}
+};
 
 export type { ColumnRow };
 

@@ -11,29 +11,24 @@ import {
   formatMetricValueDetailed,
   metricTickBase,
 } from "@/lib/metrics/format";
+import type { MetricPoint } from "@/lib/metrics/series";
 import {
   decodePoints,
-  type MetricPoint,
   mergeSeriesData,
   shiftMetricPoints,
 } from "@/lib/metrics/series";
-import {
-  CHART_COLORS,
-  type MetricTab,
-  type MetricTabSeries,
-} from "@/lib/metrics/tabs";
-import {
-  type MetricSeries,
-  MetricUnit,
-} from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import type { MetricTab, MetricTabSeries } from "@/lib/metrics/tabs";
+import { CHART_COLORS } from "@/lib/metrics/tabs";
+import type { MetricSeries } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import { MetricUnit } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
 
 const RATIO_Y_DOMAIN: [number, number] = [0, 1];
 
-function comparisonOverlay(
+const comparisonOverlay = (
   primary: MetricTabSeries,
   previousSeries: Map<number, MetricSeries>,
   windowMs: number
-) {
+) => {
   const previous = previousSeries.get(primary.metric);
 
   if (!previous) {
@@ -56,9 +51,9 @@ function comparisonOverlay(
       label: "previous",
     },
   } satisfies { points: MetricPoint[]; series: ChartSeries } | null;
-}
+};
 
-function TabChart({
+const TabChart = ({
   tab,
   series,
   previousSeries,
@@ -72,7 +67,7 @@ function TabChart({
   series: Map<number, MetricSeries>;
   thresholds?: ChartThreshold[] | undefined;
   windowMs: number;
-}) {
+}) => {
   const present = tab.series
     .map((config) => ({ config, metricSeries: series.get(config.metric) }))
     .filter(
@@ -136,12 +131,17 @@ function TabChart({
     dataSeries.push({ key: overlay.series.key, points: overlay.points });
   }
 
+  const formatDetailedValue = (value: number) =>
+    formatMetricValueDetailed(value, unit);
+
+  const formatValue = (value: number) => formatMetricValue(value, unit);
+
   return (
     <div className="h-64 w-full pt-2">
       <MetricChart
         data={mergeSeriesData(dataSeries)}
-        formatDetailedValue={(value) => formatMetricValueDetailed(value, unit)}
-        formatValue={(value) => formatMetricValue(value, unit)}
+        formatDetailedValue={formatDetailedValue}
+        formatValue={formatValue}
         isRefreshing={isRefreshing}
         series={chartSeries}
         seriesEmphasis={!isSingleSeries}
@@ -151,6 +151,6 @@ function TabChart({
       />
     </div>
   );
-}
+};
 
 export { TabChart };

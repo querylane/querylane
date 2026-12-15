@@ -1,13 +1,9 @@
-function tableNodeId(schemaName: string, tableName: string) {
-  return `table:${schemaName}.${tableName}`;
-}
+const tableNodeId = (schemaName: string, tableName: string) =>
+  `table:${schemaName}.${tableName}`;
 
-function viewNodeId(schemaName: string, viewName: string) {
-  return `view:${schemaName}.${viewName}`;
-}
+const viewNodeId = (schemaName: string, viewName: string) =>
+  `view:${schemaName}.${viewName}`;
 
-function schemaNodeId(schemaName: string) {
-  return `schema:${schemaName}`;
-}
+const schemaNodeId = (schemaName: string) => `schema:${schemaName}`;
 
 export { schemaNodeId, tableNodeId, viewNodeId };

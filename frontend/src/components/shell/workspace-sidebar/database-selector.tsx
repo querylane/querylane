@@ -1,27 +1,27 @@
 "use client";
 
+import { cn } from "cn";
 import { ChevronsUpDown, HardDrive } from "lucide-react";
+import { AppInlineError } from "@/components/shell/errors/error-view";
 import {
   Combobox,
   ComboboxTrigger,
-} from "@/components/querylane-ui/forms/combobox/combobox";
-import { createComboboxItems } from "@/components/querylane-ui/forms/combobox/items";
+} from "@/components/ui/querylane/forms/combobox/combobox";
+import { createComboboxItems } from "@/components/ui/querylane/forms/combobox/items";
 import {
   ComboboxEmpty,
   ComboboxItem,
   ComboboxList,
-} from "@/components/querylane-ui/forms/combobox/options";
+} from "@/components/ui/querylane/forms/combobox/options";
 import {
   ComboboxContent,
   ComboboxInput,
-} from "@/components/querylane-ui/forms/combobox/popup";
-import { AppInlineError } from "@/components/shell/errors/error-view";
+} from "@/components/ui/querylane/forms/combobox/popup";
 import { useDb } from "@/lib/database/context-state";
 import type { PostgresDatabase } from "@/lib/database/resource-mappers";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
-import { cn } from "@/lib/utils";
 
-export function SidebarDatabaseSelector() {
+export const SidebarDatabaseSelector = () => {
   const { databases, navigateToDatabase, queryStates, selectedDatabase } =
     useDb();
 
@@ -30,21 +30,26 @@ export function SidebarDatabaseSelector() {
     getValue: (database) => database.id,
   });
 
-  const databaseError = Boolean(queryStates.databases.error)
+  const hasDatabaseError = Boolean(queryStates.databases.error);
+
+  const databaseError = hasDatabaseError
     ? normalizeAppUiError(queryStates.databases.error)
     : null;
+
+  const selectDatabase = (id: string | null) => {
+    const database = databases.find((item) => item.id === id);
+
+    if (database) {
+      navigateToDatabase(database);
+    }
+  };
 
   return (
     <Combobox
       autoHighlight={true}
+      disabled={queryStates.databases.isSuppressed}
       items={items}
-      onValueChange={(id) => {
-        const database = databases.find((item) => item.id === id);
-
-        if (database) {
-          navigateToDatabase(database);
-        }
-      }}
+      onValueChange={selectDatabase}
       value={selectedDatabase?.id ?? null}
     >
       <ComboboxTrigger
@@ -86,7 +91,9 @@ export function SidebarDatabaseSelector() {
           </output>
         ) : null}
         <ComboboxEmpty>
-          {databaseError || queryStates.databases.isPending
+          {databaseError ||
+          queryStates.databases.isPending ||
+          queryStates.databases.isSuppressed
             ? null
             : "No databases found"}
         </ComboboxEmpty>
@@ -113,4 +120,4 @@ export function SidebarDatabaseSelector() {
       </ComboboxContent>
     </Combobox>
   );
-}
+};

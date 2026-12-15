@@ -49,19 +49,19 @@ interface SessionTimelineItem {
   value: string;
 }
 
-function normalizeApplicationName(name: string) {
+const normalizeApplicationName = (name: string) => {
   const trimmed = name.trim();
 
   return trimmed.length > 0 ? trimmed : "(unnamed)";
-}
+};
 
-function normalizeActivityValue(value: string) {
+const normalizeActivityValue = (value: string) => {
   const trimmed = value.trim();
 
   return trimmed.length > 0 ? trimmed : "—";
-}
+};
 
-function getSessionStateTone(state: string) {
+const getSessionStateTone = (state: string) => {
   if (state === "active") {
     return "success";
   }
@@ -71,7 +71,7 @@ function getSessionStateTone(state: string) {
   }
 
   return "default";
-}
+};
 
 const WAIT_EVENT_TYPE_HINTS = new Map<string, string>([
   ["Activity", "Idle and waiting for work — the normal resting state."],
@@ -91,15 +91,15 @@ const WAIT_EVENT_TYPE_HINTS = new Map<string, string>([
   ],
 ]);
 
-function toOptionalSeconds(value: bigint | number | undefined) {
+const toOptionalSeconds = (value: bigint | number | undefined) => {
   if (value === undefined) {
     return null;
   }
 
   return Math.max(0, Math.floor(Number(value)));
-}
+};
 
-function formatSessionClient(session: ActivitySessionLike) {
+const formatSessionClient = (session: ActivitySessionLike) => {
   const address = (session.clientAddress ?? "").trim();
 
   if (address.length === 0) {
@@ -109,9 +109,9 @@ function formatSessionClient(session: ActivitySessionLike) {
   const port = session.clientPort ?? 0;
 
   return port > 0 ? `${address}:${port}` : address;
-}
+};
 
-function getSessionWait(session: ActivitySessionLike) {
+const getSessionWait = (session: ActivitySessionLike) => {
   const waitEventType = normalizeActivityValue(session.waitEventType ?? "");
   const waitEvent = normalizeActivityValue(session.waitEvent ?? "");
 
@@ -128,9 +128,9 @@ function getSessionWait(session: ActivitySessionLike) {
   }
 
   return `${waitEventType} · ${waitEvent}`;
-}
+};
 
-function presentActivitySessionRow(session: ActivitySessionLike) {
+const presentActivitySessionRow = (session: ActivitySessionLike) => {
   const durationSeconds = Math.max(
     0,
     Math.floor(Number(session.durationSeconds))
@@ -165,9 +165,9 @@ function presentActivitySessionRow(session: ActivitySessionLike) {
         ? (WAIT_EVENT_TYPE_HINTS.get(waitEventType) ?? null)
         : null,
   } satisfies ActivitySessionRow;
-}
+};
 
-function presentSessionTimeline(row: ActivitySessionRow) {
+const presentSessionTimeline = (row: ActivitySessionRow) => {
   const transactionHot =
     row.transactionAgeSeconds !== null &&
     row.transactionAgeSeconds >= LONG_TRANSACTION_WARNING_SECONDS;
@@ -212,7 +212,7 @@ function presentSessionTimeline(row: ActivitySessionRow) {
       value: queryValue,
     },
   ] satisfies SessionTimelineItem[];
-}
+};
 
 export type { ActivitySessionLike, ActivitySessionRow, SessionTimelineItem };
 

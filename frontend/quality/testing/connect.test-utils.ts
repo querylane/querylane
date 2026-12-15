@@ -1,17 +1,16 @@
-import {
-  create,
-  type DescMessage,
-  type DescMethod,
-  type DescMethodUnary,
-  fromJson,
-  type JsonValue,
-  type MessageInitShape,
-  type MessageShape,
-  toJson,
+import type {
+  DescMessage,
+  DescMethod,
+  DescMethodUnary,
+  JsonValue,
+  MessageInitShape,
+  MessageShape,
 } from "@bufbuild/protobuf";
+import { create, fromJson, toJson } from "@bufbuild/protobuf";
 import { afterAll, afterEach } from "@rstest/core";
 import { z } from "zod";
-import { type HttpHandler, serveLoopback } from "./loopback-http.test-utils";
+import type { HttpHandler } from "./loopback-http.test-utils";
+import { serveLoopback } from "./loopback-http.test-utils";
 
 const HTTP_NO_CONTENT = 204;
 const ALLOW_ORIGIN = "Access-Control-Allow-Origin";
@@ -55,33 +54,33 @@ afterEach(() => {
   server.assertHealthy();
 });
 
-afterAll(() => server.close());
+afterAll(async () => {
+  await server.close();
+});
 
-function registerRpcHandlers(...entries: RpcHandler[]) {
+const registerRpcHandlers = (...entries: RpcHandler[]) => {
   for (const [path, reply] of entries) {
     handlers.set(path, reply);
   }
-}
+};
 
-function respondToRpc(method: DescMethod, reply: HttpHandler) {
-  return [
+const respondToRpc = (method: DescMethod, reply: HttpHandler) =>
+  [
     `/${method.parent.typeName}/${method.name}`,
     reply,
   ] as const satisfies RpcHandler;
-}
 
-function rpcJson(body: JsonValue, status = 200) {
-  return Response.json(body, { status });
-}
+const rpcJson = (body: JsonValue, status = 200) =>
+  Response.json(body, { status });
 
-function unaryRpc<I extends DescMessage, O extends DescMessage>(
+const unaryRpc = <I extends DescMessage, O extends DescMessage>(
   method: DescMethodUnary<I, O>,
   reply: (
     input: MessageShape<I>,
     request: Request
   ) => MessageInitShape<O> | Promise<MessageInitShape<O>>
-) {
-  return respondToRpc(method, async (request) => {
+) =>
+  respondToRpc(method, async (request) => {
     const json = z.json().parse(await request.json());
 
     const input = fromJson(method.input, json);
@@ -90,6 +89,5 @@ function unaryRpc<I extends DescMessage, O extends DescMessage>(
 
     return rpcJson(toJson(method.output, output));
   });
-}
 
 export { registerRpcHandlers, respondToRpc, rpcJson, rpcOrigin, unaryRpc };

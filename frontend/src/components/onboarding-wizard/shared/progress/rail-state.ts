@@ -1,7 +1,5 @@
-import {
-  type SetupProgressEvent,
-  StepState,
-} from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import type { SetupProgressEvent } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import { StepState } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 
 /**
  * How many of the decorative rail cards may be shown as done, derived from
@@ -11,11 +9,11 @@ import {
  * happened: while the wizard waits for a hand-written config file, nothing
  * has run yet, so nothing is done.
  */
-export function getRailDoneCount(
+export const getRailDoneCount = (
   events: SetupProgressEvent[],
   cardCount: number,
   success: boolean
-) {
+) => {
   if (success) {
     return cardCount;
   }
@@ -32,4 +30,4 @@ export function getRailDoneCount(
     cardCount,
     Math.floor((succeeded / events.length) * cardCount)
   );
-}
+};

@@ -7,7 +7,7 @@ const MAX_ACTIVITY_LABEL_LENGTH = 120;
 let nextActivityId = 0;
 let stop: (() => void) | undefined;
 
-function initializeUiObservation() {
+const initializeUiObservation = () => {
   stop ??= observe((change) => {
     if (
       !useAgentAccessStore.getState().enabled ||
@@ -53,6 +53,6 @@ function initializeUiObservation() {
 
     stop = undefined;
   };
-}
+};
 
 export { initializeUiObservation };

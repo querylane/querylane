@@ -24,7 +24,7 @@ interface RoleFacetQueryState {
   isPending: boolean;
 }
 
-function buildRoleFacetStates({
+const buildRoleFacetStates = ({
   defaultPrivilegesQuery,
   facetsEnabled,
   loadFacets,
@@ -36,7 +36,7 @@ function buildRoleFacetStates({
   loadFacets: boolean;
   ownedObjectsQuery: RoleFacetQueryState;
   publicGrantsQuery: RoleFacetQueryState;
-}) {
+}) => {
   const deferred = facetsEnabled && !loadFacets;
 
   return {
@@ -50,9 +50,9 @@ function buildRoleFacetStates({
       deferred: deferred && publicGrantsQuery.data === undefined,
     }),
   } satisfies FacetStates;
-}
+};
 
-function useRoleGrants({
+const useRoleGrants = ({
   effectiveDbId,
   instanceId,
   loadGrants,
@@ -62,7 +62,7 @@ function useRoleGrants({
   instanceId: string;
   loadGrants: boolean;
   roleId: string;
-}) {
+}) => {
   const queryEnabled = effectiveDbId !== null && loadGrants;
 
   const grantsQuery = useListRoleGrantsQuery(
@@ -98,9 +98,9 @@ function useRoleGrants({
       !grantsQuery.isPending &&
       !grantsQuery.error,
   };
-}
+};
 
-function useRoleFacets({
+const useRoleFacets = ({
   effectiveDbId,
   instanceId,
   isSystem,
@@ -112,7 +112,7 @@ function useRoleFacets({
   isSystem: boolean;
   loadFacets: boolean;
   roleId: string;
-}) {
+}) => {
   const facetsEnabled = effectiveDbId !== null && !isSystem;
   const queryEnabled = facetsEnabled && loadFacets;
   const databaseId = effectiveDbId ?? "";
@@ -158,6 +158,6 @@ function useRoleFacets({
     publicGrantsPartial:
       facetsEnabled && Boolean(publicGrantsQuery.data?.nextPageToken),
   };
-}
+};
 
 export { useRoleFacets, useRoleGrants };

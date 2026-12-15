@@ -14,14 +14,10 @@ import {
   normalizeEstimatedRowCount,
 } from "@/lib/resources/format";
 import { parseResourceLeafId } from "@/lib/resources/parse";
-import {
-  type Table,
-  Table_TableType,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
-import {
-  type View,
-  View_ViewType,
-} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { Table_TableType } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
 const NO_OWNER_FILTER_LABEL = "No owner";
 
@@ -43,8 +39,8 @@ interface SchemaObjectRow {
   tableType: Table_TableType;
 }
 
-function toTableRow(table: Table) {
-  return {
+const toTableRow = (table: Table) =>
+  ({
     comment: table.comment,
     displayName: table.displayName,
     isMaterialized: false,
@@ -56,11 +52,10 @@ function toTableRow(table: Table) {
     rowCount: table.rowCount,
     sizeBytes: table.sizeBytes,
     tableType: table.tableType,
-  } satisfies SchemaObjectRow;
-}
+  }) satisfies SchemaObjectRow;
 
-function toViewRow(view: View) {
-  return {
+const toViewRow = (view: View) =>
+  ({
     comment: view.comment,
     displayName: view.displayName,
     isMaterialized: view.viewType === View_ViewType.MATERIALIZED,
@@ -72,12 +67,11 @@ function toViewRow(view: View) {
     rowCount: view.rowCount,
     sizeBytes: view.sizeBytes,
     tableType: Table_TableType.UNSPECIFIED,
-  } satisfies SchemaObjectRow;
-}
+  }) satisfies SchemaObjectRow;
 
 const SCHEMA_OBJECT_ICON_CLASS = "size-3.5 shrink-0 text-muted-foreground";
 
-function SchemaObjectIcon({ row }: { row: SchemaObjectRow }) {
+const SchemaObjectIcon = ({ row }: { row: SchemaObjectRow }) => {
   if (row.kind === "view") {
     return <Eye aria-hidden="true" className={SCHEMA_OBJECT_ICON_CLASS} />;
   }
@@ -87,21 +81,19 @@ function SchemaObjectIcon({ row }: { row: SchemaObjectRow }) {
   ) : (
     <Table2 aria-hidden="true" className={SCHEMA_OBJECT_ICON_CLASS} />
   );
-}
+};
 
-function ObjectNameCell({ row }: { row: SchemaObjectRow }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <SchemaObjectIcon row={row} />
-      <span className="truncate font-mono text-(length:--text-caption)">
-        {row.displayName}
-      </span>
+const ObjectNameCell = ({ row }: { row: SchemaObjectRow }) => (
+  <span className="flex min-w-0 items-center gap-2">
+    <SchemaObjectIcon row={row} />
+    <span className="truncate font-mono text-(length:--text-caption)">
+      {row.displayName}
     </span>
-  );
-}
+  </span>
+);
 
-function schemaObjectColumns() {
-  return [
+const schemaObjectColumns = () =>
+  [
     {
       accessorFn: (row) => row.displayName,
       cell: ({ row }) => <ObjectNameCell row={row.original} />,
@@ -192,25 +184,20 @@ function schemaObjectColumns() {
       meta: { cellClassName: "max-w-[20rem] truncate" },
     },
   ] satisfies DataTableColumnDef<SchemaObjectRow>[];
-}
 
-function presentKindOptions(rows: SchemaObjectRow[]) {
-  return presentCatalogObjectKindOptions(rows);
-}
+const presentKindOptions = (rows: SchemaObjectRow[]) =>
+  presentCatalogObjectKindOptions(rows);
 
-function ownerFilterLabel(owner: string) {
-  return owner || NO_OWNER_FILTER_LABEL;
-}
+const ownerFilterLabel = (owner: string) => owner || NO_OWNER_FILTER_LABEL;
 
-function presentOwnerOptions(rows: SchemaObjectRow[]) {
-  return [...new Set(rows.map((row) => row.owner))]
+const presentOwnerOptions = (rows: SchemaObjectRow[]) =>
+  [...new Set(rows.map((row) => row.owner))]
     .toSorted((left, right) =>
       ownerFilterLabel(left).localeCompare(ownerFilterLabel(right))
     )
     .map((owner) => ({ label: ownerFilterLabel(owner), value: owner }));
-}
 
-function filterSchemaObjectRows({
+const filterSchemaObjectRows = ({
   kindFilters,
   ownerFilters,
   rows,
@@ -218,7 +205,7 @@ function filterSchemaObjectRows({
   kindFilters: string[];
   ownerFilters: string[];
   rows: SchemaObjectRow[];
-}) {
+}) => {
   const selectedKinds = new Set(kindFilters);
   const selectedOwners = new Set(ownerFilters);
 
@@ -228,9 +215,9 @@ function filterSchemaObjectRows({
         selectedKinds.has(catalogObjectKindValue(row))) &&
       (selectedOwners.size === 0 || selectedOwners.has(row.owner))
   );
-}
+};
 
-function SchemaObjectsTable({
+const SchemaObjectsTable = ({
   onSelectTable,
   onSelectView,
   tables,
@@ -240,7 +227,7 @@ function SchemaObjectsTable({
   onSelectView: (name: string) => void;
   tables: Table[];
   views: View[];
-}) {
+}) => {
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const [ownerFilters, setOwnerFilters] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -272,13 +259,21 @@ function SchemaObjectsTable({
     },
   ] satisfies DataTableFilterFacet[];
 
-  function handleClearAll() {
+  const handleClearAll = () => {
     setSearch("");
 
     setKindFilters([]);
 
     setOwnerFilters([]);
-  }
+  };
+
+  const selectObject = (row: SchemaObjectRow) => {
+    if (row.kind === "table") {
+      onSelectTable(row.resourceName);
+    } else {
+      onSelectView(row.resourceName);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -290,13 +285,7 @@ function SchemaObjectsTable({
         filterValue={deferredSearch}
         initialSorting={[{ desc: true, id: "size" }]}
         onFilterChange={setSearch}
-        onRowClick={(row) => {
-          if (row.kind === "table") {
-            onSelectTable(row.resourceName);
-          } else {
-            onSelectView(row.resourceName);
-          }
-        }}
+        onRowClick={selectObject}
         tableKey="schema-objects"
         toolbarFilters={
           <DataTableFilterToolbar
@@ -311,6 +300,6 @@ function SchemaObjectsTable({
       />
     </div>
   );
-}
+};
 
 export { SchemaObjectsTable };

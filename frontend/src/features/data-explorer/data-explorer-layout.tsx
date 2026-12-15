@@ -13,7 +13,7 @@ import { parseResourceLeafId } from "@/lib/resources/parse";
 import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
-export function ExplorerDetailPane({
+export const ExplorerDetailPane = ({
   activeSchema,
   databaseId,
   hasMoreTables,
@@ -61,12 +61,20 @@ export function ExplorerDetailPane({
   tableTab: string | undefined;
   viewsError: unknown;
   viewsLoading: boolean;
-}) {
+}) => {
   if (!activeSchema) {
     return <ExplorerEmptyState hasError={Boolean(selectedResourceError)} />;
   }
 
   if (selection.kind === "schema") {
+    const selectTable = (name: string) => {
+      onSelectResource("tables", name);
+    };
+
+    const selectView = (name: string) => {
+      onSelectResource("views", name);
+    };
+
     return (
       <SchemaDetail
         activeTab={schemaTab}
@@ -74,13 +82,9 @@ export function ExplorerDetailPane({
         hasMoreTables={hasMoreTables}
         hasMoreViews={hasMoreViews}
         instanceId={instanceId}
-        onSelectTable={(name) => {
-          onSelectResource("tables", name);
-        }}
+        onSelectTable={selectTable}
         onSelectTableInSchema={onSelectTableInSchema}
-        onSelectView={(name) => {
-          onSelectResource("views", name);
-        }}
+        onSelectView={selectView}
         onTabChange={onSchemaTabChange}
         owner={activeSchema.owner}
         schemaName={activeSchema.name}
@@ -114,7 +118,9 @@ export function ExplorerDetailPane({
         )
       : undefined;
 
-  if (Boolean(selectedResourceError) && !(selectedTable || selectedView)) {
+  const resourceRequestFailed = Boolean(selectedResourceError);
+
+  if (resourceRequestFailed && !(selectedTable || selectedView)) {
     return <ExplorerEmptyState hasError={true} />;
   }
 
@@ -131,4 +137,4 @@ export function ExplorerDetailPane({
       view={selectedView}
     />
   );
-}
+};

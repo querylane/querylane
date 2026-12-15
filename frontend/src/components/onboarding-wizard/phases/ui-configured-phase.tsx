@@ -16,13 +16,13 @@ import {
 } from "@/components/onboarding-wizard/phases/storage/test-connection";
 import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
+} from "@/components/ui/querylane/layout/tabs";
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
 import {
   formatUnsupportedPostgresConnectionParameters,
@@ -48,7 +48,7 @@ interface ConnectionStringFeedback {
   warning: string | null;
 }
 
-export function UiConfiguredPhase() {
+export const UiConfiguredPhase = () => {
   const connectionStringId = useId();
   const connectionStringErrorId = useId();
   const sslModeId = useId();
@@ -183,6 +183,44 @@ export function UiConfiguredPhase() {
     startProgress();
   };
 
+  const changeConnectionMode = (value: string) => {
+    const dsnMode = value === "connection_string";
+
+    setConnectionStringMode(dsnMode);
+
+    setConnectionStringFeedback((current) => ({
+      ...current,
+      error: null,
+    }));
+
+    if (dsnMode) {
+      requestAnimationFrame(() => {
+        connectionStringInputRef.current?.focus();
+      });
+    }
+  };
+
+  const changeSslMode = (value: string) => {
+    setValue("sslMode", toSslMode(value), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const changeNegotiation = (value: string) => {
+    setValue("sslNegotiation", toSslNegotiation(value), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const clearConnectionError = () => {
+    setConnectionStringFeedback((current) => ({
+      ...current,
+      error: null,
+    }));
+  };
+
   return (
     <WizardPage
       description="Connect the PostgreSQL database Querylane uses for its own metadata, saved connections, and query history — not one of the servers you plan to manage."
@@ -220,22 +258,7 @@ export function UiConfiguredPhase() {
         />
 
         <Tabs
-          onValueChange={(value) => {
-            const dsnMode = value === "connection_string";
-
-            setConnectionStringMode(dsnMode);
-
-            setConnectionStringFeedback((current) => ({
-              ...current,
-              error: null,
-            }));
-
-            if (dsnMode) {
-              requestAnimationFrame(() => {
-                connectionStringInputRef.current?.focus();
-              });
-            }
-          }}
+          onValueChange={changeConnectionMode}
           value={connectionStringMode ? "connection_string" : "manual_fields"}
         >
           <TabsList>
@@ -251,18 +274,8 @@ export function UiConfiguredPhase() {
               contentId={advancedConnectionOptionsId}
               modeId={sslModeId}
               onOpenChange={setAdvancedConnectionOptionsOpen}
-              onSslModeChange={(value) => {
-                setValue("sslMode", toSslMode(value), {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }}
-              onSslNegotiationChange={(value) => {
-                setValue("sslNegotiation", toSslNegotiation(value), {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }}
+              onSslModeChange={changeSslMode}
+              onSslNegotiationChange={changeNegotiation}
               open={advancedConnectionOptionsOpen}
               sslModeValue={sslModeValue}
               sslNegotiationId={sslNegotiationId}
@@ -277,26 +290,16 @@ export function UiConfiguredPhase() {
               connectionStringInputRef={connectionStringInputRef}
               connectionStringValue={connectionStringValue}
               onApply={handleConnectionStringApply}
-              onErrorReset={() => {
-                setConnectionStringFeedback((current) => ({
-                  ...current,
-                  error: null,
-                }));
-              }}
-              onValueChange={(value) => {
-                setConnectionStringValue(value);
-              }}
+              onErrorReset={clearConnectionError}
+              onValueChange={setConnectionStringValue}
             />
           </TabsContent>
         </Tabs>
 
         {isNonEmptyString(connectionStringFeedback.warning) ? (
-          <p
-            className="rounded-xl border border-warning-300/20 bg-warning-300/7 px-4 py-3 text-sm text-warning-100/90"
-            role="status"
-          >
+          <output className="block rounded-xl border border-warning-300/20 bg-warning-300/7 px-4 py-3 text-sm text-warning-100/90">
             {connectionStringFeedback.warning}
-          </p>
+          </output>
         ) : null}
 
         <ConnectionTestResult
@@ -307,4 +310,4 @@ export function UiConfiguredPhase() {
       </div>
     </WizardPage>
   );
-}
+};

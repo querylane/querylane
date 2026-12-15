@@ -1,28 +1,25 @@
 "use client";
 
+import { cn } from "cn";
 import { edgePath } from "@/components/console-pages/role/access-map/canvas-layout";
 import { edgeToneClass } from "@/components/console-pages/role/access-map/edge/appearance";
 import type { RolesAccessMapEdge } from "@/components/console-pages/role/access-map/edge-records";
-import { cn } from "@/lib/utils";
 
 const EDGE_ACTIVE_WIDTH = 2;
 
 const EDGE_DEFAULT_WIDTH = 1.5;
 
-function edgeIsActive({
+const edgeIsActive = ({
   edge,
   selectedNodeId,
 }: {
   edge: RolesAccessMapEdge;
   selectedNodeId: string | null;
-}) {
-  return (
-    selectedNodeId !== null &&
-    (edge.source === selectedNodeId || edge.target === selectedNodeId)
-  );
-}
+}) =>
+  selectedNodeId !== null &&
+  (edge.source === selectedNodeId || edge.target === selectedNodeId);
 
-function AccessMapEdgePath({
+const AccessMapEdgePath = ({
   edge,
   objectIndexById,
   roleIndexById,
@@ -32,7 +29,7 @@ function AccessMapEdgePath({
   objectIndexById: Map<string, number>;
   roleIndexById: Map<string, number>;
   selectedNodeId: string | null;
-}) {
+}) => {
   const roleIndex = roleIndexById.get(edge.source);
   const targetRoleIndex = roleIndexById.get(edge.target) ?? null;
   const objectIndex = objectIndexById.get(edge.target) ?? null;
@@ -59,6 +56,6 @@ function AccessMapEdgePath({
       strokeWidth={active ? EDGE_ACTIVE_WIDTH : EDGE_DEFAULT_WIDTH}
     />
   );
-}
+};
 
 export { AccessMapEdgePath };

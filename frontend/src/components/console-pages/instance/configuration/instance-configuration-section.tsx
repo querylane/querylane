@@ -1,8 +1,16 @@
 "use client";
 
 import { CatchBoundary } from "@tanstack/react-router";
+import type { ChangeSource } from "@ui-sdk/core";
 import { CircleCheck, CircleExclamationPoint, Save } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { useWatch } from "react-hook-form";
 import {
   configurationFieldErrors,
@@ -15,8 +23,8 @@ import {
   InstanceConfigurationFields,
   InstanceCredentialAlert,
 } from "@/components/console-pages/instance/configuration/configuration-fields";
+import type { InstanceLabelEntry } from "@/components/console-pages/instance/configuration/instance-config-model";
 import {
-  type InstanceLabelEntry,
   labelsToEntries,
   labelsToMap,
 } from "@/components/console-pages/instance/configuration/instance-config-model";
@@ -29,12 +37,12 @@ import { InstanceConfigurationLabels } from "@/components/console-pages/instance
 import type { InstanceRecord } from "@/components/console-pages/instance/configuration/instance-record";
 import { useDraftFields } from "@/components/console-pages/instance/configuration/use-draft-fields";
 import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { DisabledReasonButton } from "@/components/ui/buttons/disabled-reason-button";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/feedback/alert";
-import { DisabledReasonButton } from "@/components/ui/buttons/disabled-reason-button";
+} from "@/components/ui/querylane/feedback/alert";
 import { useAgentDraftStore } from "@/features/agent-drafts/agent-draft-state";
 import { labelRowErrors } from "@/features/new-instance/label-errors";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
@@ -50,29 +58,47 @@ import {
   PostgresConfig_SslNegotiation,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-const LazyAgentDraftPanel = lazy(() =>
-  import("@/features/agent-drafts/agent-draft-panel").then((module) => ({
-    default: module.AgentDraftPanel,
-  }))
+const LazyAgentDraftPanel = lazy(async () => {
+  const { AgentDraftPanel } = await import(
+    "@/features/agent-drafts/agent-draft-panel"
+  );
+
+  return { default: AgentDraftPanel };
+});
+
+const waitForDraftHistory = () => {
+  useAgentDraftStore.setState({ reviewPending: true });
+
+  return () => {
+    useAgentDraftStore.setState({ reviewPending: false });
+  };
+};
+
+const LoadingDraftReview = () => {
+  useLayoutEffect(waitForDraftHistory, []);
+
+  return (
+    <output className="block" data-agent-hidden={true}>
+      Loading draft review…
+    </output>
+  );
+};
+
+const AgentDraftUnavailable = () => (
+  <p
+    className="mt-4 text-sm text-destructive"
+    data-agent-hidden={true}
+    role="alert"
+  >
+    Draft review is unavailable. Reload the page to try again. Existing draft
+    fields have not been saved.
+  </p>
 );
 
-function AgentDraftUnavailable() {
-  return (
-    <p
-      className="mt-4 text-sm text-destructive"
-      data-agent-hidden={true}
-      role="alert"
-    >
-      Draft review is unavailable. Reload the page to try again. Existing draft
-      fields have not been saved.
-    </p>
-  );
-}
-
-function instanceConfigurationDescription(
+const instanceConfigurationDescription = (
   isConfigManaged: boolean,
   isReadOnly: boolean
-) {
+) => {
   if (isConfigManaged) {
     return "Connection details are read-only because this instance is managed in the server configuration file. Update that file and restart Querylane to make changes.";
   }
@@ -82,9 +108,9 @@ function instanceConfigurationDescription(
   }
 
   return "Update the registered connection details used by Querylane.";
-}
+};
 
-function InstanceConfigurationSection({
+const InstanceConfigurationSection = ({
   canEdit,
   formNotice,
   instance,
@@ -103,7 +129,7 @@ function InstanceConfigurationSection({
     updatePaths: string[]
   ) => unknown;
   pending: boolean;
-}) {
+}) => {
   const isReadOnly = isConfigManaged || canEdit === false;
   const agentEnabled = useAgentAccessStore((state) => state.enabled);
   const credentialGuidanceId = useId();
@@ -125,14 +151,14 @@ function InstanceConfigurationSection({
   const [labelsError, setLabelsError] = useState<string>();
   const [labelFocusRequest, setLabelFocusRequest] = useState(0);
 
-  useEffect(
+  const focusRejectedLabelAfterCommit =
     function focusRejectedLabelAfterCommit() {
       if (labelFocusRequest > 0) {
         focusInstanceConfigurationInvalidField("labels");
       }
-    },
-    [labelFocusRequest]
-  );
+    };
+
+  useEffect(focusRejectedLabelAfterCommit, [labelFocusRequest]);
 
   const requestLabelFocus = () => {
     setLabelFocusRequest((request) => request + 1);
@@ -242,7 +268,9 @@ function InstanceConfigurationSection({
 
     const error = await onSave(update.instance, update.updatePaths);
 
-    if (Boolean(error)) {
+    const saveFailed = Boolean(error);
+
+    if (saveFailed) {
       surfaceSaveError({ error, form, onInvalidSave });
 
       requestInvalidLabelFocus();
@@ -255,6 +283,13 @@ function InstanceConfigurationSection({
     isConfigManaged,
     isReadOnly
   );
+
+  const handleLabelDraftChange = (
+    value: InstanceLabelEntry[],
+    source: ChangeSource = "programmatic"
+  ) => changeDraftField("labels", value, source);
+
+  const getDraftResetKey = () => instance.name;
 
   return (
     <SectionCard
@@ -297,25 +332,17 @@ function InstanceConfigurationSection({
         error={fieldErrors.labels}
         isConfigManaged={isReadOnly}
         labels={labels}
-        onChange={(value, source = "programmatic") =>
-          changeDraftField("labels", value, source)
-        }
+        onChange={handleLabelDraftChange}
         rowErrors={labelRowErrors(errors.labels, labels, labelsError)}
       />
 
       {agentEnabled ? (
         <CatchBoundary
           errorComponent={AgentDraftUnavailable}
-          getResetKey={() => instance.name}
+          getResetKey={getDraftResetKey}
           onCatch={onReviewUnavailable}
         >
-          <Suspense
-            fallback={
-              <p data-agent-hidden={true} role="status">
-                Loading draft review…
-              </p>
-            }
-          >
+          <Suspense fallback={<LoadingDraftReview />}>
             <LazyAgentDraftPanel draft={draft} />
           </Suspense>
         </CatchBoundary>
@@ -328,13 +355,13 @@ function InstanceConfigurationSection({
       <InstanceConfigurationNotice formNotice={formNotice} />
     </SectionCard>
   );
-}
+};
 
-function InstanceConfigurationNotice({
+const InstanceConfigurationNotice = ({
   formNotice,
 }: {
   formNotice: { message: string; variant: "error" | "success" } | null;
-}) {
+}) => {
   if (!formNotice) {
     return null;
   }
@@ -355,6 +382,6 @@ function InstanceConfigurationNotice({
       <AlertDescription>{formNotice.message}</AlertDescription>
     </Alert>
   );
-}
+};
 
 export { InstanceConfigurationSection };

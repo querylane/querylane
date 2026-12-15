@@ -1,33 +1,33 @@
 "use client";
 
+import { cn } from "cn";
 import { RefreshCcw } from "lucide-react";
 import { useEffect } from "react";
+import { Button } from "@/components/ui/buttons/button";
 import {
   Card,
   CardContent,
   CardFooter,
-} from "@/components/querylane-ui/content/card/card";
+} from "@/components/ui/querylane/content/card/card";
 import {
   CardDescription,
   CardHeader,
-} from "@/components/querylane-ui/content/card/heading";
-import { Button } from "@/components/ui/buttons/button";
+} from "@/components/ui/querylane/content/card/heading";
 import {
   canReloadChunk,
   reloadPage,
   reserveChunkLoadReloadAttempt,
 } from "@/lib/chunk-load-recovery";
-import { cn } from "@/lib/utils";
 
 interface ChunkLoadRecoveryPageProps {
   containerClassName?: string | undefined;
   error: unknown;
 }
 
-export function ChunkLoadRecoveryPage({
+export const ChunkLoadRecoveryPage = ({
   containerClassName,
   error,
-}: ChunkLoadRecoveryPageProps) {
+}: ChunkLoadRecoveryPageProps) => {
   const autoReloading = canReloadChunk(error);
 
   useEffect(() => {
@@ -74,4 +74,4 @@ export function ChunkLoadRecoveryPage({
       </Card>
     </main>
   );
-}
+};

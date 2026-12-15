@@ -59,30 +59,28 @@ const PARTITION_SHARE_WIDTH_CLASSES = [
 
 const PERCENT_FACTOR = 100;
 
-function hasPartitionMetadata(
+const hasPartitionMetadata = (
   metadata: TablePartitionMetadata | undefined
-): metadata is TablePartitionMetadata {
-  return Boolean(
+): metadata is TablePartitionMetadata =>
+  Boolean(
     metadata &&
       (metadata.partitionKey ||
         metadata.partitionBound ||
         metadata.parentTable ||
         metadata.childPartitions.length > 0)
   );
-}
 
-function derivePartitionTabCount(metadata: TablePartitionMetadata | undefined) {
-  if (!metadata || metadata.partitionCount <= 0) {
-    return undefined;
-  }
+const derivePartitionTabCount = (
+  metadata: TablePartitionMetadata | undefined
+) =>
+  !metadata || metadata.partitionCount <= 0
+    ? undefined
+    : metadata.partitionCount;
 
-  return metadata.partitionCount;
-}
-
-function filterPartitionDisplayRows(
+const filterPartitionDisplayRows = (
   rows: PartitionDisplayRow[],
   search: string
-) {
+) => {
   const query = search.trim().toLocaleLowerCase();
 
   if (!query) {
@@ -101,9 +99,9 @@ function filterPartitionDisplayRows(
       .toLocaleLowerCase()
       .includes(query)
   );
-}
+};
 
-function bigintToNumber(value: bigint) {
+const bigintToNumber = (value: bigint) => {
   const numeric = Number(value);
 
   if (!Number.isFinite(numeric) || numeric < 0) {
@@ -111,12 +109,12 @@ function bigintToNumber(value: bigint) {
   }
 
   return numeric;
-}
+};
 
-function widthClassForRatio<T extends string>(
+const widthClassForRatio = <T extends string>(
   ratio: number,
   classes: readonly [T, ...T[]]
-) {
+) => {
   if (!Number.isFinite(ratio) || ratio <= 0) {
     return classes[0];
   }
@@ -125,9 +123,9 @@ function widthClassForRatio<T extends string>(
   const bounded = Math.min(Math.max(ratio, 0), 1);
 
   return classes[Math.max(1, Math.round(bounded * maxIndex))] ?? classes[0];
-}
+};
 
-function partitionDisplayName(partition: TablePartition) {
+const partitionDisplayName = (partition: TablePartition) => {
   if (partition.displayName) {
     return partition.displayName;
   }
@@ -141,9 +139,9 @@ function partitionDisplayName(partition: TablePartition) {
   } catch {
     return partition.table;
   }
-}
+};
 
-function buildPartitionDisplayRow({
+const buildPartitionDisplayRow = ({
   currentPartition,
   partition,
   rowCount,
@@ -155,7 +153,7 @@ function buildPartitionDisplayRow({
   rowCount: number;
   size: number;
   totalRows: number;
-}) {
+}) => {
   const boundKind = partitionBoundKind(partition);
   const share = totalRows > 0 ? rowCount / totalRows : 0;
   const isDefault = boundKind === "default";
@@ -180,15 +178,15 @@ function buildPartitionDisplayRow({
     sizeLabel: size > 0 ? formatBytes(size) : "—",
     table: partition.table,
   } satisfies PartitionDisplayRow;
-}
+};
 
-function derivePartitionViewModel({
+const derivePartitionViewModel = ({
   currentDate = new Date(),
   partitions,
 }: {
   currentDate?: Date | undefined;
   partitions: TablePartition[];
-}) {
+}) => {
   const rowsWithNumbers = partitions.map((partition) => ({
     partition,
     rows: bigintToNumber(partition.estimatedRows),
@@ -218,7 +216,7 @@ function derivePartitionViewModel({
     totalRowsLabel: totalRows > 0 ? formatPartitionTotalRows(totalRows) : "—",
     totalSizeLabel: totalSize > 0 ? formatBytes(totalSize) : "—",
   } satisfies PartitionViewModel;
-}
+};
 
 export type { PartitionDisplayRow, PartitionViewModel };
 

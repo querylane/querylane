@@ -1,8 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import {
-  type UseQueryOptions as ConnectUseQueryOptions,
-  useQuery as useConnectQuery,
-} from "@connectrpc/connect-query";
+import type { UseQueryOptions as ConnectUseQueryOptions } from "@connectrpc/connect-query";
+import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import type { SkipToken } from "@connectrpc/connect-query-core";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -13,21 +11,20 @@ import {
   listTableIndexes,
 } from "@/protogen/querylane/console/v1alpha1/table-TableService_connectquery";
 
-export function useListTableColumnsQuery(
+export const useListTableColumnsQuery = (
   input?: MessageInitShape<(typeof listTableColumns)["input"]> | SkipToken,
   options?: ConnectUseQueryOptions<(typeof listTableColumns)["output"]>
-) {
-  return useConnectQuery(listTableColumns, input, {
+) =>
+  useConnectQuery(listTableColumns, input, {
     ...RESOURCE_QUERY_OPTIONS.tableMetadata,
     ...options,
   });
-}
 
-export function useGetTablePartitionMetadataQuery(
+export const useGetTablePartitionMetadataQuery = (
   name: string | undefined,
   options?: ConnectUseQueryOptions<(typeof getTablePartitionMetadata)["output"]>
-) {
-  return useConnectQuery(
+) =>
+  useConnectQuery(
     getTablePartitionMetadata,
     isNonEmptyString(name) ? { name } : undefined,
     {
@@ -36,24 +33,21 @@ export function useGetTablePartitionMetadataQuery(
       enabled: Boolean(options?.enabled ?? true) && Boolean(name),
     }
   );
-}
 
-export function useListTableConstraintsQuery(
+export const useListTableConstraintsQuery = (
   input?: MessageInitShape<(typeof listTableConstraints)["input"]> | SkipToken,
   options?: ConnectUseQueryOptions<(typeof listTableConstraints)["output"]>
-) {
-  return useConnectQuery(listTableConstraints, input, {
+) =>
+  useConnectQuery(listTableConstraints, input, {
     ...RESOURCE_QUERY_OPTIONS.tableMetadata,
     ...options,
   });
-}
 
-export function useListTableIndexesQuery(
+export const useListTableIndexesQuery = (
   input?: MessageInitShape<(typeof listTableIndexes)["input"]> | SkipToken,
   options?: ConnectUseQueryOptions<(typeof listTableIndexes)["output"]>
-) {
-  return useConnectQuery(listTableIndexes, input, {
+) =>
+  useConnectQuery(listTableIndexes, input, {
     ...RESOURCE_QUERY_OPTIONS.tableMetadata,
     ...options,
   });
-}

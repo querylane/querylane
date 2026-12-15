@@ -3,10 +3,8 @@ import {
   buildPgStatStatementsRow,
   buildStatsAccessRow,
 } from "@/components/console-pages/instance/health/activity-access-rows";
-import {
-  getHealthCheckPartialReasons,
-  type HealthRowModel,
-} from "@/components/console-pages/instance/health/health-status";
+import type { HealthRowModel } from "@/components/console-pages/instance/health/health-status";
+import { getHealthCheckPartialReasons } from "@/components/console-pages/instance/health/health-status";
 import {
   buildAutovacuumRow,
   buildLockStatisticsRow,
@@ -18,11 +16,11 @@ import type {
   ServerInfo_ReplicationRole,
 } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-function buildLiveHealthRows(
+const buildLiveHealthRows = (
   health: InstanceHealth | undefined,
   partialErrors: Status[] | undefined,
   serverReplicationRole?: ServerInfo_ReplicationRole
-) {
+) => {
   const reasons = getHealthCheckPartialReasons(partialErrors);
 
   return [
@@ -45,6 +43,6 @@ function buildLiveHealthRows(
       ? [buildLockStatisticsRow(health.lockStatistics, reasons.lock_statistics)]
       : []),
   ] satisfies HealthRowModel[];
-}
+};
 
 export { buildLiveHealthRows };

@@ -11,11 +11,17 @@ const SQL_WORKBENCH_ERROR_CONTEXT = {
   source: "query",
 } as const;
 
-function withServerMessage(error: AppUiError) {
-  const fields = error.postgres?.serverFields;
-  const message = fields?.["message"];
+const postgresServerFields = (error: AppUiError) => {
+  const fields: Partial<Record<string, string>> =
+    error.postgres?.serverFields ?? {};
 
-  if (fields === undefined || !isNonEmptyString(message)) {
+  return fields;
+};
+
+const withServerMessage = (error: AppUiError) => {
+  const { detail, hint, message } = postgresServerFields(error);
+
+  if (!isNonEmptyString(message)) {
     return error;
   }
 
@@ -23,29 +29,26 @@ function withServerMessage(error: AppUiError) {
 
   return {
     ...error,
-    retryGuidance: fields["hint"] ?? error.retryGuidance,
+    retryGuidance: hint ?? error.retryGuidance,
     summary:
-      fields["detail"] ??
+      detail ??
       (isNonEmptyString(sqlstate)
         ? `PostgreSQL error ${sqlstate}`
         : error.summary),
     title: message,
   } satisfies AppUiError;
-}
+};
 
-function isServerRejectedStatement(error: AppUiError) {
-  return (
-    error.code === Code.InvalidArgument &&
-    error.postgres === null &&
-    isNonEmptyString(error.message)
-  );
-}
+const isServerRejectedStatement = (error: AppUiError) =>
+  error.code === Code.InvalidArgument &&
+  error.postgres === null &&
+  isNonEmptyString(error.message);
 
 /**
  * Rewrites errors whose generic PostgreSQL copy hides what went wrong: the
  * workbench's read-only rule, or the server message itself.
  */
-function describeSqlExecutionError(error: AppUiError) {
+const describeSqlExecutionError = (error: AppUiError) => {
   if (isServerRejectedStatement(error)) {
     return {
       ...error,
@@ -68,14 +71,14 @@ function describeSqlExecutionError(error: AppUiError) {
       "The SQL workbench runs every statement in a read-only transaction. INSERT, UPDATE, DELETE and DDL are rejected before they change anything.",
     title: "Statement needs write access",
   } satisfies AppUiError;
-}
+};
 
 /**
  * Whether re-running the same text can succeed. Statement errors (syntax,
  * unknown names, the read-only rule) need an edit first, so offering Retry
  * there only repeats the failure; transient errors keep it.
  */
-function canRetrySqlExecution(error: AppUiError) {
+const canRetrySqlExecution = (error: AppUiError) => {
   if (
     error.postgres?.retryGuidance ===
     PostgreSqlErrorRetryGuidance.POSTGRESQL_ERROR_RETRY_GUIDANCE_AFTER_CORRECTION
@@ -84,10 +87,11 @@ function canRetrySqlExecution(error: AppUiError) {
   }
 
   return error.manualRetryable;
-}
+};
 
 export {
   canRetrySqlExecution,
   describeSqlExecutionError,
+  postgresServerFields,
   SQL_WORKBENCH_ERROR_CONTEXT,
 };

@@ -7,9 +7,8 @@ interface ExtensionFilterOption<Value extends string> {
   value: Value;
 }
 
-function extensionStatusFilterValue(extension: Extension) {
-  return extension.installed ? "installed" : "available";
-}
+const extensionStatusFilterValue = (extension: Extension) =>
+  extension.installed ? "installed" : "available";
 
 export type { ExtensionFilterOption, ExtensionStatusFilter };
 

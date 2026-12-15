@@ -73,28 +73,19 @@ const CONNECT_CODE_TITLES: Partial<Record<Code, string>> = {
   [Code.Unknown]: "Unexpected error",
 };
 
-function isAppDatabaseUnavailableReason(reason: string | null) {
-  return (
-    reason === "APP_DATABASE_UNAVAILABLE" ||
-    reason === "ERROR_REASON_APP_DATABASE_UNAVAILABLE"
-  );
-}
+const isAppDatabaseUnavailableReason = (reason: string | null) =>
+  reason === "APP_DATABASE_UNAVAILABLE" ||
+  reason === "ERROR_REASON_APP_DATABASE_UNAVAILABLE";
 
-function isLiveQueryLimitReason(reason: string | null) {
-  return (
-    reason === "LIVE_QUERY_LIMIT_EXCEEDED" ||
-    reason === "ERROR_REASON_LIVE_QUERY_LIMIT_EXCEEDED"
-  );
-}
+const isLiveQueryLimitReason = (reason: string | null) =>
+  reason === "LIVE_QUERY_LIMIT_EXCEEDED" ||
+  reason === "ERROR_REASON_LIVE_QUERY_LIMIT_EXCEEDED";
 
-function isInstanceUnavailableReason(reason: string | null) {
-  return (
-    reason === "INSTANCE_UNAVAILABLE" ||
-    reason === "ERROR_REASON_INSTANCE_UNAVAILABLE"
-  );
-}
+const isInstanceUnavailableReason = (reason: string | null) =>
+  reason === "INSTANCE_UNAVAILABLE" ||
+  reason === "ERROR_REASON_INSTANCE_UNAVAILABLE";
 
-function classifyBlockingReason({
+const classifyBlockingReason = ({
   code,
   postgres,
   reason,
@@ -102,7 +93,7 @@ function classifyBlockingReason({
   code: Code | null;
   postgres: AppUiErrorPostgres | null;
   reason: string | null;
-}) {
+}) => {
   if (
     reason === "APP_DATABASE_NOT_CONFIGURED" ||
     reason === "ERROR_REASON_APP_DATABASE_NOT_CONFIGURED"
@@ -129,9 +120,9 @@ function classifyBlockingReason({
   }
 
   return null;
-}
+};
 
-function buildTitle({
+const buildTitle = ({
   blockingReason,
   code,
   postgres,
@@ -141,7 +132,7 @@ function buildTitle({
   code: Code | null;
   postgres: AppUiErrorPostgres | null;
   reason: string | null;
-}) {
+}) => {
   if (blockingReason) {
     return BLOCKING_TITLES[blockingReason];
   }
@@ -165,9 +156,9 @@ function buildTitle({
   return (
     (code === null ? undefined : CONNECT_CODE_TITLES[code]) ?? "Request failed"
   );
-}
+};
 
-function buildRetryGuidance({
+const buildRetryGuidance = ({
   code,
   postgres,
   reason,
@@ -175,7 +166,7 @@ function buildRetryGuidance({
   code: Code | null;
   postgres: AppUiErrorPostgres | null;
   reason: string | null;
-}) {
+}) => {
   if (isAppDatabaseUnavailableReason(reason)) {
     return "Retry after the meta database is available.";
   }
@@ -197,9 +188,9 @@ function buildRetryGuidance({
   }
 
   return null;
-}
+};
 
-function buildSummary({
+const buildSummary = ({
   message,
   postgres,
   reason,
@@ -207,7 +198,7 @@ function buildSummary({
   message: string;
   postgres: AppUiErrorPostgres | null;
   reason: string | null;
-}) {
+}) => {
   if (isInstanceUnavailableReason(reason)) {
     return "Querylane couldn't connect to this PostgreSQL instance.";
   }
@@ -231,9 +222,9 @@ function buildSummary({
   }
 
   return "PostgreSQL error";
-}
+};
 
-function buildTechnicalDetails(error: {
+const buildTechnicalDetails = (error: {
   codeLabel: string | null;
   connectDomain: string | null;
   connectReason: string | null;
@@ -246,8 +237,8 @@ function buildTechnicalDetails(error: {
   stack: string | null;
   title: string;
   unexpectedResponse: UnexpectedResponseInfo | null;
-}) {
-  return JSON.stringify(
+}) =>
+  JSON.stringify(
     {
       code: error.codeLabel,
       connect: {
@@ -267,9 +258,8 @@ function buildTechnicalDetails(error: {
     null,
     2
   );
-}
 
-function buildErrorPresentation({
+const buildErrorPresentation = ({
   blockingReason,
   code,
   message,
@@ -283,7 +273,7 @@ function buildErrorPresentation({
   postgres: AppUiErrorPostgres | null;
   reason: string | null;
   unexpectedResponse: UnexpectedResponseInfo | null;
-}) {
+}) => {
   if (unexpectedResponse) {
     return describeUnexpectedResponse(unexpectedResponse);
   }
@@ -313,7 +303,7 @@ function buildErrorPresentation({
     summary: buildSummary({ message, postgres, reason }),
     title: buildTitle({ blockingReason, code, postgres, reason }),
   } satisfies { retryGuidance: string | null; summary: string; title: string };
-}
+};
 
 export {
   buildErrorPresentation,

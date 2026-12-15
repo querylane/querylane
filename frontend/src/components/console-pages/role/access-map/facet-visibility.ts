@@ -61,7 +61,7 @@ const DEFAULT_ACCESS_MAP_FACET_VISIBILITY = {
   publicGrants: true,
 } satisfies AccessMapFacetVisibility;
 
-function accessMapFacetForNode(node: VisualizationNode) {
+const accessMapFacetForNode = (node: VisualizationNode) => {
   if (node.id.startsWith("parent:")) {
     return "parents";
   }
@@ -87,9 +87,9 @@ function accessMapFacetForNode(node: VisualizationNode) {
   }
 
   return null;
-}
+};
 
-function filterAccessMapModel({
+const filterAccessMapModel = ({
   edges,
   nodes,
   visibleFacets,
@@ -97,7 +97,7 @@ function filterAccessMapModel({
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
   visibleFacets: AccessMapFacetVisibility;
-}) {
+}) => {
   const visibleNodes = nodes.filter((node) => {
     const facet = accessMapFacetForNode(node);
 
@@ -113,7 +113,7 @@ function filterAccessMapModel({
     ),
     nodes: visibleNodes,
   } satisfies { edges: VisualizationEdge[]; nodes: VisualizationNode[] };
-}
+};
 
 export type { AccessMapFacetVisibility, AccessMapVisibleFacet };
 

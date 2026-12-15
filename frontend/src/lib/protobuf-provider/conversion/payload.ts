@@ -1,14 +1,15 @@
-import { create, type DescMessage, fromJson, toJson } from "@bufbuild/protobuf";
+import type { DescMessage } from "@bufbuild/protobuf";
+import { create, fromJson, toJson } from "@bufbuild/protobuf";
 import type { ProtoConversionOptions } from "./options.js";
 import { protoToFormValues } from "./read.js";
 import { isJsonValue } from "./well-known/json.js";
 import { formValuesToProtoInit } from "./write.js";
 
-function protoFormValuesToPayload(
+const protoFormValuesToPayload = (
   desc: DescMessage,
   values: Record<string, unknown>,
   options: ProtoConversionOptions = {}
-) {
+) => {
   try {
     const init = formValuesToProtoInit(desc, values, options);
     const message = create(desc, init);
@@ -21,22 +22,22 @@ function protoFormValuesToPayload(
       return values;
     }
   }
-}
+};
 
-function protoPayloadToFormValues(desc: DescMessage, payload: unknown) {
+const protoPayloadToFormValues = (desc: DescMessage, payload: unknown) => {
+  let values: ReturnType<typeof protoToFormValues> | undefined;
+
   try {
     const json = payload ?? {};
 
-    if (!isJsonValue(json)) {
-      throw new TypeError("Expected a JSON protobuf payload");
-    }
-
-    const message = fromJson(desc, json);
-
-    return protoToFormValues(desc, message);
+    values = isJsonValue(json)
+      ? protoToFormValues(desc, fromJson(desc, json))
+      : undefined;
   } catch {
-    return undefined;
+    values = undefined;
   }
-}
+
+  return values;
+};
 
 export { protoFormValuesToPayload, protoPayloadToFormValues };

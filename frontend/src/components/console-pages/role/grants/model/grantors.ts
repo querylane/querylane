@@ -1,6 +1,6 @@
 import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
 
-function grantorSummary(grantors: string[]) {
+const grantorSummary = (grantors: string[]) => {
   if (grantors.length === 0) {
     return null;
   }
@@ -16,9 +16,9 @@ function grantorSummary(grantors: string[]) {
     text: `${grantors.length} roles`,
     title: grantors.join(", "),
   } satisfies { text: string; title: string | undefined } | null;
-}
+};
 
-function dominantGrantor(objects: GrantedObject[]) {
+const dominantGrantor = (objects: GrantedObject[]) => {
   const counts = new Map<string, number>();
 
   for (const object of objects) {
@@ -35,6 +35,6 @@ function dominantGrantor(objects: GrantedObject[]) {
   const top = sorted[0]?.[0] ?? "";
 
   return sorted.length > 1 ? `${top} +${sorted.length - 1}` : top;
-}
+};
 
 export { dominantGrantor, grantorSummary };

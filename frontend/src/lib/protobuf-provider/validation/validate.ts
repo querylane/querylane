@@ -1,16 +1,17 @@
-import {
-  type DescMessage,
-  isMessage,
-  type MessageShape,
-  type MessageValidType,
+import type {
+  DescMessage,
+  MessageShape,
+  MessageValidType,
 } from "@bufbuild/protobuf";
+import { isMessage } from "@bufbuild/protobuf";
 import type { FieldMask } from "@bufbuild/protobuf/wkt";
 import type { StandardSchemaV1 } from "@/lib/core/standard-schema";
 import type { ProtoConversionOptions } from "../conversion/options.js";
 import { formValuesToProto } from "../conversion/write.js";
 import { protoPathToFormPath } from "../proto-error-path.js";
 import { getFormConversionIssues } from "./conversion-checks.js";
-import { type NormalizedProtoIssue, normalizeIssuePath } from "./issue.js";
+import type { NormalizedProtoIssue } from "./issue.js";
+import { normalizeIssuePath } from "./issue.js";
 
 type NormalizedProtoValidationResult<Output> =
   | StandardSchemaV1.SuccessResult<Output>
@@ -20,8 +21,8 @@ interface ProtoValidationContext {
   validationMask?: FieldMask | undefined;
 }
 
-function toFailureResult(error: unknown) {
-  return {
+const toFailureResult = (error: unknown) =>
+  ({
     issues: [
       {
         message:
@@ -31,12 +32,11 @@ function toFailureResult(error: unknown) {
         path: [],
       },
     ],
-  } satisfies {
+  }) satisfies {
     readonly issues: readonly NormalizedProtoIssue[];
   };
-}
 
-function normalizeValidationResult<Desc extends DescMessage>({
+const normalizeValidationResult = <Desc extends DescMessage>({
   desc,
   values,
   validationResult,
@@ -48,7 +48,7 @@ function normalizeValidationResult<Desc extends DescMessage>({
   validationResult: StandardSchemaV1.Result<MessageValidType<Desc>>;
   fallbackValue: MessageShape<Desc>;
   context: ProtoValidationContext;
-}) {
+}) => {
   if (validationResult.issues) {
     const issues = filterValidationIssues(
       desc,
@@ -79,13 +79,13 @@ function normalizeValidationResult<Desc extends DescMessage>({
   return {
     value: validationResult.value,
   } satisfies NormalizedProtoValidationResult<MessageShape<Desc>>;
-}
+};
 
-function filterValidationIssues(
+const filterValidationIssues = (
   desc: DescMessage,
   issues: readonly NormalizedProtoIssue[],
   validationMask?: FieldMask
-) {
+) => {
   if (!validationMask || validationMask.paths.includes("*")) {
     return issues;
   }
@@ -110,9 +110,9 @@ function filterValidationIssues(
         formPath.startsWith(`${issuePath}.`)
     );
   });
-}
+};
 
-function validateFormValuesAgainstProtoSchema<Desc extends DescMessage>({
+const validateFormValuesAgainstProtoSchema = async <Desc extends DescMessage>({
   desc,
   values,
   schema,
@@ -126,7 +126,7 @@ function validateFormValuesAgainstProtoSchema<Desc extends DescMessage>({
   options?: ProtoConversionOptions;
   source?: MessageShape<Desc> | undefined;
   context?: ProtoValidationContext;
-}) {
+}) => {
   try {
     const conversionIssues = filterValidationIssues(
       desc,
@@ -135,27 +135,14 @@ function validateFormValuesAgainstProtoSchema<Desc extends DescMessage>({
     );
 
     if (conversionIssues.length > 0) {
-      return { issues: conversionIssues } satisfies
-        | NormalizedProtoValidationResult<MessageShape<Desc>>
-        | Promise<NormalizedProtoValidationResult<MessageShape<Desc>>>;
+      return {
+        issues: conversionIssues,
+      } satisfies NormalizedProtoValidationResult<MessageShape<Desc>>;
     }
 
     const message = formValuesToProto({ desc, values, source, options });
-    const validationResult = schema["~standard"].validate(message);
 
-    if (validationResult instanceof Promise) {
-      return validationResult
-        .then((result) =>
-          normalizeValidationResult({
-            desc,
-            values,
-            validationResult: result,
-            fallbackValue: message,
-            context,
-          })
-        )
-        .catch((error: unknown) => toFailureResult(error));
-    }
+    const validationResult = await schema["~standard"].validate(message);
 
     return normalizeValidationResult({
       desc,
@@ -167,7 +154,7 @@ function validateFormValuesAgainstProtoSchema<Desc extends DescMessage>({
   } catch (error) {
     return toFailureResult(error);
   }
-}
+};
 
 export {
   type NormalizedProtoValidationResult,

@@ -15,11 +15,10 @@ interface TableColumnLayoutSettingsState {
   setLayout: (tableName: string, layout: TableColumnLayout) => void;
 }
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
-function parseStringArray(value: unknown) {
+const parseStringArray = (value: unknown) => {
   if (!Array.isArray(value)) {
     return null;
   }
@@ -27,59 +26,63 @@ function parseStringArray(value: unknown) {
   return [
     ...new Set(value.filter((item): item is string => isNonEmptyString(item))),
   ] satisfies string[] | null;
-}
+};
 
-function parsePersistedLayout(tableName: string, candidate: unknown) {
-  if (!(tableName && isObjectRecord(candidate))) {
-    return undefined;
+const parsePersistedLayout = (candidate: unknown) => {
+  if (!isObjectRecord(candidate)) {
+    return null;
   }
 
-  const hiddenColumns = parseStringArray(candidate["hiddenColumns"]);
-  const order = parseStringArray(candidate["order"]);
+  const {
+    hiddenColumns: hidden,
+    order: savedOrder,
+    fetchVisibleColumns,
+  } = candidate;
+
+  const hiddenColumns = parseStringArray(hidden);
+  const order = parseStringArray(savedOrder);
 
   if (!(hiddenColumns && order)) {
-    return undefined;
+    return null;
   }
 
   return {
-    ...(candidate["fetchVisibleColumns"] === true
+    ...(fetchVisibleColumns === true
       ? { fetchVisibleColumns: true as const }
       : {}),
     hiddenColumns,
     order,
-  } satisfies TableColumnLayout | undefined;
-}
+  } satisfies TableColumnLayout;
+};
 
-function parsePersistedLayouts(value: unknown) {
-  if (!(isObjectRecord(value) && isObjectRecord(value["layouts"]))) {
-    return {} satisfies Record<string, TableColumnLayout>;
+const parsePersistedLayouts = (value: unknown) => {
+  const { layouts: saved } = isObjectRecord(value) ? value : {};
+  const layouts: Record<string, TableColumnLayout> = {};
+
+  if (!isObjectRecord(saved)) {
+    return layouts;
   }
 
-  const layouts: Record<string, TableColumnLayout> = {};
-  const entries = Object.entries(value["layouts"]);
+  for (const [tableName, candidate] of Object.entries(saved)) {
+    const layout = parsePersistedLayout(candidate);
 
-  for (const [tableName, candidate] of entries) {
-    const layout = parsePersistedLayout(tableName, candidate);
-
-    if (layout) {
+    if (isNonEmptyString(tableName) && layout) {
       layouts[tableName] = layout;
     }
   }
 
   return layouts;
-}
+};
 
-function uniqueKnownColumns(
+const uniqueKnownColumns = (
   columns: readonly string[],
   knownColumns: ReadonlySet<string>
-) {
-  return [...new Set(columns)].filter((column) => knownColumns.has(column));
-}
+) => [...new Set(columns)].filter((column) => knownColumns.has(column));
 
-function resolveTableColumnLayout(
+const resolveTableColumnLayout = (
   columns: readonly string[],
   savedLayout?: TableColumnLayout
-) {
+) => {
   const knownColumns = new Set(columns);
   const savedOrder = uniqueKnownColumns(savedLayout?.order ?? [], knownColumns);
   const savedOrderSet = new Set(savedOrder);
@@ -109,9 +112,9 @@ function resolveTableColumnLayout(
     hiddenColumns,
     order: orderedColumns,
   } satisfies TableColumnLayout;
-}
+};
 
-function resolveSelectedColumns(layout: TableColumnLayout | undefined) {
+const resolveSelectedColumns = (layout: TableColumnLayout | undefined) => {
   if (!layout?.fetchVisibleColumns) {
     return [] satisfies string[];
   }
@@ -119,17 +122,14 @@ function resolveSelectedColumns(layout: TableColumnLayout | undefined) {
   const hiddenColumnKeys = new Set(layout.hiddenColumns);
 
   return layout.order.filter((column) => !hiddenColumnKeys.has(column));
-}
+};
 
-function layoutsMatch(first: TableColumnLayout, second: TableColumnLayout) {
-  return (
-    first.order.join("\0") === second.order.join("\0") &&
-    first.hiddenColumns.join("\0") === second.hiddenColumns.join("\0") &&
-    Boolean(first.fetchVisibleColumns) === Boolean(second.fetchVisibleColumns)
-  );
-}
+const layoutsMatch = (first: TableColumnLayout, second: TableColumnLayout) =>
+  first.order.join("\0") === second.order.join("\0") &&
+  first.hiddenColumns.join("\0") === second.hiddenColumns.join("\0") &&
+  Boolean(first.fetchVisibleColumns) === Boolean(second.fetchVisibleColumns);
 
-function reorderVisibleTableColumns({
+const reorderVisibleTableColumns = ({
   hiddenColumns,
   order,
   sourceColumnKey,
@@ -139,7 +139,7 @@ function reorderVisibleTableColumns({
   order: readonly string[];
   sourceColumnKey: string;
   targetColumnKey: string;
-}) {
+}) => {
   const hiddenColumnKeys = new Set(hiddenColumns);
 
   const visibleOrder = order.filter(
@@ -174,7 +174,7 @@ function reorderVisibleTableColumns({
 
     return reorderedColumn;
   });
-}
+};
 
 const useTableColumnLayoutSettingsStore =
   create<TableColumnLayoutSettingsState>()(

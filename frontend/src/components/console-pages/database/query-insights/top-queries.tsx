@@ -5,33 +5,29 @@ import {
   CardShell,
   MetricUnavailableNotice,
 } from "@/components/console-pages/database/query-insights/insight-card";
+import type { MeanFilterValue } from "@/components/console-pages/database/query-insights/mean-filter";
 import {
   MEAN_FILTER_OPTIONS,
-  type MeanFilterValue,
   meanFilterFromSelectedValues,
   meanFilterThreshold,
 } from "@/components/console-pages/database/query-insights/mean-filter";
-import {
-  type QueryPageSize,
-  queryPageCount,
-} from "@/components/console-pages/database/query-insights/pagination-model";
+import type { QueryPageSize } from "@/components/console-pages/database/query-insights/pagination-model";
+import { queryPageCount } from "@/components/console-pages/database/query-insights/pagination-model";
+import type { QueryKindFilter } from "@/components/console-pages/database/query-insights/query-classification";
 import {
   QUERY_KIND_FILTER_OPTIONS,
-  type QueryKindFilter,
   queryKindFromSelectedValues,
 } from "@/components/console-pages/database/query-insights/query-classification";
 import { TOP_QUERY_COLUMNS } from "@/components/console-pages/database/query-insights/query-columns";
-import {
-  filterQueries,
-  type IndexedQueryRuntimeInsight,
-} from "@/components/console-pages/database/query-insights/query-filtering";
+import type { IndexedQueryRuntimeInsight } from "@/components/console-pages/database/query-insights/query-filtering";
+import { filterQueries } from "@/components/console-pages/database/query-insights/query-filtering";
 import { QueryPaginationFooter } from "@/components/console-pages/database/query-insights/query-pagination";
 import { TopQueriesTable } from "@/components/console-pages/database/query-insights/query-table";
 import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import { DataTableFilterToolbar } from "@/components/ui/tables/data-table/filter-toolbar";
 import type { DataTableFilterFacet } from "@/components/ui/tables/data-table/filter-types";
 import { useListColumnSelection, useListSorting } from "@/lib/lists/columns";
@@ -44,7 +40,7 @@ import { queryInsightLabel } from "@/lib/query/insights";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import type { DatabaseQueryInsights } from "@/protogen/querylane/console/v1alpha1/database_pb";
 
-function TopQueriesCard({
+const TopQueriesCard = ({
   insights,
   onRetry,
   onSelectQuery,
@@ -56,7 +52,7 @@ function TopQueriesCard({
   onSelectQuery: (query: IndexedQueryRuntimeInsight | null) => void;
   partialError: Status | undefined;
   selectedQueryKey: string | null;
-}) {
+}) => {
   const columnSelection = useListColumnSelection(
     "database-top-queries",
     TOP_QUERY_COLUMNS
@@ -166,7 +162,7 @@ function TopQueriesCard({
     },
   ] satisfies DataTableFilterFacet[];
 
-  function handleClearAll() {
+  const handleClearAll = () => {
     setSearch("");
 
     setKind("all");
@@ -176,7 +172,7 @@ function TopQueriesCard({
     setPageIndex(0);
 
     onSelectQuery(null);
-  }
+  };
 
   return (
     <CardShell>
@@ -233,6 +229,6 @@ function TopQueriesCard({
       ) : null}
     </CardShell>
   );
-}
+};
 
 export { TopQueriesCard };

@@ -1,5 +1,5 @@
+import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type SetupFlowExplainerLayout = "compact" | "full";
 
@@ -48,7 +48,7 @@ const STEP_COPY: Record<
   },
 };
 
-function getToneClasses(tone: SetupFlowExplainerTone) {
+const getToneClasses = (tone: SetupFlowExplainerTone) => {
   if (tone === "surface") {
     return {
       activeCard: "border-border/70 bg-muted/20",
@@ -70,14 +70,14 @@ function getToneClasses(tone: SetupFlowExplainerTone) {
     inactiveKicker: "text-white/50",
     title: "font-semibold text-base text-white",
   };
-}
+};
 
-export function SetupFlowExplainer({
+export const SetupFlowExplainer = ({
   className,
   layout = "full",
   tone,
   variant,
-}: SetupFlowExplainerProps) {
+}: SetupFlowExplainerProps) => {
   const copy = STEP_COPY[variant];
   const classes = getToneClasses(tone);
 
@@ -181,4 +181,4 @@ export function SetupFlowExplainer({
       </fieldset>
     </div>
   );
-}
+};

@@ -8,7 +8,7 @@ const SECONDS_PER_HOUR = 3600;
 
 const HOURS_PER_DAY = 24;
 
-function timestampToMs(timestamp: Timestamp | undefined) {
+const timestampToMs = (timestamp: Timestamp | undefined) => {
   if (!timestamp) {
     return 0;
   }
@@ -16,9 +16,9 @@ function timestampToMs(timestamp: Timestamp | undefined) {
   return (
     Number(timestamp.seconds) * MS_PER_SECOND + timestamp.nanos / NANOS_PER_MS
   );
-}
+};
 
-function durationToMs(duration: Duration | undefined) {
+const durationToMs = (duration: Duration | undefined) => {
   if (!duration) {
     return 0;
   }
@@ -26,14 +26,13 @@ function durationToMs(duration: Duration | undefined) {
   return (
     Number(duration.seconds) * MS_PER_SECOND + duration.nanos / NANOS_PER_MS
   );
-}
+};
 
-function toTimestampInit(ms: number) {
-  return {
+const toTimestampInit = (ms: number) =>
+  ({
     nanos: 0,
     seconds: BigInt(Math.floor(ms / MS_PER_SECOND)),
-  } satisfies { seconds: bigint; nanos: number };
-}
+  }) satisfies { seconds: bigint; nanos: number };
 
 export {
   durationToMs,

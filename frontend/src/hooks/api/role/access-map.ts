@@ -1,4 +1,5 @@
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useQuery as useTanstackQuery } from "@tanstack/react-query";
 import { DATABASE_LIST_READ_MASK } from "@/hooks/api/catalog-list-projection";
@@ -10,17 +11,15 @@ import {
   buildRoleName,
 } from "@/lib/resources/names";
 import { parseResourceLeafId } from "@/lib/resources/parse";
-import {
-  type Database,
-  DatabaseService,
-} from "@/protogen/querylane/console/v1alpha1/database_pb";
-import {
-  type ObjectGrant,
-  type OwnedObject,
-  type Role,
-  type RoleDefaultPrivilege,
-  RoleService,
+import type { Database } from "@/protogen/querylane/console/v1alpha1/database_pb";
+import { DatabaseService } from "@/protogen/querylane/console/v1alpha1/database_pb";
+import type {
+  ObjectGrant,
+  OwnedObject,
+  Role,
+  RoleDefaultPrivilege,
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { RoleService } from "@/protogen/querylane/console/v1alpha1/role_pb";
 import type { RoleQueryOptions } from "./query-options";
 
 interface RoleAccessMapResource {
@@ -64,14 +63,14 @@ const ACCESS_MAP_REQUEST_BUDGET = 300;
 
 const ACCESS_MAP_ROLE_FACET_REQUEST_COUNT = 3;
 
-async function mapWithConcurrency<T, Result>(
+const mapWithConcurrency = async <T, Result>(
   items: T[],
   mapItem: (item: T) => Promise<Result>
-) {
+) => {
   const results: Result[] = [];
   const entries = items.entries();
 
-  async function worker() {
+  const worker = async () => {
     const entry = entries.next();
 
     if (entry.done === true) {
@@ -83,7 +82,7 @@ async function mapWithConcurrency<T, Result>(
     results[index] = await mapItem(item);
 
     await worker();
-  }
+  };
 
   await Promise.all(
     Array.from(
@@ -93,9 +92,9 @@ async function mapWithConcurrency<T, Result>(
   );
 
   return results;
-}
+};
 
-function takeRoleDatabasePairs({
+const takeRoleDatabasePairs = ({
   databases,
   limit,
   roles,
@@ -103,7 +102,7 @@ function takeRoleDatabasePairs({
   databases: Database[];
   limit: number;
   roles: Role[];
-}) {
+}) => {
   const pairs: RoleDatabasePair[] = [];
 
   for (const role of roles) {
@@ -117,12 +116,12 @@ function takeRoleDatabasePairs({
   }
 
   return pairs;
-}
+};
 
-async function keepPartialAccess<Response extends { nextPageToken: string }, T>(
+const keepPartialAccess = async <Response extends { nextPageToken: string }, T>(
   request: Promise<Response>,
   selectItems: (response: Response) => T[]
-) {
+) => {
   const [result] = await Promise.allSettled([request]);
 
   if (result.status === "fulfilled") {
@@ -138,18 +137,18 @@ async function keepPartialAccess<Response extends { nextPageToken: string }, T>(
     truncatedRequestCount: 0,
     value: [],
   } satisfies PartialAccessResult<T[]>;
-}
+};
 
-async function fetchRoleAccessMapResources(
+const fetchRoleAccessMapResources = async (
   transport: Transport,
   input: { instanceId: string; roles: Role[] }
-) {
+) => {
   const databaseClient = createClient(DatabaseService, transport);
   const roleClient = createClient(RoleService, transport);
 
   const databases = await paginateAll(
-    (pageToken) =>
-      databaseClient.listDatabases({
+    async (pageToken) =>
+      await databaseClient.listDatabases({
         readMask: DATABASE_LIST_READ_MASK,
         orderBy: "name asc",
         pageSize: 1000,
@@ -293,32 +292,27 @@ async function fetchRoleAccessMapResources(
       0
     ),
   } satisfies RoleAccessMapResourcesResult;
-}
+};
 
-function databaseIdOf(database: Database) {
-  return (
-    parseResourceLeafId(database.name) || database.displayName || database.name
-  );
-}
+const databaseIdOf = (database: Database) =>
+  parseResourceLeafId(database.name) || database.displayName || database.name;
 
-function databaseDisplayName(database: Database) {
-  return database.displayName || databaseIdOf(database);
-}
+const databaseDisplayName = (database: Database) =>
+  database.displayName || databaseIdOf(database);
 
-function roleResourceIdOf(role: Role) {
-  return parseResourceLeafId(role.name) || role.roleName;
-}
+const roleResourceIdOf = (role: Role) =>
+  parseResourceLeafId(role.name) || role.roleName;
 
-function useRolesAccessMapResourcesQuery(
+const useRolesAccessMapResourcesQuery = (
   input: { instanceId: string; roles: Role[] },
   options?: RoleQueryOptions
-) {
+) => {
   const transport = useTransport();
   const roleKey = input.roles.map((role) => role.name).join("|");
 
   return useTanstackQuery({
     enabled: options?.enabled ?? true,
-    queryFn: () => fetchRoleAccessMapResources(transport, input),
+    queryFn: async () => await fetchRoleAccessMapResources(transport, input),
     queryKey: [
       "console",
       "roles-access-map-resources",
@@ -330,7 +324,7 @@ function useRolesAccessMapResourcesQuery(
       ? {}
       : { refetchOnWindowFocus: options.refetchOnWindowFocus }),
   });
-}
+};
 
 export {
   type PublicAccessMapResource,

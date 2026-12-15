@@ -5,8 +5,6 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Input } from "@/components/querylane-ui/forms/input";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { SelectContent } from "@/components/ui/forms/select/popup";
 import {
@@ -14,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/forms/select/select";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Input } from "@/components/ui/querylane/forms/input";
 import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
 import {
   derivePartitionViewModel,
@@ -30,10 +30,10 @@ import {
 import type { useGetTablePartitionMetadataQuery } from "@/hooks/api/table/structure";
 import { useListColumnSelection, useListSorting } from "@/lib/lists/columns";
 import { sortListRows } from "@/lib/lists/sort";
+import type { PageSize } from "@/lib/pagination";
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
-  type PageSize,
   pageIndexForPageSizeChange,
   pageSizeFromValue,
 } from "@/lib/pagination";
@@ -47,26 +47,24 @@ const PARTITION_PAGE_SIZE_OPTIONS = PAGE_SIZE_OPTIONS;
 
 type PartitionPageSize = PageSize;
 
-function PartitionSummaryItem({
+const PartitionSummaryItem = ({
   label,
   value,
 }: {
   label: string;
   value: string;
-}) {
-  return (
-    <div className="rounded-lg border bg-card/60 p-3">
-      <p className="tracking-wider text-(length:--text-label-sm) text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p className="mt-1 font-mono text-xs wrap-break-word text-foreground">
-        {value}
-      </p>
-    </div>
-  );
-}
+}) => (
+  <div className="rounded-lg border bg-card/60 p-3">
+    <p className="tracking-wider text-(length:--text-label-sm) text-muted-foreground uppercase">
+      {label}
+    </p>
+    <p className="mt-1 font-mono text-xs wrap-break-word text-foreground">
+      {value}
+    </p>
+  </div>
+);
 
-function PartitionsToolbar({
+const PartitionsToolbar = ({
   onSearchChange,
   partitionKey,
   search,
@@ -74,39 +72,35 @@ function PartitionsToolbar({
   onSearchChange: (value: string) => void;
   partitionKey: string;
   search: string;
-}) {
-  return (
-    <div className="flex min-w-0 items-start gap-2">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <div className="relative w-52 max-w-full shrink-0">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            aria-label="Search partitions…"
-            className="h-8"
-            name="partition-filter"
-            onValueChange={(value) => {
-              onSearchChange(value);
-            }}
-            placeholder="Search partitions…"
-            presentation="search-body"
-            value={search}
-          />
-        </div>
-        {partitionKey ? (
-          <p className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-            Partitioned by{" "}
-            <span className="font-mono text-foreground">{partitionKey}</span>
-          </p>
-        ) : null}
+}) => (
+  <div className="flex min-w-0 items-start gap-2">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <div className="relative w-52 max-w-full shrink-0">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          aria-label="Search partitions…"
+          className="h-8"
+          name="partition-filter"
+          onValueChange={onSearchChange}
+          placeholder="Search partitions…"
+          presentation="search-body"
+          value={search}
+        />
       </div>
+      {partitionKey ? (
+        <p className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+          Partitioned by{" "}
+          <span className="font-mono text-foreground">{partitionKey}</span>
+        </p>
+      ) : null}
     </div>
-  );
-}
+  </div>
+);
 
-function PartitionPaginationFooter({
+const PartitionPaginationFooter = ({
   hasNext,
   hasPrevious,
   onNext,
@@ -124,27 +118,23 @@ function PartitionPaginationFooter({
   pageIndex: number;
   pageSize: PartitionPageSize;
   rowCount: number;
-}) {
+}) => {
   const firstRow = rowCount === 0 ? 0 : pageIndex * pageSize + 1;
   const lastRow = Math.min((pageIndex + 1) * pageSize, rowCount);
   const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
 
+  const changePartitionPageSize = (value: string | null) => {
+    const nextPageSize = pageSizeFromValue(value, PARTITION_PAGE_SIZE_OPTIONS);
+
+    if (nextPageSize !== undefined) {
+      onPageSizeChange(nextPageSize);
+    }
+  };
+
   return (
     <div className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
       <span className="text-xs">Rows per page</span>
-      <Select
-        onValueChange={(value) => {
-          const nextPageSize = pageSizeFromValue(
-            value,
-            PARTITION_PAGE_SIZE_OPTIONS
-          );
-
-          if (nextPageSize !== undefined) {
-            onPageSizeChange(nextPageSize);
-          }
-        }}
-        value={String(pageSize)}
-      >
+      <Select onValueChange={changePartitionPageSize} value={String(pageSize)}>
         <SelectTrigger aria-label="Rows per page" className="h-7" size="sm">
           <SelectValue />
         </SelectTrigger>
@@ -193,10 +183,10 @@ function PartitionPaginationFooter({
       </div>
     </div>
   );
-}
+};
 
-function partitionSummaryItems(metadata: TablePartitionMetadata) {
-  return [
+const partitionSummaryItems = (metadata: TablePartitionMetadata) =>
+  [
     metadata.partitionKey
       ? { label: "Partition key", value: metadata.partitionKey }
       : null,
@@ -214,13 +204,12 @@ function partitionSummaryItems(metadata: TablePartitionMetadata) {
       value: metadata.partitionCount.toLocaleString(),
     },
   ].filter((item): item is { label: string; value: string } => item !== null);
-}
 
-function PartitionsTab({
+const PartitionsTab = ({
   query,
 }: {
   query: ReturnType<typeof useGetTablePartitionMetadataQuery>;
-}) {
+}) => {
   const columnSelection = useListColumnSelection(
     "table-partitions",
     PARTITION_COLUMNS
@@ -322,13 +311,13 @@ function PartitionsTab({
   const showPaginationFooter =
     filteredPartitionRows.length > DEFAULT_PARTITION_PAGE_SIZE;
 
-  function handlePartitionSearchChange(value: string) {
+  const handlePartitionSearchChange = (value: string) => {
     setPartitionSearch(value);
 
     setPartitionPageIndex(0);
-  }
+  };
 
-  function handlePartitionPageSizeChange(value: PartitionPageSize) {
+  const handlePartitionPageSizeChange = (value: PartitionPageSize) => {
     setPartitionPageIndex(
       pageIndexForPageSizeChange({
         nextPageSize: value,
@@ -338,7 +327,17 @@ function PartitionsTab({
     );
 
     setPartitionPageSize(value);
-  }
+  };
+
+  const nextPartitionPage = () => {
+    setPartitionPageIndex((current) =>
+      Math.min(current + 1, partitionPageCount - 1)
+    );
+  };
+
+  const previousPartitionPage = () => {
+    setPartitionPageIndex((current) => Math.max(current - 1, 0));
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -372,15 +371,9 @@ function PartitionsTab({
         <PartitionPaginationFooter
           hasNext={currentPartitionPageIndex + 1 < partitionPageCount}
           hasPrevious={currentPartitionPageIndex > 0}
-          onNext={() => {
-            setPartitionPageIndex((current) =>
-              Math.min(current + 1, partitionPageCount - 1)
-            );
-          }}
+          onNext={nextPartitionPage}
           onPageSizeChange={handlePartitionPageSizeChange}
-          onPrevious={() => {
-            setPartitionPageIndex((current) => Math.max(current - 1, 0));
-          }}
+          onPrevious={previousPartitionPage}
           pageIndex={currentPartitionPageIndex}
           pageSize={partitionPageSize}
           rowCount={filteredPartitionRows.length}
@@ -388,6 +381,6 @@ function PartitionsTab({
       ) : null}
     </div>
   );
-}
+};
 
 export { PartitionsTab };

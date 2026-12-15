@@ -2,11 +2,10 @@ const SCHEMA_DETAIL_TAB_VALUES = ["objects", "map"] as const;
 
 type SchemaDetailTab = (typeof SCHEMA_DETAIL_TAB_VALUES)[number];
 
-function isSchemaDetailTab(
+const isSchemaDetailTab = (
   value: string | undefined
-): value is SchemaDetailTab {
-  return SCHEMA_DETAIL_TAB_VALUES.some((tab) => tab === value);
-}
+): value is SchemaDetailTab =>
+  SCHEMA_DETAIL_TAB_VALUES.some((tab) => tab === value);
 
 export type { SchemaDetailTab };
 

@@ -1,4 +1,3 @@
-import { observeTask } from "@/lib/background-task";
 import { logger } from "@/lib/diagnostics";
 import { errorMessageOf } from "@/lib/errors/message";
 
@@ -8,7 +7,7 @@ interface NavigationErrorContext {
 
 type NavigationResult = Promise<unknown> | undefined;
 
-function isNavigationCancellationError(error: unknown) {
+const isNavigationCancellationError = (error: unknown) => {
   if (
     typeof DOMException !== "undefined" &&
     error instanceof DOMException &&
@@ -26,14 +25,14 @@ function isNavigationCancellationError(error: unknown) {
   return ["abort", "cancel", "supersed"].some((term) =>
     normalizedErrorText.includes(term)
   );
-}
+};
 
 const DEFAULT_CONTEXT: NavigationErrorContext = { area: "navigation" };
 
-function handleNavigationError(
+const handleNavigationError = (
   error: unknown,
   context: NavigationErrorContext = DEFAULT_CONTEXT
-) {
+) => {
   const payload = {
     area: context.area,
     errorMessage: errorMessageOf(error),
@@ -46,16 +45,16 @@ function handleNavigationError(
   }
 
   logger.warn("Navigation promise rejected", payload);
-}
+};
 
-function handleNavigationResult(
+const handleNavigationResult = (
   result: NavigationResult,
   context: NavigationErrorContext = DEFAULT_CONTEXT
-) {
-  observeTask(Promise.resolve(result), (error: unknown) => {
-    handleNavigationError(error, context);
+) => {
+  Promise.resolve(result).catch((navigationError: unknown) => {
+    handleNavigationError(navigationError, context);
   });
-}
+};
 
 export {
   handleNavigationError,

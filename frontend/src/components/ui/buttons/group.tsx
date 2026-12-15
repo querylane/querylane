@@ -1,27 +1,26 @@
-import { type PartProps, renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
+import { renderElement } from "@ui-sdk/react/primitive";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { Separator } from "@/components/ui/layout/separator";
 import { buttonGroupVariants } from "./group-variants";
 
-function ButtonGroup({
+const ButtonGroup = ({
   className,
   orientation,
   ...props
 }: React.ComponentProps<"fieldset"> &
-  VariantProps<typeof buttonGroupVariants>) {
-  return (
-    <fieldset
-      className={cn(buttonGroupVariants({ orientation }), className)}
-      data-orientation={orientation}
-      data-querylane-slot="button-group"
-      {...props}
-    />
-  );
-}
+  VariantProps<typeof buttonGroupVariants>) => (
+  <fieldset
+    className={cn(buttonGroupVariants({ orientation }), className)}
+    data-orientation={orientation}
+    data-querylane-slot="button-group"
+    {...props}
+  />
+);
 
-function ButtonGroupText({ className, render, ...props }: PartProps<"div">) {
-  return renderElement(
+const ButtonGroupText = ({ className, render, ...props }: PartProps<"div">) =>
+  renderElement(
     "div",
     {
       ...props,
@@ -36,24 +35,21 @@ function ButtonGroupText({ className, render, ...props }: PartProps<"div">) {
       slot: "button-group-text",
     }
   );
-}
 
-function ButtonGroupSeparator({
+const ButtonGroupSeparator = ({
   className,
   orientation = "vertical",
   ...props
-}: React.ComponentProps<typeof Separator>) {
-  return (
-    <Separator
-      className={cn(
-        "relative self-stretch bg-input data-[orientation=horizontal]:mx-px data-[orientation=horizontal]:w-auto data-[orientation=vertical]:my-px data-[orientation=vertical]:h-auto",
-        className
-      )}
-      data-querylane-slot="button-group-separator"
-      orientation={orientation}
-      {...props}
-    />
-  );
-}
+}: React.ComponentProps<typeof Separator>) => (
+  <Separator
+    className={cn(
+      "relative self-stretch bg-input data-[orientation=horizontal]:mx-px data-[orientation=horizontal]:w-auto data-[orientation=vertical]:my-px data-[orientation=vertical]:h-auto",
+      className
+    )}
+    data-querylane-slot="button-group-separator"
+    orientation={orientation}
+    {...props}
+  />
+);
 
 export { ButtonGroup, ButtonGroupSeparator, ButtonGroupText };

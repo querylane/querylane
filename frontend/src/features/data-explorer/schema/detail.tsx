@@ -1,7 +1,7 @@
 import { Database as DatabaseIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
-import { Tabs, TabsContent } from "@/components/querylane-ui/layout/tabs";
 import { Skeleton } from "@/components/ui/feedback/skeleton";
+import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
 import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
 import { CatalogSyncNotice } from "@/features/data-explorer/catalog/sync-notice";
 import { formatRows } from "@/features/data-explorer/format-rows";
@@ -21,21 +21,22 @@ import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { SchemaObjectsTable } from "./objects-table";
 
-const ExplorerSchemaMap = lazy(() =>
-  import("./map/explorer-schema-map").then(({ ExplorerSchemaMap: map }) => ({
-    default: map,
-  }))
+const ExplorerSchemaMap = lazy(
+  async () =>
+    await import("./map/explorer-schema-map").then(
+      ({ ExplorerSchemaMap: map }) => ({
+        default: map,
+      })
+    )
 );
 
 const ZERO_BYTES = 0n;
 
-function countStat(count: number, hasMore: boolean) {
-  return hasMore ? `${count.toLocaleString()}+` : count.toLocaleString();
-}
+const countStat = (count: number, hasMore: boolean) =>
+  hasMore ? `${count.toLocaleString()}+` : count.toLocaleString();
 
-function lowerBoundStat(formatted: string, hasMore: boolean) {
-  return hasMore ? `≥ ${formatted}` : formatted;
-}
+const lowerBoundStat = (formatted: string, hasMore: boolean) =>
+  hasMore ? `≥ ${formatted}` : formatted;
 
 const LOADING_SKELETON_KEYS = Array.from(
   { length: 8 },
@@ -44,26 +45,20 @@ const LOADING_SKELETON_KEYS = Array.from(
 
 const EMPTY_SCHEMA_SUMMARIES: SchemaSummary[] = [];
 
-function noopSchemaTabChange(_tab: SchemaDetailTab) {
-  return null;
-}
+const noopSchemaTabChange = (_tab: SchemaDetailTab) => null;
 
-function SchemaObjectsLoading() {
-  return (
-    <div
-      aria-label="Loading objects"
-      className="flex flex-col gap-2 rounded-lg border border-border p-3"
-      role="status"
-    >
-      <span className="sr-only">Loading objects</span>
-      {LOADING_SKELETON_KEYS.map((key) => (
-        <Skeleton aria-hidden="true" className="h-7 w-full" key={key} />
-      ))}
-    </div>
-  );
-}
+const SchemaObjectsLoading = () => (
+  <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+    <output aria-label="Loading objects" className="sr-only">
+      Loading objects
+    </output>
+    {LOADING_SKELETON_KEYS.map((key) => (
+      <Skeleton aria-hidden="true" className="h-7 w-full" key={key} />
+    ))}
+  </div>
+);
 
-function isSchemaDetailLoading({
+const isSchemaDetailLoading = ({
   tableCount,
   tablesError,
   tablesLoading,
@@ -77,26 +72,22 @@ function isSchemaDetailLoading({
   viewCount: number;
   viewsError: unknown;
   viewsLoading: boolean;
-}) {
-  return (
-    (tablesLoading || viewsLoading) &&
-    tableCount === 0 &&
-    viewCount === 0 &&
-    !(Boolean(tablesError) || Boolean(viewsError))
-  );
-}
+}) =>
+  (tablesLoading || viewsLoading) &&
+  tableCount === 0 &&
+  viewCount === 0 &&
+  !(Boolean(tablesError) || Boolean(viewsError));
 
-function hasSchemaLoadError(tablesError: unknown, viewsError: unknown) {
-  return Boolean(Boolean(tablesError) || viewsError);
-}
+const hasSchemaLoadError = (tablesError: unknown, viewsError: unknown) =>
+  Boolean(Boolean(tablesError) || viewsError);
 
-function SchemaDetailNotices({
+const SchemaDetailNotices = ({
   hasObjectsError,
   tablesSyncNotice,
 }: {
   hasObjectsError: boolean;
   tablesSyncNotice: ReturnType<typeof catalogSyncNotice> | undefined;
-}) {
+}) => {
   if (!(tablesSyncNotice || hasObjectsError)) {
     return null;
   }
@@ -114,9 +105,9 @@ function SchemaDetailNotices({
       ) : null}
     </div>
   );
-}
+};
 
-function SchemaDetail({
+const SchemaDetail = ({
   activeTab = "objects",
   databaseId = "",
   hasMoreTables = false,
@@ -156,7 +147,7 @@ function SchemaDetail({
   views: View[];
   viewsError: unknown;
   viewsLoading: boolean;
-}) {
+}) => {
   const totalSizeBytes =
     tables.reduce((sum, table) => sum + table.sizeBytes, ZERO_BYTES) +
     views.reduce((sum, view) => sum + view.sizeBytes, ZERO_BYTES);
@@ -188,6 +179,16 @@ function SchemaDetail({
     ((_schemaName: string, name: string) => {
       onSelectTable(name);
     });
+
+  const changeSchemaTab = (next: string | null) => {
+    if (next === null) {
+      return;
+    }
+
+    if (next === "objects" || next === "map") {
+      onTabChange(next);
+    }
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -230,15 +231,7 @@ function SchemaDetail({
 
       <Tabs
         className="min-h-0 flex-1 flex-col"
-        onValueChange={(next: string | null) => {
-          if (next === null) {
-            return;
-          }
-
-          if (next === "objects" || next === "map") {
-            onTabChange(next);
-          }
-        }}
+        onValueChange={changeSchemaTab}
         presentation="flush"
         value={activeTab}
       >
@@ -270,11 +263,8 @@ function SchemaDetail({
           {activeTab === "map" ? (
             <Suspense
               fallback={
-                <div
-                  className="flex min-h-0 flex-1 flex-col gap-2 p-4"
-                  role="status"
-                >
-                  <span className="sr-only">Loading schema map</span>
+                <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
+                  <output className="sr-only">Loading schema map</output>
                   <Skeleton aria-hidden="true" className="h-8 w-40" />
                   <Skeleton aria-hidden="true" className="h-64 w-full" />
                 </div>
@@ -295,6 +285,6 @@ function SchemaDetail({
       </Tabs>
     </div>
   );
-}
+};
 
 export { SchemaDetail };

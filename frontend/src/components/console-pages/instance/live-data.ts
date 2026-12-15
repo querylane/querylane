@@ -1,135 +1,227 @@
-import type { renderLoadedInstancePageContent } from "@/components/console-pages/instance/loaded-content";
-import type { InstanceSection } from "@/components/console-pages/instance/page-types";
-import type {
+import { keepPreviousData } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  extensionsForDatabaseQueryInput,
+  useListAllExtensionsQuery,
+} from "@/hooks/api/extension";
+import type { useGetInstanceQuery } from "@/hooks/api/instance/detail";
+import {
   useCheckInstanceActivityQuery,
   useCheckInstanceHealthQuery,
+  useGetInstanceOverviewQuery,
 } from "@/hooks/api/instance/observability";
-import type {
+import {
+  quantizedMetricsAnchor,
   useInstanceMetricsQuery,
   useInstancePreviousMetricsQuery,
 } from "@/hooks/api/metrics";
-import { metricRangeByHours } from "@/lib/metrics/ranges";
-import type { Status } from "@/protogen/google/rpc/status_pb";
-import type { InstanceOverview } from "@/protogen/querylane/console/v1alpha1/instance_pb";
-import type { QueryMetricsResponse } from "@/protogen/querylane/console/v1alpha1/metrics_pb";
+import { DEFAULT_METRIC_RANGE, metricRangeByHours } from "@/lib/metrics/ranges";
+import { buildInstanceName } from "@/lib/resources/names";
+import type { useInstanceAccess } from "./page-access";
+import type { InstanceSection, OverviewLiveData } from "./page-types";
+import { refreshEnabledQuery, refreshPageData } from "./refresh-data";
 
-function getVisiblePartialErrors(
-  isConnected: boolean,
-  partialErrors: Status[] | undefined
-) {
-  if (!isConnected) {
-    return [] satisfies Status[];
-  }
-
-  return partialErrors ?? [];
-}
-
-function getInstanceLiveDataVisibility({
-  isConnected,
-  section,
-}: {
-  isConnected: boolean;
-  section: InstanceSection;
-}) {
-  if (!isConnected) {
-    return {
-      activity: false,
-      overview: false,
-    };
-  }
-
-  const activity = section === "activity";
-  const overview = section === "overview";
-
-  return {
-    activity,
-    overview,
-  };
-}
-
-function getConnectedOverview({
-  isConnected,
-  overview,
-}: {
-  isConnected: boolean;
-  overview: InstanceOverview | undefined;
-}) {
-  if (!isConnected) {
-    return undefined;
-  }
-
-  return overview;
-}
-
-function getInstalledExtensionCount(
-  extensions:
-    | readonly {
-        installed: boolean;
-      }[]
-    | undefined
-) {
-  return extensions?.filter((extension) => extension.installed).length;
-}
-
-function getSettledMetricsResponse({
+const enabledData = <T>({
   data,
-  isPlaceholderData,
+  isEnabled,
 }: {
-  data: QueryMetricsResponse | undefined;
-  isPlaceholderData: boolean;
-}) {
-  if (isPlaceholderData) {
-    return undefined;
-  }
+  data: T;
+  isEnabled: boolean;
+}) => (isEnabled ? data : undefined);
 
-  return data;
-}
+const useOverviewMetrics = (instanceId: string, enabled: boolean) => {
+  const [rangeHours, setRangeHours] = useState(DEFAULT_METRIC_RANGE.hours);
+  const [anchorMs, setAnchorMs] = useState(quantizedMetricsAnchor);
 
-function buildInstanceLiveData({
-  activityQuery,
-  healthQuery,
-  metricsQuery,
-  previousMetricsQuery,
-  overview,
-  metricsRangeHours,
-  setMetricsRangeHours,
-}: {
-  activityQuery: ReturnType<typeof useCheckInstanceActivityQuery>;
-  healthQuery: ReturnType<typeof useCheckInstanceHealthQuery>;
-  metricsQuery: ReturnType<typeof useInstanceMetricsQuery>;
-  previousMetricsQuery: ReturnType<typeof useInstancePreviousMetricsQuery>;
-  overview: Parameters<typeof renderLoadedInstancePageContent>[0]["overview"];
-  metricsRangeHours: number;
-  setMetricsRangeHours: (hours: number) => void;
-}) {
+  const parameters = {
+    instanceId,
+    anchorMs,
+    rangeHours,
+    options: {
+      enabled,
+      placeholderData: keepPreviousData,
+      refetchOnWindowFocus: false,
+    },
+  };
+
+  const current = useInstanceMetricsQuery(parameters);
+  const previous = useInstancePreviousMetricsQuery(parameters);
+
+  const refreshMetrics = () => {
+    if (!enabled) {
+      return;
+    }
+
+    const next = quantizedMetricsAnchor();
+
+    if (next !== anchorMs) {
+      setAnchorMs(next);
+
+      return;
+    }
+
+    refreshEnabledQuery(current, "console.instance.metrics");
+
+    refreshEnabledQuery(previous, "console.instance.metrics");
+  };
+
   return {
-    activity: activityQuery.data?.activity,
-    lockStatistics: activityQuery.data?.lockStatistics,
-    activityPartialErrors: activityQuery.data?.partialErrors,
+    refreshMetrics,
+    data: {
+      handleRangeChange: setRangeHours,
+      metricsError: current.isError,
+      metricsPending: current.isPending,
+      metricsRange: metricRangeByHours(rangeHours),
+      metricsRefreshing: current.isPlaceholderData,
+      metricsResponse: enabledData(current),
+      previousMetricsResponse: previous.isPlaceholderData
+        ? undefined
+        : enabledData(previous),
+    },
+  };
+};
+
+const readActivityData = (
+  activityQuery: ReturnType<typeof useCheckInstanceActivityQuery>,
+  healthQuery: ReturnType<typeof useCheckInstanceHealthQuery>
+) => {
+  const activity = enabledData(activityQuery);
+  const health = enabledData(healthQuery);
+
+  return {
+    activity: activity?.activity,
+    lockStatistics: activity?.lockStatistics,
+    activityPartialErrors: activity?.partialErrors,
     activityPending: activityQuery.isPending,
     activityRefreshing: activityQuery.isFetching && !activityQuery.isPending,
     activityUpdatedAt: activityQuery.dataUpdatedAt,
-    connectionsMax: overview?.connections?.maxConnections,
-    handleRangeChange: setMetricsRangeHours,
-    health: healthQuery.data?.health,
-    healthPartialErrors: healthQuery.data?.partialErrors,
+    health: health?.health,
+    healthPartialErrors: health?.partialErrors,
     healthPending: healthQuery.isPending,
-    metricsError: metricsQuery.isError,
-    metricsPending: metricsQuery.isPending,
-    metricsRange: metricRangeByHours(metricsRangeHours),
-    metricsRefreshing: metricsQuery.isPlaceholderData,
-    metricsResponse: metricsQuery.data,
-    previousMetricsResponse: getSettledMetricsResponse({
-      data: previousMetricsQuery.data,
-      isPlaceholderData: previousMetricsQuery.isPlaceholderData,
-    }),
   };
-}
-
-export {
-  buildInstanceLiveData,
-  getConnectedOverview,
-  getInstalledExtensionCount,
-  getInstanceLiveDataVisibility,
-  getVisiblePartialErrors,
 };
+
+const useInstalledExtensions = ({
+  instanceId,
+  configuredDatabase,
+  canRead,
+  onOverview,
+}: {
+  instanceId: string;
+  configuredDatabase: string;
+  canRead: boolean;
+  onOverview: boolean;
+}) => {
+  const showCount = canRead && configuredDatabase.length > 0;
+
+  const extensionsQuery = useListAllExtensionsQuery(
+    extensionsForDatabaseQueryInput({
+      databaseId: configuredDatabase,
+      instanceId,
+    }),
+    {
+      enabled: showCount && onOverview,
+      refetchOnWindowFocus: false,
+    }
+  );
+
+  const installed = showCount
+    ? extensionsQuery.data?.extensions.filter(
+        (extension) => extension.installed
+      ).length
+    : undefined;
+
+  return { extensionsQuery, extensionsInstalledCount: installed };
+};
+
+const useInstanceLiveData = ({
+  access,
+  instanceId,
+  instanceQuery,
+  isConnected,
+  retryInstanceCatalog,
+  section,
+}: {
+  access: ReturnType<typeof useInstanceAccess>;
+  instanceId: string;
+  instanceQuery: ReturnType<typeof useGetInstanceQuery>;
+  isConnected: boolean;
+  retryInstanceCatalog: () => Promise<unknown>;
+  section: InstanceSection;
+}) => {
+  const input = { name: buildInstanceName(instanceId) };
+  const onOverview = isConnected && section === "overview";
+
+  const configuredDatabase =
+    instanceQuery.data?.instance?.config?.database ?? "";
+
+  const overviewQuery = useGetInstanceOverviewQuery(input, {
+    enabled: isConnected && access.activity,
+    refetchOnWindowFocus: false,
+  });
+
+  const { refreshMetrics, data: metrics } = useOverviewMetrics(
+    instanceId,
+    onOverview && access.metrics
+  );
+
+  const healthQuery = useCheckInstanceHealthQuery(input, {
+    enabled: onOverview && access.activity,
+    refetchOnWindowFocus: false,
+  });
+
+  const activityQuery = useCheckInstanceActivityQuery(input, {
+    enabled: isConnected && section === "activity" && access.activity,
+    refetchOnWindowFocus: false,
+  });
+
+  const { extensionsQuery, extensionsInstalledCount } = useInstalledExtensions({
+    instanceId,
+    configuredDatabase,
+    canRead: access.extensions && isConnected,
+    onOverview,
+  });
+
+  const handleRefresh = () => {
+    refreshEnabledQuery(instanceQuery, "console.instance");
+
+    refreshEnabledQuery(overviewQuery, "console.instance.overview");
+
+    refreshMetrics();
+
+    refreshEnabledQuery(healthQuery, "console.instance.health");
+
+    refreshEnabledQuery(activityQuery, "console.instance.activity");
+
+    refreshEnabledQuery(extensionsQuery, "console.instance.extensions");
+
+    refreshPageData(retryInstanceCatalog, "console.instance.catalog");
+  };
+
+  const summary = enabledData(overviewQuery);
+  const overview = summary?.instanceOverview;
+
+  const liveData = {
+    ...metrics,
+    ...readActivityData(activityQuery, healthQuery),
+    activityUnavailable: access.activityUnavailable,
+    metricsUnavailable: access.metricsUnavailable,
+    connectionsMax: overview?.connections?.maxConnections,
+  } satisfies OverviewLiveData;
+
+  return {
+    extensionsInstalledCount,
+    handleRefresh,
+    liveData,
+    overview,
+    overviewQuery,
+    partialErrors: isConnected
+      ? [
+          ...(instanceQuery.data?.partialErrors ?? []),
+          ...(summary?.partialErrors ?? []),
+        ]
+      : [],
+  };
+};
+
+export { useInstanceLiveData };

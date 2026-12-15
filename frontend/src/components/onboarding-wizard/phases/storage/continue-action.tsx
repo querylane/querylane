@@ -1,13 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import { useId } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
 
-export function UiConfiguredContinueAction({
+export const UiConfiguredContinueAction = ({
   canContinue,
   isValid,
   onContinue,
@@ -15,7 +15,7 @@ export function UiConfiguredContinueAction({
   canContinue: boolean;
   isValid: boolean;
   onContinue: () => void;
-}) {
+}) => {
   const disabledReasonId = useId();
 
   const disabledReason = isValid
@@ -51,4 +51,4 @@ export function UiConfiguredContinueAction({
       </span>
     </>
   );
-}
+};

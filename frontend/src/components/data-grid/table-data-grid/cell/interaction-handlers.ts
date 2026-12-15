@@ -26,7 +26,7 @@ interface ContextMenuState {
   top: number;
 }
 
-function buildCellInteractionHandlers({
+const buildCellInteractionHandlers = ({
   cellSelectionStore,
   contextMenu,
   dataColumnCount,
@@ -42,11 +42,11 @@ function buildCellInteractionHandlers({
   rowCount: number;
   selectionActions: SelectionActions;
   setContextMenu: (next: ContextMenuState | null) => void;
-}) {
-  function handleCellMouseDown(
+}) => {
+  const handleCellMouseDown = (
     args: CellMouseArgs<GridRow>,
     event: CellMouseEvent
-  ) {
+  ) => {
     if (
       event.button !== 0 ||
       !isSelectableDataColumn(args.column.key) ||
@@ -65,12 +65,12 @@ function buildCellInteractionHandlers({
         extend: event.shiftKey,
       }
     );
-  }
+  };
 
-  function handleCellKeyDown(
+  const handleCellKeyDown = (
     args: CellKeyDownArgs<GridRow>,
     event: CellKeyboardEvent
-  ) {
+  ) => {
     if (
       args.mode !== "ACTIVE" ||
       args.column === undefined ||
@@ -121,12 +121,12 @@ function buildCellInteractionHandlers({
       { idx: next.columnIndex, rowIdx: next.rowIndex },
       { shouldFocus: true }
     );
-  }
+  };
 
-  function handleCellContextMenu(
+  const handleCellContextMenu = (
     args: CellMouseArgs<GridRow>,
     event: CellMouseEvent
-  ) {
+  ) => {
     if (isGridActionColumnKey(args.column.key)) {
       return;
     }
@@ -142,31 +142,31 @@ function buildCellInteractionHandlers({
       row: args.row,
       top: event.clientY,
     });
-  }
+  };
 
-  function handleContextMenuCopyCell() {
+  const handleContextMenuCopyCell = () => {
     if (!contextMenu) {
       return;
     }
 
     selectionActions.copyCellValue(contextMenu.row, contextMenu.columnKey);
-  }
+  };
 
-  function handleContextMenuCopyRow() {
+  const handleContextMenuCopyRow = () => {
     if (!contextMenu) {
       return;
     }
 
     selectionActions.copyRowValues(contextMenu.row);
-  }
+  };
 
-  function handleContextMenuCopyRowAsSql() {
+  const handleContextMenuCopyRowAsSql = () => {
     if (!contextMenu) {
       return;
     }
 
     selectionActions.copyRowAsSqlInsert(contextMenu.row);
-  }
+  };
 
   return {
     handleCellContextMenu,
@@ -176,7 +176,7 @@ function buildCellInteractionHandlers({
     handleContextMenuCopyRow,
     handleContextMenuCopyRowAsSql,
   };
-}
+};
 
 export type { ContextMenuState };
 

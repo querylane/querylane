@@ -1,22 +1,24 @@
-import { type LucideIcon, RefreshCw, Terminal } from "lucide-react";
+import { cn } from "cn";
+import type { LucideIcon } from "lucide-react";
+import { RefreshCw, Terminal } from "lucide-react";
 import { useEffect } from "react";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import { Button } from "@/components/ui/buttons/button";
+import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardAction,
   CardHeader,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import {
   Alert,
   AlertDescription,
-} from "@/components/querylane-ui/feedback/alert";
+} from "@/components/ui/querylane/feedback/alert";
 import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
-import { BashSyntaxHighlight } from "@/components/querylane-ui/syntax/bash";
-import { Button } from "@/components/ui/buttons/button";
-import { CopyIconButton } from "@/components/ui/buttons/copy-icon-button";
+} from "@/components/ui/querylane/layout/tabs";
+import { BashSyntaxHighlight } from "@/components/ui/querylane/syntax/bash";
 import {
   deriveDefinitionSections,
   formatQualifiedTableName,
@@ -43,14 +45,13 @@ import type {
 } from "@/hooks/api/table/structure";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import type {
   Table_TableType,
   TableConstraint,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { DefinitionSectionCard, ReferencedTablesCard } from "./cards";
 
-function DefinitionSideCard({
+const DefinitionSideCard = ({
   action,
   children,
   icon: Icon,
@@ -60,7 +61,9 @@ function DefinitionSideCard({
   children: React.ReactNode;
   icon: LucideIcon;
   title: string;
-}) {
+}) => {
+  const hasAction = Boolean(action);
+
   return (
     <Card className="min-w-0" presentation="flush" size="sm">
       <CardHeader presentation="definition">
@@ -68,16 +71,16 @@ function DefinitionSideCard({
           <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
           {title}
         </h2>
-        {Boolean(action) ? <CardAction>{action}</CardAction> : null}
+        {hasAction ? <CardAction>{action}</CardAction> : null}
       </CardHeader>
       <CardContent presentation="compact">{children}</CardContent>
     </Card>
   );
-}
+};
 
-function dependencyReferences(constraints: TableConstraint[]) {
-  return constraints.flatMap((constraint) => {
-    if (!constraint.referencedTable) {
+const dependencyReferences = (constraints: TableConstraint[]) =>
+  constraints.flatMap((constraint) => {
+    if (constraint.referencedTable === "") {
       return [];
     }
 
@@ -91,9 +94,8 @@ function dependencyReferences(constraints: TableConstraint[]) {
       }`,
     ];
   });
-}
 
-function dumpCommand({
+const dumpCommand = ({
   databaseId,
   qualifiedTableName,
   tableName,
@@ -101,8 +103,8 @@ function dumpCommand({
   databaseId: string;
   qualifiedTableName: string;
   tableName: string;
-}) {
-  return [
+}) =>
+  [
     'pg_dump -h "$POSTGRES_HOST" \\',
     `  -U "$POSTGRES_ROLE" -d "\${DATABASE_NAME:-${shellDoubleQuoteEscape(databaseId)}}" \\`,
     "  --schema-only --no-owner --no-privileges \\",
@@ -110,9 +112,8 @@ function dumpCommand({
       `${tableName}.sql`
     )}`,
   ].join("\n");
-}
 
-function DefinitionCommandStep({
+const DefinitionCommandStep = ({
   command,
   number,
   title,
@@ -120,33 +121,31 @@ function DefinitionCommandStep({
   command: string;
   number: number;
   title: string;
-}) {
-  return (
-    <div className="max-w-full min-w-0 overflow-hidden rounded-lg border">
-      <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-2">
-        <span className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/20 font-mono text-xs">
-          {number}
-        </span>
-        <h3 className="text-xs font-medium">{title}</h3>
-        <CopyIconButton
-          ariaLabel={`Copy ${title.toLowerCase()} command`}
-          className="ml-auto"
-          value={command}
-        />
-      </div>
-      <section
-        aria-label={`${title} command`}
-        className="max-w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        <pre className="min-h-14 w-max min-w-full bg-transparent p-3 font-mono text-xs leading-relaxed whitespace-pre">
-          <BashSyntaxHighlight code={command} />
-        </pre>
-      </section>
+}) => (
+  <div className="max-w-full min-w-0 overflow-hidden rounded-lg border">
+    <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-2">
+      <span className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/20 font-mono text-xs">
+        {number}
+      </span>
+      <h3 className="text-xs font-medium">{title}</h3>
+      <CopyIconButton
+        ariaLabel={`Copy ${title.toLowerCase()} command`}
+        className="ml-auto"
+        value={command}
+      />
     </div>
-  );
-}
+    <section
+      aria-label={`${title} command`}
+      className="max-w-full overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      <pre className="min-h-14 w-max min-w-full bg-transparent p-3 font-mono text-xs leading-relaxed whitespace-pre">
+        <BashSyntaxHighlight code={command} />
+      </pre>
+    </section>
+  </div>
+);
 
-function ReproduceLocallyCard({
+const ReproduceLocallyCard = ({
   command,
   databaseId,
   schemaName,
@@ -156,7 +155,7 @@ function ReproduceLocallyCard({
   databaseId: string;
   schemaName: string;
   tableName: string;
-}) {
+}) => {
   const createDatabaseCommand = `createdb -h localhost "\${DATABASE_NAME:-${shellDoubleQuoteEscape(databaseId)}}"`;
   const dumpFileName = `${tableName}.sql`;
 
@@ -248,17 +247,15 @@ function ReproduceLocallyCard({
       </div>
     </DefinitionSideCard>
   );
-}
+};
 
-function shellSingleQuote(value: string) {
-  return `'${value.replaceAll("'", "'\"'\"'")}'`;
-}
+const shellSingleQuote = (value: string) =>
+  `'${value.replaceAll("'", "'\"'\"'")}'`;
 
-function shellDoubleQuoteEscape(value: string) {
-  return value.replaceAll(/(?<capture1>[\\"$`])/gu, "\\$1");
-}
+const shellDoubleQuoteEscape = (value: string) =>
+  value.replaceAll(/(?<capture1>[\\"$`])/gu, "\\$1");
 
-function DefinitionTab({
+const DefinitionTab = ({
   columnsQuery,
   constraintsQuery,
   databaseId,
@@ -282,7 +279,7 @@ function DefinitionTab({
   tableName: string;
   tableType: Table_TableType;
   triggersQuery: ReturnType<typeof useListTableTriggersQuery>;
-}) {
+}) => {
   const { refetch: refetchColumns } = columnsQuery;
   const { refetch: refetchConstraints } = constraintsQuery;
   const { refetch: refetchIndexes } = indexesQuery;
@@ -290,10 +287,10 @@ function DefinitionTab({
   const { refetch: refetchPolicies } = policiesQuery;
   const { refetch: refetchTriggers } = triggersQuery;
 
-  useEffect(
-    function refreshDefinitionOnOpen() {
-      handleAsyncAction(() =>
-        Promise.all([
+  const refreshDefinitionOnOpen = function refreshDefinitionOnOpen() {
+    handleAsyncAction(
+      async () =>
+        await Promise.all([
           refetchColumns(),
           refetchConstraints(),
           refetchIndexes(),
@@ -301,17 +298,17 @@ function DefinitionTab({
           refetchPolicies(),
           refetchTriggers(),
         ])
-      )();
-    },
-    [
-      refetchColumns,
-      refetchConstraints,
-      refetchIndexes,
-      refetchPartitionMetadata,
-      refetchPolicies,
-      refetchTriggers,
-    ]
-  );
+    )();
+  };
+
+  useEffect(refreshDefinitionOnOpen, [
+    refetchColumns,
+    refetchConstraints,
+    refetchIndexes,
+    refetchPartitionMetadata,
+    refetchPolicies,
+    refetchTriggers,
+  ]);
 
   const toolbar = deriveMetadataToolbar([
     columnsQuery,
@@ -457,6 +454,6 @@ function DefinitionTab({
       </p>
     </div>
   );
-}
+};
 
 export { DefinitionTab };

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import { z } from "zod";
 
-const ROOT = resolve(import.meta.dirname, "../..");
+const ROOT = nodePath.resolve(import.meta.dirname, "../..");
 
 const RULE_TOOLS = [
   "biome",
@@ -58,17 +58,17 @@ const inventorySchema = z.object({
   landmines: z.array(ruleEntry),
 });
 
-function readJson(path: string) {
-  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+const readJson = (path: string) => {
+  const value: unknown = JSON.parse(readFileSync(path, "utf-8"));
 
   return value;
-}
+};
 
-async function assertDelegatedOwners(
+const assertDelegatedOwners = async (
   inventory: z.infer<typeof inventorySchema>,
   compiler: ReadonlySet<string>
-) {
-  const biomeModule: unknown = await import(join(ROOT, "biome.jsonc"));
+) => {
+  const biomeModule: unknown = await import(nodePath.join(ROOT, "biome.jsonc"));
 
   const biome = z
     .object({
@@ -113,15 +113,15 @@ async function assertDelegatedOwners(
       );
     }
   }
-}
+};
 
-function assertToolVersions(inventory: z.infer<typeof inventorySchema>) {
+const assertToolVersions = (inventory: z.infer<typeof inventorySchema>) => {
   const manifest = z
     .object({
       dependencies: z.record(z.string(), z.string()),
       devDependencies: z.record(z.string(), z.string()),
     })
-    .parse(readJson(join(ROOT, "package.json")));
+    .parse(readJson(nodePath.join(ROOT, "package.json")));
 
   for (const [name, version] of Object.entries(inventory.versions)) {
     if (
@@ -135,7 +135,9 @@ function assertToolVersions(inventory: z.infer<typeof inventorySchema>) {
 
     const installed = z
       .object({ version: z.string() })
-      .parse(readJson(join(ROOT, "node_modules", name, "package.json")));
+      .parse(
+        readJson(nodePath.join(ROOT, "node_modules", name, "package.json"))
+      );
 
     if (installed.version !== version) {
       throw new Error(
@@ -143,7 +145,7 @@ function assertToolVersions(inventory: z.infer<typeof inventorySchema>) {
       );
     }
   }
-}
+};
 
 export {
   assertDelegatedOwners,

@@ -1,6 +1,7 @@
 import type { VisualizationDirection } from "../database-visualization-store";
 import type { VisualizationEdge, VisualizationNode } from "../graph-model";
-import { type FlowCanvasDensity, flowDimensions, nodeHeight } from "./geometry";
+import type { FlowCanvasDensity } from "./geometry";
+import { flowDimensions, nodeHeight } from "./geometry";
 
 interface PositionedVisualizationNode {
   node: VisualizationNode;
@@ -35,20 +36,19 @@ const NODE_KIND_LAYOUT_ORDER = {
   view: 4,
 } satisfies Record<VisualizationNode["kind"], number>;
 
-function childRank(ranks: Map<string, number>, source: string, target: string) {
-  return Math.max(
-    ranks.get(target) ?? FIRST_RANK,
-    (ranks.get(source) ?? 0) + 1
-  );
-}
+const childRank = (
+  ranks: Map<string, number>,
+  source: string,
+  target: string
+) => Math.max(ranks.get(target) ?? FIRST_RANK, (ranks.get(source) ?? 0) + 1);
 
-function createRankGraph({
+const createRankGraph = ({
   edges,
   nodes,
 }: {
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
-}) {
+}) => {
   const order = new Map<string, number>();
   const firstParent = new Map<string, number>();
   const incomingCounts = new Map<string, number>();
@@ -89,9 +89,9 @@ function createRankGraph({
     outgoing,
     ranks,
   } satisfies RankGraph;
-}
+};
 
-function rootNodes(incomingCounts: ReadonlyMap<string, number>) {
+const rootNodes = (incomingCounts: ReadonlyMap<string, number>) => {
   const queue: string[] = [];
 
   for (const [id, count] of incomingCounts) {
@@ -101,9 +101,9 @@ function rootNodes(incomingCounts: ReadonlyMap<string, number>) {
   }
 
   return queue;
-}
+};
 
-function applyAcyclicRanks({ incomingCounts, outgoing, ranks }: RankGraph) {
+const applyAcyclicRanks = ({ incomingCounts, outgoing, ranks }: RankGraph) => {
   const queue = rootNodes(incomingCounts);
 
   for (const source of queue) {
@@ -121,10 +121,11 @@ function applyAcyclicRanks({ incomingCounts, outgoing, ranks }: RankGraph) {
       }
     }
   }
-}
+};
 
-function rankOrder({ firstParent, order }: RankGraph) {
-  return (left: VisualizationNode, right: VisualizationNode) => {
+const rankOrder =
+  ({ firstParent, order }: RankGraph) =>
+  (left: VisualizationNode, right: VisualizationNode) => {
     const leftIndex = order.get(left.id) ?? 0;
     const rightIndex = order.get(right.id) ?? 0;
 
@@ -135,9 +136,8 @@ function rankOrder({ firstParent, order }: RankGraph) {
       leftIndex - rightIndex
     );
   };
-}
 
-function positionRankNodes({
+const positionRankNodes = ({
   density,
   direction,
   nodes,
@@ -147,7 +147,7 @@ function positionRankNodes({
   direction: VisualizationDirection;
   nodes: VisualizationNode[];
   rankOffset: number;
-}) {
+}) => {
   const dimensions = flowDimensions(density);
 
   let crossAxisSpan = Math.max(0, nodes.length - 1) * dimensions.nodesep;
@@ -172,9 +172,9 @@ function positionRankNodes({
 
     return { node, position };
   });
-}
+};
 
-function rankAxisSize({
+const rankAxisSize = ({
   density,
   direction,
   nodes,
@@ -182,7 +182,7 @@ function rankAxisSize({
   density: FlowCanvasDensity;
   direction: VisualizationDirection;
   nodes: VisualizationNode[];
-}) {
+}) => {
   const dimensions = flowDimensions(density);
 
   if (direction === "LR") {
@@ -196,9 +196,9 @@ function rankAxisSize({
   }
 
   return height;
-}
+};
 
-function positionNodes({
+const positionNodes = ({
   density,
   direction,
   edges,
@@ -208,7 +208,7 @@ function positionNodes({
   direction: VisualizationDirection;
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
-}) {
+}) => {
   const dimensions = flowDimensions(density);
   const graph = createRankGraph({ edges, nodes });
 
@@ -248,6 +248,6 @@ function positionNodes({
   }
 
   return positionedNodes;
-}
+};
 
 export { positionNodes };

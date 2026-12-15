@@ -149,7 +149,7 @@ const orderPolicies = [
   },
 ];
 
-function readRowsResponse({
+const readRowsResponse = ({
   email = "ada@example.com",
   nextPageToken = "page-2",
   pageToken,
@@ -159,9 +159,10 @@ function readRowsResponse({
   nextPageToken?: string;
   pageToken?: unknown;
   rowCount?: string;
-} = {}) {
-  const rowId = Boolean(pageToken) ? "2" : "1";
-  const rowEmail = Boolean(pageToken) ? "grace@example.com" : email;
+} = {}) => {
+  const nextPage = typeof pageToken === "string" && pageToken.length > 0;
+  const rowId = nextPage ? "2" : "1";
+  const rowEmail = nextPage ? "grace@example.com" : email;
 
   return {
     nextPageToken,
@@ -188,16 +189,16 @@ function readRowsResponse({
       ],
     },
   };
-}
+};
 
-function mockSelectedSchema(page: Page) {
-  return mockRpcWith(page, "SchemaService/GetSchema", ({ name }) => ({
+const mockSelectedSchema = async (page: Page) => {
+  await mockRpcWith(page, "SchemaService/GetSchema", ({ name }) => ({
     schema: schemaRows.find((row) => row.name === name) ?? schemaRows[0],
   }));
-}
+};
 
-function mockSelectedTable(page: Page) {
-  return mockRpcResponse(page, "TableService/GetTable", ({ name }) => {
+const mockSelectedTable = async (page: Page) => {
+  await mockRpcResponse(page, "TableService/GetTable", ({ name }) => {
     const table = [...publicTables, ...billingTables].find(
       (row) => row.name === name
     );
@@ -206,10 +207,10 @@ function mockSelectedTable(page: Page) {
       ? Response.json({ table })
       : Response.json({ code: "not_found" }, { status: HTTP_NOT_FOUND });
   });
-}
+};
 
-function mockSelectedView(page: Page) {
-  return mockRpcWith(page, "ViewService/GetView", ({ name }) => ({
+const mockSelectedView = async (page: Page) => {
+  await mockRpcWith(page, "ViewService/GetView", ({ name }) => ({
     view: {
       comment: "Customers with an active subscription",
       displayName:
@@ -219,9 +220,9 @@ function mockSelectedView(page: Page) {
       viewType: "VIEW_TYPE_STANDARD",
     },
   }));
-}
+};
 
-async function mockExplorerShell(page: Page) {
+const mockExplorerShell = async (page: Page) => {
   await mockReadyOnboarding(page);
 
   await mockApiManagedReadyConsole(page);
@@ -247,9 +248,9 @@ async function mockExplorerShell(page: Page) {
   await mockSelectedSchema(page);
 
   await mockSelectedView(page);
-}
+};
 
-async function mockTableCatalog(page: Page) {
+const mockTableCatalog = async (page: Page) => {
   await mockSelectedTable(page);
 
   await mockRpcWith(page, "TableService/ListTables", ({ parent }) => ({
@@ -283,9 +284,9 @@ async function mockTableCatalog(page: Page) {
   await mockRpc(page, "TableService/ListTableTriggers", {
     triggers: orderTriggers,
   });
-}
+};
 
-async function mockDefaultReadRows(page: Page) {
+const mockDefaultReadRows = async (page: Page) => {
   await mockRpc(page, "TableDataService/ReadRows", {
     nextPageToken: "page-2",
     resultSet: {
@@ -303,25 +304,62 @@ async function mockDefaultReadRows(page: Page) {
       ],
     },
   });
-}
+};
 
-function mockPaginatedReadRows(page: Page) {
-  return mockRpcWith(page, "TableDataService/ReadRows", ({ pageToken }) =>
+const mockPaginatedReadRows = async (page: Page) => {
+  await mockRpcWith(page, "TableDataService/ReadRows", ({ pageToken }) =>
     readRowsResponse({
       nextPageToken:
         typeof pageToken === "string" && pageToken.length > 0 ? "" : "page-2",
       pageToken,
     })
   );
-}
+};
 
-async function mockDataExplorerApp(page: Page) {
+const serveBinaryPreviews = async (page: Page) => {
+  const binary = {
+    dataType: "DATA_TYPE_BINARY",
+    rawType: "bytea",
+    mayTruncate: true,
+  };
+
+  const columns = [
+    orderColumns[0],
+    { ...binary, columnName: "invoice" },
+    { ...binary, columnName: "empty_file" },
+  ];
+
+  await mockRpc(page, "TableService/ListTableColumns", { columns });
+
+  await mockRpc(page, "TableDataService/ReadRows", {
+    resultSet: {
+      columns,
+      rowIdentity: { columnNames: ["id"], source: "SOURCE_PRIMARY_KEY" },
+      rows: [
+        {
+          rowKey: "orders/1",
+          values: [
+            { value: { int64Value: "1" } },
+            {
+              fullSizeBytes: "2048",
+              truncated: true,
+              value: { bytesValue: "" },
+            },
+            { value: { bytesValue: "" } },
+          ],
+        },
+      ],
+    },
+  });
+};
+
+const mockDataExplorerApp = async (page: Page) => {
   await mockExplorerShell(page);
 
   await mockTableCatalog(page);
 
   await mockDefaultReadRows(page);
-}
+};
 
 export {
   mockDataExplorerApp,
@@ -329,4 +367,5 @@ export {
   mockExplorerShell,
   mockPaginatedReadRows,
   mockTableCatalog,
+  serveBinaryPreviews,
 };

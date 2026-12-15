@@ -1,7 +1,5 @@
-import {
-  type GrantsType,
-  roleDetailSearchSchema,
-} from "@/components/console-pages/role/detail/role-detail-search";
+import type { GrantsType } from "@/components/console-pages/role/detail/role-detail-search";
+import { roleDetailSearchSchema } from "@/components/console-pages/role/detail/role-detail-search";
 import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 const SLUG_TO_OBJECT_TYPE: Record<GrantsType, GrantObjectType> = {
@@ -16,41 +14,30 @@ const SLUG_TO_OBJECT_TYPE: Record<GrantsType, GrantObjectType> = {
   views: GrantObjectType.VIEW,
 };
 
-function slugForObjectType(type: GrantObjectType) {
+const slugForObjectType = (type: GrantObjectType) => {
   const slug = Object.entries(SLUG_TO_OBJECT_TYPE).find(
     ([, objectType]) => objectType === type
   )?.[0];
 
   return roleDetailSearchSchema.shape.grantsType.parse(slug);
-}
+};
 
-function grantObjectTypeFilterToken(type: GrantObjectType) {
-  switch (type) {
-    case GrantObjectType.DATABASE:
-      return "DATABASE";
-    case GrantObjectType.SCHEMA:
-      return "SCHEMA";
-    case GrantObjectType.TABLE:
-      return "TABLE";
-    case GrantObjectType.VIEW:
-      return "VIEW";
-    case GrantObjectType.MATERIALIZED_VIEW:
-      return "MATERIALIZED_VIEW";
-    case GrantObjectType.SEQUENCE:
-      return "SEQUENCE";
-    case GrantObjectType.FOREIGN_TABLE:
-      return "FOREIGN_TABLE";
-    case GrantObjectType.FUNCTION:
-      return "FUNCTION";
-    case GrantObjectType.LARGE_OBJECT:
-      return "LARGE_OBJECT";
-    case GrantObjectType.UNSPECIFIED:
-    default:
-      return undefined;
-  }
-}
+const FILTER_TOKEN_BY_OBJECT_TYPE: Partial<Record<GrantObjectType, string>> = {
+  [GrantObjectType.DATABASE]: "DATABASE",
+  [GrantObjectType.SCHEMA]: "SCHEMA",
+  [GrantObjectType.TABLE]: "TABLE",
+  [GrantObjectType.VIEW]: "VIEW",
+  [GrantObjectType.MATERIALIZED_VIEW]: "MATERIALIZED_VIEW",
+  [GrantObjectType.SEQUENCE]: "SEQUENCE",
+  [GrantObjectType.FOREIGN_TABLE]: "FOREIGN_TABLE",
+  [GrantObjectType.FUNCTION]: "FUNCTION",
+  [GrantObjectType.LARGE_OBJECT]: "LARGE_OBJECT",
+};
 
-function grantObjectTypeFilterTokenForSlug(slug: string) {
+const grantObjectTypeFilterToken = (type: GrantObjectType) =>
+  FILTER_TOKEN_BY_OBJECT_TYPE[type];
+
+const grantObjectTypeFilterTokenForSlug = (slug: string) => {
   const objectType = Object.entries(SLUG_TO_OBJECT_TYPE).find(
     ([candidate]) => candidate === slug
   )?.[1];
@@ -58,7 +45,7 @@ function grantObjectTypeFilterTokenForSlug(slug: string) {
   return objectType === undefined
     ? undefined
     : grantObjectTypeFilterToken(objectType);
-}
+};
 
 export {
   grantObjectTypeFilterToken,

@@ -29,7 +29,10 @@ const useAgentAccessStore = create<AgentAccessState>()((set, get) => ({
   },
 }));
 
-function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
+const requestAgentApproval = async (
+  action: AgentAction,
+  signal: AbortSignal
+) => {
   const state = useAgentAccessStore.getState();
 
   if (
@@ -38,13 +41,13 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
     signal.aborted ||
     state.approval
   ) {
-    return Promise.resolve(false);
+    return false;
   }
 
   const { approvalGuard } = useAgentDraftStore.getState();
 
   if (approvalGuard && !approvalGuard(action)) {
-    return Promise.resolve(false);
+    return false;
   }
 
   const location = globalThis.location.href;
@@ -53,7 +56,7 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
 
   let settled = false;
 
-  function decide(approved: boolean) {
+  const decide = (approved: boolean) => {
     if (settled) {
       return;
     }
@@ -67,21 +70,22 @@ function requestAgentApproval(action: AgentAction, signal: AbortSignal) {
     approval.resolve(
       approved &&
         useAgentAccessStore.getState().enabled &&
+        !useAgentDraftStore.getState().reviewPending &&
         globalThis.location.href === location &&
         !signal.aborted &&
         (!approvalGuard || approvalGuard(action))
     );
-  }
+  };
 
-  function cancel() {
+  const cancel = () => {
     decide(false);
-  }
+  };
 
   signal.addEventListener("abort", cancel, { once: true });
 
   useAgentAccessStore.setState({ approval: { action, decide } });
 
-  return approval.promise;
-}
+  return await approval.promise;
+};
 
 export { requestAgentApproval, useAgentAccessStore };

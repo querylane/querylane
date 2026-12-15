@@ -50,37 +50,46 @@ const CONNECT_CONTENT_TYPE_PATTERN =
 
 const UNARY_JSON_CONTENT_TYPE_PATTERN = /^application\/json\b/iu;
 
-function describeUnexpectedResponse(info: UnexpectedResponseInfo) {
+const describeUnexpectedResponse = (info: UnexpectedResponseInfo) => {
   switch (info.kind) {
-    case "redirect":
+    case "redirect": {
       return {
         retryGuidance: RELOAD_SIGN_IN_GUIDANCE,
         summary:
           "The request was redirected instead of reaching the Querylane API. A sign-in page or proxy may have intercepted it.",
         title: UNEXPECTED_RESPONSE_TITLE,
       } satisfies UnexpectedResponsePresentation;
-    case "auth":
+    }
+    case "auth": {
       return {
         retryGuidance: RELOAD_SIGN_IN_GUIDANCE,
         summary: `The server returned an access error page (HTTP ${info.status}) instead of an API response. Your session may have expired.`,
         title: UNEXPECTED_RESPONSE_TITLE,
       } satisfies UnexpectedResponsePresentation;
-    case "server":
+    }
+    case "server": {
       return {
         retryGuidance:
           "Retry in a moment. If the problem persists, check that the Querylane server is running.",
         summary: `The server returned a gateway error page (HTTP ${info.status}) instead of an API response. The Querylane server may be down or restarting.`,
         title: UNEXPECTED_RESPONSE_TITLE,
       } satisfies UnexpectedResponsePresentation;
-    case "unexpected":
-    default:
+    }
+
+    case "unexpected": {
       return {
         retryGuidance: "Reload the page and try again.",
         summary: `The server returned an unexpected ${info.contentType ?? "unknown"} response (HTTP ${info.status}) instead of an API response. A proxy in front of Querylane may have intercepted the request.`,
         title: UNEXPECTED_RESPONSE_TITLE,
       } satisfies UnexpectedResponsePresentation;
+    }
+    default: {
+      throw new TypeError(
+        `Unexpected response category: ${String(info.kind satisfies never)}`
+      );
+    }
   }
-}
+};
 
 class UnexpectedResponseError extends Error {
   readonly info: UnexpectedResponseInfo;
@@ -93,15 +102,13 @@ class UnexpectedResponseError extends Error {
   }
 }
 
-function isConnectContentType(contentType: string | null) {
-  return contentType !== null && CONNECT_CONTENT_TYPE_PATTERN.test(contentType);
-}
+const isConnectContentType = (contentType: string | null) =>
+  contentType !== null && CONNECT_CONTENT_TYPE_PATTERN.test(contentType);
 
-function isRedirectStatus(status: number) {
-  return status >= REDIRECT_STATUS_MIN && status < REDIRECT_STATUS_LIMIT;
-}
+const isRedirectStatus = (status: number) =>
+  status >= REDIRECT_STATUS_MIN && status < REDIRECT_STATUS_LIMIT;
 
-function classifyUnexpectedResponseKind(status: number) {
+const classifyUnexpectedResponseKind = (status: number) => {
   if (status === 0 || isRedirectStatus(status)) {
     return "redirect";
   }
@@ -115,15 +122,12 @@ function classifyUnexpectedResponseKind(status: number) {
   }
 
   return "unexpected";
-}
+};
 
-function isRedirectResponse(response: Pick<Response, "status" | "type">) {
-  return (
-    response.type === "opaqueredirect" || isRedirectStatus(response.status)
-  );
-}
+const isRedirectResponse = (response: Pick<Response, "status" | "type">) =>
+  response.type === "opaqueredirect" || isRedirectStatus(response.status);
 
-function sanitizeBodySnippet(text: string) {
+const sanitizeBodySnippet = (text: string) => {
   const compact = text.replaceAll(/\s+/gu, " ").trim();
 
   if (!compact) {
@@ -131,34 +135,31 @@ function sanitizeBodySnippet(text: string) {
   }
 
   return compact.slice(0, BODY_SNIPPET_MAX_LENGTH);
-}
+};
 
-async function readBodySnippet(response: Response) {
+const readBodySnippet = async (response: Response) => {
   try {
     return sanitizeBodySnippet(await response.text());
   } catch {
     return null;
   }
-}
+};
 
-function buildUnexpectedResponseError(
+const buildUnexpectedResponseError = (
   response: Response,
   bodySnippet: string | null
-) {
-  return new UnexpectedResponseError({
+) =>
+  new UnexpectedResponseError({
     bodySnippet,
     contentType: response.headers.get("content-type"),
     kind: classifyUnexpectedResponseKind(response.status),
     status: response.status,
     url: response.url,
   });
-}
 
-function looksLikeJsonObject(text: string) {
-  return text.trimStart().startsWith("{");
-}
+const looksLikeJsonObject = (text: string) => text.trimStart().startsWith("{");
 
-async function sniffUnaryErrorBody(response: Response) {
+const sniffUnaryErrorBody = async (response: Response) => {
   let bodyText: string;
 
   try {
@@ -172,9 +173,9 @@ async function sniffUnaryErrorBody(response: Response) {
   }
 
   throw buildUnexpectedResponseError(response, sanitizeBodySnippet(bodyText));
-}
+};
 
-async function ensureConnectResponse(response: Response) {
+const ensureConnectResponse = async (response: Response) => {
   if (isRedirectResponse(response)) {
     throw buildUnexpectedResponseError(response, null);
   }
@@ -197,11 +198,10 @@ async function ensureConnectResponse(response: Response) {
   }
 
   return response;
-}
+};
 
-function defaultBaseFetch(input: RequestInfo | URL, init?: RequestInit) {
-  return globalThis.fetch(input, init);
-}
+const defaultBaseFetch = async (input: RequestInfo | URL, init?: RequestInit) =>
+  await globalThis.fetch(input, init);
 
 /**
  * Wraps fetch for the Connect transports. Overrides connect-web's
@@ -210,17 +210,16 @@ function defaultBaseFetch(input: RequestInfo | URL, init?: RequestInit) {
  * failure. Genuine fetch rejections (network down, aborts) pass through
  * untouched.
  */
-function createUnexpectedResponseFetch(
+const createUnexpectedResponseFetch = (
   baseFetch: typeof globalThis.fetch = defaultBaseFetch
-) {
-  return (async (input, init) => {
+) =>
+  (async (input, init) => {
     const response = await baseFetch(input, { ...init, redirect: "manual" });
 
     return await ensureConnectResponse(response);
   }) satisfies typeof globalThis.fetch;
-}
 
-function findUnexpectedResponse(error: unknown) {
+const findUnexpectedResponse = (error: unknown) => {
   if (error instanceof UnexpectedResponseError) {
     return error.info;
   }
@@ -233,7 +232,7 @@ function findUnexpectedResponse(error: unknown) {
   }
 
   return null;
-}
+};
 
 export type { UnexpectedResponseInfo };
 

@@ -1,9 +1,6 @@
 import { create } from "zustand";
-import {
-  createJSONStorage,
-  persist,
-  type StateStorage,
-} from "zustand/middleware";
+import type { StateStorage } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { captureException } from "@/lib/diagnostics";
 
 const ONE_SECOND_MS = 1000;
@@ -56,24 +53,19 @@ const NUMBER_WORDS: readonly string[] = [
   "twelve",
 ];
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
-function isRefreshIntervalMs(value: unknown): value is RefreshIntervalMs {
-  return (
-    value === null ||
-    (typeof value === "number" &&
-      Number.isFinite(value) &&
-      Number.isInteger(value) &&
-      value >= MIN_REFRESH_INTERVAL_MS &&
-      value <= MAX_REFRESH_INTERVAL_MS)
-  );
-}
+const isRefreshIntervalMs = (value: unknown): value is RefreshIntervalMs =>
+  value === null ||
+  (typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value >= MIN_REFRESH_INTERVAL_MS &&
+    value <= MAX_REFRESH_INTERVAL_MS);
 
-function normalizeRefreshIntervalMs(value: unknown) {
-  return isRefreshIntervalMs(value) ? value : null;
-}
+const normalizeRefreshIntervalMs = (value: unknown) =>
+  isRefreshIntervalMs(value) ? value : null;
 
 const memoryRefreshSettingsStorage = new Map<string, string>();
 
@@ -87,8 +79,8 @@ const FALLBACK_REFRESH_SETTINGS_STORAGE: StateStorage = {
   },
 };
 
-function getRefreshSettingsStorage() {
-  if (globalThis.window === undefined) {
+const getRefreshSettingsStorage = () => {
+  if (!("window" in globalThis)) {
     return FALLBACK_REFRESH_SETTINGS_STORAGE;
   }
 
@@ -99,9 +91,9 @@ function getRefreshSettingsStorage() {
 
     return FALLBACK_REFRESH_SETTINGS_STORAGE;
   }
-}
+};
 
-function durationUnitToMs(unit: string) {
+const durationUnitToMs = (unit: string) => {
   const normalized = unit.toLowerCase();
 
   if (
@@ -127,9 +119,9 @@ function durationUnitToMs(unit: string) {
   }
 
   return 0;
-}
+};
 
-function parseDurationAmount(value: string) {
+const parseDurationAmount = (value: string) => {
   const parsed = Number(value);
 
   if (!Number.isNaN(parsed)) {
@@ -139,9 +131,9 @@ function parseDurationAmount(value: string) {
   const wordIndex = NUMBER_WORDS.indexOf(value.toLowerCase());
 
   return wordIndex === -1 ? Number.NaN : wordIndex + NUMBER_WORD_VALUE_OFFSET;
-}
+};
 
-function validateRefreshIntervalMs(intervalMs: number) {
+const validateRefreshIntervalMs = (intervalMs: number) => {
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     return {
       errors: ["Enter a future interval."],
@@ -169,9 +161,9 @@ function validateRefreshIntervalMs(intervalMs: number) {
     intervalMs: roundedMs,
     ok: true,
   } satisfies RefreshIntervalParseResult;
-}
+};
 
-function parseDurationInput(input: string) {
+const parseDurationInput = (input: string) => {
   const durationInput = input.replace(DURATION_PREFIX_PATTERN, "");
 
   const match =
@@ -184,10 +176,9 @@ function parseDurationInput(input: string) {
     return null;
   }
 
-  const amountToken = groups["amount"] ?? "1";
-  const unitToken = groups["unit"];
+  const { amount: amountToken = "1", unit: unitToken } = groups;
 
-  if (amountToken === undefined || unitToken === undefined) {
+  if (unitToken === undefined) {
     return {
       errors: ["Enter a valid refresh interval."],
       ok: false,
@@ -205,9 +196,9 @@ function parseDurationInput(input: string) {
   }
 
   return validateRefreshIntervalMs(amount * unitMs);
-}
+};
 
-async function parseChronoInput(input: string, now: Date) {
+const parseChronoInput = async (input: string, now: Date) => {
   const { casual } = await import("chrono-node/en");
 
   const parsedDate = casual.parseDate(input, now);
@@ -226,9 +217,9 @@ async function parseChronoInput(input: string, now: Date) {
   return validateRefreshIntervalMs(
     Math.round(intervalMs / ONE_MINUTE_MS) * ONE_MINUTE_MS
   );
-}
+};
 
-async function parseRefreshIntervalInput(input: string, now = new Date()) {
+const parseRefreshIntervalInput = async (input: string, now = new Date()) => {
   const trimmed = input.trim();
 
   if (trimmed.length === 0) {
@@ -260,7 +251,7 @@ async function parseRefreshIntervalInput(input: string, now = new Date()) {
     errors: ['Use a natural time like "every 5 minutes" or "in 15 minutes".'],
     ok: false,
   } satisfies RefreshIntervalParseResult;
-}
+};
 
 const useRefreshSettingsStore = create<RefreshSettingsState>()(
   persist(
@@ -276,11 +267,11 @@ const useRefreshSettingsStore = create<RefreshSettingsState>()(
           return current;
         }
 
+        const { refreshIntervalMs } = persisted;
+
         return {
           ...current,
-          refreshIntervalMs: normalizeRefreshIntervalMs(
-            persisted["refreshIntervalMs"]
-          ),
+          refreshIntervalMs: normalizeRefreshIntervalMs(refreshIntervalMs),
         };
       },
       name: "querylane-refresh-settings",

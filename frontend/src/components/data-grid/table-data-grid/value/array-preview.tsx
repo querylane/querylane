@@ -1,25 +1,26 @@
+import { cn } from "cn";
 import { Copy, Maximize2 } from "lucide-react";
+import type { MouseEvent } from "react";
 import { writeClipboard } from "@/components/data-grid/table-data-grid/cell/clipboard";
 import {
   JSON_TITLE_MAX_LENGTH,
   truncateForAttribute,
 } from "@/components/data-grid/table-data-grid/value/preview-format";
 import { useDataValueDialogState } from "@/components/data-grid/table-data-grid/value/use-dialog-state";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
+} from "@/components/ui/querylane/overlays/dialog/layout";
 import {
   keyPostgresArrayItems,
   parsePostgresArrayLiteral,
 } from "@/features/data-explorer/table-data/postgres-array";
-import { cn } from "@/lib/utils";
 
 const ARRAY_PREVIEW_ITEM_LIMIT = 3;
 
@@ -34,24 +35,20 @@ type ParsedArray = ReturnType<typeof parsePostgresArrayLiteral>;
 
 type KeyedArrayItem = ReturnType<typeof keyPostgresArrayItems>[number];
 
-function ArrayItemRow({ entry }: { entry: KeyedArrayItem }) {
-  return (
-    <li className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3 px-3 py-2 text-sm">
-      <span className="font-mono text-xs text-muted-foreground tabular-nums">
-        {entry.position}
-      </span>
-      {entry.item.isNull ? (
-        <span className="text-muted-foreground italic">SQL NULL</span>
-      ) : (
-        <code className="font-mono text-xs break-all">
-          {entry.item.display}
-        </code>
-      )}
-    </li>
-  );
-}
+const ArrayItemRow = ({ entry }: { entry: KeyedArrayItem }) => (
+  <li className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3 px-3 py-2 text-sm">
+    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+      {entry.position}
+    </span>
+    {entry.item.isNull ? (
+      <span className="text-muted-foreground italic">SQL NULL</span>
+    ) : (
+      <code className="font-mono text-xs break-all">{entry.item.display}</code>
+    )}
+  </li>
+);
 
-function ArrayItemsContent({
+const ArrayItemsContent = ({
   keyedItems,
   parsed,
   raw,
@@ -59,7 +56,7 @@ function ArrayItemsContent({
   keyedItems: KeyedArrayItem[];
   parsed: ParsedArray;
   raw: string;
-}) {
+}) => {
   if (!parsed.ok) {
     return (
       <pre className="min-h-0 flex-1 overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs break-all whitespace-pre-wrap">
@@ -85,9 +82,9 @@ function ArrayItemsContent({
       </ol>
     </div>
   );
-}
+};
 
-function ArrayPreviewDialog({
+const ArrayPreviewDialog = ({
   columnName,
   isTruncated,
   keyedItems,
@@ -101,7 +98,11 @@ function ArrayPreviewDialog({
   onOpenChange: (open: boolean) => void;
   open: boolean;
   parsed: ParsedArray;
-}) {
+}) => {
+  const copyRawArray = () => {
+    writeClipboard(raw);
+  };
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
@@ -117,35 +118,37 @@ function ArrayPreviewDialog({
         </DialogHeader>
         {isTruncated ? (
           <p className="rounded-md border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-xs text-warning-700 dark:text-warning-300">
-            This cell preview is truncated. Open the row detail drawer to load
-            the full value.
+            This preview is truncated. Check row details to see whether the full
+            value is available.
           </p>
         ) : null}
         <ArrayItemsContent keyedItems={keyedItems} parsed={parsed} raw={raw} />
         <div className="flex shrink-0 justify-end">
           <Button
-            onClick={() => {
-              writeClipboard(raw);
-            }}
+            onClick={copyRawArray}
             size="sm"
             type="button"
             variant="outline"
           >
             <Copy className="size-3.5" />
-            Copy array
+            {isTruncated ? "Copy preview" : "Copy array"}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
   );
-}
+};
 
-function ArrayPreview({
+const stopArrayMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+  event.stopPropagation();
+};
+
+const ArrayPreview = ({
   columnName,
   isTruncated,
   raw,
   rawType,
-}: ArrayPreviewProps) {
+}: ArrayPreviewProps) => {
   const { mounted, onOpenChange, open, openDialog } = useDataValueDialogState();
   const parsed = parsePostgresArrayLiteral(raw);
   const itemCount = parsed.ok ? parsed.items.length : undefined;
@@ -158,6 +161,12 @@ function ArrayPreview({
   const keyedItems = parsed.ok ? keyPostgresArrayItems(parsed.items) : [];
   const firstItems = keyedItems.slice(0, ARRAY_PREVIEW_ITEM_LIMIT);
   const title = truncateForAttribute(raw, JSON_TITLE_MAX_LENGTH);
+
+  const openArrayPreview = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+
+    openDialog();
+  };
 
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -186,14 +195,8 @@ function ArrayPreview({
       <Button
         aria-label={`View full array for ${columnName}`}
         className="h-5 shrink-0"
-        onClick={(event) => {
-          event.stopPropagation();
-
-          openDialog();
-        }}
-        onMouseDown={(event) => {
-          event.stopPropagation();
-        }}
+        onClick={openArrayPreview}
+        onMouseDown={stopArrayMouseDown}
         presentation="preview-toolbar"
         size="xs"
         type="button"
@@ -215,6 +218,6 @@ function ArrayPreview({
       ) : null}
     </span>
   );
-}
+};
 
 export { ArrayPreview };

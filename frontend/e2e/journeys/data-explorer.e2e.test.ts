@@ -30,16 +30,16 @@ const SORT_WITH_ONE_COLUMN_RE = /Sort 1/u;
 const FILTER_BUTTON_NAME = /^Filter(?: \d+)?$/u;
 const EMAIL_FILTER_OPTION_NAME = /^email /u;
 
-async function gotoExplorer(
+const gotoExplorer = async (
   page: Parameters<typeof mockDataExplorerApp>[0],
   search = ""
-) {
+) => {
   await mockDataExplorerApp(page);
 
   await page.goto(`/instances/production/databases/appdb/explorer${search}`);
 
   await expect(page).toHaveURL(EXPLORER_URL_RE);
-}
+};
 
 test.beforeEach(async ({ page }) => {
   await mockOverviewSupportData(page);
@@ -83,11 +83,11 @@ test("data explorer: Lighthouse route covers manual accessibility contracts", {
 
   await expect(filterInput).toBeFocused();
 
-  async function tabTo(target: Locator) {
+  const tabTo = async (target: Locator) => {
     await page.keyboard.press("Tab");
 
     await expect(target).toBeFocused();
-  }
+  };
 
   await tabTo(objects.getByRole("button", { name: "public", exact: true }));
 
@@ -374,7 +374,9 @@ test("data explorer: SQL copy and row details resolve a truncated cell", {
       .getByText("Copied", { exact: true })
   ).toBeVisible();
 
-  const sql = await page.evaluate(() => navigator.clipboard.readText());
+  const sql = await page.evaluate(
+    async () => await navigator.clipboard.readText()
+  );
 
   expect(sql).toContain('INSERT INTO "public"."orders"');
   expect(sql).toContain("ada@example.com");

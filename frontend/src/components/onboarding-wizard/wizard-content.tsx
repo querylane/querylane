@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmbeddedPhase } from "@/components/onboarding-wizard/phases/embedded-phase";
@@ -16,19 +17,24 @@ import type {
   ConfigMethod,
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
 import { Logo } from "@/components/shell/brand-logo";
 import { AppInlineError } from "@/components/shell/errors/error-view";
 import { Spinner } from "@/components/ui/feedback/spinner";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import { captureException } from "@/lib/diagnostics";
 import type { AppUiError } from "@/lib/errors/types";
-import { cn } from "@/lib/utils";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
 import { useSetupStore } from "@/stores/setup/store";
 import styles from "./wizard-content.module.css";
 
-function getStepCounter(phase: WizardPhase) {
+const {
+  backdrop: backdropClass,
+  dotPattern: dotPatternClass,
+  linePattern: linePatternClass,
+} = styles;
+
+const getStepCounter = (phase: WizardPhase) => {
   if (phase === "method_selection") {
     return "1 / 3";
   }
@@ -42,14 +48,17 @@ function getStepCounter(phase: WizardPhase) {
   }
 
   return "3 / 3";
-}
+};
 
 interface RailModel {
   caption: string;
   visual: ReactNode;
 }
 
-function getRailModel(phase: WizardPhase, selectedMethod: ConfigMethod | null) {
+const getRailModel = (
+  phase: WizardPhase,
+  selectedMethod: ConfigMethod | null
+) => {
   if (phase === "method_selection") {
     return {
       caption: "Your configuration hub for connections, queries, and history.",
@@ -99,9 +108,17 @@ function getRailModel(phase: WizardPhase, selectedMethod: ConfigMethod | null) {
         : "Applying your database setup and finalizing configuration.",
     visual: <ProgressRail />,
   } satisfies RailModel;
-}
+};
 
-function LoadingContent({ onRefresh }: { onRefresh: () => Promise<void> }) {
+const LoadingContent = ({ onRefresh }: { onRefresh: () => Promise<void> }) => {
+  const refresh = async () => {
+    try {
+      await onRefresh();
+    } catch (error) {
+      captureException(error);
+    }
+  };
+
   return (
     <WizardPage
       description="Fetching setup options from the server and checking which onboarding methods are available in this environment."
@@ -109,11 +126,7 @@ function LoadingContent({ onRefresh }: { onRefresh: () => Promise<void> }) {
         <div className="flex justify-end">
           <Button
             className="h-9"
-            onClick={() => {
-              onRefresh().catch((error: unknown) => {
-                captureException(error);
-              });
-            }}
+            onClick={refresh}
             presentation="onboarding-primary"
           >
             Refresh
@@ -131,28 +144,35 @@ function LoadingContent({ onRefresh }: { onRefresh: () => Promise<void> }) {
       </div>
     </WizardPage>
   );
-}
+};
 
-function renderWizardPhase(phase: WizardPhase) {
+const renderWizardPhase = (phase: WizardPhase) => {
   switch (phase) {
-    case "method_selection":
+    case "method_selection": {
       return <MethodSelectionPhase />;
-    case "configure_ui":
+    }
+    case "configure_ui": {
       return <UiConfiguredPhase />;
-    case "configure_yaml":
+    }
+    case "configure_yaml": {
       return <ManualYamlPhase />;
-    case "configure_embedded":
+    }
+    case "configure_embedded": {
       return <EmbeddedPhase />;
+    }
     case "progress_running":
     case "progress_waiting_for_config":
-    case "progress_success":
+    case "progress_success": {
       return <ProgressPhase />;
-    case "error_summary":
+    }
+    case "error_summary": {
       return <ErrorSummaryPhase />;
-    default:
+    }
+    default: {
       return phase satisfies never;
+    }
   }
-}
+};
 
 const CONFIGURE_PHASES = new Set<WizardPhase>([
   "configure_ui",
@@ -160,11 +180,9 @@ const CONFIGURE_PHASES = new Set<WizardPhase>([
   "configure_embedded",
 ]);
 
-function isConfigurePhase(phase: WizardPhase) {
-  return CONFIGURE_PHASES.has(phase);
-}
+const isConfigurePhase = (phase: WizardPhase) => CONFIGURE_PHASES.has(phase);
 
-function OnboardingStageContent({
+const OnboardingStageContent = ({
   configureError,
   phase,
   showWizardErrorBanner,
@@ -174,7 +192,7 @@ function OnboardingStageContent({
   phase: WizardPhase;
   showWizardErrorBanner: boolean;
   wizardStateError: string | undefined;
-}) {
+}) => {
   const showPreviousErrorBanner =
     showWizardErrorBanner &&
     Boolean(wizardStateError) &&
@@ -202,9 +220,9 @@ function OnboardingStageContent({
       {renderWizardPhase(phase)}
     </>
   );
-}
+};
 
-export function OnboardingWizardContent() {
+export const OnboardingWizardContent = () => {
   const onboardingState = useSetupStore((state) => state.onboardingState);
 
   const refreshOnboardingState = useSetupStore(
@@ -246,15 +264,12 @@ export function OnboardingWizardContent() {
         data-onboarding-shell=""
       >
         <div
-          className={cn(
-            "pointer-events-none absolute inset-0",
-            styles["backdrop"]
-          )}
+          className={cn("pointer-events-none absolute inset-0", backdropClass)}
         />
         <div
           className={cn(
             "pointer-events-none absolute inset-0 [background-size:40px_40px] opacity-20",
-            styles["dotPattern"]
+            dotPatternClass
           )}
         />
         <div className="relative mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-4xl items-center justify-center xl:max-w-5xl">
@@ -286,7 +301,7 @@ export function OnboardingWizardContent() {
                   <div
                     className={cn(
                       "pointer-events-none absolute inset-0 [background-size:64px_64px] opacity-35",
-                      styles["linePattern"]
+                      linePatternClass
                     )}
                   />
                   <div className="relative flex h-full flex-col items-center justify-center gap-5 px-5 py-6">
@@ -303,4 +318,4 @@ export function OnboardingWizardContent() {
       </div>
     </div>
   );
-}
+};

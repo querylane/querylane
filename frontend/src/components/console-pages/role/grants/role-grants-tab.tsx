@@ -33,26 +33,22 @@ type GrantsSectionProps = GrantsSectionViewProps & {
   queryScope?: RoleGrantsQueryScope | undefined;
 };
 
-function grantsTableSourceForView(view: GrantsView) {
+const GRANTS_SOURCE_BY_REACH: Record<
+  Extract<GrantsView, { kind: "reach" }>["reach"],
+  RoleGrantsTableSource | undefined
+> = {
+  defaults: undefined,
+  owns: "owned",
+  public: "public",
+};
+
+const grantsTableSourceForView = (view: GrantsView) => {
   if (view.kind === "schema") {
     return "direct";
   }
 
-  if (view.kind !== "reach") {
-    return undefined;
-  }
-
-  switch (view.reach) {
-    case "owns":
-      return "owned";
-    case "public":
-      return "public";
-    case "defaults":
-      return undefined;
-    default:
-      return view.reach satisfies never;
-  }
-}
+  return view.kind === "reach" ? GRANTS_SOURCE_BY_REACH[view.reach] : undefined;
+};
 
 interface GrantsTableQueryResult {
   error: unknown;
@@ -62,54 +58,45 @@ interface GrantsTableQueryResult {
   ownedObjects: OwnedObject[];
 }
 
-function buildRoleGrantsTableSlice(
+const buildRoleGrantsTableSlice = (
   activeFilter: RoleGrantsTableFilter | undefined,
   queryResults: Record<RoleGrantsTableSource, GrantsTableQueryResult>
-) {
-  if (!activeFilter) {
-    return undefined;
-  }
+) => {
+  const result = activeFilter ? queryResults[activeFilter.source] : undefined;
 
-  const result = queryResults[activeFilter.source];
+  return activeFilter && result
+    ? ({
+        error: result.error,
+        filter: activeFilter.filter,
+        grantObjects: aggregateGrants(result.grants),
+        isPending: result.isPending,
+        ownedObjects: result.ownedObjects,
+        partial: Boolean(result.nextPageToken),
+        source: activeFilter.source,
+      } satisfies RoleGrantsTableSlice)
+    : undefined;
+};
 
-  return {
-    error: result.error,
-    filter: activeFilter.filter,
-    grantObjects: aggregateGrants(result.grants),
-    isPending: result.isPending,
-    ownedObjects: result.ownedObjects,
-    partial: Boolean(result.nextPageToken),
-    source: activeFilter.source,
-  } satisfies RoleGrantsTableSlice | undefined;
-}
-
-function selectActiveTableFilter(
+const selectActiveTableFilter = (
   tableFilter: RoleGrantsTableFilter | null,
   activeSource: RoleGrantsTableSource | undefined
-) {
-  return tableFilter && tableFilter.source === activeSource
-    ? tableFilter
-    : undefined;
-}
+) =>
+  tableFilter && tableFilter.source === activeSource ? tableFilter : undefined;
 
-function settleTableFilter(
+const settleTableFilter = (
   tableFilter: RoleGrantsTableFilter | null,
   debouncedTableFilter: RoleGrantsTableFilter | null
-) {
-  return tableFilter?.source === "direct" ? tableFilter : debouncedTableFilter;
-}
+) => (tableFilter?.source === "direct" ? tableFilter : debouncedTableFilter);
 
-function filterInputForSource(
+const filterInputForSource = (
   activeFilter: RoleGrantsTableFilter | undefined,
   source: RoleGrantsTableFilter["source"]
-) {
-  return activeFilter?.source === source ? { filter: activeFilter.filter } : {};
-}
+) => (activeFilter?.source === source ? { filter: activeFilter.filter } : {});
 
-function ServerFilteredGrantsSection({
+const ServerFilteredGrantsSection = ({
   queryScope,
   ...props
-}: GrantsSectionViewProps & { queryScope: RoleGrantsQueryScope }) {
+}: GrantsSectionViewProps & { queryScope: RoleGrantsQueryScope }) => {
   const [tableFilter, setTableFilter] = useState<RoleGrantsTableFilter | null>(
     null
   );
@@ -189,9 +176,9 @@ function ServerFilteredGrantsSection({
       {...(tableSlice ? { tableSlice } : {})}
     />
   );
-}
+};
 
-function GrantsSection(props: GrantsSectionProps) {
+const GrantsSection = (props: GrantsSectionProps) => {
   const { queryScope, ...viewProps } = props;
 
   return queryScope ? (
@@ -199,6 +186,6 @@ function GrantsSection(props: GrantsSectionProps) {
   ) : (
     <GrantsSectionView {...viewProps} />
   );
-}
+};
 
 export { GrantsSection };

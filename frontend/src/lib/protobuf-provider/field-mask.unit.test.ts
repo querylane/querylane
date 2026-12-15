@@ -8,7 +8,7 @@ import {
   FieldDescriptorProto_Label,
   FieldDescriptorProto_Type,
   FieldOptionsSchema,
-  FileDescriptorProtoSchema,
+  FileDescriptorSetSchema,
 } from "@bufbuild/protobuf/wkt";
 import { expect, test } from "@rstest/core";
 import {
@@ -60,26 +60,29 @@ test.each([
     }));
 
     const registry = createFileRegistry(
-      create(FileDescriptorProtoSchema, {
-        name: "edit-test.proto",
-        package: "test",
-        syntax: "proto3",
-        messageType: [
+      create(FileDescriptorSetSchema, {
+        file: [
           {
-            name: "Edit",
-            field: [
-              ...protectedFields,
+            name: "edit-test.proto",
+            package: "test",
+            syntax: "proto3",
+            messageType: [
               {
-                name: "editable_field",
-                number: 4,
-                label: FieldDescriptorProto_Label.OPTIONAL,
-                type: FieldDescriptorProto_Type.STRING,
+                name: "Edit",
+                field: [
+                  ...protectedFields,
+                  {
+                    name: "editable_field",
+                    number: 4,
+                    label: FieldDescriptorProto_Label.OPTIONAL,
+                    type: FieldDescriptorProto_Type.STRING,
+                  },
+                ],
               },
             ],
           },
         ],
-      }),
-      () => undefined
+      })
     );
 
     const schema = registry.getMessage("test.Edit");

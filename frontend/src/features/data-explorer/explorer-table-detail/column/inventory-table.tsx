@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DataTable } from "@/components/querylane-ui/tables/data-table";
+import { DataTable } from "@/components/ui/querylane/tables/data-table";
 import { DataTableFilter } from "@/components/ui/tables/data-table/filter";
 import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
@@ -11,15 +11,13 @@ import {
   TableResourceEmptyState,
 } from "@/features/data-explorer/explorer-table-detail/shared-ui";
 import { describePostgresType } from "@/features/data-explorer/postgres/postgres-type-display";
-import {
-  GeneratedColumnKind,
-  type Column as TableColumn,
-} from "@/protogen/querylane/console/v1alpha1/table_pb";
+import type { Column as TableColumn } from "@/protogen/querylane/console/v1alpha1/table_pb";
+import { GeneratedColumnKind } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
 const UNAVAILABLE_COLUMN_STATISTIC_LABEL =
   "Not available from the current column metadata API";
 
-function columnSearchText(row: ColumnRow) {
+const columnSearchText = (row: ColumnRow) => {
   const typeMeta = describePostgresType(row.column);
 
   return [
@@ -34,13 +32,12 @@ function columnSearchText(row: ColumnRow) {
   ]
     .join(" ")
     .toLocaleLowerCase();
-}
+};
 
-function columnMatchesSearch(row: ColumnRow, needle: string) {
-  return columnSearchText(row).includes(needle);
-}
+const columnMatchesSearch = (row: ColumnRow, needle: string) =>
+  columnSearchText(row).includes(needle);
 
-function filterColumnRowsBySearch(rows: ColumnRow[], searchValue: string) {
+const filterColumnRowsBySearch = (rows: ColumnRow[], searchValue: string) => {
   const needle = searchValue.trim().toLocaleLowerCase();
 
   if (!needle) {
@@ -48,9 +45,9 @@ function filterColumnRowsBySearch(rows: ColumnRow[], searchValue: string) {
   }
 
   return rows.filter((row) => columnMatchesSearch(row, needle));
-}
+};
 
-function GeneratedColumnBadge({ column }: { column: TableColumn }) {
+const GeneratedColumnBadge = ({ column }: { column: TableColumn }) => {
   if (!column.isGenerated) {
     return null;
   }
@@ -68,9 +65,9 @@ function GeneratedColumnBadge({ column }: { column: TableColumn }) {
       {label}
     </Pill>
   );
-}
+};
 
-function ColumnBadges({ row }: { row: ColumnRow }) {
+const ColumnBadges = ({ row }: { row: ColumnRow }) => {
   const { column, fks, isIndexed } = row;
   const identityLabel = IDENTITY_GENERATION_LABELS[column.identityGeneration];
 
@@ -118,9 +115,9 @@ function ColumnBadges({ row }: { row: ColumnRow }) {
       ) : null}
     </>
   );
-}
+};
 
-function ColumnNameCell({ row }: { row: ColumnRow }) {
+const ColumnNameCell = ({ row }: { row: ColumnRow }) => {
   const { column, fks } = row;
 
   const foreignKeyTitle = fks
@@ -153,9 +150,9 @@ function ColumnNameCell({ row }: { row: ColumnRow }) {
       ) : null}
     </div>
   );
-}
+};
 
-function ColumnInventoryTypeCell({ column }: { column: TableColumn }) {
+const ColumnInventoryTypeCell = ({ column }: { column: TableColumn }) => {
   const typeMeta = describePostgresType(column);
 
   const badgesLabel =
@@ -172,28 +169,23 @@ function ColumnInventoryTypeCell({ column }: { column: TableColumn }) {
       </span>
     </span>
   );
-}
+};
 
-function ColumnNullFraction({ column }: { column: TableColumn }) {
-  return column.isNullable ? <UnavailableColumnStatistic /> : "0%";
-}
+const ColumnNullFraction = ({ column }: { column: TableColumn }) =>
+  column.isNullable ? <UnavailableColumnStatistic /> : "0%";
 
-function UnavailableColumnStatistic() {
-  return (
-    <span title={UNAVAILABLE_COLUMN_STATISTIC_LABEL}>
-      <span aria-hidden="true">-</span>
-      <span className="sr-only">{UNAVAILABLE_COLUMN_STATISTIC_LABEL}</span>
-    </span>
-  );
-}
+const UnavailableColumnStatistic = () => (
+  <span title={UNAVAILABLE_COLUMN_STATISTIC_LABEL}>
+    <span aria-hidden="true">-</span>
+    <span className="sr-only">{UNAVAILABLE_COLUMN_STATISTIC_LABEL}</span>
+  </span>
+);
 
-function UnavailableColumnStatisticHeader({
+const UnavailableColumnStatisticHeader = ({
   children,
 }: {
   children: React.ReactNode;
-}) {
-  return <span title={UNAVAILABLE_COLUMN_STATISTIC_LABEL}>{children}</span>;
-}
+}) => <span title={UNAVAILABLE_COLUMN_STATISTIC_LABEL}>{children}</span>;
 
 const columnInventoryColumns: DataTableColumnDef<ColumnRow>[] = [
   {
@@ -312,7 +304,7 @@ const columnInventoryColumns: DataTableColumnDef<ColumnRow>[] = [
   },
 ];
 
-function ColumnsInventoryTable({
+const ColumnsInventoryTable = ({
   filters,
   hasUnfilteredRows,
   rows,
@@ -322,7 +314,7 @@ function ColumnsInventoryTable({
   hasUnfilteredRows: boolean;
   rows: ColumnRow[];
   toolbar: MetadataToolbar;
-}) {
+}) => {
   const [searchValue, setSearchValue] = useState("");
   const visibleRows = filterColumnRowsBySearch(rows, searchValue);
 
@@ -357,6 +349,6 @@ function ColumnsInventoryTable({
       />
     </div>
   );
-}
+};
 
 export { ColumnsInventoryTable };

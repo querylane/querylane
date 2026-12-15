@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import type { ClipboardEvent, ReactNode } from "react";
 import type {
   CellCopyArgs,
@@ -23,18 +24,13 @@ import type {
   ResultDataGridRefresh,
 } from "@/components/data-grid/table-data-grid/result-data-grid-types";
 import type { CellSelectionStore } from "@/components/data-grid/table-data-grid/selection/store";
-import { PaginationFooter } from "@/components/querylane-ui/tables/pagination-footer";
+import { PaginationFooter } from "@/components/ui/querylane/tables/pagination-footer";
 import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
 import type { GridStatusItem } from "@/features/data-explorer/table-data/grid-status";
 import { HIGH_VOLUME_PAGE_SIZE_OPTIONS } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
-function ignoreVisibilityChange() {
-  return undefined;
-}
-
-function ResultDataGridPager({
+const ResultDataGridPager = ({
   isFlush,
   pagination: {
     currentPageIndex,
@@ -48,23 +44,21 @@ function ResultDataGridPager({
 }: {
   isFlush: boolean;
   pagination: ResultDataGridPagination;
-}) {
-  return (
-    <PaginationFooter
-      hasNext={hasNext}
-      hasPrev={currentPageIndex > 0}
-      onNext={onNext}
-      onPageSizeChange={onPageSizeChange}
-      onPrev={onPrev}
-      pageLabel={pageLabel}
-      pageSize={pageSize}
-      pageSizeOptions={HIGH_VOLUME_PAGE_SIZE_OPTIONS}
-      presentation={isFlush ? "inset" : undefined}
-    />
-  );
-}
+}) => (
+  <PaginationFooter
+    hasNext={hasNext}
+    hasPrev={currentPageIndex > 0}
+    onNext={onNext}
+    onPageSizeChange={onPageSizeChange}
+    onPrev={onPrev}
+    pageLabel={pageLabel}
+    pageSize={pageSize}
+    pageSizeOptions={HIGH_VOLUME_PAGE_SIZE_OPTIONS}
+    presentation={isFlush ? "inset" : undefined}
+  />
+);
 
-function ResultDataGridFooter({
+const ResultDataGridFooter = ({
   isFlush,
   pagination,
   statusItems,
@@ -72,23 +66,21 @@ function ResultDataGridFooter({
   isFlush: boolean;
   pagination?: ResultDataGridPagination | undefined;
   statusItems: GridStatusItem[];
-}) {
-  return (
-    <>
-      {statusItems.length > 0 || pagination ? (
-        <GridStatusBar
-          className={isFlush ? "border-t-0 px-3 pt-1.5 sm:px-4" : undefined}
-          items={statusItems}
-        />
-      ) : null}
-      {pagination ? (
-        <ResultDataGridPager isFlush={isFlush} pagination={pagination} />
-      ) : null}
-    </>
-  );
-}
+}) => (
+  <>
+    {statusItems.length > 0 || pagination ? (
+      <GridStatusBar
+        className={isFlush ? "border-t-0 px-3 pt-1.5 sm:px-4" : undefined}
+        items={statusItems}
+      />
+    ) : null}
+    {pagination ? (
+      <ResultDataGridPager isFlush={isFlush} pagination={pagination} />
+    ) : null}
+  </>
+);
 
-function ResultDataGridHeader({
+const ResultDataGridHeader = ({
   alerts,
   isFlush,
   toolbar,
@@ -96,7 +88,7 @@ function ResultDataGridHeader({
   alerts?: ReactNode;
   isFlush: boolean;
   toolbar: ReactNode;
-}) {
+}) => {
   if (!(Boolean(toolbar) || Boolean(alerts))) {
     return null;
   }
@@ -112,9 +104,9 @@ function ResultDataGridHeader({
       {alerts}
     </div>
   );
-}
+};
 
-function ResultDataGridChrome({
+const ResultDataGridChrome = ({
   alerts,
   showToolbar,
   allowSqlExport,
@@ -147,16 +139,33 @@ function ResultDataGridChrome({
   statusItems,
   suppressStatusAndPagination,
   variant,
-}: ResultDataGridChromeProps) {
+}: ResultDataGridChromeProps) => {
   const isFlush = variant !== "expanded";
 
-  const {
-    reorderColumns: handleColumnsReorder,
-    reset: handleColumnLayoutReset,
-    setColumnOrder: handleColumnOrderChange,
-    setColumnVisibility: handleColumnVisibilityChange,
-    setFetchVisibleColumns: handleFetchVisibleColumnsChange,
-  } = columnLayout;
+  const { setFetchVisibleColumns: handleFetchVisibleColumnsChange } =
+    columnLayout;
+
+  const handleColumnsReorder = (
+    sourceColumnKey: string,
+    targetColumnKey: string
+  ) => {
+    columnLayout.reorderColumns?.(sourceColumnKey, targetColumnKey);
+  };
+
+  const handleColumnLayoutReset = () => {
+    columnLayout.reset?.();
+  };
+
+  const handleColumnOrderChange = (order: string[]) => {
+    columnLayout.setColumnOrder?.(order);
+  };
+
+  const handleColumnVisibilityChange = (
+    columnKey: string,
+    visible: boolean
+  ) => {
+    columnLayout.setColumnVisibility?.(columnKey, visible);
+  };
 
   return (
     <>
@@ -182,9 +191,7 @@ function ResultDataGridChrome({
               onClearSelection={onClearSelection}
               onColumnLayoutReset={handleColumnLayoutReset}
               onColumnOrderChange={handleColumnOrderChange}
-              onColumnVisibilityChange={
-                handleColumnVisibilityChange ?? ignoreVisibilityChange
-              }
+              onColumnVisibilityChange={handleColumnVisibilityChange}
               onCopySelection={onCopySelection}
               onExportSelection={onExportSelection}
               onFetchVisibleColumnsChange={handleFetchVisibleColumnsChange}
@@ -237,7 +244,7 @@ function ResultDataGridChrome({
       )}
     </>
   );
-}
+};
 
 export interface ResultDataGridChromeProps {
   alerts?: ReactNode;

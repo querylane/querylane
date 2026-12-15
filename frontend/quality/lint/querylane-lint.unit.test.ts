@@ -8,11 +8,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import nodePath from "node:path";
 import { beforeAll, expect, test } from "@rstest/core";
 import { z } from "zod";
 
-const frontend = resolve(import.meta.dirname, "../..");
+const frontend = nodePath.resolve(import.meta.dirname, "../..");
 
 const memoizationCases = [
   [
@@ -120,6 +120,29 @@ const cases = [
     rule: "no-runner-overrides",
   },
   {
+    file: "src/lib/for-skip.unit.test.ts",
+    source:
+      'import {test} from "@rstest/core"; test.for([1])("lost", (value, ctx) => { ctx.skip(); ctx.expect(value).toBe(1); });',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/for-alias.unit.test.ts",
+    source:
+      'import {it as scenario} from "@rstest/core"; const run = scenario.for([1]); run("lost", (value, { skip: omit }) => omit());',
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/for-template.unit.test.ts",
+    source: `import {test} from "@rstest/core"; test.for\`value\\n\${1}\`("lost", (row, ctx) => ctx.skip());`,
+    rule: "no-runner-overrides",
+  },
+  {
+    file: "src/lib/each-data.unit.test.ts",
+    source:
+      'import {test, expect} from "@rstest/core"; test.each([[1, {skip:true}]])("data", (value, item) => expect(item.skip).toBe(true));',
+    rule: null,
+  },
+  {
     file: "src/lib/skip-binding.unit.test.ts",
     source:
       'import {expect, test} from "@rstest/core"; test("lost", ({skip: omit}) => { expect(1).toBe(1); omit(); });',
@@ -216,34 +239,36 @@ const cases = [
 const findings = new Map<string, string[]>();
 
 beforeAll(() => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "querylane-lint-")));
+  const root = realpathSync(
+    mkdtempSync(nodePath.join(tmpdir(), "querylane-lint-"))
+  );
 
   try {
     symlinkSync(
-      join(frontend, "node_modules"),
-      join(root, "node_modules"),
+      nodePath.join(frontend, "node_modules"),
+      nodePath.join(root, "node_modules"),
       "dir"
     );
 
     for (const { file, source } of cases) {
-      const path = join(root, file);
+      const path = nodePath.join(root, file);
 
-      mkdirSync(dirname(path), { recursive: true });
+      mkdirSync(nodePath.dirname(path), { recursive: true });
 
       writeFileSync(path, source);
     }
 
     const result = spawnSync(
-      join(frontend, "node_modules/.bin/oxlint"),
+      nodePath.join(frontend, "node_modules/.bin/oxlint"),
       [
         "--config",
-        join(frontend, "oxlint.config.ts"),
+        nodePath.join(frontend, "oxlint.config.ts"),
         "--disable-nested-config",
         "--format",
         "json",
         ...cases.map(({ file }) => file),
       ],
-      { cwd: root, encoding: "utf8" }
+      { cwd: root, encoding: "utf-8" }
     );
 
     expect(result.status, result.stdout + result.stderr).toBe(1);
@@ -261,7 +286,7 @@ beforeAll(() => {
 
     for (const { code, filename } of report.diagnostics) {
       if (code.startsWith("querylane(")) {
-        const file = relative(root, resolve(root, filename));
+        const file = nodePath.relative(root, nodePath.resolve(root, filename));
 
         findings.set(file, [...(findings.get(file) ?? []), code]);
       }

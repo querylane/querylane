@@ -1,12 +1,5 @@
-import {
-  createContext,
-  type Dispatch,
-  type SetStateAction,
-  useContext,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import type { Dispatch, SetStateAction } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 
 const DataValueDialogOpenContext = createContext<string | null>(null);
 
@@ -14,7 +7,7 @@ const DataValueDialogSetterContext = createContext<Dispatch<
   SetStateAction<string | null>
 > | null>(null);
 
-function useDataValueDialogState() {
+const useDataValueDialogState = () => {
   const openDialogId = useContext(DataValueDialogOpenContext);
   const setOpenDialogId = useContext(DataValueDialogSetterContext);
   const dialogId = useId();
@@ -22,20 +15,16 @@ function useDataValueDialogState() {
   const [mounted, setMounted] = useState(false);
   const open = setOpenDialogId ? openDialogId === dialogId : localOpen;
 
-  useEffect(
+  const clearOwnedDataValueDialogOnUnmount =
     function clearOwnedDataValueDialogOnUnmount() {
-      if (!setOpenDialogId) {
-        return undefined;
-      }
+      return () => {
+        setOpenDialogId?.((current) => (current === dialogId ? null : current));
+      };
+    };
 
-      return function clearOwnedDataValueDialog() {
-        setOpenDialogId((current) => (current === dialogId ? null : current));
-      } satisfies (() => void) | undefined;
-    },
-    [dialogId, setOpenDialogId]
-  );
+  useEffect(clearOwnedDataValueDialogOnUnmount, [dialogId, setOpenDialogId]);
 
-  function openDialog() {
+  const openDialog = () => {
     setMounted(true);
 
     if (!setOpenDialogId) {
@@ -45,9 +34,9 @@ function useDataValueDialogState() {
     }
 
     setOpenDialogId((current) => current ?? dialogId);
-  }
+  };
 
-  function onOpenChange(nextOpen: boolean) {
+  const onOpenChange = (nextOpen: boolean) => {
     if (!setOpenDialogId) {
       setLocalOpen(nextOpen);
 
@@ -61,10 +50,10 @@ function useDataValueDialogState() {
     }
 
     setOpenDialogId((current) => (current === dialogId ? null : current));
-  }
+  };
 
   return { mounted, onOpenChange, open, openDialog };
-}
+};
 
 export {
   DataValueDialogOpenContext,

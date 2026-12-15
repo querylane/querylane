@@ -24,31 +24,29 @@ const FORMAT_ITEMS: {
   { format: "json", label: "JSON" },
 ];
 
-function SelectionActions({
+const SelectionActions = ({
   allowSql = true,
   disabled,
   onCopy,
   onExport,
-}: SelectionActionsProps) {
-  return (
-    <div className="flex items-center gap-1">
-      <FormatDropdown
-        allowSql={allowSql}
-        disabled={disabled}
-        icon={<Copy className="size-3.5" />}
-        label="Copy"
-        onSelect={onCopy}
-      />
-      <FormatDropdown
-        allowSql={allowSql}
-        disabled={disabled}
-        icon={<Download className="size-3.5" />}
-        label="Export"
-        onSelect={onExport}
-      />
-    </div>
-  );
-}
+}: SelectionActionsProps) => (
+  <div className="flex items-center gap-1">
+    <FormatDropdown
+      allowSql={allowSql}
+      disabled={disabled}
+      icon={<Copy className="size-3.5" />}
+      label="Copy"
+      onSelect={onCopy}
+    />
+    <FormatDropdown
+      allowSql={allowSql}
+      disabled={disabled}
+      icon={<Download className="size-3.5" />}
+      label="Export"
+      onSelect={onExport}
+    />
+  </div>
+);
 
 interface FormatDropdownProps {
   allowSql: boolean;
@@ -58,40 +56,39 @@ interface FormatDropdownProps {
   onSelect: (format: ExportFormat) => void;
 }
 
-function FormatDropdown({
+const FormatDropdown = ({
   allowSql,
   disabled,
   icon,
   label,
   onSelect,
-}: FormatDropdownProps) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button disabled={disabled} size="sm" type="button" variant="outline">
-            {icon}
-            {label}
-            <ChevronDown className="size-3 text-muted-foreground" />
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end" className="w-32">
-        {FORMAT_ITEMS.filter((item) => allowSql || item.format !== "sql").map(
-          (item) => (
-            <DropdownMenuItem
-              key={item.format}
-              onClick={() => {
-                onSelect(item.format);
-              }}
-            >
+}: FormatDropdownProps) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      render={
+        <Button disabled={disabled} size="sm" type="button" variant="outline">
+          {icon}
+          {label}
+          <ChevronDown className="size-3 text-muted-foreground" />
+        </Button>
+      }
+    />
+    <DropdownMenuContent align="end" className="w-32">
+      {FORMAT_ITEMS.filter((item) => allowSql || item.format !== "sql").map(
+        (item) => {
+          const selectFormat = () => {
+            onSelect(item.format);
+          };
+
+          return (
+            <DropdownMenuItem key={item.format} onClick={selectFormat}>
               {item.label}
             </DropdownMenuItem>
-          )
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+          );
+        }
+      )}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 export { SelectionActions };

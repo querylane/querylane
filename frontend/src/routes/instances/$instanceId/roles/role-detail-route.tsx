@@ -1,7 +1,7 @@
 import { useParams, useSearch } from "@tanstack/react-router";
 import { RoleDetailPage } from "@/components/console-pages/role/detail/role-detail-page";
 
-export function RoleDetailRoute() {
+export const RoleDetailRoute = () => {
   const { instanceId, roleId } = useParams({
     from: "/instances/$instanceId/roles/$roleId",
   });
@@ -20,4 +20,4 @@ export function RoleDetailRoute() {
       tab={tab}
     />
   );
-}
+};

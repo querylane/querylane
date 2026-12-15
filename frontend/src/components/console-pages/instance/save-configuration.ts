@@ -9,14 +9,13 @@ import type { useUpdateInstanceMutation } from "@/hooks/api/instance/mutations";
 import { handleAsyncAction } from "@/lib/ui-action";
 import type { Instance } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 
-async function saveInstanceConfiguration(
+const saveInstanceConfiguration = async (
   editedInstance: Instance,
   updatePaths: string[],
   {
     instance,
     instanceQuery,
     isConfigManaged,
-    isConnected,
     overviewQuery,
     setConfigFormResetKey,
     setFormNotice,
@@ -25,44 +24,45 @@ async function saveInstanceConfiguration(
     instance: InstanceRecord | undefined;
     instanceQuery: RefetchableQuery;
     isConfigManaged: boolean;
-    isConnected: boolean;
     overviewQuery: RefetchableQuery;
     setConfigFormResetKey: Dispatch<SetStateAction<number>>;
     setFormNotice: Dispatch<SetStateAction<FormNotice>>;
     updateInstanceMutation: ReturnType<typeof useUpdateInstanceMutation>;
   }
-) {
-  if (!instance || isConfigManaged) {
-    return undefined;
-  }
+) => {
+  let saveError: unknown;
 
-  setFormNotice(null);
+  if (instance && !isConfigManaged) {
+    setFormNotice(null);
 
-  try {
-    await updateInstanceMutation.mutateAsync({
-      instance: editedInstance,
-      updateMask: { paths: updatePaths },
-    });
+    try {
+      await updateInstanceMutation.mutateAsync({
+        instance: editedInstance,
+        updateMask: { paths: updatePaths },
+      });
 
-    setFormNotice({
-      message: "Instance configuration saved.",
-      variant: "success",
-    });
+      setFormNotice({
+        message: "Instance configuration saved.",
+        variant: "success",
+      });
 
-    toast.success("Instance configuration saved");
+      toast.success("Instance configuration saved");
 
-    await instanceQuery.refetch();
+      await instanceQuery.refetch();
 
-    setConfigFormResetKey((key) => key + 1);
+      setConfigFormResetKey((key) => key + 1);
 
-    if (isConnected) {
-      handleAsyncAction(() => overviewQuery.refetch())();
+      if (overviewQuery.isEnabled) {
+        handleAsyncAction(async () => {
+          await overviewQuery.refetch();
+        })();
+      }
+    } catch (error) {
+      saveError = error;
     }
-  } catch (error) {
-    return error;
   }
 
-  return undefined;
-}
+  return saveError;
+};
 
 export { saveInstanceConfiguration };

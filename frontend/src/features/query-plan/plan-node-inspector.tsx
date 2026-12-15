@@ -1,9 +1,9 @@
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { cn } from "cn";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   formatCount,
   formatPlanMs,
 } from "@/features/sql-workbench/display-format";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { PlanNode } from "./explain-plan-model";
 import { planNodeInsights } from "./insights";
@@ -44,7 +44,7 @@ const PREDICATE_LABELS = new Set([
   "Recheck Cond",
 ]);
 
-function PlanNodeInspector({
+const PlanNodeInspector = ({
   node,
   parallel,
   onViewJson,
@@ -52,7 +52,7 @@ function PlanNodeInspector({
   node: PlanNode;
   parallel: boolean;
   onViewJson: () => void;
-}) {
+}) => {
   const insights = planNodeInsights(node);
 
   const predicates = node.details.filter((detail) =>
@@ -197,9 +197,9 @@ function PlanNodeInspector({
       </dl>
     </aside>
   );
-}
+};
 
-function RowComparison({ node }: { node: PlanNode }) {
+const RowComparison = ({ node }: { node: PlanNode }) => {
   const rowMaximum = Math.max(node.actualRows ?? 0, node.planRows ?? 0);
 
   return (
@@ -243,6 +243,6 @@ function RowComparison({ node }: { node: PlanNode }) {
       ) : null}
     </>
   );
-}
+};
 
 export { PlanNodeInspector };

@@ -1,25 +1,26 @@
 "use client";
 
+import { cn } from "cn";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Bookmark, RotateCcwClock, Trash } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
-import { Input } from "@/components/querylane-ui/forms/input";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import { Input } from "@/components/ui/querylane/forms/input";
 import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from "@/components/querylane-ui/layout/tabs";
+} from "@/components/ui/querylane/layout/tabs";
 import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/querylane-ui/overlays/sheet/layout";
+} from "@/components/ui/querylane/overlays/sheet/layout";
 import {
   Sheet,
   SheetContent,
-} from "@/components/querylane-ui/overlays/sheet/sheet";
+} from "@/components/ui/querylane/overlays/sheet/sheet";
 import {
   formatDurationMs,
   formatRowCount,
@@ -29,7 +30,6 @@ import type {
   SavedQuery,
   SqlHistoryEntry,
 } from "@/features/sql-workbench/workspace/records";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 type HistorySheetTab = "history" | "saved";
@@ -42,19 +42,13 @@ const STATUS_LABEL: Record<SqlHistoryEntry["status"], string> = {
   ok: "OK",
 };
 
-function statusTone(status: SqlHistoryEntry["status"]) {
-  switch (status) {
-    case "ok":
-      return "text-success";
-    case "error":
-      return "text-destructive";
-    case "cancelled":
-    default:
-      return "text-muted-foreground";
-  }
-}
+const STATUS_TONE: Record<SqlHistoryEntry["status"], string> = {
+  cancelled: "text-muted-foreground",
+  error: "text-destructive",
+  ok: "text-success",
+};
 
-function historyMeta(entry: SqlHistoryEntry) {
+const historyMeta = (entry: SqlHistoryEntry) => {
   const meta = [
     formatDistanceToNowStrict(entry.startedAt, { addSuffix: true }),
     formatDurationMs(entry.durationMs),
@@ -65,22 +59,24 @@ function historyMeta(entry: SqlHistoryEntry) {
   }
 
   return meta;
-}
+};
 
-function HistoryRow({
+const HistoryRow = ({
   entry,
   onOpen,
 }: {
   entry: SqlHistoryEntry;
   onOpen: (statement: string) => void;
-}) {
+}) => {
+  const open = () => {
+    onOpen(entry.statement);
+  };
+
   return (
     <li>
       <Button
         className="h-auto w-full flex-col items-start text-left whitespace-normal"
-        onClick={() => {
-          onOpen(entry.statement);
-        }}
+        onClick={open}
         presentation="sql-list-row"
         type="button"
         variant="ghost"
@@ -89,7 +85,7 @@ function HistoryRow({
           {summarizeStatement(entry.statement, PREVIEW_LENGTH)}
         </span>
         <span className="flex w-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span className={cn("font-medium", statusTone(entry.status))}>
+          <span className={cn("font-medium", STATUS_TONE[entry.status])}>
             {STATUS_LABEL[entry.status]}
           </span>
           {historyMeta(entry).map((part) => (
@@ -104,9 +100,9 @@ function HistoryRow({
       </Button>
     </li>
   );
-}
+};
 
-function SavedRow({
+const SavedRow = ({
   onDelete,
   onOpen,
   query,
@@ -114,14 +110,20 @@ function SavedRow({
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
   query: SavedQuery;
-}) {
+}) => {
+  const open = () => {
+    onOpen(query.id);
+  };
+
+  const remove = () => {
+    onDelete(query.id);
+  };
+
   return (
     <li className="group flex items-start gap-1">
       <Button
         className="h-auto min-w-0 flex-1 flex-col items-start text-left whitespace-normal"
-        onClick={() => {
-          onOpen(query.id);
-        }}
+        onClick={open}
         presentation="sql-list-row"
         type="button"
         variant="ghost"
@@ -136,9 +138,7 @@ function SavedRow({
       <Button
         aria-label={`Delete saved query ${query.name}`}
         className="mt-1"
-        onClick={() => {
-          onDelete(query.id);
-        }}
+        onClick={remove}
         presentation="sql-row-delete"
         size="icon-xs"
         type="button"
@@ -148,17 +148,15 @@ function SavedRow({
       </Button>
     </li>
   );
-}
+};
 
-function EmptyListMessage({ children }: { children: string }) {
-  return (
-    <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-      {children}
-    </p>
-  );
-}
+const EmptyListMessage = ({ children }: { children: string }) => (
+  <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+    {children}
+  </p>
+);
 
-function HistoryList({
+const HistoryList = ({
   history,
   onOpen,
   search,
@@ -166,7 +164,7 @@ function HistoryList({
   history: SqlHistoryEntry[];
   onOpen: (statement: string) => void;
   search: string;
-}) {
+}) => {
   const needle = search.trim().toLowerCase();
 
   const visible = needle
@@ -194,9 +192,9 @@ function HistoryList({
       ))}
     </ol>
   );
-}
+};
 
-function SavedList({
+const SavedList = ({
   onDelete,
   onOpen,
   savedQueries,
@@ -206,7 +204,7 @@ function SavedList({
   onOpen: (id: string) => void;
   savedQueries: SavedQuery[];
   search: string;
-}) {
+}) => {
   const needle = search.trim().toLowerCase();
 
   const visible = needle
@@ -243,9 +241,9 @@ function SavedList({
       ))}
     </ul>
   );
-}
+};
 
-function SheetTabs({
+const SheetTabs = ({
   historyCount,
   onChange,
   savedCount,
@@ -255,14 +253,13 @@ function SheetTabs({
   onChange: (tab: HistorySheetTab) => void;
   savedCount: number;
   tab: HistorySheetTab;
-}) {
+}) => {
+  const changeTab = (value: unknown) => {
+    onChange(value === "saved" ? "saved" : "history");
+  };
+
   return (
-    <Tabs
-      onValueChange={(value) => {
-        onChange(value === "saved" ? "saved" : "history");
-      }}
-      value={tab}
-    >
+    <Tabs onValueChange={changeTab} value={tab}>
       <TabsList className="h-8">
         <TabsTrigger className="h-7" presentation="sql-compact" value="history">
           <RotateCcwClock aria-hidden="true" className="size-3.5" />
@@ -281,9 +278,9 @@ function SheetTabs({
       </TabsList>
     </Tabs>
   );
-}
+};
 
-function SqlHistorySheet({
+const SqlHistorySheet = ({
   history,
   onClearHistory,
   onDeleteSaved,
@@ -301,7 +298,7 @@ function SqlHistorySheet({
   onOpenSaved: (id: string) => void;
   open: boolean;
   savedQueries: SavedQuery[];
-}) {
+}) => {
   const [tab, setTab] = useState<HistorySheetTab>("history");
   const [search, setSearch] = useState("");
 
@@ -330,9 +327,7 @@ function SqlHistorySheet({
           <Input
             aria-label="Filter queries"
             className="h-8 flex-1"
-            onValueChange={(value) => {
-              setSearch(value);
-            }}
+            onValueChange={setSearch}
             placeholder="Filter…"
             presentation="compact"
             value={search}
@@ -370,6 +365,6 @@ function SqlHistorySheet({
       </SheetContent>
     </Sheet>
   );
-}
+};
 
 export { SqlHistorySheet };

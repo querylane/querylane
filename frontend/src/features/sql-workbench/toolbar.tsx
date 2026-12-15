@@ -14,18 +14,6 @@ import {
   Waypoints,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import {
-  ButtonGroup,
-  ButtonGroupSeparator,
-} from "@/components/querylane-ui/buttons/group";
-import { SelectItem } from "@/components/querylane-ui/forms/select/options";
-import { SelectContent } from "@/components/querylane-ui/forms/select/popup";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/querylane-ui/forms/select/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,11 +29,23 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/overlays/tooltip";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import {
+  ButtonGroup,
+  ButtonGroupSeparator,
+} from "@/components/ui/querylane/buttons/group";
+import { SelectItem } from "@/components/ui/querylane/forms/select/options";
+import { SelectContent } from "@/components/ui/querylane/forms/select/popup";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/querylane/forms/select/select";
 import { formatCount } from "@/features/sql-workbench/display-format";
+import type { RowLimit } from "@/features/sql-workbench/execution/row-limit";
 import {
   allowedRowLimits,
   isRowLimit,
-  type RowLimit,
 } from "@/features/sql-workbench/execution/row-limit";
 import { usePermissions } from "@/hooks/api/console";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -82,50 +82,61 @@ FROM sales;`,
   },
 ];
 
-function ExampleMenu({ onSelect }: { onSelect: (statement: string) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label="Open example query"
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            <BookOpen aria-hidden="true" />
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end">
-        {examples.map((example) => (
-          <DropdownMenuItem
-            key={example.title}
-            onClick={() => {
-              onSelect(example.statement);
-            }}
-          >
-            {example.title}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+const ExampleOption = ({
+  example,
+  onSelect,
+}: {
+  example: (typeof examples)[number];
+  onSelect: (statement: string) => void;
+}) => {
+  const select = () => {
+    onSelect(example.statement);
+  };
 
-function ShortcutHint({ keys }: { keys: string[] }) {
-  return (
-    <span className="ml-1 hidden items-center gap-0.5 font-mono text-xs opacity-70 sm:inline-flex">
-      {keys.map((key) => (
-        <kbd className="rounded border border-border/60 px-1" key={key}>
-          {key}
-        </kbd>
+  return <DropdownMenuItem onClick={select}>{example.title}</DropdownMenuItem>;
+};
+
+const ExampleMenu = ({
+  onSelect,
+}: {
+  onSelect: (statement: string) => void;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      render={
+        <Button
+          aria-label="Open example query"
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
+          <BookOpen aria-hidden="true" />
+        </Button>
+      }
+    />
+    <DropdownMenuContent align="end">
+      {examples.map((example) => (
+        <ExampleOption
+          example={example}
+          key={example.title}
+          onSelect={onSelect}
+        />
       ))}
-    </span>
-  );
-}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
-function IconAction({
+const ShortcutHint = ({ keys }: { keys: string[] }) => (
+  <span className="ml-1 hidden items-center gap-0.5 font-mono text-xs opacity-70 sm:inline-flex">
+    {keys.map((key) => (
+      <kbd className="rounded border border-border/60 px-1" key={key}>
+        {key}
+      </kbd>
+    ))}
+  </span>
+);
+
+const IconAction = ({
   children,
   disabled = false,
   label,
@@ -137,35 +148,33 @@ function IconAction({
   label: string;
   onClick: () => void;
   shortcut?: string | undefined;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
-            presentation="quiet"
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            {children}
-          </Button>
-        }
-      />
-      <TooltipContent>
-        {label}
-        {isNonEmptyString(shortcut) ? (
-          <span className="ml-2 font-mono opacity-70">{shortcut}</span>
-        ) : null}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+}) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+          presentation="quiet"
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
+          {children}
+        </Button>
+      }
+    />
+    <TooltipContent>
+      {label}
+      {isNonEmptyString(shortcut) ? (
+        <span className="ml-2 font-mono opacity-70">{shortcut}</span>
+      ) : null}
+    </TooltipContent>
+  </Tooltip>
+);
 
-function RunControl({
+const RunControl = ({
   canRun,
   isRunning,
   onCancel,
@@ -181,11 +190,19 @@ function RunControl({
   onRun: () => void;
   onRunAll: () => void;
   statementCount: number;
-}) {
+}) => {
   const explainDenied = usePermissions().unavailableReason(
     Permission.SQL_EXPLAIN,
     "Explaining queries"
   );
+
+  const explain = () => {
+    onExplain(false);
+  };
+
+  const explainAnalyze = () => {
+    onExplain(true);
+  };
 
   if (isRunning) {
     return (
@@ -234,9 +251,7 @@ function RunControl({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={explainDenied !== undefined}
-            onClick={() => {
-              onExplain(false);
-            }}
+            onClick={explain}
           >
             <Waypoints aria-hidden="true" />
             Explain
@@ -244,9 +259,7 @@ function RunControl({
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={explainDenied !== undefined}
-            onClick={() => {
-              onExplain(true);
-            }}
+            onClick={explainAnalyze}
           >
             <Waypoints aria-hidden="true" />
             Explain analyze
@@ -261,28 +274,27 @@ function RunControl({
       </DropdownMenu>
     </ButtonGroup>
   );
-}
+};
 
-function RowLimitSelect({
+const RowLimitSelect = ({
   onChange,
   value,
 }: {
   onChange: (limit: RowLimit) => void;
   value: RowLimit;
-}) {
+}) => {
   const { workbenchRowLimit } = usePermissions();
 
-  return (
-    <Select
-      onValueChange={(next) => {
-        const parsed = Number(next);
+  const changeLimit = (next: string | null) => {
+    const parsed = Number(next);
 
-        if (isRowLimit(parsed)) {
-          onChange(parsed);
-        }
-      }}
-      value={String(value)}
-    >
+    if (isRowLimit(parsed)) {
+      onChange(parsed);
+    }
+  };
+
+  return (
+    <Select onValueChange={changeLimit} value={String(value)}>
       <SelectTrigger
         aria-label="Row limit"
         className="h-8 w-auto"
@@ -302,9 +314,9 @@ function RowLimitSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
-function SqlWorkbenchToolbar({
+const SqlWorkbenchToolbar = ({
   canRun,
   historyCount,
   onExample,
@@ -341,7 +353,7 @@ function SqlWorkbenchToolbar({
   /** The default-schema picker, owned by the page (it reads the catalog). */
   schemaSelect?: ReactNode;
   statementCount: number;
-}) {
+}) => {
   const { workbenchTimeoutMillis } = usePermissions();
 
   return (
@@ -404,12 +416,9 @@ function SqlWorkbenchToolbar({
         <Tooltip>
           <TooltipTrigger
             render={
-              <span
-                aria-label="Read-only"
-                className="inline-flex size-8 cursor-help items-center justify-center text-muted-foreground"
-                role="img"
-              >
+              <span className="inline-flex size-8 cursor-help items-center justify-center text-muted-foreground">
                 <Lock aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">Read-only</span>
               </span>
             }
           />
@@ -428,6 +437,6 @@ function SqlWorkbenchToolbar({
       </div>
     </div>
   );
-}
+};
 
 export { SqlWorkbenchToolbar };

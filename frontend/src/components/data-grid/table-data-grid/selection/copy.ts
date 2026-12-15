@@ -4,16 +4,14 @@ import {
   writeClipboard,
   writeClipboardDeferred,
 } from "@/components/data-grid/table-data-grid/cell/clipboard";
-import {
-  type GridRow,
-  ROW_KEY_FIELD,
-} from "@/components/data-grid/table-data-grid/grid-row-model";
+import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
+import { ROW_KEY_FIELD } from "@/components/data-grid/table-data-grid/grid-row-model";
 import { formatCellForClipboard } from "@/features/data-explorer/table-data/export/cell-value";
 import type { SelectedRow } from "@/features/data-explorer/table-data/export/columns";
 import type { ExportResult } from "@/features/data-explorer/table-data/export/selection-formatters";
+import type { FetchFullCell } from "@/features/data-explorer/table-data/full-cell-resolver";
 import {
   cellNeedsFullValue,
-  type FetchFullCell,
   resolveFullCell,
 } from "@/features/data-explorer/table-data/full-cell-resolver";
 import type {
@@ -23,7 +21,7 @@ import type {
 
 const MAX_SELECTION_FULL_VALUE_FETCHES = 100;
 
-function collectSelectedRows({
+const collectSelectedRows = ({
   resultColumns,
   rows,
   selectedRows,
@@ -31,7 +29,7 @@ function collectSelectedRows({
   resultColumns: TableResultColumn[];
   rows: GridRow[];
   selectedRows: ReadonlySet<string>;
-}) {
+}) => {
   if (selectedRows.size === 0) {
     return [] satisfies SelectedRow[];
   }
@@ -53,9 +51,9 @@ function collectSelectedRows({
   }
 
   return collected;
-}
+};
 
-function reportTruncatedExport(result: ExportResult & { ok: false }) {
+const reportTruncatedExport = (result: ExportResult & { ok: false }) => {
   const rowWord = result.truncatedRowCount === 1 ? "row" : "rows";
 
   toast.error(
@@ -65,19 +63,19 @@ function reportTruncatedExport(result: ExportResult & { ok: false }) {
         "Open the row drawer to fetch full cell values, or narrow your selection.",
     }
   );
-}
+};
 
-function copyCellValue({
+const copyCellValue = ({
   columnKey,
   fetchFullCell,
   resultColumns,
   row,
 }: {
   columnKey: string;
-  fetchFullCell: FetchFullCell;
+  fetchFullCell: FetchFullCell | undefined;
   resultColumns: TableResultColumn[];
   row: GridRow;
-}) {
+}) => {
   const meta = resultColumns.find((column) => column.columnName === columnKey);
 
   if (!meta) {
@@ -99,19 +97,19 @@ function copyCellValue({
   }
 
   writeClipboard(formatCellForClipboard(cell));
-}
+};
 
-function copyRowValues(
+const copyRowValues = (
   row: GridRow,
   resultColumns: TableResultColumn[],
-  fetchFullCell: FetchFullCell
-) {
+  fetchFullCell: FetchFullCell | undefined
+) => {
   const cells = resultColumns.map((meta) => getGridCell(row, meta));
 
   if (cells.some((value) => cellNeedsFullValue(value))) {
     writeClipboardDeferred(async () => {
       const resolved = await Promise.all(
-        cells.map((cell) => resolveFullCell(cell, fetchFullCell))
+        cells.map(async (cell) => await resolveFullCell(cell, fetchFullCell))
       );
 
       return resolved.map((value) => formatCellForClipboard(value)).join("\t");
@@ -123,9 +121,9 @@ function copyRowValues(
   writeClipboard(
     cells.map((value) => formatCellForClipboard(value)).join("\t")
   );
-}
+};
 
-function countCellsNeedingFullValue(rows: SelectedRow[]) {
+const countCellsNeedingFullValue = (rows: SelectedRow[]) => {
   let count = 0;
 
   for (const row of rows) {
@@ -137,7 +135,7 @@ function countCellsNeedingFullValue(rows: SelectedRow[]) {
   }
 
   return count;
-}
+};
 
 export {
   collectSelectedRows,

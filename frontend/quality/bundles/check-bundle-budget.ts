@@ -1,13 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import nodePath from "node:path";
 import process from "node:process";
 import { isNonEmptyString } from "../../src/lib/value-guards";
-import {
-  allBuildAssets,
-  assetSizes,
-  type BundleBudgetAsset,
-  initialAssetPaths,
-} from "./assets";
+import type { BundleBudgetAsset } from "./assets";
+import { allBuildAssets, assetSizes, initialAssetPaths } from "./assets";
 import {
   initialAgentViolations,
   isDeferredAgentToolsAsset,
@@ -26,9 +22,9 @@ const BYTES_PER_KIB = 1024;
 
 const SCRIPT_DIR = import.meta.dirname;
 
-const DIST_DIR = join(SCRIPT_DIR, "../..", "dist");
+const DIST_DIR = nodePath.join(SCRIPT_DIR, "../..", "dist");
 
-const INDEX_HTML_PATH = join(DIST_DIR, "index.html");
+const INDEX_HTML_PATH = nodePath.join(DIST_DIR, "index.html");
 
 const MAX_ASYNC_SCRIPT_GZIP_KIB = 130;
 
@@ -114,10 +110,10 @@ const kib = (bytes: number) => bytes / BYTES_PER_KIB;
 
 const formatKiB = (bytes: number) => `${kib(bytes).toFixed(1)} KiB`;
 
-function collectBundleBudgetStats({
+const collectBundleBudgetStats = ({
   distDir = DIST_DIR,
   indexHtmlPath = INDEX_HTML_PATH,
-}: CollectBundleBudgetStatsInput = {}) {
+}: CollectBundleBudgetStatsInput = {}) => {
   if (!existsSync(indexHtmlPath)) {
     throw new Error("Missing dist/index.html. Run `bun run build` first.");
   }
@@ -350,9 +346,9 @@ function collectBundleBudgetStats({
     totalGzip,
     totalRaw,
   } satisfies BundleBudgetStats;
-}
+};
 
-function check({
+const check = ({
   failures,
   label,
   actual,
@@ -362,13 +358,13 @@ function check({
   label: string;
   actual: number;
   budget: number;
-}) {
+}) => {
   if (actual > budget) {
     failures.push(`${label}: ${formatKiB(actual)} > ${formatKiB(budget)}`);
   }
-}
+};
 
-function runBundleBudgetCheck(input?: CollectBundleBudgetStatsInput) {
+const runBundleBudgetCheck = (input?: CollectBundleBudgetStatsInput) => {
   const stats = collectBundleBudgetStats(input);
 
   const failures = [
@@ -473,15 +469,15 @@ function runBundleBudgetCheck(input?: CollectBundleBudgetStatsInput) {
   if (failures.length > 0) {
     throw new Error(`Bundle budget exceeded\n${failures.join("\n")}`);
   }
-}
+};
 
-function isMainModule() {
+const isMainModule = () => {
   const [, entryPath] = process.argv;
 
   return isNonEmptyString(entryPath)
-    ? resolve(entryPath) === import.meta.filename
+    ? nodePath.resolve(entryPath) === import.meta.filename
     : false;
-}
+};
 
 if (isMainModule()) {
   runBundleBudgetCheck();

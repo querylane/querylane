@@ -18,8 +18,8 @@ type InstanceProtoForm = UseProtoFormReturn<typeof InstanceSchema>;
 
 const DEFAULT_POSTGRES_PORT = 5432;
 
-function createInstanceFormDefaults(instance: InstanceRecord) {
-  return createProto(InstanceSchema, {
+const createInstanceFormDefaults = (instance: InstanceRecord) =>
+  createProto(InstanceSchema, {
     config: createProto(PostgresConfigSchema, {
       database: instance.config?.database ?? "",
       host: instance.config?.host ?? "",
@@ -33,9 +33,8 @@ function createInstanceFormDefaults(instance: InstanceRecord) {
     labels: instance.labels,
     name: instance.name,
   });
-}
 
-function normalizeInstanceProtoForm(form: InstanceProtoForm) {
+const normalizeInstanceProtoForm = (form: InstanceProtoForm) => {
   const values = form.getValues();
 
   const options = {
@@ -59,57 +58,68 @@ function normalizeInstanceProtoForm(form: InstanceProtoForm) {
     values.config?.username.trim() ?? "",
     options
   );
-}
+};
 
-function valuesEqual(
+const valuesEqual = (
   path: string,
   current: ReturnType<InstanceProtoForm["createMessage"]>,
   persisted: InstanceRecord
-) {
+) => {
   const defaults = createInstanceFormDefaults(persisted);
 
   switch (path) {
-    case "display_name":
+    case "display_name": {
       return current.displayName === persisted.displayName;
-    case "labels":
+    }
+    case "labels": {
       return labelsEqual(
         labelsToEntries(current.labels),
         labelsToEntries(persisted.labels)
       );
-    default:
+    }
+    default: {
       return configValuesEqual(path, current, defaults);
+    }
   }
-}
+};
 
-function configValuesEqual(
+const configValuesEqual = (
   path: string,
   current: ReturnType<InstanceProtoForm["createMessage"]>,
   defaults: ReturnType<typeof createInstanceFormDefaults>
-) {
+) => {
   switch (path) {
-    case "config.host":
+    case "config.host": {
       return current.config?.host === defaults.config?.host;
-    case "config.port":
+    }
+    case "config.port": {
       return current.config?.port === defaults.config?.port;
-    case "config.database":
+    }
+    case "config.database": {
       return current.config?.database === defaults.config?.database;
-    case "config.username":
+    }
+    case "config.username": {
       return current.config?.username === defaults.config?.username;
-    case "config.password":
+    }
+    case "config.password": {
       return false;
-    case "config.ssl_mode":
+    }
+    case "config.ssl_mode": {
       return current.config?.sslMode === defaults.config?.sslMode;
-    case "config.ssl_negotiation":
+    }
+    case "config.ssl_negotiation": {
       return current.config?.sslNegotiation === defaults.config?.sslNegotiation;
-    default:
+    }
+    default: {
       return true;
+    }
   }
-}
+};
 
-function createInstanceUpdate(
+const createInstanceUpdate = (
   form: InstanceProtoForm,
   persisted: InstanceRecord
-) {
+) => {
   const instance = form.createMessage();
 
   const changedPaths = form
@@ -125,32 +135,34 @@ function createInstanceUpdate(
     : changedPaths;
 
   return { instance, updatePaths };
-}
+};
 
-function widenConfigPath(path: string) {
-  return path.startsWith("config.") ? "config" : path;
-}
+const widenConfigPath = (path: string) =>
+  path.startsWith("config.") ? "config" : path;
 
 const findFirstErrorMessage: (value: unknown) => string | undefined = (
   value
 ) => {
-  if (!(value !== null && typeof value === "object")) {
-    return undefined;
+  const fields = value !== null && typeof value === "object" ? value : {};
+  const { message } = "message" in fields ? fields : {};
+
+  if (typeof message === "string") {
+    return message;
   }
 
-  if ("message" in value && typeof value.message === "string") {
-    return value.message;
-  }
+  let nestedMessage: string | undefined;
 
-  for (const child of Object.values(value)) {
-    const message = findFirstErrorMessage(child);
+  for (const child of Object.values(fields)) {
+    const childMessage = findFirstErrorMessage(child);
 
-    if (isNonEmptyString(message)) {
-      return message;
+    if (isNonEmptyString(childMessage)) {
+      nestedMessage = childMessage;
+
+      break;
     }
   }
 
-  return undefined;
+  return nestedMessage;
 };
 
 export type { InstanceProtoForm };

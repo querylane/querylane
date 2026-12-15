@@ -9,9 +9,8 @@ interface GridRow {
   [ROW_KEY_FIELD]: string;
 }
 
-function fallbackRowKey(rowIndex: number) {
-  return `${ROW_INDEX_KEY_PREFIX}${rowIndex}`;
-}
+const fallbackRowKey = (rowIndex: number) =>
+  `${ROW_INDEX_KEY_PREFIX}${rowIndex}`;
 
 export type { GridRow };
 

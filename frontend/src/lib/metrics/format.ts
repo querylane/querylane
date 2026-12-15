@@ -44,7 +44,7 @@ const detailedNumberFormatter = new Intl.NumberFormat("en-US", {
 
 const DETAILED_RATIO_DECIMALS = 2;
 
-function formatCompactNumber(value: number) {
+const formatCompactNumber = (value: number) => {
   if (!Number.isFinite(value)) {
     return "—";
   }
@@ -58,10 +58,10 @@ function formatCompactNumber(value: number) {
   }
 
   return plainNumberFormatter.format(value);
-}
+};
 
 /** Coarse human elapsed-time label, e.g. "8 minutes", "about 2 hours", "about 3 days". */
-export function formatElapsedDuration(elapsedMs: number) {
+const formatElapsedDuration = (elapsedMs: number) => {
   const totalMinutes = Math.floor(
     elapsedMs / (SECONDS_PER_MINUTE * MS_PER_SECOND)
   );
@@ -83,7 +83,7 @@ export function formatElapsedDuration(elapsedMs: number) {
   const days = Math.floor(hours / HOURS_PER_DAY);
 
   return days === 1 ? "about 1 day" : `about ${days} days`;
-}
+};
 
 /**
  * The tick ladder base for a unit's y-axis: byte units tick on binary (1024)
@@ -91,80 +91,63 @@ export function formatElapsedDuration(elapsedMs: number) {
  * KB/MB/GB; everything else ticks on the decimal 1-2-5 ladder. Keep this next
  * to formatMetricValue — the two must agree or axis labels grow decimals.
  */
-export function metricTickBase(unit: MetricUnit) {
-  return unit === MetricUnit.BYTES || unit === MetricUnit.BYTES_PER_SECOND
+const metricTickBase = (unit: MetricUnit) =>
+  unit === MetricUnit.BYTES || unit === MetricUnit.BYTES_PER_SECOND
     ? BINARY_TICK_BASE
     : DECIMAL_TICK_BASE;
-}
 
-/** Formats a metric value for display using its unit as the hint. */
-export function formatMetricValue(
+const formatRatio = (value: number, detailed: boolean) => {
+  const digits = detailed ? DETAILED_RATIO_DECIMALS : RATIO_DECIMALS;
+  const rounded = Number((value * PERCENT_MULTIPLIER).toFixed(digits));
+
+  if (rounded >= PERCENT_MULTIPLIER && value < 1) {
+    return detailed ? MAX_UNPEGGED_DETAILED_PERCENT : MAX_UNPEGGED_PERCENT;
+  }
+
+  return rounded;
+};
+
+const formatMetric = (
   value: number | null | undefined,
-  unit: MetricUnit
-) {
+  unit: MetricUnit,
+  detailed: boolean
+) => {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return "—";
   }
 
-  switch (unit) {
-    case MetricUnit.BYTES:
-      return formatBytes(Math.round(value));
-    case MetricUnit.BYTES_PER_SECOND:
-      return `${formatBytes(Math.round(value))}/s`;
-    case MetricUnit.PER_SECOND:
-      return `${formatCompactNumber(value)}/s`;
-    case MetricUnit.RATIO: {
-      let rounded = Number(
-        (value * PERCENT_MULTIPLIER).toFixed(RATIO_DECIMALS)
-      );
-
-      if (rounded >= PERCENT_MULTIPLIER && value < 1) {
-        rounded = MAX_UNPEGGED_PERCENT;
-      }
-
-      return `${rounded}%`;
-    }
-    case MetricUnit.UNSPECIFIED:
-    case MetricUnit.COUNT:
-    default:
-      return formatCompactNumber(value);
+  if (unit === MetricUnit.RATIO) {
+    return `${formatRatio(value, detailed)}%`;
   }
-}
 
-/**
- * Full-precision variant for tooltips: the axis may abbreviate ("12.3K"), but
- * the reader hovering a point wants the exact number ("12,345"). Bytes keep
- * the shared byte formatting; ratios gain a second decimal.
- */
-export function formatMetricValueDetailed(
+  if (unit === MetricUnit.BYTES || unit === MetricUnit.BYTES_PER_SECOND) {
+    const bytes = formatBytes(Math.round(value));
+
+    return unit === MetricUnit.BYTES_PER_SECOND ? `${bytes}/s` : bytes;
+  }
+
+  const count = detailed
+    ? detailedNumberFormatter.format(value)
+    : formatCompactNumber(value);
+
+  return unit === MetricUnit.PER_SECOND ? `${count}/s` : count;
+};
+
+/** Axis labels abbreviate large counts and cap rounded percentages below 100. */
+const formatMetricValue = (
   value: number | null | undefined,
   unit: MetricUnit
-) {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return "—";
-  }
+) => formatMetric(value, unit, false);
 
-  switch (unit) {
-    case MetricUnit.BYTES:
-      return formatBytes(Math.round(value));
-    case MetricUnit.BYTES_PER_SECOND:
-      return `${formatBytes(Math.round(value))}/s`;
-    case MetricUnit.PER_SECOND:
-      return `${detailedNumberFormatter.format(value)}/s`;
-    case MetricUnit.RATIO: {
-      let rounded = Number(
-        (value * PERCENT_MULTIPLIER).toFixed(DETAILED_RATIO_DECIMALS)
-      );
+/** Tooltips keep full counts and an extra decimal of ratio precision. */
+const formatMetricValueDetailed = (
+  value: number | null | undefined,
+  unit: MetricUnit
+) => formatMetric(value, unit, true);
 
-      if (rounded >= PERCENT_MULTIPLIER && value < 1) {
-        rounded = MAX_UNPEGGED_DETAILED_PERCENT;
-      }
-
-      return `${rounded}%`;
-    }
-    case MetricUnit.UNSPECIFIED:
-    case MetricUnit.COUNT:
-    default:
-      return detailedNumberFormatter.format(value);
-  }
-}
+export {
+  formatElapsedDuration,
+  formatMetricValue,
+  formatMetricValueDetailed,
+  metricTickBase,
+};

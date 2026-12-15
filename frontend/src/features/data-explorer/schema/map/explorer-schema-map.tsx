@@ -21,7 +21,7 @@ const MAX_ZOOM = 130;
 
 const ZOOM_STEP = 8;
 
-function ExplorerSchemaMap({
+const ExplorerSchemaMap = ({
   activeSchemaName,
   databaseId,
   enabled,
@@ -35,7 +35,7 @@ function ExplorerSchemaMap({
   instanceId: string;
   onSelectTable: (schemaName: string, tableName: string) => void;
   schemas: SchemaSummary[];
-}) {
+}) => {
   const [selectedSchema, setSelectedSchema] = useState(ALL_SCHEMAS);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -60,7 +60,7 @@ function ExplorerSchemaMap({
     views: catalog.views,
   });
 
-  function handleReset() {
+  const handleReset = () => {
     setQuery("");
 
     setSelectedSchema(ALL_SCHEMAS);
@@ -68,7 +68,25 @@ function ExplorerSchemaMap({
     setSelectedTable(null);
 
     setZoom(DEFAULT_ZOOM);
-  }
+  };
+
+  const resetZoom = () => {
+    setZoom(DEFAULT_ZOOM);
+  };
+
+  const changeSchema = (schemaName: string) => {
+    setSelectedSchema(schemaName);
+
+    setSelectedTable(null);
+  };
+
+  const zoomIn = () => {
+    setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP));
+  };
+
+  const zoomOut = () => {
+    setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
+  };
 
   return (
     <section
@@ -79,22 +97,12 @@ function ExplorerSchemaMap({
         <SchemaMapToolbar
           databaseLabel={databaseId}
           model={model}
-          onFit={() => {
-            setZoom(DEFAULT_ZOOM);
-          }}
+          onFit={resetZoom}
           onQueryChange={setQuery}
           onReset={handleReset}
-          onSchemaChange={(schemaName) => {
-            setSelectedSchema(schemaName);
-
-            setSelectedTable(null);
-          }}
-          onZoomIn={() => {
-            setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP));
-          }}
-          onZoomOut={() => {
-            setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP));
-          }}
+          onSchemaChange={changeSchema}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
           query={query}
           selectedSchema={filterSchema}
           zoom={zoom}
@@ -109,13 +117,12 @@ function ExplorerSchemaMap({
           </Alert>
         ) : null}
         {catalog.isLoading ? (
-          <div
+          <output
             aria-label="Loading schema map"
             className="flex min-h-[26rem] items-center justify-center text-muted-foreground"
-            role="status"
           >
             Loading schema map…
-          </div>
+          </output>
         ) : (
           <SchemaMapCanvas
             catalogTruncated={catalog.isTruncated}
@@ -129,6 +136,6 @@ function ExplorerSchemaMap({
       </div>
     </section>
   );
-}
+};
 
 export { ExplorerSchemaMap };

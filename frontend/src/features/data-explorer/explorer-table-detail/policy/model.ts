@@ -1,33 +1,36 @@
 import type { TablePolicy } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import { PolicyMode } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function policyModeLabel(mode: PolicyMode) {
+const policyModeLabel = (mode: PolicyMode) => {
   switch (mode) {
-    case PolicyMode.RESTRICTIVE:
+    case PolicyMode.RESTRICTIVE: {
       return "RESTRICTIVE";
-    case PolicyMode.PERMISSIVE:
+    }
+    case PolicyMode.PERMISSIVE: {
       return "PERMISSIVE";
-    case PolicyMode.UNSPECIFIED:
-    default:
-      return "UNKNOWN";
+    }
+
+    case PolicyMode.UNSPECIFIED: {
+      break;
+    }
+    default: {
+      break;
+    }
   }
-}
 
-function policyModePresentation(mode: PolicyMode) {
-  return mode === PolicyMode.RESTRICTIVE
-    ? "policy-restrictive"
-    : "policy-permissive";
-}
+  return "UNKNOWN";
+};
 
-function policyRoles(policy: TablePolicy) {
-  return policy.roles.length > 0 ? policy.roles : ["public"];
-}
+const policyModePresentation = (mode: PolicyMode) =>
+  mode === PolicyMode.RESTRICTIVE ? "policy-restrictive" : "policy-permissive";
 
-function formatPolicyRoles(policy: TablePolicy) {
-  return policyRoles(policy).join(", ");
-}
+const policyRoles = (policy: TablePolicy) =>
+  policy.roles.length > 0 ? policy.roles : ["public"];
 
-function collectPolicyRoles(policies: TablePolicy[]) {
+const formatPolicyRoles = (policy: TablePolicy) =>
+  policyRoles(policy).join(", ");
+
+const collectPolicyRoles = (policies: TablePolicy[]) => {
   const roles: string[] = [];
   const seen = new Set<string>();
 
@@ -42,7 +45,7 @@ function collectPolicyRoles(policies: TablePolicy[]) {
   }
 
   return roles.length > 0 ? roles : ["public"];
-}
+};
 
 export {
   collectPolicyRoles,

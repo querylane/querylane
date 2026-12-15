@@ -1,12 +1,10 @@
-import {
-  mergeEdge,
-  type RolesAccessMapEdge,
-  type RolesAccessMapEdgeTone,
+import type {
+  RolesAccessMapEdge,
+  RolesAccessMapEdgeTone,
 } from "@/components/console-pages/role/access-map/edge-records";
-import {
-  addObjectNode,
-  type RolesAccessMapObjectNode,
-} from "@/components/console-pages/role/access-map/object-nodes";
+import { mergeEdge } from "@/components/console-pages/role/access-map/edge-records";
+import type { RolesAccessMapObjectNode } from "@/components/console-pages/role/access-map/object-nodes";
+import { addObjectNode } from "@/components/console-pages/role/access-map/object-nodes";
 import type { RoleAccessMapResource } from "@/hooks/api/role/access-map";
 import { parseResourceLeafId } from "@/lib/resources/parse";
 import { isNonEmptyString } from "@/lib/value-guards";
@@ -16,11 +14,10 @@ import type {
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
 import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function roleNodeIdForAccess(access: RoleAccessMapResource) {
-  return `role:${access.roleId || access.roleName}`;
-}
+const roleNodeIdForAccess = (access: RoleAccessMapResource) =>
+  `role:${access.roleId || access.roleName}`;
 
-function addOwnedObjectEdges({
+const addOwnedObjectEdges = ({
   access,
   edgesById,
   objectsById,
@@ -30,7 +27,7 @@ function addOwnedObjectEdges({
   edgesById: Map<string, RolesAccessMapEdge>;
   objectsById: Map<string, RolesAccessMapObjectNode>;
   roleNodeId: string;
-}) {
+}) => {
   for (const object of access.ownedObjects) {
     const target = addObjectNode(objectsById, {
       databaseId: access.databaseId,
@@ -50,9 +47,9 @@ function addOwnedObjectEdges({
       });
     }
   }
-}
+};
 
-function addGrantEdges({
+const addGrantEdges = ({
   databaseId,
   databaseName,
   edgesById,
@@ -68,7 +65,7 @@ function addGrantEdges({
   objectsById: Map<string, RolesAccessMapObjectNode>;
   source: string;
   tone: RolesAccessMapEdgeTone;
-}) {
+}) => {
   for (const grant of grants) {
     const target = addObjectNode(objectsById, {
       databaseId,
@@ -88,24 +85,22 @@ function addGrantEdges({
       });
     }
   }
-}
+};
 
-function defaultPrivilegeLabel({
+const defaultPrivilegeLabel = ({
   defaultPrivilege,
   roleName,
 }: {
   defaultPrivilege: RoleDefaultPrivilege;
   roleName: string;
-}) {
-  return `default privileges: ${defaultPrivilege.privilege} → ${roleName}`;
-}
+}) => `default privileges: ${defaultPrivilege.privilege} → ${roleName}`;
 
-function defaultPrivilegeObjectTarget(input: {
+const defaultPrivilegeObjectTarget = (input: {
   databaseId: string;
   databaseName: string;
   defaultPrivilege: RoleDefaultPrivilege;
   objectsById: Map<string, RolesAccessMapObjectNode>;
-}) {
+}) => {
   if (input.defaultPrivilege.schemaName) {
     return addObjectNode(input.objectsById, {
       databaseId: input.databaseId,
@@ -123,9 +118,9 @@ function defaultPrivilegeObjectTarget(input: {
     objectType: GrantObjectType.DATABASE,
     schemaName: "",
   });
-}
+};
 
-function addDefaultPrivilegeEdges({
+const addDefaultPrivilegeEdges = ({
   access,
   edgesById,
   objectsById,
@@ -135,8 +130,8 @@ function addDefaultPrivilegeEdges({
   edgesById: Map<string, RolesAccessMapEdge>;
   objectsById: Map<string, RolesAccessMapObjectNode>;
   roleNodeIds: Set<string>;
-}) {
-  const defaultPrivileges = access.defaultPrivileges ?? [];
+}) => {
+  const { defaultPrivileges } = access;
 
   for (const defaultPrivilege of defaultPrivileges) {
     const creatorRoleId =
@@ -169,7 +164,7 @@ function addDefaultPrivilegeEdges({
       });
     }
   }
-}
+};
 
 export {
   addDefaultPrivilegeEdges,

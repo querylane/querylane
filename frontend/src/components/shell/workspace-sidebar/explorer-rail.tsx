@@ -2,21 +2,21 @@
 
 import { useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
+import { SidebarDatabaseSelector } from "@/components/shell/workspace-sidebar/database-selector";
+import type { NavLinkProps } from "@/components/shell/workspace-sidebar/navigation";
+import { renderNavLink } from "@/components/shell/workspace-sidebar/render-nav-link";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/querylane-ui/sidebar/menu";
-import { SidebarDatabaseSelector } from "@/components/shell/workspace-sidebar/database-selector";
-import type { NavLinkProps } from "@/components/shell/workspace-sidebar/navigation";
-import { renderNavLink } from "@/components/shell/workspace-sidebar/render-nav-link";
+} from "@/components/ui/querylane/sidebar/menu";
 import { useExplorerSidebarSlotRegistration } from "@/lib/explorer/sidebar-context";
 
-export function ExplorerRailContent({
+export const ExplorerRailContent = ({
   backLink,
 }: {
   backLink: NavLinkProps | undefined;
-}) {
+}) => {
   const router = useRouter();
   const registerSlotTarget = useExplorerSidebarSlotRegistration();
 
@@ -43,4 +43,4 @@ export function ExplorerRailContent({
       <div className="flex min-h-0 flex-1 flex-col" ref={registerSlotTarget} />
     </>
   );
-}
+};

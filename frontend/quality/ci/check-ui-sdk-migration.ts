@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import nodePath from "node:path";
 import { isRecord } from "../../src/lib/value-guards";
 
 const REPLACED_PACKAGES = [
@@ -26,13 +26,12 @@ const BASE_UI_FOUNDATIONS = [
   "src/components/ui/forms/switch.tsx",
 ];
 
-function referencesPackage(source: string, name: string) {
-  return [`"${name}"`, `"${name}/`, `'${name}'`, `'${name}/`].some(
-    (specifier) => source.includes(specifier)
+const referencesPackage = (source: string, name: string) =>
+  [`"${name}"`, `"${name}/`, `'${name}'`, `'${name}/`].some((specifier) =>
+    source.includes(specifier)
   );
-}
 
-function sourceViolations(files: ReadonlyMap<string, string>) {
+const sourceViolations = (files: ReadonlyMap<string, string>) => {
   const violations: string[] = [];
 
   for (const [path, source] of files) {
@@ -44,9 +43,9 @@ function sourceViolations(files: ReadonlyMap<string, string>) {
   }
 
   return violations;
-}
+};
 
-function foundationViolations(files: ReadonlyMap<string, string>) {
+const foundationViolations = (files: ReadonlyMap<string, string>) => {
   const violations: string[] = [];
 
   for (const path of BASE_UI_FOUNDATIONS) {
@@ -60,18 +59,16 @@ function foundationViolations(files: ReadonlyMap<string, string>) {
   }
 
   return violations;
-}
+};
 
-function migrationViolations(
+const migrationViolations = (
   manifest: unknown,
   files: ReadonlyMap<string, string>
-) {
+) => {
   const violations: string[] = [];
 
-  const dependencies =
-    isRecord(manifest) && isRecord(manifest["dependencies"])
-      ? manifest["dependencies"]
-      : {};
+  const { dependencies: packages } = isRecord(manifest) ? manifest : {};
+  const dependencies = isRecord(packages) ? packages : {};
 
   for (const [name, version] of Object.entries(REQUIRED_PACKAGES)) {
     if (dependencies[name] !== version) {
@@ -88,19 +85,19 @@ function migrationViolations(
   violations.push(...sourceViolations(files), ...foundationViolations(files));
 
   return violations;
-}
+};
 
 if (import.meta.main) {
-  const root = resolve(import.meta.dirname, "../..");
+  const root = nodePath.resolve(import.meta.dirname, "../..");
 
   const manifest: unknown = JSON.parse(
-    readFileSync(resolve(root, "package.json"), "utf8")
+    readFileSync(nodePath.resolve(root, "package.json"), "utf-8")
   );
 
   const files = new Map(
     globSync("src/**/*.{ts,tsx}", { cwd: root }).map((path) => [
-      path.replaceAll(sep, "/"),
-      readFileSync(resolve(root, path), "utf8"),
+      path.replaceAll(nodePath.sep, "/"),
+      readFileSync(nodePath.resolve(root, path), "utf-8"),
     ])
   );
 

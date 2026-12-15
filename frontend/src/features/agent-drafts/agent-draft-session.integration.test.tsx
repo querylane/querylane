@@ -11,11 +11,11 @@ import { instanceDraft } from "./instance-draft";
 
 const CONTROLS_BEFORE_DRAFT = 101;
 
-function LargePage({
+const LargePage = ({
   onReady,
 }: {
   onReady: (draft: ReturnType<typeof instanceDraft>) => void;
-}) {
+}) => {
   const [displayName, setDisplayName] = useState("Original");
 
   const draft = usePrimitive(instanceDraft, {
@@ -28,12 +28,11 @@ function LargePage({
 
   const { instance } = draft;
 
-  useEffect(
-    function reportCommittedDraft() {
-      onReady(instance);
-    },
-    [instance, onReady]
-  );
+  const reportCommittedDraft = function reportCommittedDraft() {
+    onReady(instance);
+  };
+
+  useEffect(reportCommittedDraft, [instance, onReady]);
 
   const marker = usePart(
     draft,
@@ -53,7 +52,7 @@ function LargePage({
       {marker}
     </>
   );
-}
+};
 
 test("draft undo works beyond the agent's capped page snapshot", async () => {
   const { promise: committedDraft, resolve: handleReady } =

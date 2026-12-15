@@ -6,11 +6,10 @@ import type {
   ColumnKeyFilter,
 } from "./filter-types";
 
-function columnDefaultKind(row: ColumnRow) {
-  return row.column.defaultValue ? "has-default" : "no-default";
-}
+const columnDefaultKind = (row: ColumnRow) =>
+  row.column.defaultValue ? "has-default" : "no-default";
 
-function columnGenerationKinds(row: ColumnRow) {
+const columnGenerationKinds = (row: ColumnRow) => {
   const kinds: ColumnGenerationFilter[] = [];
 
   if (row.column.isIdentity) {
@@ -22,13 +21,12 @@ function columnGenerationKinds(row: ColumnRow) {
   }
 
   return kinds.length > 0 ? kinds : ["regular"];
-}
+};
 
-function columnTypeCategory(row: ColumnRow) {
-  return describePostgresType(row.column).category;
-}
+const columnTypeCategory = (row: ColumnRow) =>
+  describePostgresType(row.column).category;
 
-function columnKeyKinds(row: ColumnRow) {
+const columnKeyKinds = (row: ColumnRow) => {
   const kinds: ColumnKeyFilter[] = [];
 
   if (row.column.isPrimaryKey) {
@@ -51,25 +49,21 @@ function columnKeyKinds(row: ColumnRow) {
   }
 
   return kinds.length > 0 ? kinds : ["none"];
-}
+};
 
-function columnNullability(row: ColumnRow) {
-  return row.column.isNullable ? "nullable" : "not-null";
-}
+const columnNullability = (row: ColumnRow) =>
+  row.column.isNullable ? "nullable" : "not-null";
 
-function matchesSelected<Value>(
+const matchesSelected = <Value>(
   selected: ReadonlySet<Value>,
   rowValues: Value[]
-) {
-  return (
-    selected.size === 0 || rowValues.some((rowValue) => selected.has(rowValue))
-  );
-}
+) =>
+  selected.size === 0 || rowValues.some((rowValue) => selected.has(rowValue));
 
-function filterColumnDetailRows(
+const filterColumnDetailRows = (
   rows: ColumnRow[],
   filters: ColumnDetailFilters
-) {
+) => {
   const types = new Set(filters.typeCategories);
   const keys = new Set(filters.keyKinds);
   const nullability = new Set(filters.nullability);
@@ -84,7 +78,7 @@ function filterColumnDetailRows(
       matchesSelected(defaults, [columnDefaultKind(row)]) &&
       matchesSelected(generations, columnGenerationKinds(row))
   );
-}
+};
 
 export {
   columnDefaultKind,

@@ -1,10 +1,10 @@
-import {
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  useContext,
-  useSyncExternalStore,
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
 } from "react";
-import { Cell, type RenderCellProps } from "react-data-grid";
+import { useContext, useSyncExternalStore } from "react";
+import type { RenderCellProps } from "react-data-grid";
+import { Cell } from "react-data-grid";
 import { isGridActionColumnKey } from "@/components/data-grid/table-data-grid/columns/action-columns";
 import type { GridRow } from "@/components/data-grid/table-data-grid/grid-row-model";
 import {
@@ -18,15 +18,12 @@ import {
 import { isCellSelectionInteractiveTarget } from "@/components/data-grid/table-data-grid/selection/interaction";
 import { CellSelectionContext } from "./context";
 
-function isDataCell(columnKey: string) {
-  return !isGridActionColumnKey(columnKey);
-}
+const isDataCell = (columnKey: string) => !isGridActionColumnKey(columnKey);
 
-function hasAppearance(appearance: string, flag: string) {
-  return appearance.includes(flag) ? true : undefined;
-}
+const hasAppearance = (appearance: string, flag: string) =>
+  appearance.includes(flag) ? true : undefined;
 
-function CellSelectionCell(props: RenderCellProps<GridRow, unknown>) {
+const CellSelectionCell = (props: RenderCellProps<GridRow, unknown>) => {
   const cellSelectionStore = useContext(CellSelectionContext);
 
   const coordinate = {
@@ -45,7 +42,7 @@ function CellSelectionCell(props: RenderCellProps<GridRow, unknown>) {
 
   const isSelected = appearance.includes(CELL_SELECTION_SELECTED);
 
-  function handleMouseEnter(event: ReactMouseEvent<HTMLDivElement>) {
+  const handleMouseEnter = (event: ReactMouseEvent<HTMLDivElement>) => {
     props.onMouseEnter?.(event);
 
     const state = cellSelectionStore.getState();
@@ -63,9 +60,9 @@ function CellSelectionCell(props: RenderCellProps<GridRow, unknown>) {
     }
 
     cellSelectionStore.extendTo(coordinate);
-  }
+  };
 
-  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     props.onPointerDown?.(event);
 
     if (
@@ -85,7 +82,7 @@ function CellSelectionCell(props: RenderCellProps<GridRow, unknown>) {
     if (event.isTrusted) {
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-  }
+  };
 
   return (
     <Cell
@@ -109,6 +106,6 @@ function CellSelectionCell(props: RenderCellProps<GridRow, unknown>) {
       onPointerDown={handlePointerDown}
     />
   );
-}
+};
 
 export { CellSelectionCell };

@@ -1,19 +1,11 @@
 import { create } from "@bufbuild/protobuf";
+import type { MouseEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type {
   ForeignKeyReferencePreview,
   RenderOpenReferencedTableLink,
 } from "@/components/data-grid/table-data-grid/cell/reference-state";
 import { RecordField } from "@/components/data-grid/table-data-grid/record/field";
-import { ReferenceButton } from "@/components/querylane-ui/buttons/reference-button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/querylane-ui/overlays/popover";
 import { Button } from "@/components/ui/buttons/button";
 import {
   Alert,
@@ -21,6 +13,15 @@ import {
   AlertTitle,
 } from "@/components/ui/feedback/alert";
 import { Skeleton } from "@/components/ui/feedback/skeleton";
+import { ReferenceButton } from "@/components/ui/querylane/buttons/reference-button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/querylane/overlays/popover";
 import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
 import {
   useReadRowsQuery,
@@ -29,17 +30,19 @@ import {
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { INTENT_PREFETCH_POLICY } from "@/lib/query/policy";
 import { handleAsyncAction } from "@/lib/ui-action";
+import type {
+  ReadRowsRequest,
+  TableCell,
+  TableResultColumn,
+} from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   CellValueMode,
-  type ReadRowsRequest,
   ReadRowsRequestSchema,
   RowCountMode,
-  type TableCell,
-  type TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { RowIdentity_Source } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function ReferencedRowFields({
+const ReferencedRowFields = ({
   columns,
   name,
   pkColumnSet,
@@ -49,23 +52,21 @@ function ReferencedRowFields({
   name: string;
   pkColumnSet: Set<string>;
   row: { values: TableCell[] };
-}) {
-  return (
-    <div className="space-y-3">
-      {columns.map((column, index) => (
-        <RecordField
-          cell={row.values[index]}
-          column={column}
-          isPrimaryKey={pkColumnSet.has(column.columnName)}
-          key={column.columnName}
-          tableName={name}
-        />
-      ))}
-    </div>
-  );
-}
+}) => (
+  <div className="space-y-3">
+    {columns.map((column, index) => (
+      <RecordField
+        cell={row.values[index]}
+        column={column}
+        isPrimaryKey={pkColumnSet.has(column.columnName)}
+        key={column.columnName}
+        tableName={name}
+      />
+    ))}
+  </div>
+);
 
-function ForeignKeyReferenceQueryState({
+const ForeignKeyReferenceQueryState = ({
   columns,
   error,
   isError,
@@ -85,29 +86,27 @@ function ForeignKeyReferenceQueryState({
   onRetry: () => Promise<unknown>;
   pkColumnSet: Set<string>;
   row: { values: TableCell[] } | undefined;
-}) {
+}) => {
   if (isPaused) {
     return (
-      <div
+      <output
         aria-label="Waiting for connection"
-        className="space-y-1 py-4 text-center"
-        role="status"
+        className="block space-y-1 py-4 text-center"
       >
-        <p className="font-medium">Waiting for connection</p>
-        <p className="text-sm text-muted-foreground">
+        <span className="block font-medium">Waiting for connection</span>
+        <span className="block text-sm text-muted-foreground">
           The referenced row will load when the connection returns.
-        </p>
-      </div>
+        </span>
+      </output>
     );
   }
 
   if (isPending) {
     return (
-      <div
-        aria-label="Loading referenced row"
-        className="space-y-3"
-        role="status"
-      >
+      <div className="space-y-3">
+        <output aria-label="Loading referenced row" className="sr-only">
+          Loading referenced row
+        </output>
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-14 w-full" />
@@ -148,13 +147,9 @@ function ForeignKeyReferenceQueryState({
   if (row) {
     return (
       <>
-        <span
-          aria-label="Referenced row loaded"
-          className="sr-only"
-          role="status"
-        >
+        <output aria-label="Referenced row loaded" className="sr-only">
           Referenced row loaded.
-        </span>
+        </output>
         <ReferencedRowFields
           columns={columns}
           name={name}
@@ -166,13 +161,13 @@ function ForeignKeyReferenceQueryState({
   }
 
   return (
-    <p className="py-6 text-center text-sm text-muted-foreground" role="status">
+    <output className="block py-6 text-center text-sm text-muted-foreground">
       Referenced row not found.
-    </p>
+    </output>
   );
-}
+};
 
-function ForeignKeyReferenceContent({
+const ForeignKeyReferenceContent = ({
   onNavigate,
   preview,
   request,
@@ -182,7 +177,7 @@ function ForeignKeyReferenceContent({
   preview: ForeignKeyReferencePreview;
   request: ReadRowsRequest;
   renderOpenReferencedTableLink?: RenderOpenReferencedTableLink | undefined;
-}) {
+}) => {
   const name = preview.reference.targetTableName;
   const rowsQuery = useReadRowsQuery(request, { enabled: false });
   const resultSet = rowsQuery.data?.resultSet;
@@ -194,9 +189,7 @@ function ForeignKeyReferenceContent({
       : []
   );
 
-  function handleRetry() {
-    return rowsQuery.refetch();
-  }
+  const handleRetry = async () => await rowsQuery.refetch();
 
   return (
     <>
@@ -240,9 +233,13 @@ function ForeignKeyReferenceContent({
       ) : null}
     </>
   );
-}
+};
 
-function ForeignKeyDataCell({
+const stopReferenceClick = (event: MouseEvent<HTMLButtonElement>) => {
+  event.stopPropagation();
+};
+
+const ForeignKeyDataCell = ({
   cell,
   column,
   preview,
@@ -252,7 +249,7 @@ function ForeignKeyDataCell({
   column: TableResultColumn;
   preview: ForeignKeyReferencePreview;
   renderOpenReferencedTableLink?: RenderOpenReferencedTableLink | undefined;
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const [isAwaitingOpen, setIsAwaitingOpen] = useState(false);
 
@@ -274,21 +271,21 @@ function ForeignKeyDataCell({
 
   const rowsQueryActions = useReadRowsQueryActions(request);
 
-  function clearHoverPrefetchTimer() {
+  const clearHoverPrefetchTimer = () => {
     if (hoverPrefetchTimerRef.current !== undefined) {
       globalThis.clearTimeout(hoverPrefetchTimerRef.current);
 
       hoverPrefetchTimerRef.current = undefined;
     }
-  }
+  };
 
-  function cancelOpenIntent() {
+  const cancelOpenIntent = () => {
     openIntentRef.current += 1;
 
     setIsAwaitingOpen(false);
-  }
+  };
 
-  function finishOpenIntent(intent: number) {
+  const finishOpenIntent = (intent: number) => {
     if (openIntentRef.current !== intent) {
       return;
     }
@@ -296,9 +293,9 @@ function ForeignKeyDataCell({
     setIsAwaitingOpen(false);
 
     setOpen(true);
-  }
+  };
 
-  function requestOpen() {
+  const requestOpen = () => {
     const currentState = rowsQueryActions.getState();
 
     if (currentState?.status === "success") {
@@ -321,18 +318,24 @@ function ForeignKeyDataCell({
       finishOpenIntent(intent);
     }
 
-    fetchPromise
-      .then(() => {
+    const settleOpenIntent = async () => {
+      try {
+        await fetchPromise;
+      } catch {
         finishOpenIntent(intent);
 
-        return undefined;
-      })
-      .catch(() => {
-        finishOpenIntent(intent);
-      });
-  }
+        return;
+      }
 
-  function handleOpenChange(nextOpen: boolean) {
+      finishOpenIntent(intent);
+    };
+
+    settleOpenIntent().catch(() => {
+      finishOpenIntent(intent);
+    });
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       requestOpen();
 
@@ -342,71 +345,77 @@ function ForeignKeyDataCell({
     cancelOpenIntent();
 
     setOpen(false);
-  }
+  };
 
-  function scheduleReferencedRowPrefetch() {
+  const scheduleReferencedRowPrefetch = () => {
     clearHoverPrefetchTimer();
 
     hoverPrefetchTimerRef.current = globalThis.setTimeout(() => {
       hoverPrefetchTimerRef.current = undefined;
 
-      handleAsyncAction(() => rowsQueryActions.prefetch())();
+      handleAsyncAction(rowsQueryActions.prefetch)();
     }, INTENT_PREFETCH_POLICY.delayMs);
-  }
+  };
 
-  function cancelPendingHoverPrefetch() {
+  const cancelPendingHoverPrefetch = () => {
     clearHoverPrefetchTimer();
-  }
+  };
 
-  function prefetchReferencedRowOnFocus() {
+  const prefetchReferencedRowOnFocus = () => {
     clearHoverPrefetchTimer();
 
-    handleAsyncAction(() => rowsQueryActions.prefetch())();
-  }
+    handleAsyncAction(rowsQueryActions.prefetch)();
+  };
 
-  function cancelPendingOpenOnBlur() {
+  const cancelPendingOpenOnBlur = () => {
     clearHoverPrefetchTimer();
 
     if (!open) {
       cancelOpenIntent();
     }
-  }
+  };
 
-  useEffect(function clearPendingHoverPrefetchOnUnmount() {
+  const clearPendingHoverPrefetchOnUnmount =
+    function clearPendingHoverPrefetchOnUnmount() {
+      return () => {
+        if (hoverPrefetchTimerRef.current !== undefined) {
+          globalThis.clearTimeout(hoverPrefetchTimerRef.current);
+        }
+      };
+    };
+
+  useEffect(clearPendingHoverPrefetchOnUnmount, []);
+
+  useEffect(() => {
+    const cancelIfOutsideTrigger = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        triggerRef.current?.contains(event.target) === true
+      ) {
+        return;
+      }
+
+      openIntentRef.current += 1;
+
+      setIsAwaitingOpen(false);
+    };
+
+    if (isAwaitingOpen) {
+      document.addEventListener("pointerdown", cancelIfOutsideTrigger);
+    }
+
     return () => {
-      if (hoverPrefetchTimerRef.current !== undefined) {
-        globalThis.clearTimeout(hoverPrefetchTimerRef.current);
+      if (isAwaitingOpen) {
+        document.removeEventListener("pointerdown", cancelIfOutsideTrigger);
       }
     };
-  }, []);
+  }, [isAwaitingOpen]);
 
-  useEffect(
-    function cancelPendingOpenOnOutsidePointerDown() {
-      if (!isAwaitingOpen) {
-        return undefined;
-      }
+  const restoreTriggerFocus = () => triggerRef.current;
 
-      function cancelIfOutsideTrigger(event: PointerEvent) {
-        if (
-          event.target instanceof Node &&
-          triggerRef.current?.contains(event.target) === true
-        ) {
-          return;
-        }
-
-        openIntentRef.current += 1;
-
-        setIsAwaitingOpen(false);
-      }
-
-      document.addEventListener("pointerdown", cancelIfOutsideTrigger);
-
-      return (() => {
-        document.removeEventListener("pointerdown", cancelIfOutsideTrigger);
-      }) satisfies (() => void) | undefined;
-    },
-    [isAwaitingOpen]
-  );
+  const closeReference = () => {
+    setOpen(false);
+  };
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
@@ -417,9 +426,7 @@ function ForeignKeyDataCell({
             aria-label={`Open ${column.columnName} reference ${formatted.display}`}
             className="h-auto max-w-full justify-start"
             onBlur={cancelPendingOpenOnBlur}
-            onClick={(event) => {
-              event.stopPropagation();
-            }}
+            onClick={stopReferenceClick}
             onFocus={prefetchReferencedRowOnFocus}
             onPointerEnter={scheduleReferencedRowPrefetch}
             onPointerLeave={cancelPendingHoverPrefetch}
@@ -437,15 +444,13 @@ function ForeignKeyDataCell({
         align="start"
         className="max-h-[calc(100dvh-1rem)] w-[min(28rem,calc(100vw-1rem))] overflow-hidden"
         data-agent-hidden={true}
-        finalFocus={() => triggerRef.current}
+        finalFocus={restoreTriggerFocus}
         presentation="detail"
         sideOffset={6}
       >
         {open ? (
           <ForeignKeyReferenceContent
-            onNavigate={() => {
-              setOpen(false);
-            }}
+            onNavigate={closeReference}
             preview={preview}
             renderOpenReferencedTableLink={renderOpenReferencedTableLink}
             request={request}
@@ -454,6 +459,6 @@ function ForeignKeyDataCell({
       </PopoverContent>
     </Popover>
   );
-}
+};
 
 export { ForeignKeyDataCell };

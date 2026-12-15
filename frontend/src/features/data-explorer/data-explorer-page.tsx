@@ -1,14 +1,14 @@
 "use client";
 
 import { ResourcePageState } from "@/components/console-pages/layout/console-layout";
-import { useSidebar } from "@/components/querylane-ui/sidebar/context";
+import { useSidebar } from "@/components/ui/querylane/sidebar/context";
 import { ExplorerDetailPane } from "@/features/data-explorer/data-explorer-layout";
 import { useDataExplorerPageController } from "@/features/data-explorer/data-explorer-page-controller";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
 import { ExplorerSidebar } from "@/features/data-explorer/sidebar/explorer-sidebar";
 import { ExplorerSidebarPortal } from "@/lib/explorer/sidebar-slot";
 
-function DataExplorerPage({
+const DataExplorerPage = ({
   databaseId,
   instanceId,
   search,
@@ -16,7 +16,7 @@ function DataExplorerPage({
   databaseId: string;
   instanceId: string;
   search: DataExplorerSearch;
-}) {
+}) => {
   const explorer = useDataExplorerPageController({
     databaseId,
     instanceId,
@@ -72,10 +72,12 @@ function DataExplorerPage({
     viewsError: explorer.viewsError,
   };
 
+  const schemaPageFailed = Boolean(explorer.schemaPageStateProps.error);
+
   const showShellWhileSchemasLoad =
     explorer.schemaPageStateProps.loading &&
     !explorer.schemaPageStateProps.hasData &&
-    !Boolean(explorer.schemaPageStateProps.error);
+    !schemaPageFailed;
 
   const schemaPageStateProps = showShellWhileSchemasLoad
     ? {
@@ -139,6 +141,6 @@ function DataExplorerPage({
       </ResourcePageState>
     </>
   );
-}
+};
 
 export { DataExplorerPage };

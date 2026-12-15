@@ -6,8 +6,7 @@ const rpcRequestBodySchema = z.looseObject({
   pageToken: z.string().optional(),
 });
 
-function readRpcRequestBody(value: unknown) {
-  return rpcRequestBodySchema.parse(value);
-}
+const readRpcRequestBody = (value: unknown) =>
+  rpcRequestBodySchema.parse(value);
 
 export { readRpcRequestBody };

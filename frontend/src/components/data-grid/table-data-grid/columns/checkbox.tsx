@@ -1,10 +1,11 @@
+import { cn } from "cn";
 import { CheckIcon, MinusIcon } from "lucide-react";
-import { type RenderCheckboxProps, renderCheckbox } from "react-data-grid";
-import { cn } from "@/lib/utils";
+import type { RenderCheckboxProps } from "react-data-grid";
+import { renderCheckbox } from "react-data-grid";
 
 const SELECT_ALL_ARIA_LABEL = "Select All";
 
-function DataGridCheckbox(props: RenderCheckboxProps) {
+const DataGridCheckbox = (props: RenderCheckboxProps) => {
   let selectAllTitle: string | undefined;
 
   if (props["aria-label"] === SELECT_ALL_ARIA_LABEL) {
@@ -41,6 +42,6 @@ function DataGridCheckbox(props: RenderCheckboxProps) {
       )}
     </span>
   );
-}
+};
 
 export { DataGridCheckbox };

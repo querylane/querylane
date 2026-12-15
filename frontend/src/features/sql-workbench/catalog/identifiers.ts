@@ -1,7 +1,5 @@
-import {
-  DEFAULT_SCHEMA,
-  type SqlRelation,
-} from "@/features/sql-workbench/catalog/relation";
+import type { SqlRelation } from "@/features/sql-workbench/catalog/relation";
+import { DEFAULT_SCHEMA } from "@/features/sql-workbench/catalog/relation";
 
 const SAMPLE_ROW_LIMIT = 100;
 
@@ -112,35 +110,34 @@ const RESERVED_WORDS = new Set([
 ]);
 
 /** Quotes an identifier only when PostgreSQL would otherwise misread it. */
-function quoteIdentifier(name: string) {
+const quoteIdentifier = (name: string) => {
   if (PLAIN_IDENTIFIER.test(name) && !RESERVED_WORDS.has(name)) {
     return name;
   }
 
   return `"${name.replaceAll('"', '""')}"`;
-}
+};
 
 /**
  * Relations in the tab's default schema are inserted bare; anything else is
  * schema-qualified. With a chosen default schema the backend's search_path is
  * that schema alone, so even `public` relations need their prefix then.
  */
-function qualifiedRelationName(
+const qualifiedRelationName = (
   relation: SqlRelation,
   defaultSchema: string = DEFAULT_SCHEMA
-) {
+) => {
   const name = quoteIdentifier(relation.name);
 
   return relation.schema === defaultSchema
     ? name
     : `${quoteIdentifier(relation.schema)}.${name}`;
-}
+};
 
-function sampleStatement(
+const sampleStatement = (
   relation: SqlRelation,
   defaultSchema: string = DEFAULT_SCHEMA
-) {
-  return `SELECT *\nFROM ${qualifiedRelationName(relation, defaultSchema)}\nLIMIT ${SAMPLE_ROW_LIMIT};`;
-}
+) =>
+  `SELECT *\nFROM ${qualifiedRelationName(relation, defaultSchema)}\nLIMIT ${SAMPLE_ROW_LIMIT};`;
 
 export { qualifiedRelationName, quoteIdentifier, sampleStatement };

@@ -1,15 +1,15 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, test } from "@rstest/core";
 import { deriveDefinitionSections } from "@/features/data-explorer/explorer-table-detail/definition/model";
+import type { Column } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
-  type Column,
   ColumnSchema,
   GeneratedColumnKind,
   Table_TableType,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function createSection(columns: Column[]) {
-  return deriveDefinitionSections({
+const createSection = (columns: Column[]) =>
+  deriveDefinitionSections({
     columns,
     constraints: [],
     indexes: [],
@@ -20,7 +20,6 @@ function createSection(columns: Column[]) {
     tableType: Table_TableType.BASE_TABLE,
     triggers: [],
   }).find((section) => section.id === "create-table");
-}
 
 describe("generated-column definitions", () => {
   test.each([

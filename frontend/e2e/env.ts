@@ -4,13 +4,10 @@ import { z } from "zod";
 
 const MAX_PORT = 65_535;
 
-const optionalPort = z.preprocess((value) => {
-  if (value === undefined || value === "") {
-    return undefined;
-  }
-
-  return Number(value);
-}, z.number().int().min(1).max(MAX_PORT).optional());
+const optionalPort = z.preprocess(
+  (value) => (value === undefined || value === "" ? undefined : Number(value)),
+  z.number().int().min(1).max(MAX_PORT).optional()
+);
 
 const booleanFlag = z.preprocess(
   (value) => value === "true" || value === "1",

@@ -1,23 +1,22 @@
 "use client";
 
+import { cn } from "cn";
 import { Check } from "lucide-react";
 import { SectionCard } from "@/components/console-pages/layout/console-layout";
 import type { Capability } from "@/components/console-pages/role/detail/capabilities";
 import { capabilities } from "@/components/console-pages/role/detail/capabilities";
-import { cn } from "@/lib/utils";
 import type { Role } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function capabilityTileClass(cap: Capability) {
-  return cn(
+const capabilityTileClass = (cap: Capability) =>
+  cn(
     "flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors",
     cap.on && cap.danger === true && "border-warning-500/30 bg-warning-500/5",
     cap.on && !(cap.danger === true) && "border-border bg-muted/30",
     !cap.on && "border-dashed border-border/50"
   );
-}
 
-function capabilityIconClass(cap: Capability) {
-  return cn(
+const capabilityIconClass = (cap: Capability) =>
+  cn(
     "flex size-8 shrink-0 items-center justify-center rounded-md",
     cap.on &&
       cap.danger === true &&
@@ -27,17 +26,15 @@ function capabilityIconClass(cap: Capability) {
       "bg-positive-500/15 text-positive-600 dark:text-positive-400",
     !cap.on && "bg-muted text-muted-foreground/40"
   );
-}
 
-function capabilityKeywordClass(cap: Capability) {
-  return cn(
+const capabilityKeywordClass = (cap: Capability) =>
+  cn(
     "font-mono text-xs font-medium",
     cap.on && cap.danger === true && "text-warning-700 dark:text-warning-400",
     !cap.on && "text-muted-foreground"
   );
-}
 
-function capabilityValueClass(cap: Capability) {
+const capabilityValueClass = (cap: Capability) => {
   if (!cap.on) {
     return "text-muted-foreground/60";
   }
@@ -45,9 +42,9 @@ function capabilityValueClass(cap: Capability) {
   return cap.danger === true
     ? "text-warning-700 dark:text-warning-400"
     : "text-foreground";
-}
+};
 
-function CapabilityMarker({ cap }: { cap: Capability }) {
+const CapabilityMarker = ({ cap }: { cap: Capability }) => {
   if (cap.value !== undefined) {
     return (
       <span
@@ -76,9 +73,9 @@ function CapabilityMarker({ cap }: { cap: Capability }) {
       Off
     </span>
   );
-}
+};
 
-function CapabilityTile({ cap }: { cap: Capability }) {
+const CapabilityTile = ({ cap }: { cap: Capability }) => {
   const Icon = cap.icon;
 
   return (
@@ -100,9 +97,9 @@ function CapabilityTile({ cap }: { cap: Capability }) {
       <CapabilityMarker cap={cap} />
     </div>
   );
-}
+};
 
-function RoleAttributesCard({ role }: { role: Role }) {
+const RoleAttributesCard = ({ role }: { role: Role }) => {
   const caps = capabilities(role.attributes);
 
   return (
@@ -117,6 +114,6 @@ function RoleAttributesCard({ role }: { role: Role }) {
       </div>
     </SectionCard>
   );
-}
+};
 
 export { CapabilityTile, RoleAttributesCard };

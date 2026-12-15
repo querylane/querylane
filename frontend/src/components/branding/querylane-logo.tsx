@@ -1,12 +1,20 @@
+import { cn } from "cn";
 import type { ComponentProps, CSSProperties } from "react";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  QUERYLANE_LOGO_PALETTES,
-  type QuerylaneLogoPalette,
-  type QuerylaneLogoProps,
+import type {
+  QuerylaneLogoPalette,
+  QuerylaneLogoProps,
 } from "./querylane-logo.constants";
+import { QUERYLANE_LOGO_PALETTES } from "./querylane-logo.constants";
 import styles from "./querylane-logo.module.css";
+
+const {
+  rowTrack: rowTrackClass,
+  row: rowClass,
+  activeRow: activeRowClass,
+  chevronTrack: chevronTrackClass,
+  chevron: chevronClass,
+} = styles;
 
 interface QuerylaneIconRowGeometry {
   height: number;
@@ -78,64 +86,62 @@ const ROW_SWEEP_STEP_SECONDS =
 const ROW_PULSE_DURATION_SECONDS = 1.4;
 const MIDDLE_ROW_IDLE_OPACITY = 0.5;
 
-function QuerylaneLogoLines({ palette }: { palette: QuerylaneLogoPalette }) {
-  return (
-    <>
-      {isNonEmptyString(palette.bg) ? (
-        <rect fill={palette.bg} height="32" rx="7" width="32" />
-      ) : null}
-      <rect
-        fill={palette.fg}
-        height="4.5"
-        opacity={palette.highlightOpacity}
-        rx="1.5"
-        width="26"
-        x="3"
-        y="13"
-      />
-      <rect
-        fill={palette.fg}
-        height="2.2"
-        opacity="0.35"
-        rx="1"
-        width="12"
-        x="9"
-        y="6.5"
-      />
-      <rect
-        fill={palette.fg}
-        height="2.2"
-        opacity="0.5"
-        rx="1"
-        width="14"
-        x="12"
-        y="10.5"
-      />
-      <rect fill={palette.fg} height="2.2" rx="1" width="10" x="12" y="14.2" />
-      <rect
-        fill={palette.fg}
-        height="2.2"
-        opacity="0.5"
-        rx="1"
-        width="15"
-        x="12"
-        y="18"
-      />
-      <rect
-        fill={palette.fg}
-        height="2.2"
-        opacity="0.35"
-        rx="1"
-        width="8"
-        x="9"
-        y="22"
-      />
-      <path d={QUERYLANE_ICON_CHEVRON_PATH} fill={palette.cursor} />
-    </>
-  );
-}
+const QuerylaneLogoLines = ({ palette }: { palette: QuerylaneLogoPalette }) => (
+  <>
+    {isNonEmptyString(palette.bg) ? (
+      <rect fill={palette.bg} height="32" rx="7" width="32" />
+    ) : null}
+    <rect
+      fill={palette.fg}
+      height="4.5"
+      opacity={palette.highlightOpacity}
+      rx="1.5"
+      width="26"
+      x="3"
+      y="13"
+    />
+    <rect
+      fill={palette.fg}
+      height="2.2"
+      opacity="0.35"
+      rx="1"
+      width="12"
+      x="9"
+      y="6.5"
+    />
+    <rect
+      fill={palette.fg}
+      height="2.2"
+      opacity="0.5"
+      rx="1"
+      width="14"
+      x="12"
+      y="10.5"
+    />
+    <rect fill={palette.fg} height="2.2" rx="1" width="10" x="12" y="14.2" />
+    <rect
+      fill={palette.fg}
+      height="2.2"
+      opacity="0.5"
+      rx="1"
+      width="15"
+      x="12"
+      y="18"
+    />
+    <rect
+      fill={palette.fg}
+      height="2.2"
+      opacity="0.35"
+      rx="1"
+      width="8"
+      x="9"
+      y="22"
+    />
+    <path d={QUERYLANE_ICON_CHEVRON_PATH} fill={palette.cursor} />
+  </>
+);
 
-function QuerylaneLogo({
+const QuerylaneLogo = ({
   variant = "boxed",
   label,
   title,
@@ -145,7 +151,7 @@ function QuerylaneLogo({
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   ...props
-}: QuerylaneLogoProps) {
+}: QuerylaneLogoProps) => {
   const accessibleName = ariaLabel ?? label;
   const titleContent = title ?? accessibleName;
 
@@ -176,16 +182,16 @@ function QuerylaneLogo({
       <QuerylaneLogoLines palette={QUERYLANE_LOGO_PALETTES[variant]} />
     </svg>
   );
-}
+};
 
-function QuerylaneLogoAnimated({
+const QuerylaneLogoAnimated = ({
   alt = DEFAULT_LOADING_ALT,
   className,
   height = DEFAULT_SIZE,
   width = DEFAULT_SIZE,
   ...props
-}: QuerylaneLogoAnimatedProps) {
-  const accessibilityLabel = alt?.trim() || DEFAULT_LOADING_ALT;
+}: QuerylaneLogoAnimatedProps) => {
+  const accessibilityLabel = alt.trim() || DEFAULT_LOADING_ALT;
 
   return (
     <svg
@@ -219,12 +225,12 @@ function QuerylaneLogoAnimated({
 
         return (
           <g
-            className={styles["rowTrack"]}
+            className={rowTrackClass}
             key={`${row.x}-${row.y}-${row.width}`}
             style={rowPulseStyle}
           >
             <rect
-              className={styles["row"]}
+              className={rowClass}
               data-row={index}
               data-testid="querylane-logo-row"
               height={row.height}
@@ -235,7 +241,7 @@ function QuerylaneLogoAnimated({
               y={row.y}
             />
             <rect
-              className={styles["activeRow"]}
+              className={activeRowClass}
               data-row={index}
               data-testid="querylane-logo-active-row"
               height={row.height}
@@ -249,15 +255,15 @@ function QuerylaneLogoAnimated({
         );
       })}
 
-      <g className={styles["chevronTrack"]}>
+      <g className={chevronTrackClass}>
         <path
-          className={styles["chevron"]}
+          className={chevronClass}
           d={QUERYLANE_ICON_CHEVRON_PATH}
           data-testid="querylane-logo-chevron"
         />
       </g>
     </svg>
   );
-}
+};
 
 export { QuerylaneLogo, QuerylaneLogoAnimated };

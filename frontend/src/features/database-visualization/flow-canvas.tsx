@@ -10,12 +10,14 @@ import {
 } from "@xyflow/react";
 import { handleAsyncAction } from "@/lib/ui-action";
 import "@xyflow/react/dist/style.css";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
+import type { CSSProperties, ReactElement } from "react";
+import { useEffect } from "react";
 import type { VisualizationDirection } from "./database-visualization-store";
 import type { FlowCanvasDensity } from "./flow/geometry";
 import { VisualizationGraphNode } from "./flow/node";
-import { createFlowGraph, type FlowNode } from "./flow/react-flow-graph";
+import type { FlowNode } from "./flow/react-flow-graph";
+import { createFlowGraph } from "./flow/react-flow-graph";
 import type {
   VisualizationEdge,
   VisualizationNavigation,
@@ -31,7 +33,7 @@ type ReactFlowControlsStyle = CSSProperties & {
 };
 
 interface FlowCanvasProps {
-  actionPanel?: ReactNode | undefined;
+  actionPanel?: ReactElement | undefined;
   className?: string | undefined;
   density?: FlowCanvasDensity | undefined;
   direction: VisualizationDirection;
@@ -62,7 +64,7 @@ const NODE_TYPES = {
   visualization: VisualizationGraphNode,
 };
 
-function flowViewportKey({
+const flowViewportKey = ({
   density,
   direction,
   edges,
@@ -72,34 +74,33 @@ function flowViewportKey({
   direction: VisualizationDirection;
   edges: VisualizationEdge[];
   nodes: VisualizationNode[];
-}) {
-  return [
+}) =>
+  [
     density,
     direction,
     nodes.map((node) => node.id).join("|"),
     edges.map((edge) => edge.id).join("|"),
   ].join(":");
-}
 
-function AutoFitView() {
+const AutoFitView = () => {
   const { fitView } = useReactFlow();
 
-  useEffect(
-    function fitGraphAfterLayoutChanges() {
-      handleAsyncAction(() =>
-        fitView({
+  const fitGraphAfterLayoutChanges = function fitGraphAfterLayoutChanges() {
+    handleAsyncAction(
+      async () =>
+        await fitView({
           duration: FIT_VIEW_DURATION_MS,
           padding: FIT_VIEW_PADDING,
         })
-      )();
-    },
-    [fitView]
-  );
+    )();
+  };
+
+  useEffect(fitGraphAfterLayoutChanges, [fitView]);
 
   return null;
-}
+};
 
-function FlowCanvas({
+const FlowCanvas = ({
   actionPanel,
   className,
   density = "default",
@@ -109,7 +110,7 @@ function FlowCanvas({
   onNavigate,
   onSelectNode,
   selectedNodeId,
-}: FlowCanvasProps) {
+}: FlowCanvasProps) => {
   const viewportKey = flowViewportKey({ density, direction, edges, nodes });
 
   const { flowEdges, flowNodes } = createFlowGraph({
@@ -120,13 +121,13 @@ function FlowCanvas({
     selectedNodeId,
   });
 
-  function handleNodeClick(_: React.MouseEvent, node: FlowNode) {
+  const handleNodeClick = (_: React.MouseEvent, node: FlowNode) => {
     onSelectNode?.(node.id);
 
     if (node.data.navigation) {
       onNavigate?.(node.data.navigation);
     }
-  }
+  };
 
   return (
     <div
@@ -144,9 +145,9 @@ function FlowCanvas({
         onNodeClick={handleNodeClick}
       >
         <AutoFitView key={viewportKey} />
-        {Boolean(actionPanel) ? (
+        {actionPanel ? (
           <Panel
-            className="nodrag nopan rounded-lg border bg-popover/95 p-2 text-popover-foreground shadow-lg backdrop-blur supports-[backdrop-filter]:bg-popover/85"
+            className="rounded-lg border bg-popover/95 p-2 text-popover-foreground shadow-lg backdrop-blur supports-[backdrop-filter]:bg-popover/85"
             position="top-right"
           >
             {actionPanel}
@@ -171,6 +172,6 @@ function FlowCanvas({
       </ReactFlow>
     </div>
   );
-}
+};
 
 export { FlowCanvas };

@@ -49,7 +49,7 @@ interface SchemaLayoutResult {
   viewNodes: SchemaMapViewNode[];
 }
 
-function layoutNodes({
+const layoutNodes = ({
   constraintsByTable,
   schemaOrder,
   schemaTone,
@@ -61,7 +61,7 @@ function layoutNodes({
   schemaTone: Map<string, SchemaMapTone>;
   tableInfos: TableInfo[];
   viewInfos: ViewInfo[];
-}) {
+}) => {
   const { tablesBySchema, viewsBySchema } = groupCatalogBySchema({
     schemaOrder,
     tableInfos,
@@ -110,9 +110,9 @@ function layoutNodes({
   }
 
   return { hulls, nodes, viewNodes, worldHeight, worldWidth };
-}
+};
 
-function groupCatalogBySchema({
+const groupCatalogBySchema = ({
   schemaOrder,
   tableInfos,
   viewInfos,
@@ -120,7 +120,7 @@ function groupCatalogBySchema({
   schemaOrder: string[];
   tableInfos: TableInfo[];
   viewInfos: ViewInfo[];
-}) {
+}) => {
   const tablesBySchema = new Map<string, TableInfo[]>();
   const viewsBySchema = new Map<string, ViewInfo[]>();
 
@@ -139,9 +139,9 @@ function groupCatalogBySchema({
   }
 
   return { tablesBySchema, viewsBySchema };
-}
+};
 
-function layoutSchema({
+const layoutSchema = ({
   constraintsByTable,
   schemaName,
   schemaStartY,
@@ -155,7 +155,7 @@ function layoutSchema({
   schemaTables: TableInfo[];
   schemaViews: ViewInfo[];
   tone: SchemaMapTone;
-}) {
+}) => {
   if (schemaTables.length === 0 && schemaViews.length === 0) {
     return null;
   }
@@ -203,9 +203,9 @@ function layoutSchema({
     nodes: tableLayout.nodes,
     viewNodes: viewLayout.viewNodes,
   } satisfies SchemaLayoutResult | null;
-}
+};
 
-function layoutSchemaTables({
+const layoutSchemaTables = ({
   constraintsByTable,
   schemaName,
   schemaStartY,
@@ -217,7 +217,7 @@ function layoutSchemaTables({
   schemaStartY: number;
   schemaTables: TableInfo[];
   tone: SchemaMapTone;
-}) {
+}) => {
   const depths = tableDepths(schemaTables, constraintsByTable);
   const tablesByDepth = tablesGroupedByDepth(schemaTables, depths);
   const nodes: SchemaMapNode[] = [];
@@ -244,9 +244,9 @@ function layoutSchemaTables({
   }
 
   return { contentHeight, contentWidth, maxDepth, nodes };
-}
+};
 
-function layoutSchemaViews({
+const layoutSchemaViews = ({
   schemaName,
   schemaStartY,
   schemaTables,
@@ -260,7 +260,7 @@ function layoutSchemaViews({
   schemaViews: ViewInfo[];
   startDepth: number;
   tone: SchemaMapTone;
-}) {
+}) => {
   const viewDepth = schemaTables.length > 0 ? startDepth : 0;
   const x = START_X + viewDepth * GRAPH_COLUMN_GAP_X;
   let y = schemaStartY;
@@ -290,12 +290,12 @@ function layoutSchemaViews({
         : 0,
     viewNodes,
   };
-}
+};
 
-function tablesGroupedByDepth(
+const tablesGroupedByDepth = (
   schemaTables: TableInfo[],
   depths: Map<string, number>
-) {
+) => {
   const tablesByDepth = new Map<number, TableInfo[]>();
 
   for (const table of schemaTables) {
@@ -308,13 +308,12 @@ function tablesGroupedByDepth(
   }
 
   return tablesByDepth;
-}
+};
 
-function sortedDepthEntries(tablesByDepth: Map<number, TableInfo[]>) {
-  return [...tablesByDepth].toSorted(([left], [right]) => left - right);
-}
+const sortedDepthEntries = (tablesByDepth: Map<number, TableInfo[]>) =>
+  [...tablesByDepth].toSorted(([left], [right]) => left - right);
 
-function tableColumnNodes({
+const tableColumnNodes = ({
   depth,
   schemaName,
   schemaStartY,
@@ -326,7 +325,7 @@ function tableColumnNodes({
   schemaStartY: number;
   tables: TableInfo[];
   tone: SchemaMapTone;
-}) {
+}) => {
   const x = START_X + depth * GRAPH_COLUMN_GAP_X;
   let y = schemaStartY;
   const nodes: SchemaMapNode[] = [];
@@ -344,9 +343,9 @@ function tableColumnNodes({
     nodes,
     width: depth * GRAPH_COLUMN_GAP_X + NODE_WIDTH,
   };
-}
+};
 
-function tableNode({
+const tableNode = ({
   height,
   schemaName,
   table,
@@ -360,8 +359,8 @@ function tableNode({
   tone: SchemaMapTone;
   x: number;
   y: number;
-}) {
-  return {
+}) =>
+  ({
     columns: table.visibleColumns,
     height,
     id: table.id,
@@ -376,38 +375,31 @@ function tableNode({
     ),
     x,
     y,
-  } satisfies SchemaMapNode;
-}
+  }) satisfies SchemaMapNode;
 
-function tableNodeHeight(table: ReturnType<typeof tableInfo>) {
-  return (
-    HEADER_HEIGHT +
-    Math.max(1, table.visibleColumns.length) * ROW_HEIGHT +
-    NODE_FOOTER_HEIGHT +
-    (table.columns.length > MAX_VISIBLE_COLUMNS ? ROW_HEIGHT : 0)
-  );
-}
+const tableNodeHeight = (table: ReturnType<typeof tableInfo>) =>
+  HEADER_HEIGHT +
+  Math.max(1, table.visibleColumns.length) * ROW_HEIGHT +
+  NODE_FOOTER_HEIGHT +
+  (table.columns.length > MAX_VISIBLE_COLUMNS ? ROW_HEIGHT : 0);
 
-function referencesKnownTable(
+const referencesKnownTable = (
   constraint: TableConstraint,
   tableIds: Set<string>
-) {
-  return (
-    constraint.type === ConstraintType.FOREIGN_KEY &&
-    tableIds.has(constraint.referencedTable)
-  );
-}
+) =>
+  constraint.type === ConstraintType.FOREIGN_KEY &&
+  tableIds.has(constraint.referencedTable);
 
-function tableDepths(
+const tableDepths = (
   tables: ReturnType<typeof tableInfo>[],
   constraintsByTable: Record<string, TableConstraint[]>
-) {
+) => {
   const tableIds = new Set(tables.map((table) => table.id));
   const tableById = new Map(tables.map((table) => [table.id, table]));
   const memo = new Map<string, number>();
   const visiting = new Set<string>();
 
-  function depthFor(tableId: string) {
+  const depthFor = (tableId: string) => {
     const memoized = memo.get(tableId);
 
     if (memoized !== undefined) {
@@ -434,13 +426,13 @@ function tableDepths(
     memo.set(tableId, depth);
 
     return depth;
-  }
+  };
 
   for (const table of tableById.values()) {
     depthFor(table.id);
   }
 
   return memo;
-}
+};
 
 export { HEADER_HEIGHT, layoutNodes, NODE_WIDTH, ROW_HEIGHT, VIEW_NODE_WIDTH };

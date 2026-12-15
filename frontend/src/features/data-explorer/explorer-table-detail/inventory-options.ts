@@ -18,14 +18,13 @@ const TRIGGER_STATE_FILTER_LABELS: Record<TriggerStateFilter, string> = {
   enabled: "Enabled",
 };
 
-function uniqueSortedOptions<Value extends string>(values: Value[]) {
-  return [...new Set(values.filter(Boolean))]
+const uniqueSortedOptions = <Value extends string>(values: Value[]) =>
+  [...new Set(values.filter(Boolean))]
     .toSorted((left, right) => left.localeCompare(right))
     .map((value) => ({ label: value, value }));
-}
 
-function presentConstraintKindOptions(constraints: TableConstraint[]) {
-  return [...new Set(constraints.map((constraint) => constraint.type))]
+const presentConstraintKindOptions = (constraints: TableConstraint[]) =>
+  [...new Set(constraints.map((constraint) => constraint.type))]
     .toSorted((left, right) =>
       CONSTRAINT_TYPE_LABELS[left].localeCompare(CONSTRAINT_TYPE_LABELS[right])
     )
@@ -33,9 +32,8 @@ function presentConstraintKindOptions(constraints: TableConstraint[]) {
       label: CONSTRAINT_TYPE_LABELS[type],
       value: String(type),
     }));
-}
 
-function presentIndexMethodOptions(indexes: TableIndex[]) {
+const presentIndexMethodOptions = (indexes: TableIndex[]) => {
   const options = new Map<string, string>();
 
   for (const index of indexes) {
@@ -47,17 +45,16 @@ function presentIndexMethodOptions(indexes: TableIndex[]) {
   return [...options.entries()]
     .toSorted((left, right) => left[1].localeCompare(right[1]))
     .map(([value, label]) => ({ label, value }));
-}
+};
 
-function presentPolicyModeOptions(policies: TablePolicy[]) {
-  return [...new Set(policies.map((policy) => policy.mode))]
+const presentPolicyModeOptions = (policies: TablePolicy[]) =>
+  [...new Set(policies.map((policy) => policy.mode))]
     .toSorted((left, right) =>
       formatPolicyMode(left).localeCompare(formatPolicyMode(right))
     )
     .map((mode) => ({ label: formatPolicyMode(mode), value: String(mode) }));
-}
 
-function presentTriggerStateOptions(triggers: TableTrigger[]) {
+const presentTriggerStateOptions = (triggers: TableTrigger[]) => {
   const present = new Set<TriggerStateFilter>(
     triggers.map((trigger) => (trigger.enabled ? "enabled" : "disabled"))
   );
@@ -71,11 +68,10 @@ function presentTriggerStateOptions(triggers: TableTrigger[]) {
   }
 
   return options;
-}
+};
 
-function isTriggerStateFilter(value: string): value is TriggerStateFilter {
-  return value === "disabled" || value === "enabled";
-}
+const isTriggerStateFilter = (value: string): value is TriggerStateFilter =>
+  value === "disabled" || value === "enabled";
 
 export {
   isTriggerStateFilter,

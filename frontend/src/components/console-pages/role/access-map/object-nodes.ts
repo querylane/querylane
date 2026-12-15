@@ -20,39 +20,50 @@ interface RolesAccessMapObjectNode {
   title: string;
 }
 
-function grantObjectKind(type: GrantObjectType) {
+const grantObjectKind = (type: GrantObjectType) => {
   switch (type) {
-    case GrantObjectType.DATABASE:
+    case GrantObjectType.DATABASE: {
       return "database";
-    case GrantObjectType.SCHEMA:
+    }
+    case GrantObjectType.SCHEMA: {
       return "schema";
-    case GrantObjectType.TABLE:
+    }
+    case GrantObjectType.TABLE: {
       return "table";
-    case GrantObjectType.VIEW:
+    }
+    case GrantObjectType.VIEW: {
       return "view";
-    case GrantObjectType.MATERIALIZED_VIEW:
+    }
+    case GrantObjectType.MATERIALIZED_VIEW: {
       return "materialized view";
-    case GrantObjectType.SEQUENCE:
+    }
+    case GrantObjectType.SEQUENCE: {
       return "sequence";
-    case GrantObjectType.FOREIGN_TABLE:
+    }
+    case GrantObjectType.FOREIGN_TABLE: {
       return "foreign table";
-    case GrantObjectType.FUNCTION:
+    }
+    case GrantObjectType.FUNCTION: {
       return "function";
-    case GrantObjectType.LARGE_OBJECT:
+    }
+    case GrantObjectType.LARGE_OBJECT: {
       return "large object";
-    case GrantObjectType.UNSPECIFIED:
+    }
+    case GrantObjectType.UNSPECIFIED: {
       return null;
-    default:
+    }
+    default: {
       return assertNever(type);
+    }
   }
-}
+};
 
-function grantObjectTitle(input: {
+const grantObjectTitle = (input: {
   databaseName: string;
   objectName: string;
   objectType: GrantObjectType;
   schemaName: string;
-}) {
+}) => {
   if (input.objectType === GrantObjectType.DATABASE) {
     return input.objectName || input.databaseName;
   }
@@ -62,14 +73,14 @@ function grantObjectTitle(input: {
   }
 
   return input.objectName || input.schemaName || input.databaseName;
-}
+};
 
-function grantObjectKey(input: {
+const grantObjectKey = (input: {
   databaseId: string;
   objectName: string;
   objectType: GrantObjectType;
   schemaName: string;
-}) {
+}) => {
   const kind = grantObjectKind(input.objectType);
 
   if (kind === null) {
@@ -89,13 +100,13 @@ function grantObjectKey(input: {
       : objectLabel;
 
   return `object:${kind}:${input.databaseId}:${qualified}`;
-}
+};
 
-function objectSubtitle(input: {
+const objectSubtitle = (input: {
   databaseName: string;
   kind: RolesAccessMapObjectKind;
   schemaName: string;
-}) {
+}) => {
   if (input.kind === "database") {
     return "database";
   }
@@ -109,9 +120,9 @@ function objectSubtitle(input: {
   }
 
   return `${input.kind} · ${input.databaseName}`;
-}
+};
 
-function addObjectNode(
+const addObjectNode = (
   objectsById: Map<string, RolesAccessMapObjectNode>,
   input: {
     databaseId: string;
@@ -120,7 +131,7 @@ function addObjectNode(
     objectType: GrantObjectType;
     schemaName: string;
   }
-) {
+) => {
   const kind = grantObjectKind(input.objectType);
   const id = grantObjectKey(input);
 
@@ -143,7 +154,7 @@ function addObjectNode(
   }
 
   return id;
-}
+};
 
 export type { RolesAccessMapObjectNode };
 

@@ -1,8 +1,5 @@
-import {
-  type DescField,
-  type DescMessage,
-  ScalarType,
-} from "@bufbuild/protobuf";
+import type { DescField, DescMessage } from "@bufbuild/protobuf";
+import { ScalarType } from "@bufbuild/protobuf";
 import { base64Decode } from "@bufbuild/protobuf/wire";
 import { isWrapperDesc } from "@bufbuild/protobuf/wkt";
 import type { FormValues } from "@/lib/core/field-model";
@@ -45,7 +42,7 @@ const SIGNED_64_MIN = -9_223_372_036_854_775_808n;
 const SIGNED_64_MAX = 9_223_372_036_854_775_807n;
 const UNSIGNED_64_MAX = 18_446_744_073_709_551_615n;
 
-function integerConversionIssue(value: unknown, min: number, max: number) {
+const integerConversionIssue = (value: unknown, min: number, max: number) => {
   const numeric = normalizeNumberValue(value);
 
   return (
@@ -54,20 +51,20 @@ function integerConversionIssue(value: unknown, min: number, max: number) {
     numeric < min ||
     numeric > max
   );
-}
+};
 
-function bigintConversionIssue(value: unknown, min: bigint, max: bigint) {
+const bigintConversionIssue = (value: unknown, min: bigint, max: bigint) => {
   const numeric = normalizeBigIntValue(value);
 
   return numeric === undefined || numeric < min || numeric > max;
-}
+};
 
-function getScalarConversionIssue(
+const getScalarConversionIssue = (
   scalar: ScalarType | undefined,
   value: unknown
-) {
+) => {
   if (isEmptyFormValue(value)) {
-    return undefined;
+    return null;
   }
 
   if (scalar === undefined) {
@@ -102,31 +99,31 @@ function getScalarConversionIssue(
     return "Enter an unsigned 64-bit integer.";
   }
 
-  return undefined;
-}
+  return null;
+};
 
-function durationConversionIssue(value: unknown) {
+const durationConversionIssue = (value: unknown) => {
   if (typeof value !== "string") {
     return "Enter a valid duration.";
   }
 
   try {
     durationFromFormValue(value);
-
-    return undefined;
   } catch {
     return "Enter a valid duration.";
   }
-}
 
-function getMessageConversionIssue(desc: DescMessage, value: unknown) {
+  return null;
+};
+
+const getMessageConversionIssue = (desc: DescMessage, value: unknown) => {
   if (isEmptyFormValue(value)) {
-    return undefined;
+    return null;
   }
 
   if (desc.typeName === TIMESTAMP_TYPE) {
     return typeof value === "string" && !Number.isNaN(new Date(value).getTime())
-      ? undefined
+      ? null
       : "Enter a valid date and time.";
   }
 
@@ -135,17 +132,17 @@ function getMessageConversionIssue(desc: DescMessage, value: unknown) {
   }
 
   if (desc.typeName !== ANY_TYPE || !isRecord(value)) {
-    return undefined;
+    return null;
   }
 
   return anyConversionIssue(value);
-}
+};
 
-function anyConversionIssue(value: FormValues) {
+const anyConversionIssue = (value: FormValues) => {
   const { valueBase64 } = value;
 
   if (valueBase64 === undefined || valueBase64 === "") {
-    return undefined;
+    return null;
   }
 
   if (typeof valueBase64 !== "string") {
@@ -158,12 +155,12 @@ function anyConversionIssue(value: FormValues) {
     return "Enter valid base64 data.";
   }
 
-  return undefined;
-}
+  return null;
+};
 
-function getMapConversionIssue(value: unknown) {
+const getMapConversionIssue = (value: unknown) => {
   if (!isUnknownArray(value)) {
-    return undefined;
+    return null;
   }
 
   const keys = value.flatMap((entry) => {
@@ -178,17 +175,11 @@ function getMapConversionIssue(value: unknown) {
       : [mapKeyText(key)];
   });
 
-  return new Set(keys).size === keys.length
-    ? undefined
-    : "Map keys must be unique.";
-}
+  return new Set(keys).size === keys.length ? null : "Map keys must be unique.";
+};
 
-function conversionIssue(
-  message: string | undefined,
-  path: (string | number)[]
-) {
-  return isNonEmptyString(message) ? [{ message, path }] : [];
-}
+const conversionIssue = (message: string | null, path: (string | number)[]) =>
+  isNonEmptyString(message) ? [{ message, path }] : [];
 
 const getMessageValueConversionIssues: (
   desc: DescMessage,
@@ -211,11 +202,11 @@ const getMessageValueConversionIssues: (
   return conversionIssue(message, path);
 };
 
-function getElementConversionIssues(
+const getElementConversionIssues = (
   field: ListField | MapField,
   value: unknown,
   path: (string | number)[]
-) {
+) => {
   if (field.scalar !== undefined) {
     return conversionIssue(getScalarConversionIssue(field.scalar, value), path);
   }
@@ -223,27 +214,31 @@ function getElementConversionIssues(
   return field.message
     ? getMessageValueConversionIssues(field.message, value, path)
     : [];
-}
+};
 
-function getMapValueConversionIssues(
+const getMapValueConversionIssues = (
   field: MapField,
   value: unknown,
   path: (string | number)[]
-) {
+) => {
   const issues = conversionIssue(getMapConversionIssue(value), path);
 
   if (isUnknownArray(value)) {
     return [
       ...issues,
-      ...value.flatMap((entry, index) =>
-        isRecord(entry)
-          ? getElementConversionIssues(field, entry["value"], [
-              ...path,
-              index,
-              "value",
-            ])
-          : []
-      ),
+      ...value.flatMap((entry, index) => {
+        if (!isRecord(entry)) {
+          return [];
+        }
+
+        const { value: entryValue } = entry;
+
+        return getElementConversionIssues(field, entryValue, [
+          ...path,
+          index,
+          "value",
+        ]);
+      }),
     ] satisfies NormalizedProtoIssue[];
   }
 
@@ -255,7 +250,7 @@ function getMapValueConversionIssues(
         ),
       ]
     : issues;
-}
+};
 
 const getFieldConversionIssues: (
   field: DescField,
@@ -263,25 +258,31 @@ const getFieldConversionIssues: (
   path: (string | number)[]
 ) => NormalizedProtoIssue[] = (field, value, path) => {
   switch (field.fieldKind) {
-    case "scalar":
+    case "scalar": {
       return conversionIssue(
         getScalarConversionIssue(field.scalar, value),
         path
       );
-    case "enum":
+    }
+    case "enum": {
       return [];
-    case "message":
+    }
+    case "message": {
       return getMessageValueConversionIssues(field.message, value, path);
-    case "list":
+    }
+    case "list": {
       return isUnknownArray(value)
         ? value.flatMap((entry, index) =>
             getElementConversionIssues(field, entry, [...path, index])
           )
         : [];
-    case "map":
+    }
+    case "map": {
       return getMapValueConversionIssues(field, value, path);
-    default:
+    }
+    default: {
       return field satisfies never;
+    }
   }
 };
 
@@ -298,12 +299,14 @@ const getFormConversionIssues: (
         return [];
       }
 
+      const { case: selectedCase, value: selectedValue } = selection;
+
       const selected = member.fields.find(
-        (field) => field.localName === selection["case"]
+        (field) => field.localName === selectedCase
       );
 
       return selected
-        ? getFieldConversionIssues(selected, selection["value"], [
+        ? getFieldConversionIssues(selected, selectedValue, [
             ...path,
             member.localName,
             "value",

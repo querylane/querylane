@@ -1,4 +1,5 @@
-import { Eye, Grid3x3, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Eye, Grid3x3 } from "lucide-react";
 
 type CategoryKey = "tables" | "views";
 
@@ -17,9 +18,8 @@ const CATEGORY_ORDER: readonly CategoryKey[] = ["tables", "views"] as const;
 
 const CATEGORY_KEYS = new Set<string>(CATEGORY_ORDER);
 
-function isCategoryKey(value: string): value is CategoryKey {
-  return CATEGORY_KEYS.has(value);
-}
+const isCategoryKey = (value: string): value is CategoryKey =>
+  CATEGORY_KEYS.has(value);
 
 export type { CategoryKey };
 

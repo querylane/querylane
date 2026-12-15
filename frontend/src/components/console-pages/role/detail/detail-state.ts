@@ -2,11 +2,11 @@
 
 import type { Section } from "@/components/console-pages/role/detail/role-detail-model";
 
-function facetStateOf(
+const facetStateOf = (
   enabled: boolean,
   query: { error: unknown; isPending: boolean },
   options?: { deferred?: boolean }
-) {
+) => {
   if (!enabled) {
     return "ready";
   }
@@ -15,7 +15,9 @@ function facetStateOf(
     return "idle";
   }
 
-  if (Boolean(query.error)) {
+  const hasError = Boolean(query.error);
+
+  if (hasError) {
     return "error";
   }
 
@@ -24,10 +26,9 @@ function facetStateOf(
   }
 
   return "ready";
-}
+};
 
-function shouldLoadRoleFacets(section: Section) {
-  return section === "grants" || section === "access-map";
-}
+const shouldLoadRoleFacets = (section: Section) =>
+  section === "grants" || section === "access-map";
 
 export { facetStateOf, shouldLoadRoleFacets };

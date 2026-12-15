@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
@@ -6,13 +7,12 @@ import { ColumnsPopover } from "@/components/data-grid/table-data-grid/columns/v
 import { FilterChips } from "@/components/data-grid/table-data-grid/filter/chips";
 import { FilterPopover } from "@/components/data-grid/table-data-grid/filter/popover";
 import { SelectionActions } from "@/components/data-grid/table-data-grid/selection/actions";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { Badge } from "@/components/querylane-ui/content/badge";
 import { RefreshControl } from "@/components/ui/buttons/refresh-control";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
 import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
 import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
@@ -52,13 +52,13 @@ interface DataGridToolbarProps {
 
 const NO_FILTER_RULES: TableFilterRule[] = [];
 
-function DataGridExpandToggle({
+const DataGridExpandToggle = ({
   isExpanded,
   onToggleExpanded,
 }: {
   isExpanded: boolean;
   onToggleExpanded: (() => void) | undefined;
-}) {
+}) => {
   if (!onToggleExpanded) {
     return null;
   }
@@ -82,9 +82,9 @@ function DataGridExpandToggle({
       {label}
     </Button>
   );
-}
+};
 
-function ActiveSortSummary({ summary }: { summary: string | null }) {
+const ActiveSortSummary = ({ summary }: { summary: string | null }) => {
   if (!isNonEmptyString(summary)) {
     return null;
   }
@@ -94,7 +94,7 @@ function ActiveSortSummary({ summary }: { summary: string | null }) {
       aria-label="Active sort summary"
       className="hidden h-8 max-w-[min(34rem,42cqw)] min-w-0 justify-start @3xl/data-grid-toolbar:inline-flex"
       presentation="grid-count"
-      role="group"
+      render={<fieldset />}
       title={`Active sort: ${summary}`}
       variant="outline"
     >
@@ -102,9 +102,9 @@ function ActiveSortSummary({ summary }: { summary: string | null }) {
       <span className="min-w-0 truncate font-mono text-xs">{summary}</span>
     </Badge>
   );
-}
+};
 
-function SelectionSummary({
+const SelectionSummary = ({
   allowSqlExport,
   onClearSelection,
   onCopySelection,
@@ -117,7 +117,7 @@ function SelectionSummary({
   | "onCopySelection"
   | "onExportSelection"
   | "selectedCount"
->) {
+>) => {
   if (selectedCount === 0) {
     return null;
   }
@@ -146,9 +146,9 @@ function SelectionSummary({
       />
     </>
   );
-}
+};
 
-function DataGridToolbar({
+const DataGridToolbar = ({
   allowSqlExport = true,
   className,
   columnOrder,
@@ -175,7 +175,7 @@ function DataGridToolbar({
   onToggleExpanded,
   selectedCount,
   sortColumns,
-}: DataGridToolbarProps) {
+}: DataGridToolbarProps) => {
   const [popoverBoundary, setPopoverBoundary] = useState<HTMLDivElement | null>(
     null
   );
@@ -259,6 +259,6 @@ function DataGridToolbar({
       ) : null}
     </div>
   );
-}
+};
 
 export { DataGridToolbar };

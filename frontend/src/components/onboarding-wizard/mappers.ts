@@ -3,7 +3,7 @@ import type {
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
 
-export function getMethodLabel(method: ConfigMethod) {
+export const getMethodLabel = (method: ConfigMethod) => {
   if (method === "ui_configured") {
     return "Configure via UI";
   }
@@ -13,15 +13,12 @@ export function getMethodLabel(method: ConfigMethod) {
   }
 
   return "Use embedded database";
-}
+};
 
-export function shouldAutoRunSetup(
+export const shouldAutoRunSetup = (
   phase: WizardPhase,
   selectedMethod: ConfigMethod | null
-): selectedMethod is "embedded" | "ui_configured" {
-  return (
-    phase === "progress_running" &&
-    selectedMethod !== null &&
-    selectedMethod !== "manual_yaml"
-  );
-}
+): selectedMethod is "embedded" | "ui_configured" =>
+  phase === "progress_running" &&
+  selectedMethod !== null &&
+  selectedMethod !== "manual_yaml";

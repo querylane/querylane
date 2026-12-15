@@ -15,16 +15,15 @@ import { initializeUiObservation } from "@/features/agent-drafts/ui-observation"
 import { DbProvider } from "@/lib/database/context";
 import { ThemeProvider } from "@/theme/provider";
 
-const LazyDatabaseLayout = lazy(() =>
-  import("@/components/shell/database-layout").then((module) => ({
-    default: module.DatabaseLayout,
-  }))
+const LazyDatabaseLayout = lazy(
+  async () =>
+    await import("@/components/shell/database-layout").then((module) => ({
+      default: module.DatabaseLayout,
+    }))
 );
 
-export function RootComponent() {
-  useEffect(function observeUiChanges() {
-    return initializeUiObservation();
-  }, []);
+export const RootComponent = () => {
+  useEffect(initializeUiObservation, []);
 
   return (
     <ThemeProvider defaultTheme="system">
@@ -43,19 +42,17 @@ export function RootComponent() {
       </TooltipProvider>
     </ThemeProvider>
   );
-}
+};
 
-export function RootErrorComponent({ error, reset }: ErrorComponentProps) {
-  return (
-    <ThemeProvider defaultTheme="system">
-      <TooltipProvider>
-        <AppShellFrame>
-          <RouteErrorView error={error} reset={reset} />
-        </AppShellFrame>
-      </TooltipProvider>
-    </ThemeProvider>
-  );
-}
+export const RootErrorComponent = ({ error, reset }: ErrorComponentProps) => (
+  <ThemeProvider defaultTheme="system">
+    <TooltipProvider>
+      <AppShellFrame>
+        <RouteErrorView error={error} reset={reset} />
+      </AppShellFrame>
+    </TooltipProvider>
+  </ThemeProvider>
+);
 
 /**
  * The root notFoundComponent renders inside RootComponent's outlet, so the
@@ -63,18 +60,16 @@ export function RootErrorComponent({ error, reset }: ErrorComponentProps) {
  * shell — header with instance selector, sidebar — can frame the 404. The
  * static AppShellFrame only bridges the lazy-chunk load.
  */
-export function RootNotFoundComponent() {
-  return (
-    <Suspense
-      fallback={
-        <AppShellFrame>
-          <NotFoundState />
-        </AppShellFrame>
-      }
-    >
-      <LazyDatabaseLayout>
-        <NotFoundState containerClassName="min-h-[60vh]" />
-      </LazyDatabaseLayout>
-    </Suspense>
-  );
-}
+export const RootNotFoundComponent = () => (
+  <Suspense
+    fallback={
+      <AppShellFrame>
+        <NotFoundState />
+      </AppShellFrame>
+    }
+  >
+    <LazyDatabaseLayout>
+      <NotFoundState containerClassName="min-h-[60vh]" />
+    </LazyDatabaseLayout>
+  </Suspense>
+);

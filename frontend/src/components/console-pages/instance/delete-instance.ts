@@ -4,7 +4,7 @@ import type { InstanceRecord } from "@/components/console-pages/instance/configu
 import type { FormNotice } from "@/components/console-pages/instance/page-types";
 import type { useDeleteInstanceMutation } from "@/hooks/api/instance/mutations";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
-import { handleNavigationError } from "@/lib/routes/navigation-errors";
+import { handleNavigationResult } from "@/lib/routes/navigation-errors";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 const LAST_INSTANCE_DELETE_DISABLED_REASON =
@@ -13,7 +13,7 @@ const LAST_INSTANCE_DELETE_DISABLED_REASON =
 const EMPTY_INSTANCE_CATALOG_DELETE_DISABLED_REASON =
   "No registered instances were found. Refresh the instance list before deleting.";
 
-function getInstanceDeleteDisabledReason({
+const getInstanceDeleteDisabledReason = ({
   credentialsUnreadable,
   instanceCatalogHasError,
   instanceCatalogHasData,
@@ -25,7 +25,7 @@ function getInstanceDeleteDisabledReason({
   instanceCatalogHasData: boolean;
   instanceCatalogHasResolved: boolean;
   instanceCount: number;
-}) {
+}) => {
   if (instanceCatalogHasError) {
     return "Could not verify registered instances. Refresh data before deleting.";
   }
@@ -47,9 +47,9 @@ function getInstanceDeleteDisabledReason({
   }
 
   return null;
-}
+};
 
-function getInstanceDeleteDestination({
+const getInstanceDeleteDestination = ({
   credentialsUnreadable,
   deleteDisabledReason,
   instanceCount,
@@ -57,7 +57,7 @@ function getInstanceDeleteDestination({
   credentialsUnreadable: boolean;
   deleteDisabledReason: string | null;
   instanceCount: number;
-}) {
+}) => {
   if (
     !credentialsUnreadable ||
     isNonEmptyString(deleteDisabledReason) ||
@@ -67,17 +67,9 @@ function getInstanceDeleteDestination({
   }
 
   return "/new-instance";
-}
+};
 
-function runDeleteNavigationFollowUp(promise: Promise<unknown>) {
-  promise.catch((error: unknown) => {
-    handleNavigationError(error, {
-      area: "console.instance.delete.navigate-home",
-    });
-  });
-}
-
-async function deleteInstanceFromPage({
+const deleteInstanceFromPage = async ({
   deleteDestination,
   deleteDisabledReason,
   deleteInstanceMutation,
@@ -95,7 +87,7 @@ async function deleteInstanceFromPage({
   navigate: ReturnType<typeof useNavigate>;
   setFormNotice: Dispatch<SetStateAction<FormNotice>>;
   setIsDeleteDialogOpen: Dispatch<SetStateAction<boolean>>;
-}) {
+}) => {
   if (!instance || isConfigManaged) {
     return;
   }
@@ -118,11 +110,12 @@ async function deleteInstanceFromPage({
       name: instance.name,
     });
 
-    runDeleteNavigationFollowUp(
+    handleNavigationResult(
       navigate({
         replace: true,
         to: deleteDestination,
-      })
+      }),
+      { area: "console.instance.delete.navigate-home" }
     );
   } catch (error) {
     const uiError = normalizeAppUiError(error, {
@@ -134,7 +127,7 @@ async function deleteInstanceFromPage({
 
     setFormNotice({ message: uiError.message, variant: "error" });
   }
-}
+};
 
 export {
   deleteInstanceFromPage,

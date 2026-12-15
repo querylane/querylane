@@ -1,7 +1,8 @@
 "use client";
 
+import { cn } from "cn";
 import type { ComponentType, SVGProps } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
 import type {
   ResourceItem,
@@ -9,33 +10,31 @@ import type {
 } from "@/features/data-explorer/catalog/resource-selection";
 import { highlightMatch } from "@/features/data-explorer/catalog/search-match";
 import { MaterializedViewIcon } from "@/features/data-explorer/objects/icons";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 const RESOURCE_ICON_CLASS =
   "@max-[14rem]/object-browser:hidden size-4 shrink-0";
 
-function ResourceIcon({
+const ResourceIcon = ({
   item,
   categoryIcon: CategoryIcon,
 }: {
   item: ResourceItem;
   categoryIcon: ComponentType<SVGProps<SVGSVGElement>>;
-}) {
-  return item.objectType === "materialized" ? (
+}) =>
+  item.objectType === "materialized" ? (
     <MaterializedViewIcon className={RESOURCE_ICON_CLASS} />
   ) : (
     <CategoryIcon className={RESOURCE_ICON_CLASS} />
   );
-}
 
-function ResourceMetadata({
+const ResourceMetadata = ({
   isItemSelected,
   item,
 }: {
   isItemSelected: boolean;
   item: ResourceItem;
-}) {
+}) => {
   if (!(item.badge || isNonEmptyString(item.sizeLabel))) {
     return null;
   }
@@ -71,9 +70,9 @@ function ResourceMetadata({
       ) : null}
     </span>
   );
-}
+};
 
-export function ExplorerResourceButton({
+export const ExplorerResourceButton = ({
   category,
   icon: Icon,
   item,
@@ -87,19 +86,21 @@ export function ExplorerResourceButton({
   onSelectResource: (category: CategoryKey, name: string) => void;
   query: string;
   selection: Selection;
-}) {
+}) => {
   const isItemSelected =
     selection.kind === "resource" &&
     selection.category === category &&
     selection.name === item.name;
 
+  const selectResource = () => {
+    onSelectResource(category, item.name);
+  };
+
   return (
     <Button
       className="h-[26px] w-full justify-start"
       data-selected={isItemSelected}
-      onClick={() => {
-        onSelectResource(category, item.name);
-      }}
+      onClick={selectResource}
       presentation="resource-row"
       title={item.name}
       variant="ghost"
@@ -111,4 +112,4 @@ export function ExplorerResourceButton({
       <ResourceMetadata isItemSelected={isItemSelected} item={item} />
     </Button>
   );
-}
+};

@@ -1,11 +1,9 @@
 import { createContext, use, useState } from "react";
-import {
-  type ListSort,
-  resolveListColumnOrder,
-  resolveListSorting,
-} from "@/lib/lists/layout";
+import type { ListSort } from "@/lib/lists/layout";
+import { resolveListColumnOrder, resolveListSorting } from "@/lib/lists/layout";
 import type { ListColumnOption } from "./column-options";
-import { type ListColumnsSearch, MAX_SORT_COLUMNS } from "./search";
+import type { ListColumnsSearch } from "./search";
+import { MAX_SORT_COLUMNS } from "./search";
 
 type ColumnSelections = NonNullable<ListColumnsSearch["columns"]>;
 
@@ -23,7 +21,7 @@ interface ColumnSelectionStore {
 
 const ColumnSelectionContext = createContext<ColumnSelectionStore | null>(null);
 
-function useListColumns(key: string | undefined) {
+const useListColumns = (key: string | undefined) => {
   const store = use(ColumnSelectionContext);
   const [localSelection, setLocalSelection] = useState<string[] | undefined>();
 
@@ -40,17 +38,17 @@ function useListColumns(key: string | undefined) {
       }
     },
   };
-}
+};
 
-function useListColumnSelection(
+const useListColumnSelection = (
   key: string | undefined,
   columns: readonly ListColumnOption[]
-) {
+) => {
   const layout = useListLayout(key);
   const available = columns.map((column) => column.id);
   const columnOrder = resolveListColumnOrder(layout.order, available);
 
-  function setColumnOrder(order: string[] | undefined) {
+  const setColumnOrder = (order: string[] | undefined) => {
     const next = resolveListColumnOrder(order, available);
 
     layout.setOrder(
@@ -59,7 +57,7 @@ function useListColumnSelection(
         ? undefined
         : next
     );
-  }
+  };
 
   return {
     visibleIds: columnOrder,
@@ -73,9 +71,9 @@ function useListColumnSelection(
       }
     },
   };
-}
+};
 
-function useListLayout(key: string | undefined) {
+const useListLayout = (key: string | undefined) => {
   const store = use(ColumnSelectionContext);
   const [order, setOrder] = useState<string[] | undefined>();
   const [sorting, setSorting] = useState<ListSort[] | undefined>();
@@ -100,13 +98,13 @@ function useListLayout(key: string | undefined) {
     },
     resetColumns: layout?.resetColumns,
   };
-}
+};
 
-function useListSorting(
+const useListSorting = (
   key: string | undefined,
   available: readonly string[],
   initial: readonly ListSort[] = []
-) {
+) => {
   const layout = useListLayout(key);
   const parsed = resolveListSorting(layout.sorting ?? initial, available);
 
@@ -134,7 +132,7 @@ function useListSorting(
       layout.setSorting(isDefault ? undefined : normalized);
     },
   };
-}
+};
 
 export {
   ColumnSelectionContext,

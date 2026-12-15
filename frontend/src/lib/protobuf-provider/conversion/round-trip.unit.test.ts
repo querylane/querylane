@@ -1,9 +1,5 @@
-import {
-  create,
-  type DescMessage,
-  type MessageShape,
-} from "@bufbuild/protobuf";
-import { WireType } from "@bufbuild/protobuf/wire";
+import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import {
   AnySchema,
   ListValueSchema,
@@ -21,30 +17,43 @@ import { formValuesToProto } from "./write";
 
 const DISPLAYED_TIMESTAMP_FRACTION = /\.123$/u;
 
-function roundTrip<Desc extends DescMessage>(
+const roundTrip = <Desc extends DescMessage>(
   desc: Desc,
   message: MessageShape<Desc>
-) {
-  return formValuesToProto({
+) =>
+  formValuesToProto({
     desc,
     values: protoToFormValues(desc, message),
     source: message,
   });
-}
 
 describe("protobuf form conversion", () => {
   test("round trips nested messages, maps, and unknown wire fields", () => {
-    const source = create(InstanceSchema, {
-      displayName: "Primary",
-      labels: { environment: "development" },
-      config: create(PostgresConfigSchema, { host: "localhost", port: 5432 }),
-    });
+    const configWire = toBinary(
+      PostgresConfigSchema,
+      create(PostgresConfigSchema, { host: "localhost", port: 5432 })
+    );
 
-    source.$unknown = [
-      { no: 999, wireType: WireType.Varint, data: new Uint8Array([1]) },
-    ];
+    const config = fromBinary(
+      PostgresConfigSchema,
+      new Uint8Array([...configWire, 0xb8, 0x3e, 0x02])
+    );
 
-    expect(roundTrip(InstanceSchema, source)).toEqual(source);
+    const instanceWire = toBinary(
+      InstanceSchema,
+      create(InstanceSchema, {
+        displayName: "Primary",
+        labels: { environment: "development", "app.tier": "backend" },
+        config,
+      })
+    );
+
+    const wire = new Uint8Array([...instanceWire, 0xb8, 0x3e, 0x01]);
+    const source = fromBinary(InstanceSchema, wire);
+
+    expect(toBinary(InstanceSchema, roundTrip(InstanceSchema, source))).toEqual(
+      wire
+    );
   });
 
   test("round trips oneofs, nested JSON lists, and binary Any payloads", () => {

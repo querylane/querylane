@@ -7,12 +7,13 @@ const expectedTheme =
 
 test("browser test setup applies the configured theme and reduced motion", () => {
   const root = document.documentElement;
+  const { visualTheme, testMotion } = root.dataset;
   const otherTheme = expectedTheme === "dark" ? "light" : "dark";
 
   expect(root.classList.contains(expectedTheme)).toBe(true);
   expect(root.classList.contains(otherTheme)).toBe(false);
-  expect(root.dataset["visualTheme"]).toBe(expectedTheme);
-  expect(root.dataset["testMotion"]).toBe("reduced");
+  expect(visualTheme).toBe(expectedTheme);
+  expect(testMotion).toBe("reduced");
   expect(root.style.colorScheme).toBe(expectedTheme);
 
   expect(

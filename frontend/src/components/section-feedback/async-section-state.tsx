@@ -4,7 +4,7 @@ import { Spinner } from "@/components/ui/feedback/spinner";
 
 interface AsyncSectionStateProps {
   children?: React.ReactNode;
-  emptyState?: React.ReactNode | null;
+  emptyState?: React.ReactElement | null;
   hasContent: boolean;
   isPending?: boolean;
   isRefreshing?: boolean;
@@ -12,13 +12,13 @@ interface AsyncSectionStateProps {
   refreshingMessage?: string;
 }
 
-function SectionStatusMessage({
+const SectionStatusMessage = ({
   message,
   tone,
 }: {
   message: string;
   tone: "loading" | "refreshing";
-}) {
+}) => {
   if (tone === "refreshing") {
     return (
       <output
@@ -42,9 +42,9 @@ function SectionStatusMessage({
       </div>
     </output>
   );
-}
+};
 
-export function AsyncSectionState({
+export const AsyncSectionState = ({
   children,
   emptyState = null,
   hasContent,
@@ -52,7 +52,7 @@ export function AsyncSectionState({
   isRefreshing = false,
   loadingMessage = "Loading…",
   refreshingMessage = "Refreshing…",
-}: AsyncSectionStateProps) {
+}: AsyncSectionStateProps) => {
   if (isPending && !hasContent) {
     return <SectionStatusMessage message={loadingMessage} tone="loading" />;
   }
@@ -69,4 +69,4 @@ export function AsyncSectionState({
       {children}
     </>
   );
-}
+};

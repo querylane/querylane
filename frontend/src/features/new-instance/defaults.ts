@@ -21,7 +21,7 @@ type CreateInstanceProtoForm = UseProtoFormReturn<
   typeof CreateInstanceSpecSchema
 >;
 
-function labelsToMap(labels: CreateInstanceLabel[]) {
+const labelsToMap = (labels: CreateInstanceLabel[]) => {
   const entries: [string, string][] = [];
 
   for (const label of labels) {
@@ -33,10 +33,12 @@ function labelsToMap(labels: CreateInstanceLabel[]) {
   }
 
   return Object.fromEntries(entries);
-}
+};
 
-function createCreateInstanceDefaultValues(formState: CreateInstanceFormState) {
-  return createProto(CreateInstanceSpecSchema, {
+const createCreateInstanceDefaultValues = (
+  formState: CreateInstanceFormState
+) =>
+  createProto(CreateInstanceSpecSchema, {
     config: createProto(PostgresConfigSchema, {
       database: formState.database,
       host: formState.host,
@@ -49,9 +51,8 @@ function createCreateInstanceDefaultValues(formState: CreateInstanceFormState) {
     displayName: formState.displayName,
     labels: labelsToMap(formState.labels),
   });
-}
 
-function readCreateInstanceFormState({
+const readCreateInstanceFormState = ({
   form,
   instanceId,
   labels,
@@ -59,7 +60,7 @@ function readCreateInstanceFormState({
   form: CreateInstanceProtoForm;
   instanceId: string;
   labels: CreateInstanceLabel[];
-}) {
+}) => {
   const values = form.getValues();
 
   return {
@@ -83,7 +84,7 @@ function readCreateInstanceFormState({
     ),
     username: values.config?.username ?? "",
   } satisfies CreateInstanceFormState;
-}
+};
 
 export type { CreateInstanceProtoForm };
 

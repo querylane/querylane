@@ -1,10 +1,10 @@
+import type { LucideIcon } from "lucide-react";
 import {
   Columns3,
   FileCodeCorner,
   GitBranch,
   KeyRound,
   ListTree,
-  type LucideIcon,
   Network,
   RadioTower,
   Rows3,

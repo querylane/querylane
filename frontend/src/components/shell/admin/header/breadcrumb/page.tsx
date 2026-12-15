@@ -1,7 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { RoleKindBadge } from "@/components/console-pages/role/role-kind-badge";
-import { OverflowAwareText } from "@/components/querylane-ui/overlays/overflow-tooltip";
 import { PathSeparator } from "@/components/shell/admin/header/breadcrumb/path-separator";
+import { OverflowAwareText } from "@/components/ui/querylane/overlays/overflow-tooltip";
 import {
   rolesForInstanceQueryInput,
   useListAllRolesQuery,
@@ -9,13 +9,13 @@ import {
 import { resolveBreadcrumbTail } from "@/lib/admin/breadcrumb";
 import { roleIdOf } from "@/lib/roles/members";
 
-function RoleBreadcrumbSegment({
+const RoleBreadcrumbSegment = ({
   instanceId,
   roleId,
 }: {
   instanceId: string;
   roleId: string;
-}) {
+}) => {
   const rolesQuery = useListAllRolesQuery(
     rolesForInstanceQueryInput(instanceId)
   );
@@ -45,9 +45,9 @@ function RoleBreadcrumbSegment({
       </span>
     </span>
   );
-}
+};
 
-export function PageBreadcrumb() {
+export const PageBreadcrumb = () => {
   const pathname = useLocation({ select: (location) => location.pathname });
   const tail = resolveBreadcrumbTail(pathname);
 
@@ -78,4 +78,4 @@ export function PageBreadcrumb() {
       />
     </>
   );
-}
+};

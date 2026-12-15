@@ -8,10 +8,10 @@ const INTERACTIVE_CELL_TAG_NAMES = new Set([
 
 const INTERACTIVE_CELL_ROLES = new Set(["button", "link"]);
 
-function isCellSelectionInteractiveTarget(
+const isCellSelectionInteractiveTarget = (
   target: EventTarget | null,
   cell: HTMLElement
-) {
+) => {
   if (!(target instanceof Element)) {
     return false;
   }
@@ -35,6 +35,6 @@ function isCellSelectionInteractiveTarget(
   }
 
   return false;
-}
+};
 
 export { isCellSelectionInteractiveTarget };

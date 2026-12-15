@@ -2,17 +2,15 @@ import type { DescMessage } from "@bufbuild/protobuf";
 import type { ConnectError } from "@connectrpc/connect";
 import { extractFieldViolations } from "../../lib/protobuf-provider/format-error.js";
 import { humanizeServerFieldError } from "../../lib/protobuf-provider/humanize-validation-error.js";
-import {
-  type FormErrorMessage,
-  formErrorTarget,
-} from "../../lib/protobuf-provider/map-error-target.js";
+import type { FormErrorMessage } from "../../lib/protobuf-provider/map-error-target.js";
+import { formErrorTarget } from "../../lib/protobuf-provider/map-error-target.js";
 import { protoPathToFormPath } from "./proto-error-path.js";
 
-function collectServerFieldErrors(
+const collectServerFieldErrors = (
   schema: DescMessage,
   error: ConnectError,
   pathPrefixes: readonly string[]
-) {
+) => {
   const unmapped: {
     field: string;
     description: string;
@@ -48,9 +46,9 @@ function collectServerFieldErrors(
   }
 
   return { fieldMessages, unmapped };
-}
+};
 
-function stripPrefix(field: string, prefixes: readonly string[]) {
+const stripPrefix = (field: string, prefixes: readonly string[]) => {
   for (const prefix of prefixes) {
     if (!prefix) {
       continue;
@@ -64,6 +62,6 @@ function stripPrefix(field: string, prefixes: readonly string[]) {
   }
 
   return field;
-}
+};
 
 export { collectServerFieldErrors };

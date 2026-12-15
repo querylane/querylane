@@ -30,9 +30,7 @@ const TICK_STEPS: TickStep[] = [
   { count: 7, unit: "day" },
 ];
 
-function stepToMs(step: TickStep) {
-  return step.count * UNIT_MS[step.unit];
-}
+const stepToMs = (step: TickStep) => step.count * UNIT_MS[step.unit];
 
 const DEFAULT_MAX_TICKS = 7;
 
@@ -59,7 +57,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat(CHART_LOCALE, {
   month: "short",
 });
 
-function nextLocalMidnight(ms: number) {
+const nextLocalMidnight = (ms: number) => {
   const date = new Date(ms);
 
   date.setHours(0, 0, 0, 0);
@@ -69,9 +67,9 @@ function nextLocalMidnight(ms: number) {
   }
 
   return date.getTime();
-}
+};
 
-function dayAlignedTicks(minMs: number, maxMs: number, stepMs: number) {
+const dayAlignedTicks = (minMs: number, maxMs: number, stepMs: number) => {
   const strideDays = Math.max(1, Math.round(stepMs / MS_PER_DAY));
   const ticks: Date[] = [];
   const cursor = new Date(nextLocalMidnight(minMs));
@@ -85,9 +83,9 @@ function dayAlignedTicks(minMs: number, maxMs: number, stepMs: number) {
   }
 
   return ticks;
-}
+};
 
-function createSubdayCursor(minMs: number, unit: TickStep["unit"]) {
+const createSubdayCursor = (minMs: number, unit: TickStep["unit"]) => {
   const cursor = new Date(minMs);
 
   if (unit === "minute") {
@@ -107,9 +105,9 @@ function createSubdayCursor(minMs: number, unit: TickStep["unit"]) {
   }
 
   return cursor;
-}
+};
 
-function advanceSubdayCursor(cursor: Date, unit: TickStep["unit"]) {
+const advanceSubdayCursor = (cursor: Date, unit: TickStep["unit"]) => {
   if (unit === "minute") {
     cursor.setMinutes(cursor.getMinutes() + 1);
 
@@ -117,9 +115,9 @@ function advanceSubdayCursor(cursor: Date, unit: TickStep["unit"]) {
   }
 
   cursor.setHours(cursor.getHours() + 1);
-}
+};
 
-function localAlignedTicks(minMs: number, maxMs: number, step: TickStep) {
+const localAlignedTicks = (minMs: number, maxMs: number, step: TickStep) => {
   const cursor = createSubdayCursor(minMs, step.unit);
 
   const ticks: Date[] = [];
@@ -136,7 +134,7 @@ function localAlignedTicks(minMs: number, maxMs: number, step: TickStep) {
   }
 
   return ticks;
-}
+};
 
 /**
  * Calendar-aligned tick positions for a `[minMs, maxMs]` time domain: the
@@ -144,11 +142,11 @@ function localAlignedTicks(minMs: number, maxMs: number, step: TickStep) {
  * steps align to whole local minutes/hours; day steps align to local
  * midnights so date labels never sit mid-day.
  */
-export function buildTimeTicks(
+export const buildTimeTicks = (
   minMs: number,
   maxMs: number,
   maxTicks: number = DEFAULT_MAX_TICKS
-) {
+) => {
   const spanMs = maxMs - minMs;
 
   if (!(Number.isFinite(spanMs) && spanMs > 0 && maxTicks > 0)) {
@@ -168,22 +166,20 @@ export function buildTimeTicks(
   }
 
   return localAlignedTicks(minMs, maxMs, fittingStep);
-}
+};
 
 /**
  * One label format per chart, chosen by the domain span — never per tick — so
  * every label on an axis reads uniformly: clock times ("14:30") for intraday
  * spans, dates ("Jul 3") beyond two days.
  */
-export function formatTimeTick(time: Date, spanMs: number) {
+export const formatTimeTick = (time: Date, spanMs: number) => {
   if (spanMs <= CLOCK_LABEL_MAX_SPAN_MS) {
     return clockFormatter.format(time);
   }
 
   return dateFormatter.format(time);
-}
+};
 
 /** The full, unambiguous timestamp for tooltips, e.g. "Jul 5, 14:32". */
-export function formatTooltipTime(time: Date) {
-  return dateTimeFormatter.format(time);
-}
+export const formatTooltipTime = (time: Date) => dateTimeFormatter.format(time);

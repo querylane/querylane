@@ -1,18 +1,19 @@
 import { isMessage } from "@bufbuild/protobuf";
+import type { UseQueryOptions as ConnectUseQueryOptions } from "@connectrpc/connect-query";
 import {
-  type UseQueryOptions as ConnectUseQueryOptions,
   useQuery as useConnectQuery,
   useTransport,
 } from "@connectrpc/connect-query";
 import { createQueryOptions } from "@connectrpc/connect-query-core";
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { RESOURCE_QUERY_OPTIONS } from "@/lib/query/policy";
 import { prefetchRouteQuery } from "@/lib/routes/prefetch";
-import {
-  type ReadRowsRequest,
-  type ReadRowsResponse,
-  ReadRowsResponseSchema,
+import type {
+  ReadRowsRequest,
+  ReadRowsResponse,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import { ReadRowsResponseSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { readRows } from "@/protogen/querylane/console/v1alpha1/table_data-TableDataService_connectquery";
 
 interface UseReadRowsQueryOptions {
@@ -41,10 +42,10 @@ const queryKeyContainsTableName: (
   return false;
 };
 
-function findLastSuccessfulReadRows(
+const findLastSuccessfulReadRows = (
   queryClient: QueryClient,
   currentQueryKey: readonly unknown[]
-) {
+) => {
   let latest: { data: ReadRowsResponse; updatedAt: number } | undefined;
 
   const requestIdentity = JSON.stringify(
@@ -72,12 +73,12 @@ function findLastSuccessfulReadRows(
   }
 
   return latest?.data;
-}
+};
 
-export function useReadRowsQuery(
+export const useReadRowsQuery = (
   request: ReadRowsRequest,
   options?: UseReadRowsQueryOptions
-) {
+) => {
   const queryClient = useQueryClient();
   const transport = useTransport();
   const baseEnabled = options?.enabled ?? true;
@@ -107,9 +108,9 @@ export function useReadRowsQuery(
         ? query.data
         : findLastSuccessfulReadRows(queryClient, currentQueryKey),
   };
-}
+};
 
-export function useReadRowsQueryActions(request: ReadRowsRequest) {
+export const useReadRowsQueryActions = (request: ReadRowsRequest) => {
   const queryClient = useQueryClient();
   const transport = useTransport();
 
@@ -119,8 +120,10 @@ export function useReadRowsQueryActions(request: ReadRowsRequest) {
   };
 
   return {
-    fetch: () => queryClient.query(queryOptions),
+    fetch: async () => await queryClient.query(queryOptions),
     getState: () => queryClient.getQueryState(queryOptions.queryKey),
-    prefetch: () => prefetchRouteQuery(queryClient, queryOptions),
+    prefetch: async () => {
+      await prefetchRouteQuery(queryClient, queryOptions);
+    },
   };
-}
+};

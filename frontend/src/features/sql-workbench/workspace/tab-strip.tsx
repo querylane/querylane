@@ -2,12 +2,12 @@
 
 import { Bookmark, LoaderCircle, Plus, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/querylane-ui/buttons/button";
-import { TabsList, TabsTrigger } from "@/components/querylane-ui/layout/tabs";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { TabsList, TabsTrigger } from "@/components/ui/querylane/layout/tabs";
 import type { SqlTab } from "@/features/sql-workbench/workspace/records";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function TabIcon({ isRunning, tab }: { isRunning: boolean; tab: SqlTab }) {
+const TabIcon = ({ isRunning, tab }: { isRunning: boolean; tab: SqlTab }) => {
   if (isRunning) {
     return (
       <LoaderCircle
@@ -27,9 +27,9 @@ function TabIcon({ isRunning, tab }: { isRunning: boolean; tab: SqlTab }) {
   }
 
   return null;
-}
+};
 
-function SqlTabStrip({
+const SqlTabStrip = ({
   activeTabId,
   onAdd,
   onClose,
@@ -41,25 +41,37 @@ function SqlTabStrip({
   onClose: (tabId: string) => void;
   runningTabIds: ReadonlySet<string>;
   tabs: SqlTab[];
-}) {
+}) => {
   const activeTabRef = useRef<HTMLButtonElement>(null);
-  const focusRequestedRef = useRef(false);
+  const focusRequestedRef = useRef<boolean>(false);
 
-  useEffect(
+  const focusTabAfterCollectionChange =
     function focusTabAfterCollectionChange() {
-      if (
-        focusRequestedRef.current &&
-        activeTabRef.current?.dataset["tabId"] === activeTabId
-      ) {
-        activeTabRef.current?.focus();
+      const trigger = activeTabRef.current;
+      const { tabId } = trigger?.dataset ?? {};
+
+      if (focusRequestedRef.current && trigger && tabId === activeTabId) {
+        trigger.focus();
 
         focusRequestedRef.current = false;
       }
-    },
-    [activeTabId]
-  );
+    };
+
+  useEffect(focusTabAfterCollectionChange, [activeTabId]);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
+
+  const closeActive = () => {
+    focusRequestedRef.current = true;
+
+    onClose(activeTabId);
+  };
+
+  const add = () => {
+    focusRequestedRef.current = true;
+
+    onAdd();
+  };
 
   return (
     <div className="flex min-h-9 items-stretch border-b border-border bg-muted/40">
@@ -83,11 +95,7 @@ function SqlTabStrip({
         {activeTab ? (
           <Button
             aria-label={`Close ${activeTab.title}`}
-            onClick={() => {
-              focusRequestedRef.current = true;
-
-              onClose(activeTabId);
-            }}
+            onClick={closeActive}
             presentation="muted"
             size="icon-xs"
             type="button"
@@ -99,11 +107,7 @@ function SqlTabStrip({
         <Button
           aria-label="New query tab"
           className="my-auto ml-1 size-7"
-          onClick={() => {
-            focusRequestedRef.current = true;
-
-            onAdd();
-          }}
+          onClick={add}
           presentation="muted"
           size="icon-xs"
           type="button"
@@ -114,6 +118,6 @@ function SqlTabStrip({
       </div>
     </div>
   );
-}
+};
 
 export { SqlTabStrip };

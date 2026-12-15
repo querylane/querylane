@@ -1,16 +1,21 @@
 import { cn } from "cn";
 import { Loader2Icon } from "lucide-react";
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
-  return (
+const Spinner = ({
+  "aria-hidden": ariaHidden,
+  "aria-label": label = "Loading",
+  className,
+  ...props
+}: React.ComponentProps<"svg">) => (
+  <>
+    <output aria-hidden={ariaHidden} aria-label={label} className="sr-only" />
     <Loader2Icon
-      aria-label="Loading"
+      aria-hidden="true"
       className={cn("size-4 animate-spin", className)}
       data-querylane-slot="spinner"
-      role="status"
       {...props}
     />
-  );
-}
+  </>
+);
 
 export { Spinner };

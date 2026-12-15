@@ -4,8 +4,6 @@ const BaseUiAnchorContext = createContext<
   ((element: HTMLElement | null) => undefined | (() => void)) | undefined
 >(undefined);
 
-function useBaseUiAnchor() {
-  return useContext(BaseUiAnchorContext);
-}
+const useBaseUiAnchor = () => useContext(BaseUiAnchorContext);
 
 export { BaseUiAnchorContext, useBaseUiAnchor };

@@ -32,9 +32,8 @@ type SslModeOption = (typeof SSL_MODE_OPTIONS)[number];
 
 type SslModeOptionValue = SslModeOption["value"];
 
-function getSslModeOption(value: string | undefined) {
-  return SSL_MODE_OPTIONS.find((option) => option.value === value);
-}
+const getSslModeOption = (value: string | undefined) =>
+  SSL_MODE_OPTIONS.find((option) => option.value === value);
 
 export type { SslModeOptionValue };
 

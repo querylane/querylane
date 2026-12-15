@@ -1,11 +1,10 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, test } from "@rstest/core";
 import { buildAccessRows } from "@/components/console-pages/role/detail/access-rows";
-import {
-  type Capability,
-  capabilities,
-} from "@/components/console-pages/role/detail/capabilities";
+import type { Capability } from "@/components/console-pages/role/detail/capabilities";
+import { capabilities } from "@/components/console-pages/role/detail/capabilities";
 import {
   connLimitDisplay,
   directGrantsSubText,
@@ -16,10 +15,10 @@ import {
   facetStateOf,
   shouldLoadRoleFacets,
 } from "@/components/console-pages/role/detail/detail-state";
+import type { RelatedRole } from "@/components/console-pages/role/detail/related-roles";
 import {
   builtinDetailText,
   deriveBuiltinParents,
-  type RelatedRole,
 } from "@/components/console-pages/role/detail/related-roles";
 import type { GrantedObject } from "@/components/console-pages/role/grants/model/role-grants-shared";
 import { predefinedRoleInfo } from "@/lib/roles/predefined";
@@ -29,11 +28,10 @@ import {
   RoleSchema,
 } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
-function attributes(init: MessageInitShape<typeof RoleAttributesSchema>) {
-  return create(RoleAttributesSchema, init);
-}
+const attributes = (init: MessageInitShape<typeof RoleAttributesSchema>) =>
+  create(RoleAttributesSchema, init);
 
-function capabilityByKeyword(list: Capability[], keyword: string) {
+const capabilityByKeyword = (list: Capability[], keyword: string) => {
   const found = list.find((capability) => capability.keyword === keyword);
 
   if (!found) {
@@ -41,7 +39,7 @@ function capabilityByKeyword(list: Capability[], keyword: string) {
   }
 
   return found;
-}
+};
 
 describe("facetStateOf", () => {
   test("maps a settled enabled query to ready", () => {

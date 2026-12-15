@@ -8,12 +8,12 @@ import { SchemaService } from "../../../src/protogen/querylane/console/v1alpha1/
 import { SQLService } from "../../../src/protogen/querylane/console/v1alpha1/sql_pb";
 import { TableService } from "../../../src/protogen/querylane/console/v1alpha1/table_pb";
 import { ViewService } from "../../../src/protogen/querylane/console/v1alpha1/view_pb";
+import type { ConsoleResourceFixture } from "../../fixtures/console-resource.fixture";
 import {
   ADMIN_SHELL_FIXTURE,
   CONSOLE_DATABASE_ID,
   CONSOLE_FIXED_NOW,
   CONSOLE_INSTANCE_ID,
-  type ConsoleResourceFixture,
   consoleResourceFixture,
   consoleResourceServices,
   LONG_DATABASE_NAME,
@@ -29,15 +29,15 @@ const CONFIGURATION_URL = `${INSTANCE_URL}/configuration`;
 const DATABASE_URL = `${INSTANCE_URL}/databases/${CONSOLE_DATABASE_ID}`;
 const EXTENSIONS_URL = `${DATABASE_URL}/extensions`;
 
-async function mockEmptySqlStream(page: Page) {
+const mockEmptySqlStream = async (page: Page) => {
   await mockRpcStream(
     page,
     `${SQLService.typeName}/${SQLService.method.executeQuery.name}`,
     { respond: () => connectStreamResponse([]) }
   );
-}
+};
 
-async function mockConsoleResources(
+const mockConsoleResources = async (
   page: Page,
   {
     degraded = false,
@@ -45,7 +45,7 @@ async function mockConsoleResources(
   }: Partial<ConsoleResourceFixture> & {
     degraded?: boolean;
   } = {}
-) {
+) => {
   const fixture = consoleResourceFixture(overrides);
   const services = consoleResourceServices(fixture);
 
@@ -75,9 +75,9 @@ async function mockConsoleResources(
   ]);
 
   return fixture;
-}
+};
 
-async function openAdminShell(page: Page, { degraded = false } = {}) {
+const openAdminShell = async (page: Page, { degraded = false } = {}) => {
   await mockConsoleResources(page, { ...ADMIN_SHELL_FIXTURE, degraded });
 
   await page.goto(DATABASE_URL);
@@ -87,7 +87,7 @@ async function openAdminShell(page: Page, { degraded = false } = {}) {
     .last()
     .getByRole("heading", { name: LONG_DATABASE_NAME })
     .waitFor();
-}
+};
 
 export {
   ACTIVITY_URL,

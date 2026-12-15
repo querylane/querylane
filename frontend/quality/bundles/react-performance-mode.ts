@@ -15,7 +15,7 @@ interface ReactPerformanceMode {
   reactScanEnabled: boolean;
 }
 
-function resolveCompilerMode(value: string | undefined) {
+const resolveCompilerMode = (value: string | undefined) => {
   const mode = (value ?? "") || "infer";
 
   if (mode === "annotation" || mode === "infer") {
@@ -25,17 +25,17 @@ function resolveCompilerMode(value: string | undefined) {
   throw new Error(
     'QUERYLANE_REACT_COMPILER_MODE must be "annotation" or "infer"'
   );
-}
+};
 
-function resolveReactPerformanceMode({
+const resolveReactPerformanceMode = ({
   env,
   isProduction,
-}: ResolveReactPerformanceModeOptions) {
-  const compilerMode = resolveCompilerMode(
-    env["QUERYLANE_REACT_COMPILER_MODE"]
-  );
+}: ResolveReactPerformanceModeOptions) => {
+  const { QUERYLANE_REACT_COMPILER_MODE: mode, QUERYLANE_REACT_SCAN: scan } =
+    env;
 
-  const reactScanEnabled = env["QUERYLANE_REACT_SCAN"] === "1";
+  const compilerMode = resolveCompilerMode(mode);
+  const reactScanEnabled = scan === "1";
 
   if (reactScanEnabled && isProduction) {
     throw new Error(
@@ -52,6 +52,6 @@ function resolveReactPerformanceMode({
     },
     reactScanEnabled,
   } satisfies ReactPerformanceMode;
-}
+};
 
 export { resolveReactPerformanceMode };

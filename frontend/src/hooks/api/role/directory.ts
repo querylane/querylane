@@ -1,5 +1,7 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, type Transport } from "@connectrpc/connect";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
+import type { Transport } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import {
   useQuery as useConnectQuery,
   useTransport,
@@ -21,10 +23,10 @@ import type { RoleQueryOptions } from "./query-options";
 
 const ROLE_SUMMARY_ROW_CAP = 5000;
 
-async function fetchAllRoles(
+const fetchAllRoles = async (
   transport: Transport,
   input?: MessageInitShape<(typeof listRoles)["input"]>
-) {
+) => {
   const client = createClient(RoleService, transport);
 
   const result = await paginateUpTo(
@@ -43,25 +45,24 @@ async function fetchAllRoles(
       : "",
     roles: result.items,
   });
-}
+};
 
-export function rolesForInstanceQueryInput(instanceId: string) {
-  return {
+export const rolesForInstanceQueryInput = (instanceId: string) =>
+  ({
     orderBy: "name asc",
     pageSize: 1000,
     parent: buildInstanceName(instanceId),
-  } as const satisfies MessageInitShape<(typeof listRoles)["input"]>;
-}
+  }) as const satisfies MessageInitShape<(typeof listRoles)["input"]>;
 
-export function listAllRolesQueryOptions({
+export const listAllRolesQueryOptions = ({
   input,
   transport,
 }: {
   input?: MessageInitShape<(typeof listRoles)["input"]>;
   transport: Transport;
-}) {
-  return queryOptions({
-    queryFn: () => fetchAllRoles(transport, input),
+}) =>
+  queryOptions({
+    queryFn: async () => await fetchAllRoles(transport, input),
     queryKey: createConnectListAllQueryKey({
       input,
       method: listRoles,
@@ -69,12 +70,11 @@ export function listAllRolesQueryOptions({
     }),
     ...RESOURCE_QUERY_OPTIONS.roleList,
   });
-}
 
-export function useListAllRolesQuery(
+export const useListAllRolesQuery = (
   input?: MessageInitShape<(typeof listRoles)["input"]>,
   options?: RoleQueryOptions
-) {
+) => {
   const transport = useTransport();
 
   return useTanstackQuery({
@@ -87,14 +87,13 @@ export function useListAllRolesQuery(
       ? {}
       : { refetchOnWindowFocus: options.refetchOnWindowFocus }),
   });
-}
+};
 
-export function useListRolesQuery(
+export const useListRolesQuery = (
   input?: MessageInitShape<(typeof listRoles)["input"]>,
   options?: RoleQueryOptions
-) {
-  return useConnectQuery(listRoles, input, {
+) =>
+  useConnectQuery(listRoles, input, {
     ...RESOURCE_QUERY_OPTIONS.roleList,
     ...options,
   });
-}

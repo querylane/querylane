@@ -31,11 +31,10 @@ import { SERVER_FILTER_DEBOUNCE_MS } from "@/lib/domain/aip-filter";
 import { buildGrantFilter } from "@/lib/domain/role-filter";
 import { isNonEmptyString } from "@/lib/value-guards";
 
-function isGrantsType(slug: string): slug is GrantsType {
-  return slug in SLUG_TO_OBJECT_TYPE;
-}
+const isGrantsType = (slug: string): slug is GrantsType =>
+  slug in SLUG_TO_OBJECT_TYPE;
 
-function navigateSchemaGrantKind({
+const navigateSchemaGrantKind = ({
   onNavigate,
   routeSchema,
   slug,
@@ -43,7 +42,7 @@ function navigateSchemaGrantKind({
   onNavigate: (next: GrantsView) => void;
   routeSchema: string;
   slug: string;
-}) {
+}) => {
   if (slug === "all") {
     onNavigate({ kind: "schema", schema: routeSchema });
 
@@ -53,9 +52,9 @@ function navigateSchemaGrantKind({
   if (isGrantsType(slug)) {
     onNavigate({ kind: "schema", schema: routeSchema, type: slug });
   }
-}
+};
 
-function SchemaGrantBody({
+const SchemaGrantBody = ({
   activeKind,
   grantor,
   group,
@@ -75,7 +74,7 @@ function SchemaGrantBody({
   search: string;
   serverSlice?: RoleGrantsTableSlice | undefined;
   setSearch: (search: string) => void;
-}) {
+}) => {
   if (partialTypeMissing) {
     return (
       <GrantsEmptyState title="Grant type results are incomplete">
@@ -109,9 +108,9 @@ function SchemaGrantBody({
       </RoleGrantsTableStatus>
     </>
   );
-}
+};
 
-function resolveSchemaGrantSelection({
+const resolveSchemaGrantSelection = ({
   allowMissingType = false,
   group,
   partial,
@@ -121,7 +120,7 @@ function resolveSchemaGrantSelection({
   group: SchemaGrantGroup;
   partial: boolean;
   type: GrantsType | undefined;
-}) {
+}) => {
   const requestedType = type ? SLUG_TO_OBJECT_TYPE[type] : undefined;
 
   const partialTypeMissing =
@@ -143,9 +142,9 @@ function resolveSchemaGrantSelection({
         : (slugForObjectType(activeType) ?? "all"),
     partialTypeMissing,
   };
-}
+};
 
-function useSchemaGrantTableState({
+const useSchemaGrantTableState = ({
   group,
   onTableFilterChange,
   partial,
@@ -157,7 +156,7 @@ function useSchemaGrantTableState({
   partial: boolean;
   tableSlice?: RoleGrantsTableSlice | undefined;
   type: GrantsType | undefined;
-}) {
+}) => {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SERVER_FILTER_DEBOUNCE_MS);
 
@@ -174,14 +173,13 @@ function useSchemaGrantTableState({
     search: debouncedSearch,
   });
 
-  useEffect(
-    function syncServerFilter() {
-      if (isNonEmptyString(filter)) {
-        onTableFilterChange?.({ filter, source: "direct" });
-      }
-    },
-    [filter, onTableFilterChange]
-  );
+  const syncServerFilter = function syncServerFilter() {
+    if (isNonEmptyString(filter)) {
+      onTableFilterChange?.({ filter, source: "direct" });
+    }
+  };
+
+  useEffect(syncServerFilter, [filter, onTableFilterChange]);
 
   const serverSlice = selectRoleGrantsTableSlice(tableSlice, "direct", filter);
 
@@ -192,9 +190,9 @@ function useSchemaGrantTableState({
     setSearch,
     tableObjects: serverSlice?.grantObjects ?? group.objects,
   };
-}
+};
 
-export function SchemaGrantsView({
+export const SchemaGrantsView = ({
   databaseName,
   group,
   onTableFilterChange,
@@ -210,7 +208,7 @@ export function SchemaGrantsView({
   partial: boolean;
   tableSlice?: RoleGrantsTableSlice | undefined;
   type: GrantsType | undefined;
-}) {
+}) => {
   const {
     activeKind,
     partialTypeMissing,
@@ -262,4 +260,4 @@ export function SchemaGrantsView({
       />
     </div>
   );
-}
+};

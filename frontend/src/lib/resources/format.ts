@@ -14,14 +14,13 @@ const BYTE_DECIMAL_SCALE = 10;
 
 const BYTES_PER_KIBIBYTE = 1024;
 
-function toTimestamp(value: { seconds?: bigint; nanos?: number }) {
-  return create(TimestampSchema, {
+const toTimestamp = (value: { seconds?: bigint; nanos?: number }) =>
+  create(TimestampSchema, {
     nanos: value.nanos ?? 0,
     seconds: value.seconds ?? 0n,
   });
-}
 
-function byteUnitLabel(units: readonly string[], index: number) {
+const byteUnitLabel = (units: readonly string[], index: number) => {
   const unit = units[index];
 
   if (unit === undefined) {
@@ -29,15 +28,13 @@ function byteUnitLabel(units: readonly string[], index: number) {
   }
 
   return unit;
-}
+};
 
-function padTime(value: number) {
-  return String(value).padStart(2, "0");
-}
+const padTime = (value: number) => String(value).padStart(2, "0");
 
-export function formatBytes(
+export const formatBytes = (
   sizeBytes: bigint | number | string | null | undefined
-) {
+) => {
   if (
     sizeBytes === null ||
     sizeBytes === undefined ||
@@ -74,11 +71,11 @@ export function formatBytes(
   }
 
   return `${byteFormatter.format(rounded)} ${byteUnitLabel(units, unitIndex)}`;
-}
+};
 
-export function normalizeEstimatedRowCount(
+export const normalizeEstimatedRowCount = (
   value: bigint | number | string | null | undefined
-) {
+) => {
   if (value === null || value === undefined) {
     return 0;
   }
@@ -90,11 +87,11 @@ export function normalizeEstimatedRowCount(
   }
 
   return numeric;
-}
+};
 
-export function formatTimestampLabel(
+export const formatTimestampLabel = (
   timestamp: { seconds?: bigint; nanos?: number } | null | undefined
-) {
+) => {
   if (!timestamp) {
     return "—";
   }
@@ -104,11 +101,11 @@ export function formatTimestampLabel(
   } catch {
     return "—";
   }
-}
+};
 
-export function formatUptime(
+export const formatUptime = (
   startedAt: { seconds?: bigint; nanos?: number } | null | undefined
-) {
+) => {
   if (!startedAt) {
     return "—";
   }
@@ -148,4 +145,4 @@ export function formatUptime(
   } catch {
     return "—";
   }
-}
+};

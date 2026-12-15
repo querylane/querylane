@@ -1,63 +1,72 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import type { ServiceImpl } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { BadRequestSchema } from "../../src/protogen/google/rpc/error_details_pb";
-
+import type { ConsoleService } from "../../src/protogen/querylane/console/v1alpha1/console_pb";
 import {
   AppDatabaseStatus_State,
-  type ConsoleService,
   GetConsoleConfigResponseSchema,
   InstanceManagementMode,
 } from "../../src/protogen/querylane/console/v1alpha1/console_pb";
+import type {
+  DatabaseSchema,
+  DatabaseService,
+} from "../../src/protogen/querylane/console/v1alpha1/database_pb";
 import {
-  type DatabaseSchema,
-  type DatabaseService,
   GetDatabaseQueryInsightsResponseSchema,
   GetDatabaseResponseSchema,
   ListDatabasesResponseSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/database_pb";
-import {
-  type ExtensionSchema,
-  type ExtensionService,
-  ListExtensionsResponseSchema,
+import type {
+  ExtensionSchema,
+  ExtensionService,
 } from "../../src/protogen/querylane/console/v1alpha1/extension_pb";
+import { ListExtensionsResponseSchema } from "../../src/protogen/querylane/console/v1alpha1/extension_pb";
+import type {
+  ConnectionActivityHealthSchema,
+  InstanceSchema,
+  InstanceService,
+} from "../../src/protogen/querylane/console/v1alpha1/instance_pb";
 import {
   CheckInstanceActivityResponseSchema,
   CheckInstanceHealthResponseSchema,
-  type ConnectionActivityHealthSchema,
   GetInstanceOverviewResponseSchema,
   GetInstanceResponseSchema,
   HealthCheckStatus,
   Instance_ConnectionState,
-  type InstanceSchema,
-  type InstanceService,
   ListInstancesResponseSchema,
   PostgresConfig_SslMode,
   ServerInfo_ReplicationRole,
 } from "../../src/protogen/querylane/console/v1alpha1/instance_pb";
-import {
-  type MetricsService,
-  QueryMetricsResponseSchema,
-} from "../../src/protogen/querylane/console/v1alpha1/metrics_pb";
-import {
-  ListSchemasResponseSchema,
-  type SchemaSchema,
-  type SchemaService,
+import type { MetricsService } from "../../src/protogen/querylane/console/v1alpha1/metrics_pb";
+import { QueryMetricsResponseSchema } from "../../src/protogen/querylane/console/v1alpha1/metrics_pb";
+import type {
+  SchemaSchema,
+  SchemaService,
 } from "../../src/protogen/querylane/console/v1alpha1/schema_pb";
-
+import { ListSchemasResponseSchema } from "../../src/protogen/querylane/console/v1alpha1/schema_pb";
+import type {
+  TableSchema,
+  TableService,
+} from "../../src/protogen/querylane/console/v1alpha1/table_pb";
 import {
   ListTableColumnsResponseSchema,
   ListTablesResponseSchema,
   Table_TableType,
-  type TableSchema,
-  type TableService,
 } from "../../src/protogen/querylane/console/v1alpha1/table_pb";
+import type {
+  ViewSchema,
+  ViewService,
+} from "../../src/protogen/querylane/console/v1alpha1/view_pb";
 import {
   ListViewsResponseSchema,
   View_ViewType,
-  type ViewSchema,
-  type ViewService,
 } from "../../src/protogen/querylane/console/v1alpha1/view_pb";
+import databaseLocale from "./database-locale.fixture.json" with {
+  type: "json",
+};
 
 import { adminGrants } from "./permissions.fixture";
 
@@ -100,36 +109,34 @@ const archiveInstance: InstanceInit = {
   name: "instances/archive",
 };
 
-function database(displayName: string, fields: DatabaseInit = {}) {
-  return {
-    characterSet: "UTF8",
-    collation: "en_US.UTF-8",
+const database = (displayName: string, fields: DatabaseInit = {}) =>
+  ({
+    ...databaseLocale,
     displayName,
     name: `${INSTANCE}/databases/${displayName}`,
     owner: "data-platform",
     ...fields,
-  } satisfies DatabaseInit;
-}
+  }) satisfies DatabaseInit;
 
 const consoleDatabase = database("customer_events", { name: DATABASE });
 
-function connectionActivity(overrides: ActivityInit = {}) {
-  return {
-    activeConnections: 18,
-    idleConnections: 54,
-    idleInTransactionConnections: 2,
-    maxConnections: 100,
-    status: HealthCheckStatus.OK,
-    summary: "74 connections",
-    totalConnections: 74,
-    utilizationRatio: 0.74,
-    ...overrides,
-  };
-}
+const connectionActivity = (overrides: ActivityInit = {}) => ({
+  activeConnections: 18,
+  idleConnections: 54,
+  idleInTransactionConnections: 2,
+  maxConnections: 100,
+  status: HealthCheckStatus.OK,
+  summary: "74 connections",
+  totalConnections: 74,
+  utilizationRatio: 0.74,
+  ...overrides,
+});
 
-function session(fields: NonNullable<ActivityInit["sessions"]>[number]) {
-  return { databaseName: "logistics", username: "app_readwrite", ...fields };
-}
+const session = (fields: NonNullable<ActivityInit["sessions"]>[number]) => ({
+  databaseName: "logistics",
+  username: "app_readwrite",
+  ...fields,
+});
 
 const busyActivity = connectionActivity({
   activeConnections: 41,
@@ -240,18 +247,16 @@ const busyActivity = connectionActivity({
   waitingForLockConnections: 3,
 });
 
-function extension(
+const extension = (
   displayName: string,
   fields: { comment: string; defaultVersion: string; installedVersion?: string }
-) {
-  return {
-    ...fields,
-    displayName,
-    installed: fields.installedVersion !== undefined,
-    name: `${DATABASE}/extensions/${displayName}`,
-    schema: fields.installedVersion === undefined ? "" : "public",
-  };
-}
+) => ({
+  ...fields,
+  displayName,
+  installed: fields.installedVersion !== undefined,
+  name: `${DATABASE}/extensions/${displayName}`,
+  schema: fields.installedVersion === undefined ? "" : "public",
+});
 
 const designExtensions: ExtensionInit[] = [
   extension("pg_stat_statements", {
@@ -303,28 +308,24 @@ interface CatalogFixture {
   views: Record<string, MessageInitShape<typeof ViewSchema>[]>;
 }
 
-function catalogSchema(schemaId: string) {
-  return {
-    displayName: schemaId,
-    name: `${DATABASE}/schemas/${schemaId}`,
-    owner: "data-platform",
-  };
-}
+const catalogSchema = (schemaId: string) => ({
+  displayName: schemaId,
+  name: `${DATABASE}/schemas/${schemaId}`,
+  owner: "data-platform",
+});
 
-function catalogTable(
+const catalogTable = (
   schemaId: string,
   displayName: string,
   { rowCount, sizeBytes }: { rowCount: bigint; sizeBytes: bigint }
-) {
-  return {
-    displayName,
-    name: `${DATABASE}/schemas/${schemaId}/tables/${displayName}`,
-    owner: "data-platform",
-    rowCount,
-    sizeBytes,
-    tableType: Table_TableType.BASE_TABLE,
-  };
-}
+) => ({
+  displayName,
+  name: `${DATABASE}/schemas/${schemaId}/tables/${displayName}`,
+  owner: "data-platform",
+  rowCount,
+  sizeBytes,
+  tableType: Table_TableType.BASE_TABLE,
+});
 
 const consoleCatalog: CatalogFixture = {
   schemas: ["analytics", "public"].map((value) => catalogSchema(value)),
@@ -354,12 +355,11 @@ const consoleCatalog: CatalogFixture = {
 const LONG_INSTANCE_NAME = "Production Analytics Writer With Long Display Name";
 const LONG_DATABASE_NAME = "customer_events_with_long_identifier";
 
-function shippingTable(displayName: string, rowCount: { rowCount: bigint }) {
-  return catalogTable("public", displayName, {
+const shippingTable = (displayName: string, rowCount: { rowCount: bigint }) =>
+  catalogTable("public", displayName, {
     ...rowCount,
     sizeBytes: 1_048_576n,
   });
-}
 
 const longDatabase = { ...consoleDatabase, displayName: LONG_DATABASE_NAME };
 
@@ -403,40 +403,36 @@ interface ConsoleResourceFixture {
   passwordRejection?: string;
 }
 
-function consoleResourceFixture(
+const consoleResourceFixture = (
   overrides: Partial<ConsoleResourceFixture> = {}
-) {
-  return {
-    activity: connectionActivity(),
-    catalog: consoleCatalog,
-    configManaged: false,
-    database: consoleDatabase,
-    databases: [
-      consoleDatabase,
-      database("orders"),
-      database("postgres", {
-        collation: "C",
-        isSystemDatabase: true,
-        owner: "postgres",
-      }),
-    ],
-    extensions: [
-      extension("pg_stat_statements", {
-        comment: "",
-        defaultVersion: "1.10",
-        installedVersion: "1.10",
-      }),
-    ],
-    instance: consoleInstance,
-    ...overrides,
-  };
-}
+) => ({
+  activity: connectionActivity(),
+  catalog: consoleCatalog,
+  configManaged: false,
+  database: consoleDatabase,
+  databases: [
+    consoleDatabase,
+    database("orders"),
+    database("postgres", {
+      collation: "C",
+      isSystemDatabase: true,
+      owner: "postgres",
+    }),
+  ],
+  extensions: [
+    extension("pg_stat_statements", {
+      comment: "",
+      defaultVersion: "1.10",
+      installedVersion: "1.10",
+    }),
+  ],
+  instance: consoleInstance,
+  ...overrides,
+});
 
-function leafId(resourceName: string) {
-  return resourceName.split("/").at(-1) ?? "";
-}
+const leafId = (resourceName: string) => resourceName.split("/").at(-1) ?? "";
 
-function consoleResourceServices(fixture: ConsoleResourceFixture) {
+const consoleResourceServices = (fixture: ConsoleResourceFixture) => {
   const instance: Partial<ServiceImpl<typeof InstanceService>> = {
     checkInstanceActivity: () =>
       create(CheckInstanceActivityResponseSchema, {
@@ -574,7 +570,7 @@ function consoleResourceServices(fixture: ConsoleResourceFixture) {
         }),
     } satisfies Partial<ServiceImpl<typeof ViewService>>,
   };
-}
+};
 
 export type { ConsoleResourceFixture };
 

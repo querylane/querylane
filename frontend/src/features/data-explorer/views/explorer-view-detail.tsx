@@ -1,25 +1,25 @@
 import { lazy, Suspense } from "react";
 import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
 import { formatTimestampLabel } from "@/lib/resources/format";
-import {
-  type View,
-  View_ViewType,
-} from "@/protogen/querylane/console/v1alpha1/view_pb";
+import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
+import { View_ViewType } from "@/protogen/querylane/console/v1alpha1/view_pb";
 import { ViewHeader } from "./header";
 
-const MaterializedViewDetail = lazy(() =>
-  import("./materialized/detail").then((module) => ({
-    default: module.MaterializedViewDetail,
-  }))
+const MaterializedViewDetail = lazy(
+  async () =>
+    await import("./materialized/detail").then((module) => ({
+      default: module.MaterializedViewDetail,
+    }))
 );
 
-const StandardViewContent = lazy(() =>
-  import("./standard").then((module) => ({
-    default: module.StandardViewContent,
-  }))
+const StandardViewContent = lazy(
+  async () =>
+    await import("./standard").then((module) => ({
+      default: module.StandardViewContent,
+    }))
 );
 
-function ViewDetail({
+const ViewDetail = ({
   databaseId,
   instanceId,
   schemaName,
@@ -31,7 +31,7 @@ function ViewDetail({
   schemaName?: string | undefined;
   view: View | undefined;
   viewName: string;
-}) {
+}) => {
   const header = { schemaName, view, viewName };
 
   if (view?.viewType === View_ViewType.MATERIALIZED) {
@@ -61,17 +61,13 @@ function ViewDetail({
       />
       {view ? (
         <Suspense
-          fallback={
-            <span className="sr-only" role="status">
-              Loading view details…
-            </span>
-          }
+          fallback={<output className="sr-only">Loading view details…</output>}
         >
           <StandardViewContent view={view} viewName={viewName} />
         </Suspense>
       ) : null}
     </div>
   );
-}
+};
 
 export { ViewDetail };

@@ -20,11 +20,9 @@ const CODE_LABELS: Record<number, string> = {
   [Code.Unauthenticated]: "unauthenticated",
 };
 
-function grpcCodeLabel(code: number) {
-  return CODE_LABELS[code] ?? `code_${code}`;
-}
+const grpcCodeLabel = (code: number) => CODE_LABELS[code] ?? `code_${code}`;
 
-function formatConnectError(error: unknown) {
+const formatConnectError = (error: unknown) => {
   if (error instanceof ConnectError) {
     const violations = extractFieldViolations(error);
     const { code, rawMessage } = error;
@@ -54,14 +52,14 @@ function formatConnectError(error: unknown) {
   }
 
   return String(error);
-}
+};
 
 interface FieldViolation {
   description: string;
   field: string;
 }
 
-function extractFieldViolations(error: ConnectError) {
+const extractFieldViolations = (error: ConnectError) => {
   const violations: FieldViolation[] = [];
 
   try {
@@ -75,9 +73,9 @@ function extractFieldViolations(error: ConnectError) {
   }
 
   return violations;
-}
+};
 
-function formatToastErrorMessage({
+const formatToastErrorMessage = ({
   action,
   entity,
   error,
@@ -85,9 +83,7 @@ function formatToastErrorMessage({
   action: string;
   entity: string;
   error: unknown;
-}) {
-  return `Failed to ${action} ${entity}: ${formatConnectError(error)}`;
-}
+}) => `Failed to ${action} ${entity}: ${formatConnectError(error)}`;
 
 export {
   extractFieldViolations,

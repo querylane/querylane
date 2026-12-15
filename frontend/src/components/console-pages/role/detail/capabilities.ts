@@ -25,7 +25,7 @@ interface Capability {
   value?: string;
 }
 
-function capabilities(attributes: RoleAttributes | undefined) {
+const capabilities = (attributes: RoleAttributes | undefined) => {
   const connLimit = attributes?.connectionLimit ?? -1;
   const validUntil = attributes?.validUntil;
 
@@ -95,7 +95,7 @@ function capabilities(attributes: RoleAttributes | undefined) {
         : "Never",
     },
   ] satisfies Capability[];
-}
+};
 
 export type { Capability };
 

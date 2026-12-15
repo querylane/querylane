@@ -9,33 +9,35 @@ import { ViewDetail } from "@/features/data-explorer/views/explorer-view-detail"
 import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
-const TableDetail = lazy(async () => {
-  const module = await import("@/features/data-explorer/explorer-table-detail");
-  return { default: module.TableDetail };
-});
+const TableDetail = lazy(
+  async () =>
+    await import("@/features/data-explorer/explorer-table-detail").then(
+      (module) => ({
+        default: module.TableDetail,
+      })
+    )
+);
 
-function TableDetailLoadingFallback({
+const TableDetailLoadingFallback = ({
   schemaName,
   tableName,
 }: {
   schemaName: string;
   tableName: string;
-}) {
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
-      <ObjectDetailHeader
-        icon={Table2}
-        iconClassName="bg-primary/10 text-primary"
-        subtitle="Loading table details…"
-        title={tableName}
-        titleAriaLabel={`${schemaName}.${tableName}`}
-        titlePrefix={`${schemaName}.`}
-      />
-    </div>
-  );
-}
+}) => (
+  <div className="flex h-full min-h-0 flex-1 flex-col">
+    <ObjectDetailHeader
+      icon={Table2}
+      iconClassName="bg-primary/10 text-primary"
+      subtitle="Loading table details…"
+      title={tableName}
+      titleAriaLabel={`${schemaName}.${tableName}`}
+      titlePrefix={`${schemaName}.`}
+    />
+  </div>
+);
 
-export function ResourceDetail({
+export const ResourceDetail = ({
   category,
   databaseId,
   instanceId,
@@ -55,7 +57,7 @@ export function ResourceDetail({
   table: Table | undefined;
   tableTab: string | undefined;
   view: View | undefined;
-}) {
+}) => {
   if (category === "tables") {
     return (
       <Suspense
@@ -92,6 +94,6 @@ export function ResourceDetail({
   }
 
   return null;
-}
+};
 
 export { TableDetailLoadingFallback };

@@ -1,24 +1,33 @@
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import type { ServiceImpl } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { CatalogSyncMetadataSchema } from "../../src/protogen/querylane/console/v1alpha1/catalog_sync_pb";
+import type { SchemaService } from "../../src/protogen/querylane/console/v1alpha1/schema_pb";
 import {
   GetSchemaResponseSchema,
   ListSchemasResponseSchema,
-  type SchemaService,
 } from "../../src/protogen/querylane/console/v1alpha1/schema_pb";
-import {
-  ExplainQueryResponseSchema,
-  type SQLService,
-} from "../../src/protogen/querylane/console/v1alpha1/sql_pb";
+import type { SQLService } from "../../src/protogen/querylane/console/v1alpha1/sql_pb";
+import { ExplainQueryResponseSchema } from "../../src/protogen/querylane/console/v1alpha1/sql_pb";
+import type { TableDataService } from "../../src/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   PaginationStrategy,
   ReadRowsResponseSchema,
   RowCount_Status,
-  type TableDataService,
 } from "../../src/protogen/querylane/console/v1alpha1/table_data_pb";
+import type {
+  ColumnSchema,
+  TableConstraintSchema,
+  TableIndexSchema,
+  TablePartitionMetadataSchema,
+  TablePolicySchema,
+  TableSchema,
+  TableService,
+  TableTriggerSchema,
+} from "../../src/protogen/querylane/console/v1alpha1/table_pb";
 import {
-  type ColumnSchema,
   ConstraintType,
   DataType,
   GetTablePartitionMetadataResponseSchema,
@@ -31,21 +40,16 @@ import {
   ListTableTriggersResponseSchema,
   RowIdentity_Source,
   Table_TableType,
-  type TableConstraintSchema,
-  type TableIndexSchema,
-  type TablePartitionMetadataSchema,
-  type TablePolicySchema,
-  type TableSchema,
-  type TableService,
-  type TableTriggerSchema,
 } from "../../src/protogen/querylane/console/v1alpha1/table_pb";
+import type {
+  ViewSchema,
+  ViewService,
+} from "../../src/protogen/querylane/console/v1alpha1/view_pb";
 import {
   GetViewResponseSchema,
   ListViewDependenciesResponseSchema,
   ListViewsResponseSchema,
   View_ViewType,
-  type ViewSchema,
-  type ViewService,
 } from "../../src/protogen/querylane/console/v1alpha1/view_pb";
 
 const EXPLORER_INSTANCE_ID = "production";
@@ -98,28 +102,23 @@ interface ExplorerSurfaceCatalog {
   truncatedSchemas?: readonly string[];
 }
 
-function schemaResource(schemaName: string) {
-  return `${DATABASE}/schemas/${schemaName}`;
-}
+const schemaResource = (schemaName: string) =>
+  `${DATABASE}/schemas/${schemaName}`;
 
-function tableResource(schemaName: string, tableName: string) {
-  return `${schemaResource(schemaName)}/tables/${tableName}`;
-}
+const tableResource = (schemaName: string, tableName: string) =>
+  `${schemaResource(schemaName)}/tables/${tableName}`;
 
-function viewResource(schemaName: string, viewName: string) {
-  return `${schemaResource(schemaName)}/views/${viewName}`;
-}
+const viewResource = (schemaName: string, viewName: string) =>
+  `${schemaResource(schemaName)}/views/${viewName}`;
 
-function schemaMessage(schema: SchemaFixture) {
-  return {
-    displayName: schema.name,
-    name: schemaResource(schema.name),
-    owner: schema.owner ?? "app_owner",
-  };
-}
+const schemaMessage = (schema: SchemaFixture) => ({
+  displayName: schema.name,
+  name: schemaResource(schema.name),
+  owner: schema.owner ?? "app_owner",
+});
 
-function readRowsResponse(columns: ColumnInit[]) {
-  return create(ReadRowsResponseSchema, {
+const readRowsResponse = (columns: ColumnInit[]) =>
+  create(ReadRowsResponseSchema, {
     resultSet: {
       columns: columns.map(
         ({ columnName = "", isNullable = true, rawType }) => ({
@@ -149,17 +148,16 @@ function readRowsResponse(columns: ColumnInit[]) {
       })),
     },
   });
-}
 
-function found<T>(name: string, value: T | undefined) {
+const found = <T>(name: string, value: T | undefined) => {
   if (value === undefined) {
     throw new ConnectError(`${name} not found`, Code.NotFound);
   }
 
   return value;
-}
+};
 
-function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
+const explorerSurfaceServices = (catalog: ExplorerSurfaceCatalog) => {
   const failing = new Set(catalog.failing);
   const truncated = new Set(catalog.truncatedSchemas);
 
@@ -185,7 +183,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
   const detail: (name: string) => RelationDetail = (name) =>
     tables.get(name) ?? views.get(name) ?? {};
 
-  function answer<T>(method: string, resource: string, response: () => T) {
+  const answer = <T>(method: string, resource: string, response: () => T) => {
     catalog.requests?.push(`${method}:${resource}`);
 
     if (failing.has(method) || failing.has(resource)) {
@@ -193,7 +191,7 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
     }
 
     return response();
-  }
+  };
 
   const schemaService: Partial<ServiceImpl<typeof SchemaService>> = {
     getSchema: ({ name }) =>
@@ -310,61 +308,52 @@ function explorerSurfaceServices(catalog: ExplorerSurfaceCatalog) {
     tableData: tableDataService,
     view: viewService,
   };
-}
+};
 
-function table(
+const table = (
   schemaName: string,
   tableName: string,
   fields: MessageInitShape<typeof TableSchema> = {}
-) {
-  return {
-    displayName: tableName,
-    name: tableResource(schemaName, tableName),
-    owner: "app_owner",
-    tableType: Table_TableType.BASE_TABLE,
-    ...fields,
-  };
-}
+) => ({
+  displayName: tableName,
+  name: tableResource(schemaName, tableName),
+  owner: "app_owner",
+  tableType: Table_TableType.BASE_TABLE,
+  ...fields,
+});
 
-function view(
+const view = (
   schemaName: string,
   viewName: string,
   fields: MessageInitShape<typeof ViewSchema> = {}
-) {
-  return {
-    displayName: viewName,
-    name: viewResource(schemaName, viewName),
-    owner: "data_platform",
-    viewType: View_ViewType.STANDARD,
-    ...fields,
-  };
-}
+) => ({
+  displayName: viewName,
+  name: viewResource(schemaName, viewName),
+  owner: "data_platform",
+  viewType: View_ViewType.STANDARD,
+  ...fields,
+});
 
-function column(
+const column = (
   columnName: string,
   [dataType, rawType]: [DataType, string],
   fields: ColumnInit = {}
-) {
-  return { columnName, dataType, isNullable: false, rawType, ...fields };
-}
+) => ({ columnName, dataType, isNullable: false, rawType, ...fields });
 
-function ordered(...columns: ColumnInit[]) {
-  return columns.map((row, index) => ({ ordinalPosition: index + 1, ...row }));
-}
+const ordered = (...columns: ColumnInit[]) =>
+  columns.map((row, index) => ({ ordinalPosition: index + 1, ...row }));
 
 const lastDdlTime = timestampFromDate(new Date("2026-05-20T16:00:00Z"));
 
-function summaryTable(
+const summaryTable = (
   tableName: string,
   sizes: { rowCount: bigint; sizeBytes: bigint }
-) {
-  return {
-    table: table("customer_success_reporting", tableName, {
-      owner: "data_platform",
-      ...sizes,
-    }),
-  };
-}
+) => ({
+  table: table("customer_success_reporting", tableName, {
+    owner: "data_platform",
+    ...sizes,
+  }),
+});
 
 const SCHEMA_SUMMARY: SchemaFixture = {
   name: "customer_success_reporting",
@@ -405,18 +394,20 @@ const SCHEMA_SUMMARY: SchemaFixture = {
   ],
 };
 
-function mapColumn(name: string, rawType: string, primary = false) {
-  return { columnName: name, isPrimaryKey: primary, rawType };
-}
+const mapColumn = (name: string, rawType: string, primary = false) => ({
+  columnName: name,
+  isPrimaryKey: primary,
+  rawType,
+});
 
-function mapTable(
+const mapTable = (
   qualifiedName: `${string}.${string}`,
   {
     references = {},
     rowCount,
   }: { references?: Record<string, string>; rowCount: bigint },
   columns: ColumnInit[]
-) {
+) => {
   const [schemaName = "", tableName = ""] = qualifiedName.split(".");
 
   return {
@@ -432,7 +423,7 @@ function mapTable(
     ),
     table: table(schemaName, tableName, { rowCount, sizeBytes: 128n }),
   };
-}
+};
 
 const SHARED_KEY_SCHEMA: SchemaFixture = {
   name: "shipping",

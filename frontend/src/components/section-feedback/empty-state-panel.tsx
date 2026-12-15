@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
   Empty,
@@ -5,8 +6,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@/components/querylane-ui/content/empty";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/querylane/content/empty";
 
 type EmptyStateHeadingLevel = "div" | "h2" | "h3" | "h4";
 
@@ -21,7 +21,7 @@ interface EmptyStatePanelProps
   title?: ReactNode;
 }
 
-function EmptyStatePanel({
+const EmptyStatePanel = ({
   children,
   className,
   contentWidth = "default",
@@ -31,12 +31,24 @@ function EmptyStatePanel({
   icon: Icon,
   title,
   ...props
-}: EmptyStatePanelProps) {
+}: EmptyStatePanelProps) => {
+  const hasTitle = Boolean(title);
+  const hasDescription = Boolean(description);
+  const hasActions = Boolean(children);
   const hasStructuredContent = title !== undefined || description !== undefined;
   const TitleComponent = headingLevel;
 
+  const icon = Icon ? (
+    <span
+      className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"
+      data-testid="empty-state-icon"
+    >
+      <Icon aria-hidden={true} className="size-5" />
+    </span>
+  ) : null;
+
   const renderedTitle = (() => {
-    if (!Boolean(title)) {
+    if (!hasTitle) {
       return null;
     }
 
@@ -61,38 +73,24 @@ function EmptyStatePanel({
       {hasStructuredContent ? (
         <>
           <EmptyHeader width={contentWidth}>
-            {Icon ? (
-              <span
-                className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"
-                data-testid="empty-state-icon"
-              >
-                <Icon aria-hidden={true} className="size-5" />
-              </span>
-            ) : null}
+            {icon}
             {renderedTitle}
-            {Boolean(description) ? (
+            {hasDescription ? (
               <EmptyDescription>{description}</EmptyDescription>
             ) : null}
           </EmptyHeader>
-          {Boolean(children) ? (
+          {hasActions ? (
             <EmptyContent width={contentWidth}>{children}</EmptyContent>
           ) : null}
         </>
       ) : (
         <EmptyHeader>
-          {Icon ? (
-            <span
-              className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground"
-              data-testid="empty-state-icon"
-            >
-              <Icon aria-hidden={true} className="size-5" />
-            </span>
-          ) : null}
+          {icon}
           <EmptyDescription>{children}</EmptyDescription>
         </EmptyHeader>
       )}
     </Empty>
   );
-}
+};
 
 export { EmptyStatePanel };

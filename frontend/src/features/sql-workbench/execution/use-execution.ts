@@ -2,14 +2,16 @@ import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { useEffect, useRef, useState } from "react";
 import {
   describeSqlExecutionError,
+  postgresServerFields,
   SQL_WORKBENCH_ERROR_CONTEXT,
 } from "@/features/sql-workbench/execution/error";
+import { useMountResource } from "@/hooks/use-mount-resource";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import type { AppUiError } from "@/lib/errors/types";
 import { buildDatabaseName } from "@/lib/resources/names";
 import { longRunningTransport } from "@/lib/rpc/transport";
+import type { ExecuteQueryResponse } from "@/protogen/querylane/console/v1alpha1/sql_pb";
 import {
-  type ExecuteQueryResponse,
   ExplainQueryRequest_Format,
   SQLService,
 } from "@/protogen/querylane/console/v1alpha1/sql_pb";
@@ -76,17 +78,14 @@ const EXECUTE_BATCH_SIZE = 500;
 const MS_PER_SECOND = 1000;
 const NANOS_PER_MS = 1_000_000;
 
-function explainKey(tabId: string) {
-  return `explain:${tabId}`;
-}
+const explainKey = (tabId: string) => `explain:${tabId}`;
 
-function isCancellation(error: unknown) {
-  return error instanceof ConnectError && error.code === Code.Canceled;
-}
+const isCancellation = (error: unknown) =>
+  error instanceof ConnectError && error.code === Code.Canceled;
 
-function durationToMs(
+const durationToMs = (
   duration: { nanos: number; seconds: bigint } | undefined
-) {
+) => {
   if (!duration) {
     return 0;
   }
@@ -94,55 +93,54 @@ function durationToMs(
   return (
     Number(duration.seconds) * MS_PER_SECOND + duration.nanos / NANOS_PER_MS
   );
-}
+};
 
-function patchForResponse(response: ExecuteQueryResponse) {
+const patchForResponse = (response: ExecuteQueryResponse) => {
   const { result } = response;
 
-  switch (result.case) {
-    case "columnMetadata": {
-      const { columns } = result.value;
+  if (result.case === "columnMetadata") {
+    const { columns } = result.value;
 
-      return ((current) => ({
-        ...current,
-        columns,
-      })) satisfies ExecutionPatch | null;
-    }
-    case "rowBatch": {
-      const { rows } = result.value;
-
-      return ((current) => ({
-        ...current,
-        rows: [...current.rows, ...rows],
-      })) satisfies ExecutionPatch | null;
-    }
-    case "stats": {
-      const stats = result.value;
-
-      return ((current) => ({
-        ...current,
-        notices: stats.notices,
-        stats: {
-          commandTag: stats.commandTag,
-          latencyMs: durationToMs(stats.latency),
-          rowCount: Number(stats.rowCount),
-          rowsAffected: Number(stats.rowsAffected),
-          truncated: stats.truncated,
-        },
-      })) satisfies ExecutionPatch | null;
-    }
-    case undefined:
-    default:
-      return null;
+    return ((current) => ({
+      ...current,
+      columns,
+    })) satisfies ExecutionPatch;
   }
-}
+
+  if (result.case === "rowBatch") {
+    const { rows } = result.value;
+
+    return ((current) => ({
+      ...current,
+      rows: [...current.rows, ...rows],
+    })) satisfies ExecutionPatch;
+  }
+
+  if (result.case === "stats") {
+    const stats = result.value;
+
+    return ((current) => ({
+      ...current,
+      notices: stats.notices,
+      stats: {
+        commandTag: stats.commandTag,
+        latencyMs: durationToMs(stats.latency),
+        rowCount: Number(stats.rowCount),
+        rowsAffected: Number(stats.rowsAffected),
+        truncated: stats.truncated,
+      },
+    })) satisfies ExecutionPatch;
+  }
+
+  return null;
+};
 
 interface RowTally {
   received: number;
   reported?: number | undefined;
 }
 
-function tallyRows(tally: RowTally, response: ExecuteQueryResponse) {
+const tallyRows = (tally: RowTally, response: ExecuteQueryResponse) => {
   const { result } = response;
 
   if (result.case === "rowBatch") {
@@ -160,14 +158,14 @@ function tallyRows(tally: RowTally, response: ExecuteQueryResponse) {
   }
 
   return tally;
-}
+};
 
-function initialExecution(
+const initialExecution = (
   statement: string,
   rowLimit: number,
   startedAt: number
-) {
-  return {
+) =>
+  ({
     columns: [],
     notices: [],
     rowLimit,
@@ -175,10 +173,9 @@ function initialExecution(
     startedAt,
     statement,
     status: "running",
-  } satisfies SqlExecution;
-}
+  }) satisfies SqlExecution;
 
-async function consumeStream({
+const consumeStream = async ({
   defaultSchema,
   rowLimit,
   signal,
@@ -192,7 +189,7 @@ async function consumeStream({
   statement: string;
   parent: string;
   onPatch: (update: ExecutionPatch) => void;
-}) {
+}) => {
   const client = createClient(SQLService, longRunningTransport);
 
   const stream = client.executeQuery(
@@ -225,9 +222,9 @@ async function consumeStream({
   return { rowCount: tally.reported ?? tally.received } satisfies {
     rowCount: number;
   };
-}
+};
 
-async function requestPlan({
+const requestPlan = async ({
   base,
   parent,
   defaultSchema,
@@ -237,7 +234,7 @@ async function requestPlan({
   parent: string;
   defaultSchema: string | undefined;
   signal: AbortSignal;
-}) {
+}) => {
   const client = createClient(SQLService, longRunningTransport);
 
   try {
@@ -278,63 +275,70 @@ async function requestPlan({
       status: "error",
     } satisfies SqlExplain;
   }
-}
+};
 
-function withoutTab<T>(current: Record<string, T>, tabId: string) {
+const withoutTab = <T>(current: Record<string, T>, tabId: string) => {
   const { [tabId]: _removed, ...rest } = current;
 
   return rest;
-}
+};
 
-function useSqlExecution({
+const historyErrorSummary = (error: AppUiError) => {
+  const { message } = postgresServerFields(error);
+
+  return message ?? error.summary;
+};
+
+const useSqlExecution = ({
   databaseId,
   instanceId,
   onSettled,
-}: UseSqlExecutionInput) {
+}: UseSqlExecutionInput) => {
   const [executions, setExecutions] = useState<Record<string, SqlExecution>>(
     {}
   );
 
   const [explains, setExplains] = useState<Record<string, SqlExplain>>({});
-  const [requests] = useState(createTabRequests);
+  const requests = useMountResource(createTabRequests);
   const settledRef = useRef(onSettled);
   const parent = buildDatabaseName(instanceId, databaseId);
 
-  useEffect(function keepSettledHandlerCurrent() {
+  const keepSettledHandlerCurrent = function keepSettledHandlerCurrent() {
     settledRef.current = onSettled;
-  });
+  };
 
-  useEffect(
-    function abortInFlightOnUnmount() {
-      return requests.dispose;
-    },
-    [requests]
-  );
+  useEffect(keepSettledHandlerCurrent);
 
-  function patchExecution(tabId: string, update: ExecutionPatch) {
+  const abortInFlightOnUnmount = function abortInFlightOnUnmount() {
+    return requests.dispose;
+  };
+
+  useEffect(abortInFlightOnUnmount, [requests]);
+
+  const patchExecution = (tabId: string, update: ExecutionPatch) => {
     setExecutions((current) => {
       const existing = current[tabId];
 
       return existing ? { ...current, [tabId]: update(existing) } : current;
     });
-  }
+  };
 
-  function cancel(tabId: string) {
+  const cancel = (tabId: string) => {
     requests.cancel(tabId);
-  }
+  };
 
-  function cancelExplain(tabId: string) {
+  const cancelExplain = (tabId: string) => {
     requests.cancel(explainKey(tabId));
-  }
+  };
 
-  function settle(
+  const settle = (
     tabId: string,
     context: { isCurrent: () => boolean; startedAt: number; statement: string },
     outcome:
       | { error: AppUiError; status: "error" }
       | { status: "cancelled" }
       | { rowCount: number; status: "success" }
-  ) {
+  ) => {
     const finishedAt = Date.now();
 
     if (context.isCurrent()) {
@@ -350,8 +354,7 @@ function useSqlExecution({
       durationMs: finishedAt - context.startedAt,
       errorSummary:
         outcome.status === "error"
-          ? (outcome.error.postgres?.serverFields["message"] ??
-            outcome.error.summary)
+          ? historyErrorSummary(outcome.error)
           : undefined,
       rowCount: outcome.status === "success" ? outcome.rowCount : undefined,
       startedAt: context.startedAt,
@@ -360,14 +363,14 @@ function useSqlExecution({
     });
 
     return outcome.status;
-  }
+  };
 
-  function run(
+  const run = async (
     tabId: string,
     statement: string,
     options: { defaultSchema?: string | undefined; rowLimit: number }
-  ) {
-    return requests.replace(tabId, async ({ signal, isCurrent }) => {
+  ) =>
+    await requests.replace(tabId, async ({ signal, isCurrent }) => {
       const startedAt = Date.now();
       const context = { startedAt, statement, isCurrent };
 
@@ -402,41 +405,37 @@ function useSqlExecution({
         });
       }
     });
-  }
 
-  function explain(
+  const explain = async (
     tabId: string,
     statement: string,
     options: { analyze: boolean; defaultSchema?: string | undefined }
-  ) {
-    return requests.replace(
-      explainKey(tabId),
-      async ({ signal, isCurrent }) => {
-        const base: SqlExplain = {
-          analyze: options.analyze,
-          notices: [],
-          startedAt: Date.now(),
-          statement,
-          status: "running",
-        };
+  ) => {
+    await requests.replace(explainKey(tabId), async ({ signal, isCurrent }) => {
+      const base: SqlExplain = {
+        analyze: options.analyze,
+        notices: [],
+        startedAt: Date.now(),
+        statement,
+        status: "running",
+      };
 
-        setExplains((current) => ({ ...current, [tabId]: base }));
+      setExplains((current) => ({ ...current, [tabId]: base }));
 
-        const plan = await requestPlan({
-          base,
-          parent,
-          defaultSchema: options.defaultSchema,
-          signal,
-        });
+      const plan = await requestPlan({
+        base,
+        parent,
+        defaultSchema: options.defaultSchema,
+        signal,
+      });
 
-        if (isCurrent()) {
-          setExplains((current) => ({ ...current, [tabId]: plan }));
-        }
+      if (isCurrent()) {
+        setExplains((current) => ({ ...current, [tabId]: plan }));
       }
-    );
-  }
+    });
+  };
 
-  function clear(tabId: string) {
+  const clear = (tabId: string) => {
     requests.discard(tabId);
 
     requests.discard(explainKey(tabId));
@@ -444,10 +443,10 @@ function useSqlExecution({
     setExecutions((current) => withoutTab(current, tabId));
 
     setExplains((current) => withoutTab(current, tabId));
-  }
+  };
 
   return { cancel, cancelExplain, clear, executions, explain, explains, run };
-}
+};
 
 export type {
   ExecutionSettledEvent,

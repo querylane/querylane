@@ -1,24 +1,24 @@
+import { cn } from "cn";
 import { Bug, Copy, SearchCode, TriangleExclamationPoint } from "lucide-react";
 import { useState } from "react";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
-import { Textarea } from "@/components/querylane-ui/forms/textarea";
+import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
+import { Button } from "@/components/ui/buttons/button";
+import { buttonVariants } from "@/components/ui/buttons/variants";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
+import { Textarea } from "@/components/ui/querylane/forms/textarea";
 import {
   Dialog,
   DialogContent,
   DialogTrigger,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
-import { RetryActionButton } from "@/components/section-feedback/retry-action-button";
-import { Button } from "@/components/ui/buttons/button";
-import { buttonVariants } from "@/components/ui/buttons/variants";
+} from "@/components/ui/querylane/overlays/dialog/layout";
 import { buildGitHubBugReportUrl } from "@/lib/errors/bug-report";
 import type { AppUiError } from "@/lib/errors/types";
 import { handleAsyncAction } from "@/lib/ui-action";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 type AppErrorViewVariant = "inline" | "page";
@@ -42,7 +42,7 @@ interface AppErrorViewProps {
   variant?: AppErrorViewVariant | undefined;
 }
 
-function CopyErrorDetailsButton({ error }: { error: AppUiError }) {
+const CopyErrorDetailsButton = ({ error }: { error: AppUiError }) => {
   const [feedback, setFeedback] = useState<CopyFeedback>("idle");
 
   return (
@@ -52,7 +52,7 @@ function CopyErrorDetailsButton({ error }: { error: AppUiError }) {
           setFeedback("idle");
 
           try {
-            if (!Boolean(navigator.clipboard)) {
+            if (!("clipboard" in navigator)) {
               setFeedback("error");
 
               return;
@@ -71,18 +71,20 @@ function CopyErrorDetailsButton({ error }: { error: AppUiError }) {
         <Copy className="size-4" />
         Copy details
       </Button>
-      <p
-        aria-live="polite"
-        className="text-xs text-muted-foreground"
-        role="status"
-      >
+      <output className="block text-xs text-muted-foreground">
         {COPY_FEEDBACK_MESSAGES[feedback]}
-      </p>
+      </output>
     </div>
   );
-}
+};
 
-function ErrorBadge({ label, value }: { label: string; value: string | null }) {
+const ErrorBadge = ({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) => {
   if (!isNonEmptyString(value)) {
     return null;
   }
@@ -92,42 +94,37 @@ function ErrorBadge({ label, value }: { label: string; value: string | null }) {
       {label}: {value}
     </div>
   );
-}
+};
 
-function ErrorBadgeList({
+const ErrorBadgeList = ({
   error,
   retryAvailable,
 }: {
   error: AppUiError;
   retryAvailable: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <ErrorBadge label="Source" value={error.source} />
-      <ErrorBadge label="Code" value={error.codeLabel} />
-      <ErrorBadge label="SQLSTATE" value={error.postgres?.sqlstate ?? null} />
-      <ErrorBadge
-        label="SQLSTATE class"
-        value={error.postgres?.sqlstateClass ?? null}
-      />
-      <ErrorBadge
-        label="Condition"
-        value={error.postgres?.conditionName ?? null}
-      />
-      <ErrorBadge label="Operation" value={error.postgres?.operation ?? null} />
-      <ErrorBadge label="Reason" value={error.connectReason} />
-      <ErrorBadge label="Domain" value={error.connectDomain} />
-      <ErrorBadge label="Endpoint" value={error.context.endpoint ?? null} />
-      <ErrorBadge label="Blocker" value={error.blockingReason ?? null} />
-      <ErrorBadge
-        label="Retry available"
-        value={retryAvailable ? "yes" : "no"}
-      />
-    </div>
-  );
-}
+}) => (
+  <div className="flex flex-wrap gap-2">
+    <ErrorBadge label="Source" value={error.source} />
+    <ErrorBadge label="Code" value={error.codeLabel} />
+    <ErrorBadge label="SQLSTATE" value={error.postgres?.sqlstate ?? null} />
+    <ErrorBadge
+      label="SQLSTATE class"
+      value={error.postgres?.sqlstateClass ?? null}
+    />
+    <ErrorBadge
+      label="Condition"
+      value={error.postgres?.conditionName ?? null}
+    />
+    <ErrorBadge label="Operation" value={error.postgres?.operation ?? null} />
+    <ErrorBadge label="Reason" value={error.connectReason} />
+    <ErrorBadge label="Domain" value={error.connectDomain} />
+    <ErrorBadge label="Endpoint" value={error.context.endpoint ?? null} />
+    <ErrorBadge label="Blocker" value={error.blockingReason ?? null} />
+    <ErrorBadge label="Retry available" value={retryAvailable ? "yes" : "no"} />
+  </div>
+);
 
-function ReportBugLink({
+const ReportBugLink = ({
   error,
   size = "sm",
   variant = "outline",
@@ -135,21 +132,19 @@ function ReportBugLink({
   error: AppUiError;
   size?: React.ComponentProps<typeof Button>["size"];
   variant?: React.ComponentProps<typeof Button>["variant"];
-}) {
-  return (
-    <a
-      className={buttonVariants({ size, variant })}
-      href={buildGitHubBugReportUrl(error)}
-      rel="noreferrer"
-      target="_blank"
-    >
-      <Bug className="size-4" />
-      Report bug
-    </a>
-  );
-}
+}) => (
+  <a
+    className={buttonVariants({ size, variant })}
+    href={buildGitHubBugReportUrl(error)}
+    rel="noreferrer"
+    target="_blank"
+  >
+    <Bug className="size-4" />
+    Report bug
+  </a>
+);
 
-function ErrorDetailsDialog({
+const ErrorDetailsDialog = ({
   error,
   retryAvailable,
   standalone = false,
@@ -161,57 +156,52 @@ function ErrorDetailsDialog({
   standalone?: boolean;
   triggerSize?: React.ComponentProps<typeof Button>["size"];
   triggerVariant?: React.ComponentProps<typeof Button>["variant"];
-}) {
-  return (
-    <Dialog>
-      <DialogTrigger
-        render={
-          <Button
-            className={standalone ? "-ml-2.5" : undefined}
-            size={triggerSize}
-            variant={triggerVariant}
-          >
-            <SearchCode className="size-4" />
-            Error details
-          </Button>
-        }
-      />
-      <DialogContent
-        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl"
-        presentation="spacious"
-      >
-        <DialogHeader className="shrink-0">
-          <DialogTitle>{error.title}</DialogTitle>
-          <DialogDescription>{error.message}</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          <ErrorBadgeList error={error} retryAvailable={retryAvailable} />
-          <div className="flex flex-wrap items-start gap-2">
-            <CopyErrorDetailsButton
-              error={error}
-              key={error.technicalDetails}
-            />
-            <ReportBugLink error={error} />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">Technical details</h3>
-            <Textarea
-              aria-label="Technical details JSON"
-              className="h-96 max-h-96 resize-none whitespace-pre"
-              presentation="diagnostic"
-              readOnly={true}
-              spellCheck={false}
-              value={error.technicalDetails}
-              wrap="off"
-            />
-          </div>
+}) => (
+  <Dialog>
+    <DialogTrigger
+      render={
+        <Button
+          className={standalone ? "-ml-2.5" : undefined}
+          size={triggerSize}
+          variant={triggerVariant}
+        >
+          <SearchCode className="size-4" />
+          Error details
+        </Button>
+      }
+    />
+    <DialogContent
+      className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl"
+      presentation="spacious"
+    >
+      <DialogHeader className="shrink-0">
+        <DialogTitle>{error.title}</DialogTitle>
+        <DialogDescription>{error.message}</DialogDescription>
+      </DialogHeader>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        <ErrorBadgeList error={error} retryAvailable={retryAvailable} />
+        <div className="flex flex-wrap items-start gap-2">
+          <CopyErrorDetailsButton error={error} key={error.technicalDetails} />
+          <ReportBugLink error={error} />
         </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Technical details</h3>
+          <Textarea
+            aria-label="Technical details JSON"
+            className="h-96 max-h-96 resize-none whitespace-pre"
+            presentation="diagnostic"
+            readOnly={true}
+            spellCheck={false}
+            value={error.technicalDetails}
+            wrap="off"
+          />
+        </div>
+      </div>
+    </DialogContent>
+  </Dialog>
+);
 
-function AppPageError({
+const AppPageError = ({
   actions,
   className,
   containerClassName,
@@ -219,7 +209,9 @@ function AppPageError({
   onRetry,
   reportBug,
   retryLabel,
-}: Omit<AppErrorViewProps, "variant"> & { retryLabel: string }) {
+}: Omit<AppErrorViewProps, "variant"> & { retryLabel: string }) => {
+  const hasActions = Boolean(actions);
+
   return (
     <div
       className={cn("flex items-center justify-center p-4", containerClassName)}
@@ -250,7 +242,7 @@ function AppPageError({
               <RetryActionButton label={retryLabel} onRetry={onRetry} />
             ) : null}
             {actions}
-            {onRetry || Boolean(actions) || reportBug === false ? null : (
+            {onRetry || hasActions || reportBug === false ? null : (
               <ReportBugLink error={error} variant="default" />
             )}
             <ErrorDetailsDialog
@@ -263,9 +255,9 @@ function AppPageError({
       </Card>
     </div>
   );
-}
+};
 
-function AppCompactError({
+const AppCompactError = ({
   actions,
   className,
   containerClassName,
@@ -273,7 +265,9 @@ function AppCompactError({
   onRetry,
   reportBug,
   retryLabel,
-}: Omit<AppErrorViewProps, "variant"> & { retryLabel: string }) {
+}: Omit<AppErrorViewProps, "variant"> & { retryLabel: string }) => {
+  const hasActions = Boolean(actions);
+
   return (
     <div className={cn("w-full", containerClassName)}>
       <div
@@ -303,7 +297,7 @@ function AppCompactError({
                 />
               ) : null}
               {actions}
-              {onRetry || Boolean(actions) || reportBug === false ? null : (
+              {onRetry || hasActions || reportBug === false ? null : (
                 <ReportBugLink error={error} variant="default" />
               )}
               <ErrorDetailsDialog
@@ -312,7 +306,7 @@ function AppCompactError({
                 standalone={
                   !(
                     typeof onRetry === "function" ||
-                    Boolean(actions) ||
+                    hasActions ||
                     reportBug === false
                   )
                 }
@@ -324,20 +318,20 @@ function AppCompactError({
       </div>
     </div>
   );
-}
+};
 
-export function AppErrorView({
+export const AppErrorView = ({
   variant = "inline",
   retryLabel = "Retry",
   ...props
-}: AppErrorViewProps) {
+}: AppErrorViewProps) => {
   if (variant === "page") {
     return <AppPageError {...props} retryLabel={retryLabel} />;
   }
 
   return <AppCompactError {...props} retryLabel={retryLabel} />;
-}
+};
 
-export function AppInlineError(props: Omit<AppErrorViewProps, "variant">) {
-  return <AppErrorView {...props} variant="inline" />;
-}
+export const AppInlineError = (props: Omit<AppErrorViewProps, "variant">) => (
+  <AppErrorView {...props} variant="inline" />
+);

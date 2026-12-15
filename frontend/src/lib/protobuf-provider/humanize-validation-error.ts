@@ -1,8 +1,6 @@
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  formatProtoformMessage,
-  type ProtoformMessageFormatter,
-} from "../core/messages.js";
+import type { ProtoformMessageFormatter } from "../core/messages.js";
+import { formatProtoformMessage } from "../core/messages.js";
 
 const REGEX_ERROR_PATTERN = /regex pattern\s*`(?<capture1>[^`]+)`/u;
 const MIN_LEN_PATTERN = /^(?:value length )?must be at least (?<capture1>\d+)/u;
@@ -26,7 +24,7 @@ interface PatternDescription {
   example: string;
 }
 
-const KNOWN_PATTERNS: Record<string, PatternDescription> = {
+const KNOWN_PATTERNS: Partial<Record<string, PatternDescription>> = {
   "^[A-Z][A-Z0-9_]*$": {
     description:
       "Must be UPPER_SNAKE_CASE (start with a letter, then uppercase letters, digits, and underscores)",
@@ -62,7 +60,7 @@ const GENERIC_MESSAGES = new Set([
   "exactly one field is required in oneof",
 ]);
 
-function isGenericValidationMessage(message: string) {
+const isGenericValidationMessage = (message: string) => {
   if (GENERIC_MESSAGES.has(message)) {
     return true;
   }
@@ -87,12 +85,12 @@ function isGenericValidationMessage(message: string) {
   }
 
   return false;
-}
+};
 
-function humanizeLengthConstraint(
+const humanizeLengthConstraint = (
   message: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const minLenMatch = MIN_LEN_PATTERN.exec(message);
 
   if (isNonEmptyString(minLenMatch?.[1])) {
@@ -126,13 +124,13 @@ function humanizeLengthConstraint(
     });
   }
 
-  return undefined;
-}
+  return null;
+};
 
-function humanizeItemConstraint(
+const humanizeItemConstraint = (
   message: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const minItemsMatch = MIN_ITEMS_PATTERN.exec(message);
 
   if (isNonEmptyString(minItemsMatch?.[1])) {
@@ -163,13 +161,13 @@ function humanizeItemConstraint(
     });
   }
 
-  return undefined;
-}
+  return null;
+};
 
-function humanizeNumericBound(
+const humanizeNumericBound = (
   message: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const gteMatch = GTE_PATTERN.exec(message);
 
   if (isNonEmptyString(gteMatch?.[1])) {
@@ -214,17 +212,17 @@ function humanizeNumericBound(
     });
   }
 
-  return undefined;
-}
+  return null;
+};
 
-function humanizeRegexError(
+const humanizeRegexError = (
   message: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const regexMatch = REGEX_ERROR_PATTERN.exec(message);
 
   if (!isNonEmptyString(regexMatch?.[1])) {
-    return undefined;
+    return null;
   }
 
   const known = KNOWN_PATTERNS[regexMatch[1]];
@@ -239,12 +237,12 @@ function humanizeRegexError(
     params: { example: known?.example ?? "", pattern: regexMatch[1] },
     fallback,
   });
-}
+};
 
-function humanizeValidationError(
+const humanizeValidationError = (
   message: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   if (message === "value is required") {
     return formatProtoformMessage({
       formatter,
@@ -270,14 +268,14 @@ function humanizeValidationError(
     humanizeRegexError(message, formatter) ??
     message
   );
-}
+};
 
 const SERVER_FIELD_ERROR_FALLBACK = "Review this value and try again.";
 
-function humanizeServerFieldError(
+const humanizeServerFieldError = (
   description: string,
   formatter?: ProtoformMessageFormatter
-) {
+) => {
   const message = description.trim();
 
   return message
@@ -288,7 +286,7 @@ function humanizeServerFieldError(
         params: {},
         fallback: SERVER_FIELD_ERROR_FALLBACK,
       });
-}
+};
 
 export {
   humanizeServerFieldError,

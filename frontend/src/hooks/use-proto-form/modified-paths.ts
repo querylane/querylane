@@ -4,7 +4,7 @@ interface ModifiedFieldTree {
   [segment: string]: ModifiedFieldTree | true;
 }
 
-function setModifiedPath(target: ModifiedFieldTree, path: string) {
+const setModifiedPath = (target: ModifiedFieldTree, path: string) => {
   const segments = path.match(/[^.[\]]+/gu) ?? [];
   let current = target;
 
@@ -33,9 +33,9 @@ function setModifiedPath(target: ModifiedFieldTree, path: string) {
 
     current = next;
   }
-}
+};
 
-function clearModifiedPath(target: ModifiedFieldTree, path: string) {
+const clearModifiedPath = (target: ModifiedFieldTree, path: string) => {
   const segments = path.match(/[^.[\]]+/gu) ?? [];
   const [segment, ...rest] = segments;
 
@@ -60,12 +60,10 @@ function clearModifiedPath(target: ModifiedFieldTree, path: string) {
   if (Object.keys(child).length === 0) {
     Reflect.deleteProperty(target, segment);
   }
-}
+};
 
-function isModifiedFieldTree(
+const isModifiedFieldTree = (
   value: ModifiedFieldTree | true | undefined
-): value is ModifiedFieldTree {
-  return typeof value === "object";
-}
+): value is ModifiedFieldTree => typeof value === "object";
 
 export { clearModifiedPath, type ModifiedFieldTree, setModifiedPath };

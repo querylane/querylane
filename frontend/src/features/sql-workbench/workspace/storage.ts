@@ -1,6 +1,7 @@
 import { toast } from "@ui-sdk/react/toast";
 import { en } from "zod/locales";
-import { type ZodMiniType, z } from "zod/mini";
+import type { ZodMiniType } from "zod/mini";
+import { z } from "zod/mini";
 import type { PersistStorage, StorageValue } from "zustand/middleware";
 import type { SqlWorkbenchState } from "@/features/sql-workbench/workspace/records";
 
@@ -75,7 +76,7 @@ const STORAGE_KEY = "querylane.sql-workbench.v1";
 
 const PERSIST_DELAY_MS = 250;
 
-function debouncedLocalStorage() {
+const debouncedLocalStorage = () => {
   let recoveryWriteBlocked = false;
 
   let pending:
@@ -84,7 +85,7 @@ function debouncedLocalStorage() {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function flush() {
+  const flush = () => {
     clearTimeout(timer);
 
     if (recoveryWriteBlocked) {
@@ -100,7 +101,7 @@ function debouncedLocalStorage() {
 
       pending = undefined;
     }
-  }
+  };
 
   if (typeof globalThis !== "undefined") {
     globalThis.addEventListener("pagehide", flush);
@@ -156,16 +157,16 @@ function debouncedLocalStorage() {
       timer = setTimeout(flush, PERSIST_DELAY_MS);
     },
   } satisfies PersistStorage<PersistedSqlWorkbench>;
-}
+};
 
-function reportInMemorySqlWork() {
+const reportInMemorySqlWork = () => {
   toast.error("SQL changes are only stored in memory", {
     id: "sql-workbench-recovery-blocked",
     duration: Number.POSITIVE_INFINITY,
     description:
       "Keep this tab open and copy your SQL elsewhere. Browser storage could not keep a recovery copy.",
   });
-}
+};
 
 export type { PersistedSqlWorkbench };
 

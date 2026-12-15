@@ -12,10 +12,10 @@ interface RetainedRetryState<Value> {
   retryInFlight: boolean;
 }
 
-export function useRetainedRetryError<Value>({
+export const useRetainedRetryError = <Value>({
   error,
   onRetry,
-}: UseRetainedRetryErrorOptions<Value>) {
+}: UseRetainedRetryErrorOptions<Value>) => {
   const latestError = error ?? null;
   const latestErrorRef = useRef<Value | null>(latestError);
 
@@ -26,12 +26,11 @@ export function useRetainedRetryError<Value>({
     })
   );
 
-  useEffect(
-    function syncLatestRetryError() {
-      latestErrorRef.current = latestError;
-    },
-    [latestError]
-  );
+  const syncLatestRetryError = function syncLatestRetryError() {
+    latestErrorRef.current = latestError;
+  };
+
+  useEffect(syncLatestRetryError, [latestError]);
 
   const retry = async () => {
     if (!onRetry || retryState.retryInFlight) {
@@ -43,9 +42,9 @@ export function useRetainedRetryError<Value>({
       retryInFlight: true,
     }));
 
-    function finishRetry() {
+    const finishRetry = () => {
       setRetryState({ retainedError: null, retryInFlight: false });
-    }
+    };
 
     try {
       await onRetry();
@@ -64,4 +63,4 @@ export function useRetainedRetryError<Value>({
       : latestError,
     retry: onRetry ? retry : undefined,
   };
-}
+};

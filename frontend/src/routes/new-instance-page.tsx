@@ -5,12 +5,12 @@ import { Database } from "lucide-react";
 import { AccessDenied, Can } from "@/components/access/permission-gate";
 import { CreateInstanceConnectionFields } from "@/components/instance-connection/new-instance-connection-fields";
 import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
-import { Card, CardContent } from "@/components/querylane-ui/content/card/card";
+import { Card, CardContent } from "@/components/ui/querylane/content/card/card";
 import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/querylane-ui/content/card/heading";
+} from "@/components/ui/querylane/content/card/heading";
 import { useIsConfigManagedInstances } from "@/hooks/api/console";
 import { useCreateInstancePageController } from "@/hooks/use-create-instance-page-controller";
 import { Permission } from "@/protogen/querylane/authz/v1alpha1/authorization_pb";
@@ -21,7 +21,7 @@ import {
   CreateInstancePageHeader,
 } from "@/routes/new-instance-page-ui";
 
-function CreateInstancePage() {
+const CreateInstancePage = () => {
   const isConfigManaged = useIsConfigManagedInstances();
 
   if (isConfigManaged) {
@@ -41,9 +41,9 @@ function CreateInstancePage() {
       <CreateInstancePageInner />
     </Can>
   );
-}
+};
 
-function CreateInstancePageInner() {
+const CreateInstancePageInner = () => {
   const {
     canCreate,
     formErrors,
@@ -109,6 +109,6 @@ function CreateInstancePageInner() {
       </div>
     </div>
   );
-}
+};
 
 export { CreateInstancePage };

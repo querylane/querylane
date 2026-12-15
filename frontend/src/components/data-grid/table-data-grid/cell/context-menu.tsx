@@ -2,8 +2,8 @@ import { Copy, FileCodeCorner, Rows3 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-} from "@/components/querylane-ui/overlays/dropdown-menu/dropdown-menu";
-import { DropdownMenuItem } from "@/components/querylane-ui/overlays/dropdown-menu/items";
+} from "@/components/ui/querylane/overlays/dropdown-menu/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/querylane/overlays/dropdown-menu/items";
 
 interface CellContextMenuProps {
   left: number;
@@ -15,7 +15,7 @@ interface CellContextMenuProps {
   top: number;
 }
 
-function CellContextMenu({
+const CellContextMenu = ({
   left,
   onClose,
   onCopyCell,
@@ -23,7 +23,7 @@ function CellContextMenu({
   onCopyRowAsSql,
   returnFocusTo,
   top,
-}: CellContextMenuProps) {
+}: CellContextMenuProps) => {
   const anchor = {
     getBoundingClientRect: () => ({
       bottom: top,
@@ -37,23 +37,23 @@ function CellContextMenu({
     }),
   };
 
+  const handleMenuOpenChange = (open: boolean) => {
+    if (!open) {
+      onClose();
+    }
+  };
+
+  const restoreMenuFocus = () => returnFocusTo;
+
   return (
-    <DropdownMenu
-      modal={false}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-      open={true}
-    >
+    <DropdownMenu modal={false} onOpenChange={handleMenuOpenChange} open={true}>
       <DropdownMenuContent
         align="start"
         anchor={anchor}
         aria-label="Cell actions"
         className="w-auto min-w-40"
         data-agent-hidden={true}
-        finalFocus={() => returnFocusTo}
+        finalFocus={restoreMenuFocus}
         sideOffset={0}
       >
         <DropdownMenuItem onClick={onCopyCell} presentation="compact">
@@ -73,6 +73,6 @@ function CellContextMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+};
 
 export { CellContextMenu };

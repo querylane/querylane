@@ -13,12 +13,12 @@ interface DisabledReasonButtonProps
   disabledReason?: string | null;
 }
 
-function DisabledReasonButton({
+const DisabledReasonButton = ({
   children,
   disabled = false,
   disabledReason = null,
   ...props
-}: DisabledReasonButtonProps) {
+}: DisabledReasonButtonProps) => {
   if (disabledReason === null || disabledReason === "") {
     return (
       <Button disabled={disabled} {...props}>
@@ -39,6 +39,6 @@ function DisabledReasonButton({
       <TooltipContent>{disabledReason}</TooltipContent>
     </Tooltip>
   );
-}
+};
 
 export { DisabledReasonButton };

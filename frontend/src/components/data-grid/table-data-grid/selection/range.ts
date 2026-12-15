@@ -15,28 +15,23 @@ interface CellSelectionBounds {
   top: number;
 }
 
-function coordinatesEqual(first: CellCoordinate, second: CellCoordinate) {
-  return (
-    first.columnIndex === second.columnIndex &&
-    first.rowIndex === second.rowIndex
-  );
-}
+const coordinatesEqual = (first: CellCoordinate, second: CellCoordinate) =>
+  first.columnIndex === second.columnIndex &&
+  first.rowIndex === second.rowIndex;
 
-function getCellSelectionBounds(range: CellSelectionRange) {
-  return {
+const getCellSelectionBounds = (range: CellSelectionRange) =>
+  ({
     bottom: Math.max(range.anchor.rowIndex, range.focus.rowIndex),
     left: Math.min(range.anchor.columnIndex, range.focus.columnIndex),
     right: Math.max(range.anchor.columnIndex, range.focus.columnIndex),
     top: Math.min(range.anchor.rowIndex, range.focus.rowIndex),
-  } satisfies CellSelectionBounds;
-}
+  }) satisfies CellSelectionBounds;
 
-function cellSelectionBoundsArea(bounds: CellSelectionBounds) {
-  return (bounds.right - bounds.left + 1) * (bounds.bottom - bounds.top + 1);
-}
+const cellSelectionBoundsArea = (bounds: CellSelectionBounds) =>
+  (bounds.right - bounds.left + 1) * (bounds.bottom - bounds.top + 1);
 
-function cellSelectionRangeFromBounds(bounds: CellSelectionBounds) {
-  return {
+const cellSelectionRangeFromBounds = (bounds: CellSelectionBounds) =>
+  ({
     anchor: {
       columnIndex: bounds.left,
       rowIndex: bounds.top,
@@ -45,13 +40,12 @@ function cellSelectionRangeFromBounds(bounds: CellSelectionBounds) {
       columnIndex: bounds.right,
       rowIndex: bounds.bottom,
     },
-  } satisfies CellSelectionRange;
-}
+  }) satisfies CellSelectionRange;
 
-function intersectCellSelectionBounds(
+const intersectCellSelectionBounds = (
   first: CellSelectionBounds,
   second: CellSelectionBounds
-) {
+) => {
   const intersection = {
     bottom: Math.min(first.bottom, second.bottom),
     left: Math.max(first.left, second.left),
@@ -63,12 +57,12 @@ function intersectCellSelectionBounds(
     intersection.top <= intersection.bottom
     ? intersection
     : undefined;
-}
+};
 
-function subtractCellSelectionRange(
+const subtractCellSelectionRange = (
   range: CellSelectionRange,
   excludedRange: CellSelectionRange
-) {
+) => {
   const bounds = getCellSelectionBounds(range);
 
   const intersection = intersectCellSelectionBounds(
@@ -112,12 +106,12 @@ function subtractCellSelectionRange(
       ? [cellSelectionRangeFromBounds(remaining)]
       : []
   );
-}
+};
 
-function mergeCellSelectionRanges(
+const mergeCellSelectionRanges = (
   first: CellSelectionRange,
   second: CellSelectionRange
-) {
+) => {
   const firstBounds = getCellSelectionBounds(first);
   const secondBounds = getCellSelectionBounds(second);
 
@@ -147,16 +141,14 @@ function mergeCellSelectionRanges(
     cellSelectionBoundsArea(secondBounds) -
     overlapWidth * overlapHeight;
 
-  if (cellSelectionBoundsArea(mergedBounds) !== unionArea) {
-    return undefined;
-  }
+  return cellSelectionBoundsArea(mergedBounds) === unionArea
+    ? cellSelectionRangeFromBounds(mergedBounds)
+    : undefined;
+};
 
-  return cellSelectionRangeFromBounds(mergedBounds);
-}
-
-function normalizeLatestCellSelectionRange(
+const normalizeLatestCellSelectionRange = (
   ranges: readonly CellSelectionRange[]
-) {
+) => {
   const latestRange = ranges.at(-1);
 
   if (!latestRange) {
@@ -197,7 +189,7 @@ function normalizeLatestCellSelectionRange(
   normalized.push(mergedRange);
 
   return normalized;
-}
+};
 
 export type { CellCoordinate, CellSelectionBounds, CellSelectionRange };
 

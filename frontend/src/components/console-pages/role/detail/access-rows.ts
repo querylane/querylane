@@ -28,23 +28,21 @@ interface AccessSourceRow {
 
 const GRANTS_JUMP = { label: "Grants", section: "grants" } as const;
 
-function facetAccessActive(state: FacetState, count: number) {
-  return state === "ready" && count > 0;
-}
+const facetAccessActive = (state: FacetState, count: number) =>
+  state === "ready" && count > 0;
 
-function facetAccessJump(state: FacetState, count: number) {
-  return state === "idle" || count > 0 ? GRANTS_JUMP : undefined;
-}
+const facetAccessJump = (state: FacetState, count: number) =>
+  state === "idle" || count > 0 ? GRANTS_JUMP : undefined;
 
-function facetAccessStatus(state: FacetState, count: number) {
+const facetAccessStatus = (state: FacetState, count: number) => {
   if (state === "idle") {
     return "Load";
   }
 
   return String(count);
-}
+};
 
-function ownedAccessDetail(state: FacetState, count: number) {
+const ownedAccessDetail = (state: FacetState, count: number) => {
   if (state === "idle") {
     return "Open Grants to load owned objects.";
   }
@@ -54,23 +52,23 @@ function ownedAccessDetail(state: FacetState, count: number) {
   }
 
   return "Owns no objects here.";
-}
+};
 
-function publicAccessDetail(state: FacetState) {
+const publicAccessDetail = (state: FacetState) => {
   if (state === "idle") {
     return "Open Grants to load PUBLIC grants.";
   }
 
   return "Everyone — including this role — holds these.";
-}
+};
 
-function directAccessDetail({
+const directAccessDetail = ({
   deferred,
   effectiveDb,
 }: {
   deferred: boolean;
   effectiveDb: { id: string; name: string } | null;
-}) {
+}) => {
   if (deferred) {
     return "Open Grants to load direct grants.";
   }
@@ -80,9 +78,9 @@ function directAccessDetail({
   }
 
   return "No database selected.";
-}
+};
 
-function directAccessStatus({
+const directAccessStatus = ({
   count,
   deferred,
   ready,
@@ -90,7 +88,7 @@ function directAccessStatus({
   count: number;
   deferred: boolean;
   ready: boolean;
-}) {
+}) => {
   if (deferred) {
     return "Load";
   }
@@ -100,9 +98,9 @@ function directAccessStatus({
   }
 
   return "—";
-}
+};
 
-function buildAccessRows({
+const buildAccessRows = ({
   belongsTo,
   builtinActive,
   builtinDetail,
@@ -132,8 +130,8 @@ function buildAccessRows({
   ownedState?: FacetState | undefined;
   publicCount: number;
   publicGrantsState?: FacetState | undefined;
-}) {
-  return [
+}) =>
+  [
     {
       active: isSuperuser,
       detail: isSuperuser
@@ -212,7 +210,6 @@ function buildAccessRows({
       tone: "active",
     },
   ] satisfies AccessSourceRow[];
-}
 
 export type { AccessSourceRow };
 

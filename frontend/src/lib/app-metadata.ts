@@ -9,7 +9,7 @@ const defaultBuiltAtFormatter = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
-function normalizeMetadataValue(value: string | undefined) {
+const normalizeMetadataValue = (value: string | undefined) => {
   const trimmed = value?.trim();
 
   if (!isNonEmptyString(trimmed)) {
@@ -19,15 +19,15 @@ function normalizeMetadataValue(value: string | undefined) {
   return trimmed.toLowerCase() === UNKNOWN_METADATA_VALUE
     ? UNKNOWN_METADATA_VALUE
     : trimmed;
-}
+};
 
-function normalizeVersion(value: string) {
+const normalizeVersion = (value: string) => {
   if (value === UNKNOWN_METADATA_VALUE) {
     return value;
   }
 
   return value.startsWith("v") ? value : `v${value}`;
-}
+};
 
 export interface QuerylaneAboutMetadata {
   builtAt: string;
@@ -36,12 +36,12 @@ export interface QuerylaneAboutMetadata {
   version: string;
 }
 
-export function resolveQuerylaneAboutMetadata(
+export const resolveQuerylaneAboutMetadata = (
   buildInfo: BuildInfo | undefined,
   fallbackVersion: string,
   formatBuiltAt: (date: Date) => string = (date) =>
     defaultBuiltAtFormatter.format(date)
-) {
+) => {
   const versionFromBuildInfo = normalizeMetadataValue(buildInfo?.version);
   const fallback = normalizeMetadataValue(fallbackVersion);
 
@@ -66,4 +66,4 @@ export function resolveQuerylaneAboutMetadata(
     gitCommit: normalizeMetadataValue(buildInfo?.gitCommit),
     version: normalizeVersion(resolvedVersion),
   } satisfies QuerylaneAboutMetadata;
-}
+};

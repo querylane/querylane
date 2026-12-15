@@ -9,8 +9,11 @@ interface CellSelectionSummary {
   rowCount: number | undefined;
 }
 
-function isCellSelected(state: CellSelectionState, coordinate: CellCoordinate) {
-  return state.ranges.some((range) => {
+const isCellSelected = (
+  state: CellSelectionState,
+  coordinate: CellCoordinate
+) =>
+  state.ranges.some((range) => {
     const bounds = getCellSelectionBounds(range);
 
     return (
@@ -20,9 +23,8 @@ function isCellSelected(state: CellSelectionState, coordinate: CellCoordinate) {
       coordinate.rowIndex <= bounds.bottom
     );
   });
-}
 
-function getCellSelectionSummary(state: CellSelectionState) {
+const getCellSelectionSummary = (state: CellSelectionState) => {
   const bounds = state.ranges.map(getCellSelectionBounds);
   const activeBounds = bounds.length === 1 ? bounds[0] : undefined;
 
@@ -44,7 +46,7 @@ function getCellSelectionSummary(state: CellSelectionState) {
         ? undefined
         : activeBounds.bottom - activeBounds.top + 1,
   } satisfies CellSelectionSummary;
-}
+};
 
 export type { CellSelectionSummary };
 

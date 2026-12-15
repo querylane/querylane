@@ -11,30 +11,32 @@ import {
   sampleInstance,
 } from "../querylane-rpc.fixture";
 import { mockRpc } from "../rpc-network.test-utils";
-import { type AgentStep, askAgent } from "./agent-action.test-utils";
+import type { AgentStep } from "./agent-action.test-utils";
+import { askAgent } from "./agent-action.test-utils";
 
 const AGENT_ACCESS_BUTTON = /agent access/iu;
 
 test.use({ launchOptions: { args: ["--enable-features=WebMCP"] } });
 
-async function approve(page: Page) {
+const approve = async (page: Page) => {
   await page
     .getByRole("dialog", { name: "Approve one agent action?" })
     .getByRole("button", { name: "Approve action" })
     .click();
-}
+};
 
-async function approveAgentStep(page: Page, step: AgentStep) {
-  const result = await askAgent(page, [step], () => approve(page));
+const approveAgentStep = async (page: Page, step: AgentStep) => {
+  const result = await askAgent(page, [step], async () => {
+    await approve(page);
+  });
 
   expect(result).toMatchObject({ ok: true });
-}
+};
 
-function draftReview(page: Page) {
-  return page.getByRole("region", { name: "Agent draft review" });
-}
+const draftReview = (page: Page) =>
+  page.getByRole("region", { name: "Agent draft review" });
 
-async function agentRename(page: Page, value: string) {
+const agentRename = async (page: Page, value: string) => {
   await approveAgentStep(page, {
     ref: "Display name",
     action: "setValue",
@@ -42,25 +44,25 @@ async function agentRename(page: Page, value: string) {
   });
 
   await expect(draftReview(page)).toBeVisible();
-}
+};
 
-async function agentEdit(page: Page, action: string, value: unknown) {
+const agentEdit = async (page: Page, action: string, value: unknown) => {
   await approveAgentStep(page, {
     ref: "Instance draft",
     action,
     args: [value],
   });
-}
+};
 
-async function selectStart(page: Page) {
+const selectStart = async (page: Page) => {
   const start = page.getByRole("radio", { name: "Start", exact: true });
 
   await start.click();
 
   await expect(start).toHaveAttribute("aria-checked", "true");
-}
+};
 
-async function previewStart(page: Page, original: string) {
+const previewStart = async (page: Page, original: string) => {
   await selectStart(page);
 
   await page
@@ -72,7 +74,7 @@ async function previewStart(page: Page, original: string) {
   await expect(
     page.getByRole("textbox", { name: "Display name", exact: true })
   ).toHaveValue(original);
-}
+};
 
 test("native WebMCP discovers the custom draft primitive and preserves human edits on undo", async ({
   page,
@@ -202,7 +204,7 @@ test("native WebMCP discovers the custom draft primitive and preserves human edi
   await expect(draftReview(page)).toBeHidden();
 });
 
-async function openReview(page: Page) {
+const openReview = async (page: Page) => {
   await mockConsoleResources(page);
 
   const writes: string[] = [];
@@ -225,7 +227,7 @@ async function openReview(page: Page) {
   await expect(draftReview(page)).toBeHidden();
 
   return { name, original: await name.inputValue(), writes };
-}
+};
 
 test.describe("animated draft review", () => {
   test.use({

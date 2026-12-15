@@ -6,29 +6,31 @@ import { useShallow } from "zustand/react/shallow";
 import {
   Dialog,
   DialogContent,
-} from "@/components/querylane-ui/overlays/dialog/dialog";
+} from "@/components/ui/querylane/overlays/dialog/dialog";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/querylane-ui/overlays/dialog/layout";
+} from "@/components/ui/querylane/overlays/dialog/layout";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import { useDatabaseVisualizationStore } from "./database-visualization-store";
 import type { VisualizationNavigation } from "./graph-model";
 import { DatabaseMapCanvas } from "./structure/canvas";
 import { DatabaseMapCanvasActions } from "./structure/canvas-actions";
+import type { DatabaseStructureMapTargetResource } from "./structure/focus";
 import {
-  type DatabaseStructureMapTargetResource,
   databaseMapTargetNodeId,
   focusedMapResources,
 } from "./structure/focus";
 import { StructureMapOverview } from "./structure/overview";
+import type {
+  DatabaseMapNodeVisibility,
+  DatabaseMapVisibleNodeKind,
+} from "./structure/visibility";
 import {
   ALL_DATABASE_MAP_NODE_VISIBILITY,
   DATABASE_MAP_NODE_FILTERS,
-  type DatabaseMapNodeVisibility,
-  type DatabaseMapVisibleNodeKind,
   DEFAULT_DATABASE_MAP_NODE_VISIBILITY,
   filterStructureMapModel,
 } from "./structure/visibility";
@@ -44,14 +46,14 @@ interface DatabaseStructureMapProps {
   targetResource?: DatabaseStructureMapTargetResource | undefined;
 }
 
-function DatabaseStructureMap({
+const DatabaseStructureMap = ({
   activeSchemaName,
   databaseId,
   databaseLabel,
   instanceId,
   onOpenResource,
   targetResource,
-}: DatabaseStructureMapProps) {
+}: DatabaseStructureMapProps) => {
   const navigate = useNavigate({
     from: "/instances/$instanceId/databases/$databaseId/explorer",
   });
@@ -140,93 +142,73 @@ function DatabaseStructureMap({
     (filter) => !visibleNodeKinds[filter.kind]
   ).length;
 
-  const canvasActions = (
-    <DatabaseMapCanvasActions
-      direction={direction}
-      hiddenNodeKindCount={hiddenNodeKindCount}
-      isExpanded={false}
-      isFullMapActive={effectiveDetailScope === "all"}
-      isSelectedSchemaActive={
-        effectiveDetailScope === "selected-schema" && !isResourceFocusEnabled
-      }
-      onCollapse={() => {
-        setIsMapExpanded(false);
-      }}
-      onExpand={() => {
-        setIsMapExpanded(true);
-      }}
-      onShowAllNodeKinds={showAllNodeKinds}
-      onShowCurrentSchema={showCurrentSchema}
-      onShowFullMap={showFullMap}
-      onToggleDirection={() => {
-        setDirection(direction === "LR" ? "TB" : "LR");
-      }}
-      onToggleNodeKind={setVisibleNodeKind}
-      visibleNodeKinds={visibleNodeKinds}
-    />
-  );
-
-  const expandedCanvasActions = (
-    <DatabaseMapCanvasActions
-      direction={direction}
-      hiddenNodeKindCount={hiddenNodeKindCount}
-      isExpanded={true}
-      isFullMapActive={effectiveDetailScope === "all"}
-      isSelectedSchemaActive={
-        effectiveDetailScope === "selected-schema" && !isResourceFocusEnabled
-      }
-      onCollapse={() => {
-        setIsMapExpanded(false);
-      }}
-      onExpand={() => {
-        setIsMapExpanded(true);
-      }}
-      onShowAllNodeKinds={showAllNodeKinds}
-      onShowCurrentSchema={showCurrentSchema}
-      onShowFullMap={showFullMap}
-      onToggleDirection={() => {
-        setDirection(direction === "LR" ? "TB" : "LR");
-      }}
-      onToggleNodeKind={setVisibleNodeKind}
-      visibleNodeKinds={visibleNodeKinds}
-    />
-  );
-
-  function setVisibleNodeKind(
+  const setVisibleNodeKind = (
     kind: DatabaseMapVisibleNodeKind,
     visible: boolean
-  ) {
+  ) => {
     setVisibleNodeKinds((current) => ({
       ...current,
       [kind]: visible,
     }));
-  }
+  };
 
-  function showAllNodeKinds() {
+  const showAllNodeKinds = () => {
     setVisibleNodeKinds(ALL_DATABASE_MAP_NODE_VISIBILITY);
-  }
+  };
 
-  function showCurrentSchema() {
+  const showCurrentSchema = () => {
     setResourceFocusDisabledForTarget(targetNodeId);
 
     setDetailScope("selected-schema");
-  }
+  };
 
-  function showFullMap() {
+  const showFullMap = () => {
     setResourceFocusDisabledForTarget(targetNodeId);
 
     setDetailScope("all");
-  }
+  };
 
-  function handleNavigate(navigation: VisualizationNavigation) {
+  const collapseMap = () => {
+    setIsMapExpanded(false);
+  };
+
+  const expandMap = () => {
+    setIsMapExpanded(true);
+  };
+
+  const toggleDirection = () => {
+    setDirection(direction === "LR" ? "TB" : "LR");
+  };
+
+  const renderCanvasActions = (isExpanded: boolean) => (
+    <DatabaseMapCanvasActions
+      direction={direction}
+      hiddenNodeKindCount={hiddenNodeKindCount}
+      isExpanded={isExpanded}
+      isFullMapActive={effectiveDetailScope === "all"}
+      isSelectedSchemaActive={
+        effectiveDetailScope === "selected-schema" && !isResourceFocusEnabled
+      }
+      onCollapse={collapseMap}
+      onExpand={expandMap}
+      onShowAllNodeKinds={showAllNodeKinds}
+      onShowCurrentSchema={showCurrentSchema}
+      onShowFullMap={showFullMap}
+      onToggleDirection={toggleDirection}
+      onToggleNodeKind={setVisibleNodeKind}
+      visibleNodeKinds={visibleNodeKinds}
+    />
+  );
+
+  const handleNavigate = (navigation: VisualizationNavigation) => {
     if (navigation.to !== "explorer") {
       return;
     }
 
     onOpenResource?.();
 
-    handleAsyncAction(() =>
-      navigate({
+    handleAsyncAction(async () => {
+      await navigate({
         params: { databaseId, instanceId },
         search: (previous) => ({
           ...previous,
@@ -238,9 +220,9 @@ function DatabaseStructureMap({
           tab: undefined,
         }),
         to: "/instances/$instanceId/databases/$databaseId/explorer",
-      })
-    )();
-  }
+      });
+    })();
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -253,7 +235,7 @@ function DatabaseStructureMap({
       />
 
       <DatabaseMapCanvas
-        actionPanel={canvasActions}
+        actionPanel={renderCanvasActions(false)}
         direction={direction}
         edges={visibleModel.edges}
         isLoading={data.isLoading}
@@ -277,7 +259,7 @@ function DatabaseStructureMap({
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <DatabaseMapCanvas
-              actionPanel={expandedCanvasActions}
+              actionPanel={renderCanvasActions(true)}
               className="h-full min-h-0"
               direction={direction}
               edges={visibleModel.edges}
@@ -292,6 +274,6 @@ function DatabaseStructureMap({
       </Dialog>
     </div>
   );
-}
+};
 
 export { DatabaseStructureMap };

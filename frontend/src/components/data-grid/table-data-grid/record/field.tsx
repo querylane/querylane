@@ -1,17 +1,18 @@
 import { create } from "@bufbuild/protobuf";
 import { toast } from "@ui-sdk/react/toast";
+import { cn } from "cn";
 import { Check, Copy, Download, Expand, KeyRound, Minus } from "lucide-react";
 import { useState } from "react";
 import {
   writeClipboard,
   writeClipboardDeferred,
 } from "@/components/data-grid/table-data-grid/cell/clipboard";
+import type { ResolvedCell } from "@/components/data-grid/table-data-grid/record/field-state";
 import {
   buildByteaDownloadFilename,
-  type ResolvedCell,
   resolveEffectiveCell,
 } from "@/components/data-grid/table-data-grid/record/field-state";
-import { Button } from "@/components/querylane-ui/buttons/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { formatCellForClipboard } from "@/features/data-explorer/table-data/export/cell-value";
 import {
   cellNeedsFullValue,
@@ -21,19 +22,16 @@ import {
   keyPostgresArrayItems,
   parsePostgresArrayLiteral,
 } from "@/features/data-explorer/table-data/postgres-array";
-import {
-  type FormattedCell,
-  formatTableCell,
-} from "@/features/data-explorer/table-data/table-value-format";
+import type { FormattedCell } from "@/features/data-explorer/table-data/table-value-format";
+import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
 import { useReadCellValueMutation } from "@/hooks/api/table-data/cell";
 import { downloadBlob } from "@/lib/download-blob";
 import { parseTableQualifiedName } from "@/lib/resources/parse";
-import { cn } from "@/lib/utils";
-import {
-  ReadCellValueRequestSchema,
-  type TableCell,
-  type TableResultColumn,
+import type {
+  TableCell,
+  TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
+import { ReadCellValueRequestSchema } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
 const JSON_PRETTY_PARSE_MAX_LENGTH = 100_000;
@@ -46,27 +44,29 @@ interface RecordFieldProps {
   tableName: string;
 }
 
-function RecordField({
+const useRecordValue = ({
   cell,
   column,
-  isPrimaryKey,
   rowIdentifier,
   tableName,
-}: RecordFieldProps) {
+}: Omit<RecordFieldProps, "isPrimaryKey">) => {
   const [resolved, setResolved] = useState<ResolvedCell | undefined>(undefined);
   const fullValueMutation = useReadCellValueMutation();
   const effectiveCell = resolveEffectiveCell(cell, resolved);
   const formatted = formatTableCell(effectiveCell, column);
 
-  const canExpand =
-    effectiveCell?.truncated === true && effectiveCell.fullValueToken !== "";
+  const needsFullValue = cellNeedsFullValue(effectiveCell);
+  const token = effectiveCell?.fullValueToken ?? "";
+  const canExpand = needsFullValue && token !== "";
+  const previewOnly = needsFullValue && !canExpand;
 
   const isEmptyString = formatted.kind === "text" && formatted.display === "";
   const canCopy = !(formatted.isNull || isEmptyString);
-  const canDownload = column.dataType === DataType.BINARY && !formatted.isNull;
 
-  async function fetchFullCell() {
-    const token = effectiveCell?.fullValueToken ?? "";
+  const fetchFullCell = async () => {
+    if (!canExpand) {
+      throw new Error("Only a preview of this value is available");
+    }
 
     const response = await fullValueMutation.mutateAsync(
       create(ReadCellValueRequestSchema, {
@@ -85,14 +85,14 @@ function RecordField({
     setResolved({ cell: full, fullValueToken: token });
 
     return full;
-  }
+  };
 
-  function handleCopy() {
-    if (!canCopy) {
+  const handleCopy = () => {
+    if (!canCopy || previewOnly) {
       return;
     }
 
-    if (cellNeedsFullValue(effectiveCell)) {
+    if (canExpand) {
       writeClipboardDeferred(async () =>
         formatCellForClipboard(await fetchFullCell())
       );
@@ -101,43 +101,39 @@ function RecordField({
     }
 
     writeClipboard(formatCellForClipboard(effectiveCell));
-  }
+  };
 
-  function handleDownload() {
-    if (!effectiveCell) {
+  const handleDownload = () => {
+    if (!effectiveCell || previewOnly) {
       return;
     }
 
-    const fullPromise = cellNeedsFullValue(effectiveCell)
-      ? fetchFullCell()
-      : Promise.resolve(effectiveCell);
+    const downloadFullValue = async () => {
+      const full = canExpand ? await fetchFullCell() : effectiveCell;
 
-    fullPromise
-      .then((full) => {
-        const kind = full.value?.kind;
+      const kind = full.value?.kind;
 
-        if (kind?.case !== "bytesValue") {
-          return undefined;
-        }
+      if (full.truncated || kind?.case !== "bytesValue") {
+        throw new Error("The complete binary value is unavailable");
+      }
 
-        const filename = buildByteaDownloadFilename({
-          columnName: column.columnName,
-          rowIdentifier,
-          table: parseTableQualifiedName(tableName).table,
-        });
+      const filename = buildByteaDownloadFilename({
+        columnName: column.columnName,
+        rowIdentifier,
+        table: parseTableQualifiedName(tableName).table,
+      });
 
-        downloadBlob(
-          filename,
-          new Uint8Array(kind.value),
-          "application/octet-stream"
-        );
+      downloadBlob(
+        filename,
+        new Uint8Array(kind.value),
+        "application/octet-stream"
+      );
+    };
 
-        return undefined;
-      })
-      .catch(() => toast.error("Couldn't download the value"));
-  }
+    downloadFullValue().catch(() => toast.error("Couldn't download the value"));
+  };
 
-  function handleLoadFullValue() {
+  const handleLoadFullValue = () => {
     if (!(effectiveCell && canExpand)) {
       return;
     }
@@ -158,7 +154,38 @@ function RecordField({
         },
       }
     );
-  }
+  };
+
+  return {
+    canCopy,
+    canExpand,
+    failed: fullValueMutation.isError,
+    formatted,
+    handleCopy,
+    handleDownload,
+    handleLoadFullValue,
+    pending: fullValueMutation.isPending,
+    previewOnly,
+  };
+};
+
+const RecordField = (props: RecordFieldProps) => {
+  const { column, isPrimaryKey } = props;
+
+  const {
+    canCopy,
+    canExpand,
+    failed,
+    formatted,
+    handleCopy,
+    handleDownload,
+    handleLoadFullValue,
+    pending,
+    previewOnly,
+  } = useRecordValue(props);
+
+  const canDownload = column.dataType === DataType.BINARY && !formatted.isNull;
+  const actionsDisabled = previewOnly || pending;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -202,7 +229,7 @@ function RecordField({
             <Button
               aria-label={`Load full value for ${column.columnName}`}
               className="shrink-0"
-              disabled={fullValueMutation.isPending}
+              disabled={pending}
               onClick={handleLoadFullValue}
               presentation="muted"
               size="icon-sm"
@@ -216,6 +243,7 @@ function RecordField({
             <Button
               aria-label={`Copy ${column.columnName}`}
               className="shrink-0"
+              disabled={actionsDisabled}
               onClick={handleCopy}
               presentation="muted"
               size="icon-sm"
@@ -229,7 +257,7 @@ function RecordField({
             <Button
               aria-label={`Download ${column.columnName}`}
               className="shrink-0"
-              disabled={fullValueMutation.isPending}
+              disabled={actionsDisabled}
               onClick={handleDownload}
               presentation="muted"
               size="icon-sm"
@@ -241,16 +269,21 @@ function RecordField({
           ) : null}
         </div>
       </div>
-      {fullValueMutation.isError ? (
+      {previewOnly ? (
+        <p className="text-xs text-muted-foreground">
+          Preview only. The full value isn&apos;t available.
+        </p>
+      ) : null}
+      {failed ? (
         <p className="text-xs text-destructive-foreground/80">
           Failed to load full value
         </p>
       ) : null}
     </div>
   );
-}
+};
 
-function RecordFieldValue({ formatted }: { formatted: FormattedCell }) {
+const RecordFieldValue = ({ formatted }: { formatted: FormattedCell }) => {
   if (formatted.kind === "text" && formatted.display === "") {
     return <span className="text-xs text-muted-foreground">Empty string</span>;
   }
@@ -262,7 +295,7 @@ function RecordFieldValue({ formatted }: { formatted: FormattedCell }) {
   }
 
   switch (formatted.kind) {
-    case "bool":
+    case "bool": {
       return (
         <span className="inline-flex items-center gap-1.5 font-mono text-xs">
           {formatted.display === "true" ? (
@@ -279,14 +312,16 @@ function RecordFieldValue({ formatted }: { formatted: FormattedCell }) {
           {formatted.display}
         </span>
       );
-    case "number":
+    }
+    case "number": {
       return (
         <span className="font-mono text-xs tabular-nums">
           {formatted.display}
         </span>
       );
+    }
     case "timestamp":
-    case "date":
+    case "date": {
       return (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <span className="font-mono text-xs tabular-nums">
@@ -294,19 +329,23 @@ function RecordFieldValue({ formatted }: { formatted: FormattedCell }) {
           </span>
         </span>
       );
-    case "array":
+    }
+    case "array": {
       return <ArrayValue raw={formatted.display} />;
-    case "json":
+    }
+    case "json": {
       return <JsonValue raw={formatted.display} />;
-    case "bytes":
+    }
+    case "bytes": {
       return (
         <span className="font-mono text-xs text-muted-foreground">
           {formatted.display}
         </span>
       );
+    }
+
     case "null":
-    case "text":
-    default:
+    case "text": {
       return (
         <pre
           className={cn(
@@ -317,10 +356,18 @@ function RecordFieldValue({ formatted }: { formatted: FormattedCell }) {
           {formatted.display}
         </pre>
       );
+    }
+    default: {
+      return (
+        <span className="font-mono text-xs wrap-break-word">
+          {formatted.display}
+        </span>
+      );
+    }
   }
-}
+};
 
-function ArrayValue({ raw }: { raw: string }) {
+const ArrayValue = ({ raw }: { raw: string }) => {
   const parsed = parsePostgresArrayLiteral(raw);
 
   if (!parsed.ok) {
@@ -373,9 +420,9 @@ function ArrayValue({ raw }: { raw: string }) {
       )}
     </div>
   );
-}
+};
 
-function JsonValue({ raw }: { raw: string }) {
+const JsonValue = ({ raw }: { raw: string }) => {
   let pretty = raw;
 
   if (raw.length <= JSON_PRETTY_PARSE_MAX_LENGTH) {
@@ -397,6 +444,6 @@ function JsonValue({ raw }: { raw: string }) {
       {pretty}
     </pre>
   );
-}
+};
 
 export { RecordField };

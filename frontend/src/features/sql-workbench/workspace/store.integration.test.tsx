@@ -19,13 +19,15 @@ afterEach(() => {
   localStorage.removeItem(`${STORAGE_KEY}.recovery`);
 });
 
-async function loadRejectedWorkspace(rejected: string) {
+const loadRejectedWorkspace = async (rejected: string) => {
   localStorage.setItem(STORAGE_KEY, rejected);
 
   const view = render(<Toaster />);
 
   try {
-    await act(() => useSqlWorkbenchStore.persist.rehydrate());
+    await act(async () => {
+      await useSqlWorkbenchStore.persist.rehydrate();
+    });
 
     const messages = screen.getByRole("region", {
       name: "Notifications",
@@ -41,7 +43,7 @@ async function loadRejectedWorkspace(rejected: string) {
 
     toast.dismiss();
   }
-}
+};
 
 test("recovers a workspace whose active tab is missing and persists new drafts without losing recovery data", async () => {
   const scope = scopeKey("local", "postgres");
@@ -107,9 +109,9 @@ test("recovers a workspace whose active tab is missing and persists new drafts w
 
   expect(
     consumeObservedConsoleError(
-      (error) =>
-        error instanceof $ZodError &&
-        error.issues.some(
+      (value) =>
+        value instanceof $ZodError &&
+        value.issues.some(
           (issue) =>
             issue.code === "custom" &&
             issue.message === "The active SQL tab is missing" &&
@@ -143,9 +145,9 @@ test("rejects malformed stored data without replacing drafts or deleting recover
 
   expect(
     consumeObservedConsoleError(
-      (error) =>
-        error instanceof $ZodError &&
-        error.issues.some(
+      (value) =>
+        value instanceof $ZodError &&
+        value.issues.some(
           (issue) =>
             issue.code === "invalid_type" &&
             issue.expected === "record" &&

@@ -19,7 +19,7 @@ export interface MetricPoint {
  * Expands a columnar Points message into `{time, value}` pairs on the implicit
  * `start_time + i*step` grid. NaN buckets become null so charts break the line.
  */
-export function decodePoints(points: Points | undefined) {
+export const decodePoints = (points: Points | undefined) => {
   if (!points) {
     return [] satisfies MetricPoint[];
   }
@@ -31,19 +31,19 @@ export function decodePoints(points: Points | undefined) {
     time: startMs + index * stepMs,
     value: Number.isNaN(value) ? null : value,
   }));
-}
+};
 
 /**
  * Merges several decoded series onto one timestamp axis, so a multi-line tab
  * (e.g. I/O read + write) renders on a shared x-axis. Series that share a grid
  * align exactly; gaps stay null.
  */
-export function mergeSeriesData(
+export const mergeSeriesData = (
   series: {
     key: string;
     points: MetricPoint[];
   }[]
-) {
+) => {
   const rowsByTime = new Map<number, ChartRow>();
 
   for (const { key, points } of series) {
@@ -61,10 +61,10 @@ export function mergeSeriesData(
   return [...rowsByTime.values()].toSorted(
     (left, right) => left.time - right.time
   );
-}
+};
 
 /** Indexes a response's series by metric id for direct tab lookup. */
-export function seriesByMetric(response: QueryMetricsResponse | undefined) {
+export const seriesByMetric = (response: QueryMetricsResponse | undefined) => {
   const byMetric = new Map<MetricId, MetricSeries>();
   const metricSeries = response?.series ?? [];
 
@@ -73,22 +73,18 @@ export function seriesByMetric(response: QueryMetricsResponse | undefined) {
   }
 
   return byMetric;
-}
+};
 
 /** A series' finite values in order, gaps dropped: the input of a stat-tile sparkline. */
-export function sparklineValues(series: MetricSeries | undefined) {
-  return (series?.points?.values ?? []).filter((value) =>
-    Number.isFinite(value)
-  );
-}
+export const sparklineValues = (series: MetricSeries | undefined) =>
+  (series?.points?.values ?? []).filter((value) => Number.isFinite(value));
 
 /**
  * Shifts decoded points forward in time so a previous-period series overlays
  * the current window ("this time last period"). Gaps stay gaps.
  */
-export function shiftMetricPoints(points: MetricPoint[], offsetMs: number) {
-  return points.map((point) => ({
+export const shiftMetricPoints = (points: MetricPoint[], offsetMs: number) =>
+  points.map((point) => ({
     time: point.time + offsetMs,
     value: point.value,
   }));
-}

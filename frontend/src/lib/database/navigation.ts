@@ -19,7 +19,7 @@ interface RouteSelectionIds {
   instanceId?: string | undefined;
 }
 
-function resolveScopeLevel(ids: RouteSelectionIds) {
+const resolveScopeLevel = (ids: RouteSelectionIds) => {
   if (isNonEmptyString(ids.databaseId)) {
     return "database";
   }
@@ -29,20 +29,21 @@ function resolveScopeLevel(ids: RouteSelectionIds) {
   }
 
   return "none";
-}
+};
 
 type OverviewLevel = "instance" | "database";
 
-function useCanonicalAdminNavigation({
-  currentPage,
-  navigate,
-  persistSelection,
-}: {
-  currentPage?: AdminPageId | undefined;
-  navigate: ReturnType<typeof useNavigate>;
-  persistSelection: (ids: RouteSelectionIds) => void;
-}) {
-  return ({
+const useCanonicalAdminNavigation =
+  ({
+    currentPage,
+    navigate,
+    persistSelection,
+  }: {
+    currentPage?: AdminPageId | undefined;
+    navigate: ReturnType<typeof useNavigate>;
+    persistSelection: (ids: RouteSelectionIds) => void;
+  }) =>
+  ({
     clearPageSearch,
     ids,
     overridePage,
@@ -84,9 +85,8 @@ function useCanonicalAdminNavigation({
       { area: `db-navigation.${targetPage}` }
     );
   };
-}
 
-function useNavigationCallbacks({
+const useNavigationCallbacks = ({
   currentPage,
   effDatabaseId,
   instanceId,
@@ -98,7 +98,7 @@ function useNavigationCallbacks({
   instanceId?: string | undefined;
   navigate: ReturnType<typeof useNavigate>;
   persistSelection: (ids: RouteSelectionIds) => void;
-}) {
+}) => {
   const navigateToSelection = useCanonicalAdminNavigation({
     currentPage,
     navigate,
@@ -149,7 +149,7 @@ function useNavigationCallbacks({
     navigateToInstance,
     viewOverview,
   };
-}
+};
 
 export type { RouteSelectionIds, ScopeLevel };
 

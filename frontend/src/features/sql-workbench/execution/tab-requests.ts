@@ -3,31 +3,31 @@ interface TabRequest {
   signal: AbortSignal;
 }
 
-export function createTabRequests() {
+export const createTabRequests = () => {
   const active = new Map<string, AbortController>();
 
-  function cancel(key: string) {
+  const cancel = (key: string) => {
     active.get(key)?.abort();
-  }
+  };
 
-  function discard(key: string) {
+  const discard = (key: string) => {
     const pending = active.get(key);
 
     active.delete(key);
 
     pending?.abort();
-  }
+  };
 
-  function dispose() {
+  const dispose = () => {
     for (const key of active.keys()) {
       discard(key);
     }
-  }
+  };
 
-  async function replace<T>(
+  const replace = async <T>(
     key: string,
     task: (request: TabRequest) => Promise<T>
-  ) {
+  ) => {
     discard(key);
 
     const controller = new AbortController();
@@ -42,7 +42,7 @@ export function createTabRequests() {
         active.delete(key);
       }
     }
-  }
+  };
 
   return { cancel, discard, dispose, replace };
-}
+};

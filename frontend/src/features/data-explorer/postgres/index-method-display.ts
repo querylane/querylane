@@ -73,11 +73,10 @@ const INDEX_METHOD_META: Record<string, PostgresIndexMethodDisplay> = {
   },
 };
 
-function normalizeIndexMethod(method: string) {
-  return method.trim().toLowerCase().replaceAll("-", "").replaceAll("_", "");
-}
+const normalizeIndexMethod = (method: string) =>
+  method.trim().toLowerCase().replaceAll("-", "").replaceAll("_", "");
 
-function describePostgresIndexMethod(method: string) {
+const describePostgresIndexMethod = (method: string) => {
   const normalized = normalizeIndexMethod(method);
   const knownMethod = INDEX_METHOD_META[normalized];
 
@@ -93,7 +92,7 @@ function describePostgresIndexMethod(method: string) {
     source: "custom",
     summary: "Custom PostgreSQL index access method or extension method.",
   } satisfies PostgresIndexMethodDisplay;
-}
+};
 
 export type { PostgresIndexMethodDisplay };
 

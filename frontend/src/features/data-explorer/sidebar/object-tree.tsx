@@ -14,7 +14,7 @@ import type { ResourceListItemControls } from "./row";
 import { ResourceListItem } from "./row";
 import { useResourceListVirtualizer } from "./use-row-virtualizer";
 
-function ObjectTreeList({
+const ObjectTreeList = ({
   activeSchema,
   categoryPagination,
   expandedCategories,
@@ -44,7 +44,7 @@ function ObjectTreeList({
   setExpandedCategories: (
     update: (prev: Set<CategoryKey>) => Set<CategoryKey>
   ) => void;
-}) {
+}) => {
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null
   );
@@ -147,6 +147,6 @@ function ObjectTreeList({
       </ul>
     </div>
   );
-}
+};
 
 export { ObjectTreeList };

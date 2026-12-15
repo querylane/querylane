@@ -1,18 +1,16 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  type QueryPageSize,
-  queryPaginationRange,
-} from "@/components/console-pages/database/query-insights/pagination-model";
+import type { QueryPageSize } from "@/components/console-pages/database/query-insights/pagination-model";
+import { queryPaginationRange } from "@/components/console-pages/database/query-insights/pagination-model";
 import { SelectValue } from "@/components/form-controls/select-extensions";
-import { Button } from "@/components/querylane-ui/buttons/button";
 import { SelectItem } from "@/components/ui/forms/select/options";
 import { SelectContent } from "@/components/ui/forms/select/popup";
 import { Select, SelectTrigger } from "@/components/ui/forms/select/select";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import { PAGE_SIZE_OPTIONS, pageSizeFromValue } from "@/lib/pagination";
 
-function QueryPaginationFooter({
+const QueryPaginationFooter = ({
   onNextPage,
   onPageSizeChange,
   onPreviousPage,
@@ -28,12 +26,20 @@ function QueryPaginationFooter({
   pageIndex: number;
   pageSize: QueryPageSize;
   totalRows: number;
-}) {
+}) => {
   const { end, start } = queryPaginationRange({
     pageIndex,
     pageSize,
     totalRows,
   });
+
+  const handlePageSizeChange = (value: string | null) => {
+    const nextPageSize = pageSizeFromValue(value, PAGE_SIZE_OPTIONS);
+
+    if (nextPageSize !== undefined) {
+      onPageSizeChange(nextPageSize);
+    }
+  };
 
   return (
     <div
@@ -46,16 +52,7 @@ function QueryPaginationFooter({
         </span>
       ) : null}
       <span className="ml-2 text-xs">Rows per page</span>
-      <Select
-        onValueChange={(value) => {
-          const nextPageSize = pageSizeFromValue(value, PAGE_SIZE_OPTIONS);
-
-          if (nextPageSize !== undefined) {
-            onPageSizeChange(nextPageSize);
-          }
-        }}
-        value={String(pageSize)}
-      >
+      <Select onValueChange={handlePageSizeChange} value={String(pageSize)}>
         <SelectTrigger aria-label="Rows per page" className="h-7" size="sm">
           <SelectValue />
         </SelectTrigger>
@@ -98,6 +95,6 @@ function QueryPaginationFooter({
       </div>
     </div>
   );
-}
+};
 
 export { QueryPaginationFooter };

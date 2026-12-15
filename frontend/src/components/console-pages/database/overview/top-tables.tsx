@@ -2,10 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Layers, Table2 } from "lucide-react";
 import type { ComponentType } from "react";
 import { CardLoadingRows } from "@/components/console-pages/database/overview/overview-measures";
-import {
-  EXPLORER_ROUTE,
-  type ExplorerParams,
-} from "@/components/console-pages/database/overview/overview-routes";
+import type { ExplorerParams } from "@/components/console-pages/database/overview/overview-routes";
+import { EXPLORER_ROUTE } from "@/components/console-pages/database/overview/overview-routes";
 import { InlineMeter } from "@/components/console-pages/layout/metric-display";
 import {
   OverviewCard,
@@ -23,7 +21,7 @@ const OBJECT_KIND_ICONS: Record<
   view: Layers,
 };
 
-function TopTableRow({
+const TopTableRow = ({
   maxBytes,
   object,
   params,
@@ -31,7 +29,7 @@ function TopTableRow({
   maxBytes: number;
   object: CatalogObject;
   params: ExplorerParams;
-}) {
+}) => {
   const KindIcon = OBJECT_KIND_ICONS[object.kind];
 
   return (
@@ -66,9 +64,9 @@ function TopTableRow({
       />
     </Link>
   );
-}
+};
 
-function TopTablesBody({
+const TopTablesBody = ({
   isPending,
   objects,
   params,
@@ -78,7 +76,7 @@ function TopTablesBody({
   objects: CatalogObject[];
   params: ExplorerParams;
   partial: boolean;
-}) {
+}) => {
   if (isPending) {
     return <CardLoadingRows label="Loading objects" />;
   }
@@ -107,9 +105,9 @@ function TopTablesBody({
       ))}
     </div>
   );
-}
+};
 
-function TopTablesCard({
+const TopTablesCard = ({
   className,
   isPending,
   objects,
@@ -121,7 +119,7 @@ function TopTablesCard({
   objects: CatalogObject[];
   params: ExplorerParams;
   partial: boolean;
-}) {
+}) => {
   let meta: string | undefined;
 
   if (!isPending) {
@@ -141,6 +139,6 @@ function TopTablesCard({
       </OverviewCardBody>
     </OverviewCard>
   );
-}
+};
 
 export { TopTablesCard };

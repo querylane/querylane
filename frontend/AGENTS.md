@@ -51,7 +51,7 @@ All commits must follow: `type(scope): description`
 ## React rules
 
 - Use functional components only. React Compiler requires them.
-- Use components from `@/components/ui/` instead of raw interactive HTML elements such as `<button>`, `<input>`, or `<select>`.
+- Use SDK-enhanced controls from `@/components/ui/querylane/` or their `@/components/ui/` foundations instead of raw interactive HTML elements such as `<button>`, `<input>`, or `<select>`.
 - Do not use `dangerouslySetInnerHTML` without DOMPurify
 - Do not use `eval()` or `new Function()`
 - Do not assign `.innerHTML` directly
@@ -105,7 +105,7 @@ All commits must follow: `type(scope): description`
 - Preserve generic SDK/WebMCP discovery through the explicit passive adapters in `features/ui-agent`. Bind the actual native control, declare exact actions, publish async pending/error state, and carry secret/hidden/manual markers through portals.
 
 - Keep shadcn’s `base-vega` preset and the Protoform registry in `components.json`. From `frontend/`, preview a registry import with `task registry:preview -- <item>`. Add new components or stage updates outside the app and merge them manually. Never pass `--overwrite` against the app: both UI directories contain Querylane-owned styling and agent adapters.
-- Before changing UI SDK usage, follow the [Querylane UI guide](src/components/querylane-ui/README.md) and read the relevant installed SDK docs via `node_modules/@ui-sdk/react/docs/llms.txt`.
+- Before changing UI SDK usage, follow the [Querylane UI guide](src/components/ui/querylane/README.md) and read the relevant installed SDK docs via `node_modules/@ui-sdk/react/docs/llms.txt`.
 - UI SDK owns `data-slot`; app-owned styling hooks use `data-querylane-slot`.
 - SDK primitives and adapted Input/Select changes use source-aware SDK callbacks, honoring cancellation while updating the real application state. Keep credentials secret, query results hidden, and sensitive final actions marked `data-agent-confirm`.
 
@@ -117,7 +117,7 @@ All commits must follow: `type(scope): description`
 
 ## Test policy (all contributors and coding agents)
 
-- The shared lint gate runs Ultracite 8.3.2 and all 34 Landmines 0.4.0 rules at error. See [the policy](docs/testing/landmines.md). Fix the cause of a finding; do not add test allowlists, suppressions, or runner shortcuts.
+- The shared lint gate requires every error from Ultracite 8.3.2 (core, React, shadcn and Playwright) and all 34 Landmines 0.4.0 rules. See [the policy](docs/testing/landmines.md). Fix the cause of a finding; do not add test allowlists, suppressions, or runner shortcuts.
 - Import named Rstest test APIs, not `rs` or `rstest`. Do not skip, focus, invert failures, retry, or override timeouts in a test or suite. Do not import fixtures or helpers into production code.
 - Test an observable behavior at the strongest practical boundary. Keep one owner for each contract. Use the real implementation and SDK; use a loopback HTTP fixture only for controlled upstream responses. Await visible state, completion, or an explicit event, not a fixed delay, a recorder poll, or a retry.
 - Colocate module tests. Use `<subject>.unit.test.ts`, `<subject>.integration.test.tsx`, or `<subject>.browser.test.tsx` to choose the Rstest project; Playwright journeys use `*.e2e.test.ts`. Name support files `*.fixture.ts` and `*.test-utils.ts`.

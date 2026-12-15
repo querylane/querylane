@@ -17,7 +17,10 @@ import type { SqlExecution } from "@/features/sql-workbench/execution/use-execut
 import { QUERY_RESULT_RESOURCE_NAME } from "@/features/sql-workbench/results/resource";
 import { downloadBlob } from "@/lib/download-blob";
 
-function exportExecution(execution: SqlExecution, exportFormat: ExportFormat) {
+const exportExecution = (
+  execution: SqlExecution,
+  exportFormat: ExportFormat
+) => {
   const keys = resultColumnKeys(execution.columns);
 
   const result = buildExport({
@@ -42,9 +45,25 @@ function exportExecution(execution: SqlExecution, exportFormat: ExportFormat) {
     result.payload.contents,
     result.payload.mimeType
   );
-}
+};
 
-function ExportMenu({ execution }: { execution: SqlExecution }) {
+const ExportOption = ({
+  execution,
+  format,
+  label,
+}: {
+  execution: SqlExecution;
+  format: ExportFormat;
+  label: string;
+}) => {
+  const download = () => {
+    exportExecution(execution, format);
+  };
+
+  return <DropdownMenuItem onClick={download}>{label}</DropdownMenuItem>;
+};
+
+const ExportMenu = ({ execution }: { execution: SqlExecution }) => {
   const disabled =
     execution.status !== "success" || execution.rows.length === 0;
 
@@ -59,30 +78,12 @@ function ExportMenu({ execution }: { execution: SqlExecution }) {
         }
       />
       <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          onClick={() => {
-            exportExecution(execution, "csv");
-          }}
-        >
-          CSV
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => {
-            exportExecution(execution, "json");
-          }}
-        >
-          JSON
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => {
-            exportExecution(execution, "sql");
-          }}
-        >
-          SQL inserts
-        </DropdownMenuItem>
+        <ExportOption execution={execution} format="csv" label="CSV" />
+        <ExportOption execution={execution} format="json" label="JSON" />
+        <ExportOption execution={execution} format="sql" label="SQL inserts" />
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+};
 
 export { ExportMenu };

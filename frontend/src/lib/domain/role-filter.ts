@@ -21,21 +21,15 @@ const buildOwnedFilter: ({
     buildGrantSearchFilter(search),
   ]);
 
-function buildGrantSearchFilter(search: string) {
+const buildGrantSearchFilter = (search: string) => {
   const objectName = buildContainsFilter("object_name", search);
-
-  if (!isNonEmptyString(objectName)) {
-    return undefined;
-  }
 
   const schemaName = buildContainsFilter("schema_name", search);
 
-  if (!isNonEmptyString(schemaName)) {
-    return undefined;
-  }
-
-  return `(${objectName} OR ${schemaName})`;
-}
+  return isNonEmptyString(objectName) && isNonEmptyString(schemaName)
+    ? `(${objectName} OR ${schemaName})`
+    : undefined;
+};
 
 const buildGrantFilter: ({
   objectType,
@@ -56,24 +50,18 @@ const buildGrantFilter: ({
     buildGrantSearchFilter(search),
   ]);
 
-function roleTypeFilter(type: RoleFilterKind | undefined) {
-  switch (type) {
-    case undefined:
-      return undefined;
-    case "builtin":
-      return "is_system_role = true";
-    case "super":
-      return "is_system_role = false AND attributes.is_superuser = true";
-    case "repl":
-      return "is_system_role = false AND attributes.is_superuser = false AND attributes.can_replicate = true AND attributes.can_login = true";
-    case "group":
-      return "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = false";
-    case "login":
-      return "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = true AND attributes.can_replicate = false";
-    default:
-      return type satisfies never;
-  }
-}
+const roleFilters = {
+  builtin: "is_system_role = true",
+  super: "is_system_role = false AND attributes.is_superuser = true",
+  repl: "is_system_role = false AND attributes.is_superuser = false AND attributes.can_replicate = true AND attributes.can_login = true",
+  group:
+    "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = false",
+  login:
+    "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = true AND attributes.can_replicate = false",
+} satisfies Record<RoleFilterKind, string>;
+
+const roleTypeFilter = (type: RoleFilterKind | undefined) =>
+  type === undefined ? undefined : roleFilters[type];
 
 const buildRoleFilter: ({
   query,

@@ -67,9 +67,25 @@ test("instance configuration: config-managed instances render read-only notice",
 
   await mockDatabases(page, [sampleDatabase]);
 
-  await page.goto("/instances/production/configuration");
+  await mockRpc(page, "ExtensionService/ListExtensions", {
+    extensions: [{ installed: true }, { installed: false }],
+  });
+
+  await page.goto("/instances/production");
+
+  const installed = page.getByText("1 extension", { exact: true });
+
+  await expect(installed).toBeVisible();
+
+  await mockRpcResponse(page, "ExtensionService/ListExtensions", () => {
+    throw new Error("Configuration should reuse the installed extension count");
+  });
+
+  await page.getByRole("link", { name: "Configuration", exact: true }).click();
 
   await expect(page.getByText("Managed via configuration file")).toBeVisible();
+
+  await expect(installed).toBeVisible();
 
   await expect(page.getByRole("textbox", { name: "Host" })).toBeDisabled();
 

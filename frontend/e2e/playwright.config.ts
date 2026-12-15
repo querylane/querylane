@@ -1,10 +1,7 @@
 import path from "node:path";
 import { argv, platform } from "node:process";
-import {
-  defineConfig,
-  devices,
-  type PlaywrightTestConfig,
-} from "playwright/test";
+import type { PlaywrightTestConfig } from "playwright/test";
+import { defineConfig, devices } from "playwright/test";
 import {
   playwrightDirectories,
   playwrightTests,

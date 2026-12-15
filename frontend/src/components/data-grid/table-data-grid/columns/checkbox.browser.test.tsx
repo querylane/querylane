@@ -4,6 +4,10 @@ import { getByRole } from "@testing-library/dom";
 import { DataGridCheckbox } from "@/components/data-grid/table-data-grid/columns/checkbox";
 import { render } from "@/test/render-ui.test-utils";
 
+const rejectChangeOnMount = () => {
+  throw new Error("Mounting the checkbox must not select rows");
+};
+
 test("renders the select-all indeterminate state without a tooltip layer", async () => {
   await render(
     <DataGridCheckbox
@@ -11,9 +15,7 @@ test("renders the select-all indeterminate state without a tooltip layer", async
       checked={false}
       disabled={false}
       indeterminate={true}
-      onChange={() => {
-        throw new Error("Mounting the checkbox must not select rows");
-      }}
+      onChange={rejectChangeOnMount}
       tabIndex={0}
     />
   );
@@ -42,16 +44,18 @@ test("renders the select-all indeterminate state without a tooltip layer", async
 test("forwards Shift selection through the native checkbox", async () => {
   const selection = { checked: false, shift: false };
 
+  const recordCheckboxChange = (checked: boolean, shift: boolean) => {
+    selection.checked = checked;
+    selection.shift = shift;
+  };
+
   await render(
     <DataGridCheckbox
       aria-label="Select"
       checked={false}
       disabled={false}
       indeterminate={false}
-      onChange={(checked, shift) => {
-        selection.checked = checked;
-        selection.shift = shift;
-      }}
+      onChange={recordCheckboxChange}
       tabIndex={0}
     />
   );

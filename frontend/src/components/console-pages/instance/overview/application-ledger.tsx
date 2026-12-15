@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   CONNECTION_STATES,
   MAX_APPLICATION_ROWS,
@@ -12,18 +13,18 @@ import {
   TableCell,
   TableHead,
   TableRow,
-} from "@/components/querylane-ui/tables/cells";
+} from "@/components/ui/querylane/tables/cells";
 import {
   Table,
   TableBody,
   TableFooter,
   TableHeader,
-} from "@/components/querylane-ui/tables/table";
+} from "@/components/ui/querylane/tables/table";
 import type { ListColumnOption } from "@/lib/lists/column-options";
 import { useListColumnSelection, useListSorting } from "@/lib/lists/columns";
-import { type ListSort, listSortDirection } from "@/lib/lists/layout";
+import type { ListSort } from "@/lib/lists/layout";
+import { listSortDirection } from "@/lib/lists/layout";
 import { sortListRows } from "@/lib/lists/sort";
-import { cn } from "@/lib/utils";
 import type {
   ApplicationConnections,
   ConnectionActivityHealth,
@@ -37,7 +38,7 @@ const LEDGER_COLUMNS = [
   { id: "total", label: "Total" },
 ] satisfies ListColumnOption[];
 
-function ApplicationLabel({ name }: { name: string }) {
+const ApplicationLabel = ({ name }: { name: string }) => {
   if (name === UNNAMED_APPLICATION) {
     return (
       <span
@@ -54,79 +55,108 @@ function ApplicationLabel({ name }: { name: string }) {
       {name}
     </span>
   );
-}
+};
 
-function Count({ bold = false, value }: { bold?: boolean; value: number }) {
-  return (
-    <span
-      className={cn(
-        "tabular-nums",
-        bold && "font-medium",
-        value === 0 && "text-muted-foreground/50"
-      )}
-    >
-      {value}
-    </span>
-  );
-}
+const Count = ({ bold = false, value }: { bold?: boolean; value: number }) => (
+  <span
+    className={cn(
+      "tabular-nums",
+      bold && "font-medium",
+      value === 0 && "text-muted-foreground/50"
+    )}
+  >
+    {value}
+  </span>
+);
 
-function LedgerHeader({
+const LedgerHeader = ({
   order,
   sortState,
 }: {
   order: readonly string[];
   sortState: { sorting: ListSort[]; setSorting: (next: ListSort[]) => void };
-}) {
-  return (
-    <TableHeader>
-      <TableRow presentation="static">
-        {order.map((id) => {
-          const state = CONNECTION_STATES.find(
-            (candidate) => candidate.key === id
-          );
+}) => (
+  <TableHeader>
+    <TableRow presentation="static">
+      {order.map((id) => {
+        const state = CONNECTION_STATES.find(
+          (candidate) => candidate.key === id
+        );
 
-          const label =
-            LEDGER_COLUMNS.find((column) => column.id === id)?.label ?? id;
+        const label =
+          LEDGER_COLUMNS.find((column) => column.id === id)?.label ?? id;
 
-          return (
-            <TableHead
-              aria-label={label}
-              aria-sort={listSortDirection(id, sortState.sorting)}
-              className="h-7"
-              key={id}
-              presentation={
-                id === "application" ? "connection-leading" : "connection"
-              }
-            >
-              <ListSortHeader id={id} label={label} {...sortState}>
-                {state ? <Swatch className={state.className} /> : label}
-              </ListSortHeader>
-            </TableHead>
-          );
-        })}
-      </TableRow>
-    </TableHeader>
-  );
-}
+        return (
+          <TableHead
+            aria-label={label}
+            aria-sort={listSortDirection(id, sortState.sorting)}
+            className="h-7"
+            key={id}
+            presentation={
+              id === "application" ? "connection-leading" : "connection"
+            }
+          >
+            <ListSortHeader id={id} label={label} {...sortState}>
+              {state ? <Swatch className={state.className} /> : null}
+            </ListSortHeader>
+          </TableHead>
+        );
+      })}
+    </TableRow>
+  </TableHeader>
+);
 
-function LedgerRow({
+const LedgerRow = ({
   app,
   order,
 }: {
   app: ApplicationConnections;
   order: readonly string[];
-}) {
-  return (
-    <TableRow>
+}) => (
+  <TableRow>
+    <ListCells
+      cells={{
+        application: (
+          <TableCell className="w-full max-w-0" presentation="connection-name">
+            <ApplicationLabel name={app.applicationName} />
+          </TableCell>
+        ),
+        ...Object.fromEntries(
+          CONNECTION_STATES.map((state) => [
+            state.key,
+            <TableCell
+              className="w-9 text-right"
+              key={state.key}
+              presentation="connection-value"
+            >
+              <Count value={app[state.key]} />
+            </TableCell>,
+          ])
+        ),
+        total: (
+          <TableCell className="w-9 text-right" presentation="connection-total">
+            <Count bold={true} value={app.totalConnections} />
+          </TableCell>
+        ),
+      }}
+      order={order}
+    />
+  </TableRow>
+);
+
+const LedgerFooter = ({
+  activity,
+  order,
+}: {
+  activity: ConnectionActivityHealth;
+  order: readonly string[];
+}) => (
+  <TableFooter presentation="transparent">
+    <TableRow presentation="static">
       <ListCells
         cells={{
           application: (
-            <TableCell
-              className="w-full max-w-0"
-              presentation="connection-name"
-            >
-              <ApplicationLabel name={app.applicationName} />
-            </TableCell>
+            <TableCell presentation="connection-name">Total</TableCell>
           ),
           ...Object.fromEntries(
             CONNECTION_STATES.map((state) => [
@@ -134,75 +164,32 @@ function LedgerRow({
               <TableCell
                 className="w-9 text-right"
                 key={state.key}
-                presentation="connection-value"
+                presentation="connection-value-summary"
               >
-                <Count value={app[state.key]} />
+                <Count bold={true} value={activity[state.key]} />
               </TableCell>,
             ])
           ),
           total: (
             <TableCell
               className="w-9 text-right"
-              presentation="connection-total"
+              presentation="connection-total-summary"
             >
-              <Count bold={true} value={app.totalConnections} />
+              <Count bold={true} value={activity.totalConnections} />
             </TableCell>
           ),
         }}
         order={order}
       />
     </TableRow>
-  );
-}
+  </TableFooter>
+);
 
-function LedgerFooter({
-  activity,
-  order,
-}: {
-  activity: ConnectionActivityHealth;
-  order: readonly string[];
-}) {
-  return (
-    <TableFooter presentation="transparent">
-      <TableRow presentation="static">
-        <ListCells
-          cells={{
-            application: (
-              <TableCell presentation="connection-name">Total</TableCell>
-            ),
-            ...Object.fromEntries(
-              CONNECTION_STATES.map((state) => [
-                state.key,
-                <TableCell
-                  className="w-9 text-right"
-                  key={state.key}
-                  presentation="connection-value-summary"
-                >
-                  <Count bold={true} value={activity[state.key]} />
-                </TableCell>,
-              ])
-            ),
-            total: (
-              <TableCell
-                className="w-9 text-right"
-                presentation="connection-total-summary"
-              >
-                <Count bold={true} value={activity.totalConnections} />
-              </TableCell>
-            ),
-          }}
-          order={order}
-        />
-      </TableRow>
-    </TableFooter>
-  );
-}
-
-function ApplicationBreakdown({
+const ApplicationBreakdown = ({
   activity,
 }: {
   activity: ConnectionActivityHealth;
-}) {
+}) => {
   const columnSelection = useListColumnSelection(
     "instance-applications",
     LEDGER_COLUMNS
@@ -265,6 +252,6 @@ function ApplicationBreakdown({
       </Table>
     </>
   );
-}
+};
 
 export { ApplicationBreakdown };

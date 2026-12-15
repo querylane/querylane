@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import {
   Copy,
   Database,
@@ -27,11 +28,8 @@ import {
 } from "@/components/ui/forms/select/select";
 import type { RoleKind } from "@/lib/roles/kinds";
 import type { PredefinedRoleInfo } from "@/lib/roles/predefined";
-import { cn } from "@/lib/utils";
-import {
-  GrantObjectType,
-  type OwnedObject,
-} from "@/protogen/querylane/console/v1alpha1/role_pb";
+import type { OwnedObject } from "@/protogen/querylane/console/v1alpha1/role_pb";
+import { GrantObjectType } from "@/protogen/querylane/console/v1alpha1/role_pb";
 
 type HeadlineTone = "danger" | "info" | "rw" | "ro" | "usage";
 
@@ -47,7 +45,7 @@ const HEADLINE_TONE_CLASS: Record<HeadlineTone, string> = {
 const DIRECT_GRANT_TITLE =
   "Summarizes this role's direct grants only. Ownership, PUBLIC, role membership, and built-in roles can add access that isn't reflected here.";
 
-function grantsHeadline(objects: GrantedObject[], kind: RoleKind) {
+const grantsHeadline = (objects: GrantedObject[], kind: RoleKind) => {
   if (kind === "super" || kind === "repl") {
     return null;
   }
@@ -89,15 +87,15 @@ function grantsHeadline(objects: GrantedObject[], kind: RoleKind) {
   }
 
   return null;
-}
+};
 
-function HeadlineBadge({
+const HeadlineBadge = ({
   kind,
   objects,
 }: {
   kind: RoleKind;
   objects: GrantedObject[];
-}) {
+}) => {
   const headline = grantsHeadline(objects, kind);
 
   if (!headline) {
@@ -115,9 +113,9 @@ function HeadlineBadge({
       {headline.label}
     </span>
   );
-}
+};
 
-function DatabaseSelect({
+const DatabaseSelect = ({
   databases,
   onChange,
   value,
@@ -128,18 +126,20 @@ function DatabaseSelect({
   }[];
   onChange: (value: string) => void;
   value: string | undefined;
-}) {
+}) => {
+  const handleDatabaseChange = (next: string | null | undefined) => {
+    if (next !== null && next !== undefined) {
+      onChange(next);
+    }
+  };
+
   return (
     <Select
       items={databases.map((database) => ({
         label: database.name,
         value: database.id,
       }))}
-      onValueChange={(next) => {
-        if (next !== null && next !== undefined) {
-          onChange(next);
-        }
-      }}
+      onValueChange={handleDatabaseChange}
       value={value}
     >
       <SelectTrigger
@@ -159,9 +159,9 @@ function DatabaseSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
-function CharacterBanner({
+const CharacterBanner = ({
   builtinInfo,
   kind,
   roleName,
@@ -169,7 +169,7 @@ function CharacterBanner({
   builtinInfo: PredefinedRoleInfo | null;
   kind: RoleKind;
   roleName: string;
-}) {
+}) => {
   if (kind === "builtin") {
     return (
       <Alert>
@@ -230,9 +230,9 @@ function CharacterBanner({
   }
 
   return null;
-}
+};
 
-function GrantsTopBar({
+const GrantsTopBar = ({
   databases,
   grantsPartial,
   kind,
@@ -253,27 +253,25 @@ function GrantsTopBar({
   onSelectDatabase: (value: string) => void;
   selectedDatabaseId: string | undefined;
   showBadge: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">{left}</div>
-      {databases.length > 0 ? (
-        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-          {showBadge && !grantsPartial ? (
-            <HeadlineBadge kind={kind} objects={objects} />
-          ) : null}
-          <DatabaseSelect
-            databases={databases}
-            onChange={onSelectDatabase}
-            value={selectedDatabaseId}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
+}) => (
+  <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">{left}</div>
+    {databases.length > 0 ? (
+      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+        {showBadge && !grantsPartial ? (
+          <HeadlineBadge kind={kind} objects={objects} />
+        ) : null}
+        <DatabaseSelect
+          databases={databases}
+          onChange={onSelectDatabase}
+          value={selectedDatabaseId}
+        />
+      </div>
+    ) : null}
+  </div>
+);
 
-function GrantsHeaderLeft({
+const GrantsHeaderLeft = ({
   defaultRules,
   grantsPartial,
   isOverview,
@@ -293,7 +291,7 @@ function GrantsHeaderLeft({
   publicObjects: GrantedObject[];
   schemaIndex: SchemaGrantGroup[];
   totalDirect: number;
-}) {
+}) => {
   if (loading) {
     return null;
   }
@@ -317,6 +315,6 @@ function GrantsHeaderLeft({
       totalDirect={totalDirect}
     />
   );
-}
+};
 
 export { CharacterBanner, DatabaseSelect, GrantsHeaderLeft, GrantsTopBar };

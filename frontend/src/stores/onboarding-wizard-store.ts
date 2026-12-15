@@ -6,11 +6,11 @@ import type {
 } from "@/components/onboarding-wizard/types";
 import type { AppUiError } from "@/lib/errors/types";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
-import {
-  type EmbeddedSetupConfig,
-  type SetupProgressEvent,
-  StepState,
+import type {
+  EmbeddedSetupConfig,
+  SetupProgressEvent,
 } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import { StepState } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 
 interface OnboardingWizardSessionState {
   configureError: AppUiError | null;
@@ -54,7 +54,7 @@ const DEFAULT_WIZARD_SESSION_STATE: OnboardingWizardSessionState = {
   watchNotice: null,
 };
 
-function getConfigurePhaseForMethod(method: ConfigMethod | null) {
+const getConfigurePhaseForMethod = (method: ConfigMethod | null) => {
   if (method === "ui_configured") {
     return "configure_ui";
   }
@@ -68,20 +68,20 @@ function getConfigurePhaseForMethod(method: ConfigMethod | null) {
   }
 
   return "method_selection";
-}
+};
 
-function getProgressPhaseForMethod(method: ConfigMethod | null) {
+const getProgressPhaseForMethod = (method: ConfigMethod | null) => {
   if (method === "manual_yaml") {
     return "progress_waiting_for_config";
   }
 
   return "progress_running";
-}
+};
 
-function upsertProgressEvent(
+const upsertProgressEvent = (
   events: SetupProgressEvent[],
   incoming: SetupProgressEvent
-) {
+) => {
   const existingIndex = events.findIndex(
     (event) => event.stepId === incoming.stepId
   );
@@ -95,10 +95,10 @@ function upsertProgressEvent(
   updated[existingIndex] = incoming;
 
   return updated;
-}
+};
 
-function createOnboardingWizardStore() {
-  return create<OnboardingWizardStore>()((set, get) => ({
+const createOnboardingWizardStore = () =>
+  create<OnboardingWizardStore>()((set, get) => ({
     ...DEFAULT_WIZARD_SESSION_STATE,
 
     applyProgressEvent: (event) => {
@@ -191,6 +191,5 @@ function createOnboardingWizardStore() {
       }));
     },
   }));
-}
 
 export const useOnboardingWizardStore = createOnboardingWizardStore();
