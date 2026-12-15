@@ -91,6 +91,12 @@ test("the drawer distinguishes withheld binary content from a real empty file", 
 
   await allowClipboard(page);
 
+  const previousSql = "SELECT 1;";
+
+  await page.evaluate(async (sql) => {
+    await navigator.clipboard.writeText(sql);
+  }, previousSql);
+
   await page
     .getByRole("gridcell", { name: "1", exact: true })
     .click({ button: "right" });
@@ -98,8 +104,16 @@ test("the drawer distinguishes withheld binary content from a real empty file", 
   await page.getByRole("menuitem", { name: "Copy row as INSERT" }).click();
 
   await expect(
-    page.getByText("Couldn't copy the full value", { exact: true })
+    page
+      .getByRole("region", { name: "Notifications" })
+      .getByText("Couldn't copy the full value", { exact: true })
   ).toBeVisible();
+
+  const clipboard = await page.evaluate(
+    async () => await navigator.clipboard.readText()
+  );
+
+  expect(clipboard).toBe(previousSql);
 
   await page.getByRole("button", { name: "Expand row" }).click();
 
