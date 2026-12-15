@@ -124,13 +124,15 @@ test("data explorer: projecting visible columns keeps the sort but resets the ro
 
   await mockTableCatalog(page);
 
-  await mockPaginatedReadRows(page);
+  const reads = await mockPaginatedReadRows(page);
 
   await page.goto(
     "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders"
   );
 
   await expect(page.getByText("ada@example.com")).toBeVisible();
+
+  expect(reads).toHaveLength(1);
 
   await page.getByRole("button", { name: "Sort" }).click();
 
@@ -176,13 +178,13 @@ test("data explorer: projecting visible columns keeps the sort but resets the ro
 
   await expect(page.getByText("ada@example.com")).toBeVisible();
 
-  const restored = waitForRpc(page, "TableDataService/ReadRows");
+  const readsBeforeReload = reads.length;
 
   await page.reload();
 
-  expect(await restored).toMatchObject(projected);
-
   await expect(page.getByText("ada@example.com")).toBeVisible();
+
+  expect(reads.slice(readsBeforeReload)).toMatchObject([projected]);
 });
 
 test("data explorer: switching schema clears stale table search state", {

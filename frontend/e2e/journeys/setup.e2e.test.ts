@@ -16,11 +16,21 @@ test("recovers a boot failure and opens the manual setup instructions", {
     once: true,
   });
 
+  let checks = 0;
+
+  page.on("request", (request) => {
+    if (request.url().endsWith("/GetOnboardingState")) {
+      checks += 1;
+    }
+  });
+
   await page.goto("/setup");
 
   await expect(
     page.getByRole("heading", { name: "Cannot reach Querylane" })
   ).toBeVisible();
+
+  expect(checks).toBe(1);
 
   await page.getByRole("button", { name: "Retry" }).click();
 
@@ -49,4 +59,6 @@ test("recovers a boot failure and opens the manual setup instructions", {
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+
+  expect(checks).toBe(2);
 });

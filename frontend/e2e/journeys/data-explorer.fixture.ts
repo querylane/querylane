@@ -323,13 +323,21 @@ const mockDefaultReadRows = async (page: Page) => {
 };
 
 const mockPaginatedReadRows = async (page: Page) => {
-  await mockRpcWith(page, "TableDataService/ReadRows", ({ pageToken }) =>
-    readRowsResponse({
+  const reads: Record<string, unknown>[] = [];
+
+  await mockRpcWith(page, "TableDataService/ReadRows", (request) => {
+    reads.push(request);
+
+    const { pageToken } = request;
+
+    return readRowsResponse({
       nextPageToken:
         typeof pageToken === "string" && pageToken.length > 0 ? "" : "page-2",
       pageToken,
-    })
-  );
+    });
+  });
+
+  return reads;
 };
 
 const serveBinaryPreviews = async (page: Page, fullValueToken = "") => {

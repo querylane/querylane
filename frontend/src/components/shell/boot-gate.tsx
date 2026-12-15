@@ -3,15 +3,12 @@
 import { Code } from "@connectrpc/connect";
 import { useLocation } from "@tanstack/react-router";
 import type React from "react";
-import { useEffect, useRef } from "react";
 import { DEFAULT_CONFIG_FILE_PATH } from "@/components/instance-connection/config-managed/guidance";
 import { BrandedLoadingState } from "@/components/section-feedback/branded-loading-state";
 import { useRetainedRetryError } from "@/components/section-feedback/use-retained-retry-error";
 import { AppErrorView } from "@/components/shell/errors/error-view";
 import { InternalStorageRecoveryAction } from "@/components/shell/errors/internal-storage-recovery";
 import { AppShellFrame } from "@/components/shell/frame";
-import { observeTask } from "@/lib/background-task";
-import { captureException } from "@/lib/diagnostics";
 import {
   getBlockingRoutePath,
   isAppDatabaseUnavailableError,
@@ -90,7 +87,6 @@ export const BootGate = ({ children }: { children: React.ReactElement }) => {
 
   const status = useSetupStore((state) => state.status);
   const blockingError = useBlockingErrorStore((state) => state.blockingError);
-  const bootstrappedRef = useRef<boolean>(false);
 
   const blockingRoute = getBlockingRoutePath(
     blockingError?.blockingReason ?? null
@@ -115,18 +111,6 @@ export const BootGate = ({ children }: { children: React.ReactElement }) => {
     error: activeBootError,
     onRetry: bootstrap,
   });
-
-  const bootstrapOnce = function bootstrapOnce() {
-    if (bootstrappedRef.current) {
-      return;
-    }
-
-    bootstrappedRef.current = true;
-
-    observeTask(bootstrap(), captureException);
-  };
-
-  useEffect(bootstrapOnce, [bootstrap]);
 
   if (
     shouldRenderBlockingRoute(status === "boot_error", blockingRoute, pathname)

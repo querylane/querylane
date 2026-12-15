@@ -66,7 +66,9 @@ Current route-level coverage:
 
 [The reporter](../quality/performance/explorer-budget.ts) checks every sample after the run. CI requires the benchmark: missing, ambiguous or invalid data fails the job. The performance test keeps a trace even if only the budget fails. To investigate a regression, compare the two builds with the same harness, Chromium version, loopback fixture and fresh browser contexts. Check initial bytes too: moving a download earlier is not a saving.
 
-The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. Direct table routes still load the grid. A view plan check still requires a click.
+The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. A view plan check still requires a click.
+
+On a cold link, the setup check starts alongside route loading. A table link warms the same code module the detail pane renders. Only the authorized Data tab requests rows, with the saved sort and projection on its first request. Metadata tabs report their own freshness.
 
 ## Database and role maps
 

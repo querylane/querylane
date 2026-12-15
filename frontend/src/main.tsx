@@ -5,7 +5,8 @@ import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { RouteErrorView } from "@/components/shell/route/error-view";
 import { initializeUiObservation } from "@/features/agent-drafts/ui-observation";
-import { logger } from "@/lib/diagnostics";
+import { observeTask } from "@/lib/background-task";
+import { captureException, logger } from "@/lib/diagnostics";
 import { normalizeAppUiError } from "@/lib/errors/normalize";
 import { createReactRootErrorHandlers } from "@/lib/errors/react-root";
 import { reportAppUiError } from "@/lib/errors/reporting";
@@ -16,6 +17,7 @@ import {
   getDefaultViewTransition,
 } from "@/lib/routes/router-options";
 import { transport } from "@/lib/rpc/transport";
+import { useSetupStore } from "@/stores/setup/store";
 
 import { routeTree } from "./routeTree.gen";
 import "./index.css";
@@ -74,6 +76,8 @@ if (!rootElement) {
 }
 
 initializeUiObservation();
+
+observeTask(useSetupStore.getState().bootstrap(), captureException);
 
 createRoot(rootElement, createReactRootErrorHandlers()).render(
   <StrictMode>
