@@ -9,7 +9,7 @@ Playwright is a frontend UI-state harness for Querylane. It is not the backend e
 - Tests use `route.fulfill()` to model happy paths and unhappy paths.
 - A spec should not depend on a live backend, meta database, or user PostgreSQL instance.
 - Unhandled Querylane RPCs return a mocked 503 error and abort the test so missing scenarios are visible and deterministic.
-- Retries stay disabled. A flaky smoke test should be fixed, simplified, or moved down to a cheaper unit/integration layer.
+- Local retries stay off. In CI, only an unexpected worker exit gets one diagnostic rerun, queued behind tests that have not started. Even a recovered crash fails CI. Assertions, timeouts, unmocked RPCs and screenshot mismatches never retry.
 
 ## When to add a Playwright test
 
@@ -70,22 +70,27 @@ bun run test:visual:update          # rewrite baselines in the Playwright contai
 bun run test:visual:update e2e/visual/console-roles.spec.ts   # one spec
 ```
 
-## Playwright 1.64 diagnostics
+## Playwright 1.66 diagnostics
+
+- Chromium and both visual projects depend on one `ui-preview` project. It owns the local server and never reuses a busy port. Set `PLAYWRIGHT_PORT` for another worktree or `PLAYWRIGHT_BASE_URL` to skip startup and target an existing preview.
+- Use `test.use({ locateOnlyVisible: true })` only in specs such as home and routing that select visible copies of responsive content. Keep it off for tests that inspect hidden DOM or preload links.
+- To record a single Chromium journey, run `QUERYLANE_E2E_RECORD_MP4=1 bun run test:e2e home.spec.ts -g "ready catalog redirects"`. Open the AV1 MP4 in `test-results/e2e/<test>/attachments/`. Recording is off by default. Keep sensitive content out of recordings.
+- For a screenshot mismatch, select **Blink** in the HTML report or Trace Viewer to alternate expected and actual pixels. Open the downloaded CI report with `bunx playwright show-report playwright-report`, or use `bunx playwright show-trace <path-to-trace.zip>`.
+
+## Runner defaults
 
 - A plain `playwright test --config=e2e/playwright.config.ts` runs functional
   Chromium tests. Visual projects use `default: false`; `bun run test:visual`
   still selects both explicitly, including in CI.
 - Failed tests retain DOM, accessibility, and screen snapshots in their trace.
   Open the trace viewer's Display Aria mode to inspect accessible names beside
-  the action screenshot. Successful tests still discard traces; retries stay off.
+  the action screenshot. Successful tests discard traces.
 - Reduced motion uses the standalone test option, so individual suites can
   override it with `test.use({ reducedMotion: "no-preference" })`.
 - `bun run test:e2e:profile` adds the Perfetto worker timeline without replacing
   the configured reporters. Open `test-results/perfetto.json` in Perfetto to investigate slow or
   uneven workers; it does not enable retries.
-- CI list and GitHub reporters omit repeated tags from titles; JSON and HTML
-  reports retain the complete test metadata. HTML now includes step waterfalls
-  and automatic locator/argument subtitles.
+- CI uses the failures and GitHub reporters, a failure-only HTML report, and a full JSON report.
 - Browser setup uses `--no-remove` to preserve browsers needed by other workspaces.
 
 ### Choosing the other new APIs

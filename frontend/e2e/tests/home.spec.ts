@@ -19,6 +19,8 @@ const CONFIG_MANAGED_EMPTY_RE =
 const PRODUCTION_INSTANCE_URL_RE = /\/instances\/production\/?$/u;
 const AUDIT_DATABASE_URL_RE = /\/instances\/production\/databases\/audit\/?$/u;
 
+test.use({ locateOnlyVisible: true });
+
 test.beforeEach(async ({ page }) => {
   await mockOverviewSupportData(page);
 });
@@ -62,9 +64,7 @@ test("home: ready catalog redirects to first instance overview", {
   await expect(
     page.getByRole("heading", { name: "Production Postgres" })
   ).toBeVisible();
-  await expect(
-    page.getByText("db.local:5432", { exact: true }).filter({ visible: true })
-  ).toBeVisible();
+  await expect(page.getByText("db.local:5432", { exact: true })).toBeVisible();
   await expect(page.getByText("Primary")).toBeVisible();
 });
 

@@ -50,7 +50,7 @@ test("canonical container uses private pinned tooling and isolated build output"
   }
 });
 
-test("local E2E cannot silently reuse a server from another workspace", () => {
+function readConfig(overrides: Record<string, string> = {}): unknown {
   const runtimeEnv = new Map(Object.entries(env));
   for (const name of ["CI", "BASE_URL", "PLAYWRIGHT_BASE_URL"]) {
     runtimeEnv.delete(name);
@@ -60,15 +60,52 @@ test("local E2E cannot silently reuse a server from another workspace", () => {
     [
       "--no-install",
       "-e",
-      'import config from "./e2e/playwright.config.ts"; const server = config.webServer; if (!server || Array.isArray(server) || server.reuseExistingServer !== false) { throw new Error("Local E2E must own its server"); }',
+      'import config from "./e2e/playwright.config.ts"; console.log(JSON.stringify(config));',
     ],
     {
       cwd: new URL("../", import.meta.url),
       encoding: "utf8",
-      env: Object.fromEntries(runtimeEnv),
+      env: { ...Object.fromEntries(runtimeEnv), ...overrides },
       timeout: 30_000,
     }
   );
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
+  return JSON.parse(result.stdout);
+}
+
+test("local UI projects share one preview and cannot reuse another workspace", () => {
+  const config = readConfig();
+  expect(config).not.toHaveProperty("webServer");
+  expect(config).toMatchObject({
+    projects: [
+      {
+        name: "ui-preview",
+        default: false,
+        testMatch: [],
+        webServer: { reuseExistingServer: false },
+      },
+      { name: "chromium", dependencies: ["ui-preview"] },
+      { name: "visual-light", dependencies: ["ui-preview"] },
+      { name: "visual-dark", dependencies: ["ui-preview"] },
+    ],
+    retries: 0,
+  });
 });
+
+test.each(["BASE_URL", "PLAYWRIGHT_BASE_URL"])(
+  "%s targets an external preview without starting a server",
+  (key) => {
+    const url = "https://preview.example.com";
+    const config = readConfig({ [key]: url });
+    expect(config).toHaveProperty("use.baseURL", url);
+    expect(config).not.toHaveProperty("webServer");
+    expect(config).toMatchObject({
+      projects: [
+        { name: "chromium", dependencies: [] },
+        { name: "visual-light", dependencies: [] },
+        { name: "visual-dark", dependencies: [] },
+      ],
+    });
+  }
+);
