@@ -44,7 +44,10 @@ bun run test:accessibility
 bun run test:e2e:ui
 bun run test:e2e:debug
 bun run test:visual
+bun run memory:controls
 ```
+
+For bounded, report-only SPA retained-resource diagnostics (`memory:controls`, `memory:manifest`, `memory:lifecycle`), see [retained-resource diagnostics](../../docs/frontend/retained-resource-diagnostics.md).
 
 ## Conventions
 
