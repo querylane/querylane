@@ -1,5 +1,11 @@
 # @querylane/frontend
 
+## 0.2.1
+
+### Patch Changes
+
+- 1ba8a36: Update the chart engine and adopt date-aware metric axes without changing local time labels.
+
 ## 0.2.0
 
 ### Minor Changes
