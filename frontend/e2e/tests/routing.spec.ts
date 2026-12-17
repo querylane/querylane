@@ -37,6 +37,8 @@ const reportingInstance = {
   name: "instances/reporting",
 };
 
+test.use({ locateOnlyVisible: true });
+
 test.beforeEach(async ({ page }) => {
   await mockOverviewSupportData(page);
 });
@@ -57,9 +59,7 @@ test("home: instanceId search opens the requested instance instead of the first 
     page.getByRole("heading", { name: "Reporting Postgres" })
   ).toBeVisible();
   await expect(
-    page
-      .getByText("reporting.db.local:5432", { exact: true })
-      .filter({ visible: true })
+    page.getByText("reporting.db.local:5432", { exact: true })
   ).toBeVisible();
 });
 

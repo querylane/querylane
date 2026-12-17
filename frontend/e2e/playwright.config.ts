@@ -50,6 +50,22 @@ if (
   );
 }
 
+const webServer = {
+  command: serverCommand,
+  cwd: path.resolve(import.meta.dirname, ".."),
+  reuseExistingServer: false,
+  stderr: e2eEnv.CI ? "ignore" : "pipe",
+  stdout: e2eEnv.CI ? "ignore" : "pipe",
+  timeout: WEB_SERVER_TIMEOUT_MS,
+  url: BASE_URL,
+} satisfies PlaywrightTestConfig["webServer"];
+
+// Both visual projects may run together. A shared dependency starts the preview once.
+const previewProjects = useExternalServer
+  ? []
+  : [{ name: "ui-preview", default: false, testMatch: [], webServer }];
+const dependencies = previewProjects.map((project) => project.name);
+
 const CHROMIUM_LAUNCH_OPTIONS = {
   args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
 };
@@ -64,11 +80,14 @@ export default defineConfig({
       maxDiffPixelRatio: SCREENSHOT_MISMATCH_THRESHOLD,
     },
   },
+  failOnFlakyTests: e2eEnv.CI,
   forbidOnly: e2eEnv.CI,
   fullyParallel: true,
   outputDir: "../test-results/e2e",
   projects: [
+    ...previewProjects,
     {
+      dependencies,
       name: "chromium",
       testDir: "./tests",
       use: {
@@ -77,6 +96,7 @@ export default defineConfig({
       },
     },
     ...(["light", "dark"] as const).map((colorScheme) => ({
+      dependencies,
       expect: {
         toHaveScreenshot: {
           animations: "disabled" as const,
@@ -101,7 +121,16 @@ export default defineConfig({
   ] satisfies PlaywrightTestConfig["projects"],
   // CI prints failures with GitHub annotations and keeps test results off-log.
   reporter: e2eEnv.CI ? CI_REPORTERS : [["./llm-reporter.ts"]],
-  retries: 0,
+  // A lost CI worker gets one diagnostic rerun. A recovered failure stays red.
+  retries: e2eEnv.CI
+    ? [
+        {
+          condition: /^Error: worker process exited unexpectedly \(code=/u,
+          count: 1,
+        },
+      ]
+    : 0,
+  retryStrategy: "deferred",
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{testFileBaseName}/{projectName}/{arg}{ext}",
   testMatch: "**/*.spec.ts",
@@ -129,16 +158,5 @@ export default defineConfig({
     video: "off",
     viewport: { height: 900, width: 1280 },
   },
-  ...(!useExternalServer && {
-    webServer: {
-      command: serverCommand,
-      cwd: path.resolve(import.meta.dirname, ".."),
-      reuseExistingServer: false,
-      stderr: e2eEnv.CI ? "ignore" : "pipe",
-      stdout: e2eEnv.CI ? "ignore" : "pipe",
-      timeout: WEB_SERVER_TIMEOUT_MS,
-      url: BASE_URL,
-    },
-  }),
   workers: e2eEnv.CI ? CI_WORKERS : LOCAL_WORKERS,
 });

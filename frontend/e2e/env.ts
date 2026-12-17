@@ -28,6 +28,7 @@ export const e2eEnv = createEnv({
     PLAYWRIGHT_PORT: optionalPort,
     PORT: optionalPort,
     QUERYLANE_API_URL: z.url().optional(),
+    QUERYLANE_E2E_RECORD_MP4: booleanFlag,
     QUERYLANE_E2E_SKIP_BUILD: booleanFlag,
   },
 });

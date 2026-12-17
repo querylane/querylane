@@ -1,10 +1,26 @@
+import { e2eEnv } from "../env";
 import config from "../playwright.config";
 import { expect, test } from "./base";
 
-test("harness: reduced motion and actionable failure traces stay enabled", async ({
+test("harness: preserve failure signals, traces and reduced motion", async ({
   page,
 }) => {
-  expect(config.retries).toBe(0);
+  const retries = Array.isArray(config.retries)
+    ? config.retries.map(({ condition, count }) => ({
+        assertion: condition?.test(
+          "Error: expect(locator).toBeVisible() failed"
+        ),
+        count,
+        workerExit: condition?.test(
+          "Error: worker process exited unexpectedly (code=1, signal=null)"
+        ),
+      }))
+    : config.retries;
+  expect(retries).toEqual(
+    e2eEnv.CI ? [{ assertion: false, count: 1, workerExit: true }] : 0
+  );
+  expect(config.retryStrategy).toBe("deferred");
+  expect(config.failOnFlakyTests).toBe(e2eEnv.CI);
   expect(config.use?.trace).toEqual({
     mode: "retain-on-failure",
     snapshots: { aria: true, dom: true, screen: true },

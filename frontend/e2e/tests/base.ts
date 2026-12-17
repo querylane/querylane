@@ -7,6 +7,7 @@
  * falls through is treated as an unmocked backend dependency and fails the test.
  */
 
+import { unlink } from "node:fs/promises";
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   test as base,
@@ -18,6 +19,7 @@ import { e2eEnv } from "../env";
 
 interface Fixtures {
   checkAccessibility: () => Promise<void>;
+  mp4: undefined;
   unmockedGuard: undefined;
 }
 
@@ -43,6 +45,26 @@ const test = base.extend<Fixtures>({
       expect(results.violations).toEqual([]);
     });
   },
+  mp4: [
+    async ({ browserName, page }, provideFixture, testInfo) => {
+      if (browserName !== "chromium") {
+        await provideFixture(undefined);
+        return;
+      }
+
+      const path = testInfo.outputPath("video.mp4");
+      const size = page.viewportSize();
+      await page.screencast.start({ path, ...(size && { size }) });
+      try {
+        await provideFixture(undefined);
+      } finally {
+        await page.screencast.stop();
+        await testInfo.attach("video", { contentType: "video/mp4", path });
+        await unlink(path);
+      }
+    },
+    { auto: e2eEnv.QUERYLANE_E2E_RECORD_MP4 },
+  ],
   unmockedGuard: [
     async ({ page }, provideFixture) => {
       const unmockedCalls: string[] = [];
