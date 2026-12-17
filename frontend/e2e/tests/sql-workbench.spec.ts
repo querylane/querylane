@@ -24,6 +24,115 @@ const CONNECT_ENVELOPE_HEADER_BYTES = 5;
 const RUN_BUTTON_NAME_RE = /^Run/u;
 const DEFAULT_SCHEMA_NAME_RE = /^Default schema/u;
 
+test("ordinary SQL storage failure warns and recovery preserves the newest draft", async ({
+  page,
+  checkAccessibility,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+  await mockConsoleResources(page);
+  await mockRpc(page, "SQLService/ValidateQuery", {});
+  await page.goto(`${DATABASE_URL}/workbench`);
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  await editor.fill("SELECT 1;");
+  const previousBytes = await page.evaluate(() => {
+    globalThis.dispatchEvent(new Event("pagehide"));
+    return localStorage.getItem("querylane.sql-workbench.v1");
+  });
+  expect(previousBytes).not.toBeNull();
+
+  // Fill unmodified Chromium localStorage to its actual native quota so the
+  // next SQL workbench write hits a real browser QuotaExceededError.
+  const quotaHit = await page.evaluate(() => {
+    const fillerKey = "__e2e_quota_filler__";
+    const maxFillerChars = 20 * 1024 * 1024;
+    function tryWriteFiller(candidate: string): boolean {
+      try {
+        localStorage.setItem(fillerKey, candidate);
+        return true;
+      } catch (error) {
+        if (
+          error instanceof DOMException &&
+          error.name === "QuotaExceededError"
+        ) {
+          return false;
+        }
+        throw error;
+      }
+    }
+
+    let filler = "";
+    let chunkSize = 1024 * 1024;
+    let reachedQuota = false;
+    while (chunkSize >= 16 && filler.length <= maxFillerChars) {
+      const candidate = filler + "x".repeat(chunkSize);
+      if (tryWriteFiller(candidate)) {
+        filler = candidate;
+      } else {
+        reachedQuota = true;
+        chunkSize = Math.floor(chunkSize / 2);
+      }
+    }
+    return reachedQuota;
+  });
+  expect(quotaHit).toBe(true);
+
+  await editor.fill(
+    "SELECT 2 AS unsaved_draft_exceeding_remaining_browser_storage_quota;"
+  );
+  const warning = page.getByText("SQL changes are only stored in memory", {
+    exact: true,
+  });
+  const inMemoryBadge = page.getByRole("status").filter({
+    hasText: "In memory only",
+  });
+  await expect(warning).toBeVisible();
+  await expect(inMemoryBadge).toBeVisible();
+  await expect(
+    page.getByText(
+      "Keep this browser tab open and copy your SQL elsewhere. Browser storage is full — clear query history or close unused query tabs to save again.",
+      { exact: true }
+    )
+  ).toBeVisible();
+  await checkAccessibility();
+
+  // Dismissing the toast keeps the inline In memory only indicator visible and
+  // lets the next failed save surface the warning again instead of going silent.
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(warning).toBeHidden();
+  await expect(inMemoryBadge).toBeVisible();
+
+  await editor.fill(
+    "SELECT 25 AS newer_unsaved_draft_still_exceeding_browser_storage_quota;"
+  );
+  const rejectedBytes = await page.evaluate(() => {
+    globalThis.dispatchEvent(new Event("pagehide"));
+    return localStorage.getItem("querylane.sql-workbench.v1");
+  });
+  expect(rejectedBytes).toBe(previousBytes);
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveCount(1);
+  await expect(inMemoryBadge).toBeVisible();
+
+  await editor.fill("SELECT 3 AS recovered_draft_saved_after_freeing_storage;");
+  await page.evaluate(() => {
+    localStorage.removeItem("__e2e_quota_filler__");
+    globalThis.dispatchEvent(new Event("pagehide"));
+  });
+  await expect(warning).toBeHidden();
+  await expect(inMemoryBadge).toBeHidden();
+  await page.reload();
+  await expect(editor).toContainText(
+    "SELECT 3 AS recovered_draft_saved_after_freeing_storage;"
+  );
+  // captureException reports the handled QuotaExceededError once per episode
+  // via globalThis.reportError; no other page errors may occur.
+  expect(pageErrors).toHaveLength(1);
+  expect(pageErrors[0]).toContain("exceeded the quota");
+});
+
 test("storage quota keeps rejected SQL work intact and warns that new drafts are in memory", async ({
   page,
 }) => {
@@ -50,6 +159,9 @@ test("storage quota keeps rejected SQL work intact and warns that new drafts are
   await page.goto(`${DATABASE_URL}/workbench`);
   await expect(
     page.getByText("SQL changes are only stored in memory", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "In memory only" })
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: "SQL editor" })
