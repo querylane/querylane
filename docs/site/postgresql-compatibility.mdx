@@ -1,0 +1,112 @@
+---
+title: PostgreSQL compatibility
+description: Verified PostgreSQL 14–19 GA compatibility matrix, instance and meta database rules, PostgreSQL 19 diagnostics, and safety boundaries.
+sidebar:
+  icon: database
+---
+
+Querylane connects to PostgreSQL fleets spanning multiple major versions without requiring every server—or Querylane's own **meta database**—to run the same release. Version-specific statistics probes are discovered at runtime by checking both the connected server version and the live catalog view contract.
+
+:::note
+**Terminology:** An **instance** is a user-managed PostgreSQL server connection that Querylane observes. A **meta database** is Querylane's internal PostgreSQL store for registered instances, encrypted credentials, caches, and sampled metrics. They can run different PostgreSQL major versions.
+:::
+
+## Tested PostgreSQL matrix
+
+Querylane's real-server CI suite exercises user instances across **PostgreSQL 14, 16, 18, and 19.0 GA**, including fresh mixed-major combinations between user instances and the meta database:
+
+| Combination | Tested server images | Verified scope |
+| --- | --- | --- |
+| Default integration baseline | `postgres:18-alpine` (engine & RPC); embedded PostgreSQL 18 (storage suite) | Full engine, storage, and RPC integration suites |
+| PostgreSQL 19.0 instance + 19.0 meta database | `postgres:19.0-alpine` (digest-pinned) | Engine diagnostics, physical standby, auth warnings, and full RPC suite |
+| PostgreSQL 19.0 instance + 18 meta database | `postgres:19.0-alpine` instance + `postgres:18.6-alpine` meta | Mixed-major RPC suite (fresh PG 19.0 user instance paired with a PG 18 meta store) |
+| PostgreSQL 18 instance + 19.0 meta database | `postgres:18.6-alpine` instance + `postgres:19.0-alpine` meta | Mixed-major RPC suite (fresh PG 19.0 meta store observing a PG 18 instance) |
+| PostgreSQL 16 instance | `postgres:16.15-alpine` | Engine compatibility, physical standby, catalog, I/O shapes, and row identity |
+| PostgreSQL 14 instance | `postgres:14.24-alpine` | Engine compatibility, physical standby, catalog, constraints, and row identity |
+
+PostgreSQL 15 and 17 sit within the same 14–19 catalog compatibility range (`pg_stat_io` shape detection handles both PG 16–17 `op_bytes` and PG 18+ explicit byte columns; constraint enforcement defaults safely when `conenforced` is absent on PG 14–17), while 14, 16, 18, and 19.0 are the majors pinned in automated real-server CI.
+
+## Capabilities by PostgreSQL major version
+
+| Capability | PG 14–15 | PG 16–17 | PG 18 | PG 19 GA |
+| --- | --- | --- | --- | --- |
+| Instance health, Activity, Data Explorer, Roles, Query insights | Built in | Built in | Built in | Built in |
+| `pg_stat_io` byte counters | Not present on server | `op_bytes` calculation | Native `read_bytes` / `write_bytes` / `extend_bytes` | Native `read_bytes` / `write_bytes` / `extend_bytes` |
+| Generated column storage (`STORED` / `VIRTUAL`) | `STORED` | `STORED` | `STORED` and `VIRTUAL` | `STORED` and `VIRTUAL` |
+| Constraint states (`NOT VALID` / `NOT ENFORCED`) | `NOT VALID` | `NOT VALID` | `NOT VALID` and `NOT ENFORCED` (`conenforced`) | `NOT VALID` and `NOT ENFORCED` (CI-verified on 19) |
+| `INCLUDE`-column key correctness & rewrite-safe row identity | Built in (`CLUSTER`) | Built in (`CLUSTER`) | Built in (`CLUSTER`) | Built in (`REPACK` and `CLUSTER`) |
+| `oid8` and `regdatabase` types | Not present on server | Not present on server | Not present on server | `oid8` unsigned 64-bit decimal; `regdatabase` database-name string |
+| Autovacuum priorities (`pg_stat_autovacuum_scores`) | Reported as unsupported | Reported as unsupported | Reported as unsupported | Built in (Query insights) |
+| Cumulative lock statistics (`pg_stat_lock`) | Reported as unsupported | Reported as unsupported | Reported as unsupported | Built in (Activity & Health) |
+| Recovery health (`pg_stat_recovery`) | Reported as unsupported | Reported as unsupported | Reported as unsupported | Built in (Replication health) |
+| `EXPLAIN ANALYZE` Scan I/O (`IO`) & passive `PLAN_ADVICE` | Standard `EXPLAIN` | Standard `EXPLAIN` | Standard `EXPLAIN` | Built in (SQL Workbench) |
+| Startup & auth notice buffering (once per connection) | Built in | Built in | Built in (`md5_password_warnings` on password set) | Built in (MD5 login & expiring-password warnings) |
+
+## PostgreSQL 19 GA operational diagnostics
+
+The three PostgreSQL 19 statistics probes—**autovacuum priorities**, **cumulative lock statistics**, and **recovery health**—verify **both** `server_version_num >= 190000` and the live catalog view's column names, column types, and effective `SELECT` privileges inside a bounded read-only probe transaction. Each probe reports an explicit availability state—`AVAILABLE`, `UNSUPPORTED`, `RESTRICTED`, `UNAVAILABLE`, or `NOT_APPLICABLE`—so inaccessible or missing data is never displayed as zero.
+
+`EXPLAIN` enhancements (`IO` and `PLAN_ADVICE`) run inside the user's `EXPLAIN` transaction rather than a separate catalog probe and do not report an availability enum; they gate `IO` on `server_version_num >= 190000` and `PLAN_ADVICE` on `pg_catalog.pg_settings`.
+
+### Autovacuum priorities
+
+In **Query insights**, PostgreSQL 19 instances display the top 10 visible user tables and materialized views ordered by `pg_catalog.pg_stat_autovacuum_scores.score` descending, along with `xid_score`, `mxid_score`, `vacuum_score`, `vacuum_insert_score`, `analyze_score`, and current eligibility (`do_vacuum`, `do_analyze`, `for_wraparound`).
+
+- **Visibility boundary:** System schemas (`pg_*`, `information_schema`) are excluded, and rows are filtered to relations the connected role owns or holds an explicit table privilege on. Membership in `pg_read_all_stats` alone does not expose tables the role cannot otherwise inspect.
+- **Data integrity:** Any `NULL`, `NaN`, or infinite score causes the observation to report `UNAVAILABLE` instead of fabricating zero. Scores reflect current database-local priority rather than an exact worker processing queue.
+- **Older servers:** Hidden automatically when the server reports `UNSUPPORTED`.
+
+### Cumulative lock statistics
+
+In **Activity** and instance health checks, PostgreSQL 19 instances display cluster-wide lock counters from `pg_catalog.pg_stat_lock` (`locktype`, `waits`, `wait_time`, `fastpath_exceeded`, `stats_reset`).
+
+- **What the counters mean:** `waits` counts completed lock acquisitions that waited longer than `deadlock_timeout`, cumulative since each row's `stats_reset`. They complement live blocking chains rather than replacing them.
+- **Data integrity:** Masked `NULL` counter values are reported as `RESTRICTED`, and negative, non-finite, empty, or over-cardinality samples (above 64 lock types) are reported as `UNAVAILABLE`—never coerced to zero.
+
+### Recovery health
+
+In the **Replication** health check, PostgreSQL 19 instances inspect `pg_catalog.pg_stat_recovery` (`pause_state`, `promote_triggered`, `replay_end_lsn`, `replay_end_tli`) and distinguish server role and privilege state explicitly:
+
+| Target server and role | Reported recovery state | Health impact |
+| --- | --- | --- |
+| PostgreSQL 14–18 (primary or standby) | `UNSUPPORTED` | No additional recovery warning; base replication health still runs |
+| PostgreSQL 19 primary (or promoted standby) | `NOT_APPLICABLE` | No additional recovery warning (base replication health still reports missing replicas independently); after promotion, `pg_stat_recovery` returns no rows |
+| PostgreSQL 19 standby with restricted role (or `NOINHERIT` membership) | `RESTRICTED` | Warning; PostgreSQL's empty masked view is never treated as healthy |
+| PostgreSQL 19 standby with effective `pg_read_all_stats` | `AVAILABLE` | No additional recovery warning while `not paused` and `promote_triggered = false`; warns if `pause requested`, `paused`, or promotion is triggered (base replication health still reports WAL-receiver issues independently) |
+
+If `EXECUTE` on `pg_catalog.pg_stat_get_recovery()` is revoked (`SQLSTATE 42501`), Querylane isolates the failure into a partial error on `recovery` and preserves base replication health and all sibling health checks.
+
+### `EXPLAIN ANALYZE` Scan I/O and passive Planner advice
+
+- **Scan I/O:** On PostgreSQL 19 (`server_version_num >= 190000`), **Explain Analyze** adds PostgreSQL's `IO` option automatically and surfaces per-node scan and prefetch counters (`I/O Count`, `I/O Waits`, `Average I/O Size`, `Average I/Os In Progress`, `Average Prefetch Distance`, `Max Prefetch Distance`, and `Prefetch Capacity`) in the plan inspector. Plain **Explain** runs the planning command without executing the underlying statement.
+- **Planner advice:** When an administrator has already loaded `pg_plan_advice` in Querylane's target session (detected via `pg_catalog.pg_settings` for `pg_plan_advice.advice`), Querylane requests `PLAN_ADVICE` and displays **Generated plan advice** separately from **Supplied plan advice**. Querylane never loads `pg_plan_advice` or applies advice.
+
+## Cross-version correctness and safety guarantees
+
+- **`INCLUDE`-column key correctness:** Column metadata and row-identity discovery slice PostgreSQL's `pg_index.indkey` using `indnkeyatts` (`(indkey::smallint[])[0:indnkeyatts - 1]`), so covering `INCLUDE` columns are never misclassified as primary-key or unique-key columns.
+- **`oid8` and `regdatabase` types:** Built-in PostgreSQL 19 OIDs (`oid8`, `_oid8`, `regdatabase`, `_regdatabase`) are recognized without extra catalog lookups. `oid8` preserves exact unsigned 64-bit decimal precision across `0` through `18446744073709551615` for display, keyset pagination cursors, and full-value cell lookups, while `regdatabase` is read as its database-name string.
+- **Rewrite-safe physical row identity:** On tables without a valid primary key, opaque full-value cell tokens bind `tableoid`, `pg_relation_filenode(tableoid)`, `xmin`, and `ctid`, while continuation page tokens hash every descendant relation's `(oid:relfilenode)` generation under an `AccessShare` lock. Table rewrites (`REPACK`, `CLUSTER`, `VACUUM FULL`) invalidate **both** physical cell tokens and continuation page tokens, while ordinary tuple `UPDATE`s invalidate affected physical cell tokens without invalidating offset continuation tokens; `tableoid` disambiguates colliding `ctid` values across partitions.
+- **Foreign table safety:** Foreign tables and partitioned tables with foreign descendants (`relkind = 'f'`) never advertise physical `ctid` identities or mint opaque cell tokens. On PostgreSQL 19, `postgres_fdw` also propagates Querylane's local `READ ONLY` transaction to remote sessions.
+- **Schema-qualified `pg_stat_statements`:** Query insights and instance health discover `pg_stat_statements` from `pg_catalog.pg_extension` and `pg_catalog.pg_namespace` and quote the schema name, working even when the extension is installed outside `search_path`. If `shared_preload_libraries` is hidden from a non-superuser role, Querylane infers preloaded status when the view is queryable and reports unavailable query statistics explicitly rather than returning zero.
+- **Startup authentication notices:** Querylane buffers PostgreSQL startup and authentication notices—including PostgreSQL 19 MD5 login deprecation warnings (`md5_password_warnings`, which warned only when setting passwords in PG 18 and added post-authentication login warnings in PG 19) and PG 19 `password_expiration_warning_threshold` warnings—once per physical connection across supported versions and delivers them to the first notice-capturing request without leaking across pooled requests. Sessions cap delivery at 100 notices and 4,096 UTF-8 bytes per notice, preserving final notices when streams stop at a row limit or close early.
+
+## Roles and visibility
+
+Querylane checks effective privileges in the connected session using `pg_has_role(current_user, ..., 'USAGE')` rather than raw group membership. A role granted `pg_monitor` or `pg_read_all_stats` with `NOINHERIT` does **not** automatically gain statistics visibility unless the session activates it.
+
+- Grant `INHERIT` with `pg_monitor` (or `pg_read_all_stats`) on each monitored instance to unlock replication, recovery, lock statistics, and full activity visibility. See [Deploy Querylane](/get-started/deploy-querylane#5-create-a-role-on-each-server-you-register).
+- Use a dedicated non-owner login with `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`; PostgreSQL enforces row-level security (RLS) under the connected role (table owners still bypass RLS unless `FORCE ROW LEVEL SECURITY` is set), and Querylane never requires superuser credentials.
+- For the **meta database**, Querylane runs pending schema migrations automatically on startup using the configured meta database connection, so that login must own the meta database as described in [Configure Querylane](/get-started/configure-querylane).
+
+## Not yet enabled operational controls
+
+Querylane remains deliberately read-first. Newer PostgreSQL 19 server features that perform physical rewrites, load modules, or coordinate cluster cutovers are **not** automated or exposed as write actions:
+
+| PostgreSQL 19 capability | Current Querylane boundary | Why it remains deferred |
+| --- | --- | --- |
+| **`REPACK` (and `CLUSTER` / `VACUUM` / `ANALYZE`)** | Explicitly blocked by the SQL workbench preflight (`REPACK` is blocked even though PostgreSQL 19 permits it inside a read-only transaction). Operators may observe running rewrites via `pg_catalog.pg_stat_progress_repack`. | Executing physical rewrites requires explicit authorization, table eligibility checks, disk/WAL capacity guardrails, lock/cancellation recovery, and post-rewrite token invalidation UX. |
+| **`pg_plan_advice` loading or advice application** | Passive inspection only when `pg_plan_advice` is already loaded in the session. Querylane never runs `LOAD 'pg_plan_advice'` or modifies `pg_plan_advice.advice`. | Module loading, session/cluster scope, and rollback governance belong to explicit DBA change control. |
+| **Automated `WAIT FOR LSN` standby routing** | Operators can run a single manual bounded `WAIT FOR LSN '...' WITH (TIMEOUT '...', NO_THROW)` query in the workbench against a physical standby. Querylane does not perform automatic primary-to-standby routing or LSN tracking. | Automatic read-your-writes routing requires topology validation, bounded timeout policy, and timeline/promotion handling across pools. |
+| **Logical replication sequence cutovers & bulk `COPY`** | Not exposed as write actions; Querylane's JSON export exports selected loaded result rows only. | Creating subscriptions, running `ALTER SUBSCRIPTION ... REFRESH SEQUENCES`, and bulk server-side `COPY` require dedicated authorized admin sessions. |
+
+See [Use Querylane](/use-querylane#postgresql-19-operations) for day-to-day PostgreSQL 19 investigation workflows and [Operate Querylane](/get-started/operate-querylane) for backup, upgrade, and rollback procedures.
