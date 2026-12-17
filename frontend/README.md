@@ -51,6 +51,8 @@ If you clear Bun's shared cache, reinstall to restore the links.
 - `bun run test:visual:update` - regenerate Linux visual baselines in the Playwright container
 - `bun run test:accessibility` - run dedicated Playwright accessibility checks with axe-core
 - `bun run perf:lighthouse` - build and generate local Lighthouse HTML/JSON reports
+- `bun run perf:react-profile` - collect or compare isolated opt-in React render-work profiles (see [docs/frontend/react-render-profiling.md](../docs/frontend/react-render-profiling.md))
+- `bun run perf:react-profile:controls` - run synthetic React profiling capability and normal-output isolation controls
 - `bun run lint` - run canonical Biome checks
 - `bun run lint:changed` - run canonical Biome checks only on changed frontend files
 - `bun run lint:fix` - apply canonical Biome fixes

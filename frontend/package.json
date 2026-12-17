@@ -26,6 +26,8 @@
     "perf:check": "bun run scripts/perf-budgets.ts",
     "perf:lighthouse": "bun run build && bun run lighthouse:ci && bun run lighthouse:summary",
     "perf:lighthouse:public": "bun run build && bun run lighthouse:public",
+    "perf:react-profile": "bun scripts/react-profile.ts",
+    "perf:react-profile:controls": "bun scripts/verify-react-profile-runtime.ts",
     "preview": "rsbuild preview",
     "quality:changed": "bun run lint && bun run doctor:changed && bun run type:check && bun run test:unit:changed && bun run test:integration:changed && bun run test:browser:changed",
     "quality:gate": "bun run lint && bun run doctor && bun run type:check && bun run build && bun run test:unit && bun run test:integration",
