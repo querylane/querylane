@@ -46,3 +46,18 @@ jobs:
       rolling_tag: docs-edge
       sha_prefix: docs-sha-
       cache_scope: querylane-docs-publish
+
+  validate-decision-docs:
+    if: github.event.pull_request.draft != true
+    name: Validate decision docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Run decision record link and contract tests
+        run: bun test scripts/docs-decisions.test.ts
