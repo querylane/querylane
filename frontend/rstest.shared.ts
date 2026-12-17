@@ -44,7 +44,6 @@ export function createQuerylaneRstestDomConfig() {
     setupFiles: ["./rstest.setup.ts"],
     testEnvironment: {
       name: "happy-dom" as const,
-      // Rstest's auto prebundle only covers Happy DOM 20, not our pinned 21.
       prebundle: true,
     },
   };
