@@ -567,8 +567,7 @@ function check({
   }
 }
 
-async function runBundleBudgetCheck(input?: CollectBundleBudgetStatsInput) {
-  const stats = await collectBundleBudgetStats(input);
+function runBundleBudgetCheck(stats: BundleBudgetStats) {
   const failures = [
     ...stats.chartContractViolations,
     ...stats.productionContractViolations,
@@ -673,7 +672,7 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
-  await runBundleBudgetCheck();
+  runBundleBudgetCheck(await collectBundleBudgetStats());
 }
 
 export { collectBundleBudgetStats, runBundleBudgetCheck };

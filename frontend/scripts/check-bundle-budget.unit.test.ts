@@ -17,7 +17,11 @@ function createDistDir() {
   return dir;
 }
 
-function writeAsset(root: string, relativePath: string, contents: string) {
+function writeAsset(
+  root: string,
+  relativePath: string,
+  contents: string | Uint8Array
+) {
   const absolutePath = join(root, relativePath);
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, contents);
@@ -419,30 +423,31 @@ describe("opt-in agent bundle contract", () => {
       createHash("sha256").update(String(index)).digest("hex")
     ).join("");
     const input = agentAsset([agentSource], oversized);
-    await expect(runBundleBudgetCheck(input)).rejects.toThrow(
-      "deferred agent tools gzip"
-    );
+    const stats = await collectBundleBudgetStats(input);
+    expect(() => {
+      runBundleBudgetCheck(stats);
+    }).toThrow("deferred agent tools gzip");
   });
 });
 
 function payloadForGzipBytes(targetBytes: number) {
-  const source = Array.from({ length: 3000 }, (_, index) =>
-    createHash("sha256").update(String(index)).digest("hex")
-  ).join("");
+  // Deterministic raw bytes avoid the cost of Brotli-compressing hex text.
+  const source = createHash("shake256", { outputLength: targetBytes })
+    .update("core-budget")
+    .digest();
   let start = 0;
   let end = source.length;
-  // gzip implementations differ across platforms; target compressed bytes,
-  // rather than assuming a fixed number of hashes crosses the budget.
+  // Match the compressed size on this platform, not a fixed input length.
   while (start < end) {
     const middle = Math.floor((start + end) / 2);
-    const size = gzipSync(source.slice(0, middle)).byteLength;
+    const size = gzipSync(source.subarray(0, middle)).byteLength;
     if (size < targetBytes) {
       start = middle + 1;
     } else {
       end = middle;
     }
   }
-  return source.slice(0, start);
+  return source.subarray(0, start);
 }
 
 function coreBudgetFixture(targetKiB: number) {
@@ -461,7 +466,9 @@ test("accepts the approved Base UI plus SDK core allowance", async () => {
   const stats = await collectBundleBudgetStats(input);
   expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1080 * 1024);
   expect(stats.coreTotalGzip).toBeLessThan(1081 * 1024);
-  await expect(runBundleBudgetCheck(input)).resolves.toBeUndefined();
+  expect(() => {
+    runBundleBudgetCheck(stats);
+  }).not.toThrow();
 });
 
 test("rejects growth beyond the approved Base UI plus SDK core allowance", async () => {
@@ -469,5 +476,7 @@ test("rejects growth beyond the approved Base UI plus SDK core allowance", async
   const stats = await collectBundleBudgetStats(input);
   expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1105 * 1024);
   expect(stats.coreTotalGzip).toBeLessThan(1106 * 1024);
-  await expect(runBundleBudgetCheck(input)).rejects.toThrow("core total gzip");
+  expect(() => {
+    runBundleBudgetCheck(stats);
+  }).toThrow("core total gzip");
 });
