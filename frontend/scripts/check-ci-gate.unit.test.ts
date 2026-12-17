@@ -9,6 +9,7 @@ const HEAVY_JOBS = [
   "e2e",
   "visual",
   "build",
+  "build-redact",
 ];
 
 function needs(frontend: string, result: string) {

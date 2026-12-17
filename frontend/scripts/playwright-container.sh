@@ -18,6 +18,7 @@ docker run --rm --ipc=host \
   --volume /work/dist \
   --workdir /work \
   --env CI=1 \
+  --env "QUERYLANE_RENDERER=${QUERYLANE_RENDERER:-react}" \
   "${image}" \
   bash -c "npm install --global --prefix /tmp/querylane-playwright-toolchain --silent node@${node_version} bun@${bun_version} \
     && export PATH=/tmp/querylane-playwright-toolchain/bin:\$PATH \
