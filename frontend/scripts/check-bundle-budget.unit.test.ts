@@ -17,7 +17,11 @@ function createDistDir() {
   return dir;
 }
 
-function writeAsset(root: string, relativePath: string, contents: string) {
+function writeAsset(
+  root: string,
+  relativePath: string,
+  contents: string | Uint8Array
+) {
   const absolutePath = join(root, relativePath);
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, contents);
@@ -30,7 +34,39 @@ afterEach(() => {
 });
 
 describe("collectBundleBudgetStats", () => {
-  test("rejects chart runtime in the initial download", () => {
+  test("reuses asset measurements in HTML order without dropping repeated requests", async () => {
+    const distDir = createDistDir();
+    const indexHtmlPath = join(distDir, "index.html");
+    writeFileSync(
+      indexHtmlPath,
+      '<script src="/main.js"></script><link rel="stylesheet" href="/app.css"><script src="./main.js"></script>'
+    );
+    writeAsset(distDir, "main.js", "boot();");
+    writeAsset(distDir, "app.css", ".app { display: flex; }");
+
+    const stats = await collectBundleBudgetStats({ distDir, indexHtmlPath });
+    const main = stats.allAssets.find((asset) => asset.path === "main.js");
+    expect(stats.initialAssets.map((asset) => asset.path)).toEqual([
+      "main.js",
+      "app.css",
+      "main.js",
+    ]);
+    expect(stats.initialAssets[0]).toBe(main);
+    expect(stats.initialAssets[2]).toBe(main);
+    expect(stats.initialScriptGzip).toBe(2 * gzipSync("boot();").byteLength);
+  });
+
+  test("rejects a missing initial asset instead of undercounting it", async () => {
+    const distDir = createDistDir();
+    const indexHtmlPath = join(distDir, "index.html");
+    writeFileSync(indexHtmlPath, '<script src="/missing.js"></script>');
+
+    await expect(
+      collectBundleBudgetStats({ distDir, indexHtmlPath })
+    ).rejects.toThrow("missing.js");
+  });
+
+  test("rejects chart runtime in the initial download", async () => {
     const distDir = createDistDir();
     writeAsset(
       distDir,
@@ -46,7 +82,7 @@ describe("collectBundleBudgetStats", () => {
       })
     );
 
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -61,7 +97,7 @@ describe("collectBundleBudgetStats", () => {
     "@tanstack/charts/dist/motion.js",
     "@tanstack/charts/dist/spring.js",
     "d3-scale/src/index.js",
-  ])("rejects unused chart capability %s", (modulePath) => {
+  ])("rejects unused chart capability %s", async (modulePath) => {
     const distDir = createDistDir();
     writeAsset(distDir, "index.html", "<main></main>");
     writeAsset(distDir, "static/js/async/chart.js", "console.info('chart');");
@@ -73,7 +109,7 @@ describe("collectBundleBudgetStats", () => {
       })
     );
 
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -83,7 +119,7 @@ describe("collectBundleBudgetStats", () => {
     ]);
   });
 
-  test("allows SVG marks, compact scales and unrelated visualization D3", () => {
+  test("allows SVG marks, compact scales and unrelated visualization D3", async () => {
     const distDir = createDistDir();
     writeAsset(
       distDir,
@@ -123,7 +159,7 @@ describe("collectBundleBudgetStats", () => {
       })
     );
 
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -134,7 +170,7 @@ describe("collectBundleBudgetStats", () => {
     ]);
   });
 
-  test("keeps deferred visualization chunks out of the core total budget", () => {
+  test("keeps deferred visualization chunks out of the core total budget", async () => {
     const distDir = createDistDir();
     writeAsset(
       distDir,
@@ -174,7 +210,7 @@ describe("collectBundleBudgetStats", () => {
       "console.log('data explorer');"
     );
 
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -190,7 +226,7 @@ describe("collectBundleBudgetStats", () => {
     expect(stats.coreTotalGzip).toBeLessThan(stats.totalGzip);
   });
 
-  test("keeps deferred SQL highlighter chunks out of the core total budget", () => {
+  test("keeps deferred SQL highlighter chunks out of the core total budget", async () => {
     const distDir = createDistDir();
     writeAsset(
       distDir,
@@ -216,7 +252,7 @@ describe("collectBundleBudgetStats", () => {
       "console.log('data explorer');"
     );
 
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -232,7 +268,7 @@ describe("collectBundleBudgetStats", () => {
     expect(stats.coreTotalGzip).toBeLessThan(stats.totalGzip);
   });
 
-  test("reports raw, gzip, brotli, and initial request counts", () => {
+  test("reports raw, gzip, brotli, and initial request counts", async () => {
     const distDir = createDistDir();
     const indexHtmlPath = join(distDir, "index.html");
     const indexHtml =
@@ -246,7 +282,7 @@ describe("collectBundleBudgetStats", () => {
     writeAsset(distDir, "static/css/index.css", initialStyle);
     writeAsset(distDir, "static/js/async/feature.js", asyncScript);
 
-    const stats = collectBundleBudgetStats({ distDir, indexHtmlPath });
+    const stats = await collectBundleBudgetStats({ distDir, indexHtmlPath });
 
     expect(stats).toMatchObject({
       initialRaw:
@@ -268,7 +304,7 @@ describe("collectBundleBudgetStats", () => {
 
 test.each(["react-scan", "bippy"])(
   "rejects production profiler %s in a hashed bundle map",
-  (name) => {
+  async (name) => {
     const distDir = createDistDir();
     writeAsset(distDir, "index.html", "<main></main>");
     writeAsset(distDir, "static/js/async/hashed.js", "instrumentation();");
@@ -277,7 +313,7 @@ test.each(["react-scan", "bippy"])(
       "static/js/async/hashed.js.map",
       JSON.stringify({ sources: [`../../node_modules/${name}/dist/index.js`] })
     );
-    const stats = collectBundleBudgetStats({
+    const stats = await collectBundleBudgetStats({
       distDir,
       indexHtmlPath: join(distDir, "index.html"),
     });
@@ -287,7 +323,7 @@ test.each(["react-scan", "bippy"])(
   }
 );
 
-test("rejects an emitted profiler and external profiler script", () => {
+test("rejects an emitted profiler and external profiler script", async () => {
   const distDir = createDistDir();
   writeAsset(
     distDir,
@@ -295,7 +331,7 @@ test("rejects an emitted profiler and external profiler script", () => {
     '<script src="https://unpkg.com/react-scan@0.5.7/dist/auto.global.js"></script>'
   );
   writeAsset(distDir, "react-scan.js", "instrumentation();");
-  const stats = collectBundleBudgetStats({
+  const stats = await collectBundleBudgetStats({
     distDir,
     indexHtmlPath: join(distDir, "index.html"),
   });
@@ -307,7 +343,7 @@ test("rejects an emitted profiler and external profiler script", () => {
   );
 });
 
-test("allows production assets without profiling sources", () => {
+test("allows production assets without profiling sources", async () => {
   const distDir = createDistDir();
   writeAsset(
     distDir,
@@ -320,12 +356,11 @@ test("allows production assets without profiling sources", () => {
     "static/js/index.js.map",
     JSON.stringify({ sources: ["../../src/main.tsx"] })
   );
-  expect(
-    collectBundleBudgetStats({
-      distDir,
-      indexHtmlPath: join(distDir, "index.html"),
-    }).productionContractViolations
-  ).toEqual([]);
+  const stats = await collectBundleBudgetStats({
+    distDir,
+    indexHtmlPath: join(distDir, "index.html"),
+  });
+  expect(stats.productionContractViolations).toEqual([]);
 });
 
 describe("opt-in agent bundle contract", () => {
@@ -346,9 +381,9 @@ describe("opt-in agent bundle contract", () => {
     writeAsset(dir, `${agentPath}.map`, JSON.stringify({ sources }));
     return { distDir: dir, indexHtmlPath: join(dir, "index.html") };
   }
-  test("separately measures a pure agent-tools chunk without changing core caps", () => {
+  test("separately measures a pure agent-tools chunk without changing core caps", async () => {
     const input = agentAsset([agentSource]);
-    const stats = collectBundleBudgetStats(input);
+    const stats = await collectBundleBudgetStats(input);
     expect(stats.deferredAgentToolsGzip).toBe(
       gzipSync("console.info('opt-in agent');").byteLength
     );
@@ -362,12 +397,14 @@ describe("opt-in agent bundle contract", () => {
     "../../src/features/agent-drafts/instance-draft.ts",
     "../../src/features/agent-drafts/ui-observation.ts",
     "../../node_modules/@ui-sdk/core/dist/components/button/button.js",
-  ])("keeps mixed or eager modules in core: %s", (source) => {
-    const stats = collectBundleBudgetStats(agentAsset([agentSource, source]));
+  ])("keeps mixed or eager modules in core: %s", async (source) => {
+    const stats = await collectBundleBudgetStats(
+      agentAsset([agentSource, source])
+    );
     expect(stats.deferredAgentToolsGzip).toBe(0);
     expect(stats.coreTotalGzip).toBe(stats.totalGzip);
   });
-  test("rejects native tools accidentally imported into the initial download", () => {
+  test("rejects native tools accidentally imported into the initial download", async () => {
     const input = agentAsset([agentSource]);
     writeAsset(
       input.distDir,
@@ -376,41 +413,41 @@ describe("opt-in agent bundle contract", () => {
         sources: ["../../node_modules/@ui-sdk/core/dist/page/agent/agent.js"],
       })
     );
-    expect(
-      collectBundleBudgetStats(input).productionContractViolations
-    ).toEqual([
+    const stats = await collectBundleBudgetStats(input);
+    expect(stats.productionContractViolations).toEqual([
       "Agent tools must stay opt-in and deferred: static/js/index.js",
     ]);
   });
-  test("the real checker rejects an oversized optional agent chunk", () => {
+  test("the real checker rejects an oversized optional agent chunk", async () => {
     const oversized = Array.from({ length: 3000 }, (_, index) =>
       createHash("sha256").update(String(index)).digest("hex")
     ).join("");
     const input = agentAsset([agentSource], oversized);
+    const stats = await collectBundleBudgetStats(input);
     expect(() => {
-      runBundleBudgetCheck(input);
+      runBundleBudgetCheck(stats);
     }).toThrow("deferred agent tools gzip");
   });
 });
 
 function payloadForGzipBytes(targetBytes: number) {
-  const source = Array.from({ length: 3000 }, (_, index) =>
-    createHash("sha256").update(String(index)).digest("hex")
-  ).join("");
+  // Deterministic raw bytes avoid the cost of Brotli-compressing hex text.
+  const source = createHash("shake256", { outputLength: targetBytes })
+    .update("core-budget")
+    .digest();
   let start = 0;
   let end = source.length;
-  // gzip implementations differ across platforms; target compressed bytes,
-  // rather than assuming a fixed number of hashes crosses the budget.
+  // Match the compressed size on this platform, not a fixed input length.
   while (start < end) {
     const middle = Math.floor((start + end) / 2);
-    const size = gzipSync(source.slice(0, middle)).byteLength;
+    const size = gzipSync(source.subarray(0, middle)).byteLength;
     if (size < targetBytes) {
       start = middle + 1;
     } else {
       end = middle;
     }
   }
-  return source.slice(0, start);
+  return source.subarray(0, start);
 }
 
 function coreBudgetFixture(targetKiB: number) {
@@ -424,22 +461,22 @@ function coreBudgetFixture(targetKiB: number) {
   return { distDir, indexHtmlPath: join(distDir, "index.html") };
 }
 
-test("accepts the approved Base UI plus SDK core allowance", () => {
+test("accepts the approved Base UI plus SDK core allowance", async () => {
   const input = coreBudgetFixture(1080);
-  const stats = collectBundleBudgetStats(input);
+  const stats = await collectBundleBudgetStats(input);
   expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1080 * 1024);
   expect(stats.coreTotalGzip).toBeLessThan(1081 * 1024);
   expect(() => {
-    runBundleBudgetCheck(input);
+    runBundleBudgetCheck(stats);
   }).not.toThrow();
 });
 
-test("rejects growth beyond the approved Base UI plus SDK core allowance", () => {
+test("rejects growth beyond the approved Base UI plus SDK core allowance", async () => {
   const input = coreBudgetFixture(1105);
-  const stats = collectBundleBudgetStats(input);
+  const stats = await collectBundleBudgetStats(input);
   expect(stats.coreTotalGzip).toBeGreaterThanOrEqual(1105 * 1024);
   expect(stats.coreTotalGzip).toBeLessThan(1106 * 1024);
   expect(() => {
-    runBundleBudgetCheck(input);
+    runBundleBudgetCheck(stats);
   }).toThrow("core total gzip");
 });

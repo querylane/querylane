@@ -1,12 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { availableParallelism } from "node:os";
+import { join, posix, resolve } from "node:path";
 import process from "node:process";
-import { brotliCompressSync, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, gzipSync } from "node:zlib";
 import { z } from "zod";
 import { isNonEmptyString } from "../src/lib/value-guards";
 import { isAgentToolsModulePath } from "./agent-bundle-contract";
 
 const BYTES_PER_KIB = 1024;
+const MAX_BROTLI_JOBS = 8;
+const compressBrotli = promisify(brotliCompress);
 const SCRIPT_DIR = import.meta.dirname;
 const DIST_DIR = join(SCRIPT_DIR, "..", "dist");
 const INDEX_HTML_PATH = join(DIST_DIR, "index.html");
@@ -156,18 +160,6 @@ const budgets = {
 const kib = (bytes: number) => bytes / BYTES_PER_KIB;
 const formatKiB = (bytes: number) => `${kib(bytes).toFixed(1)} KiB`;
 
-function assetSizes(
-  distDir: string,
-  relativePath: string
-): Pick<BundleBudgetAsset, "brotli" | "gzip" | "raw"> {
-  const contents = readFileSync(join(distDir, relativePath));
-  return {
-    brotli: brotliCompressSync(contents).byteLength,
-    gzip: gzipSync(contents).byteLength,
-    raw: contents.byteLength,
-  };
-}
-
 function allBuildAssets(directory: string, prefix = ""): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -178,6 +170,38 @@ function allBuildAssets(directory: string, prefix = ""): string[] {
     }
     return BUILD_ASSET_EXTENSION_PATTERN.test(entry.name) ? [relativePath] : [];
   });
+}
+
+async function measureBuildAssets(distDir: string) {
+  const paths = allBuildAssets(distDir);
+  const entries = paths.entries();
+  const assets: BundleBudgetAsset[] = [];
+
+  // Bound Brotli memory and retain file order regardless of completion order.
+  async function measureNext(): Promise<void> {
+    const entry = entries.next();
+    if (entry.done === true) {
+      return;
+    }
+    const [index, path] = entry.value;
+    const contents = readFileSync(join(distDir, path));
+    const brotli = await compressBrotli(contents);
+    assets[index] = {
+      path,
+      brotli: brotli.byteLength,
+      gzip: gzipSync(contents).byteLength,
+      raw: contents.byteLength,
+    };
+    await measureNext();
+  }
+
+  const concurrency = Math.min(
+    availableParallelism(),
+    MAX_BROTLI_JOBS,
+    paths.length
+  );
+  await Promise.all(Array.from({ length: concurrency }, measureNext));
+  return assets;
 }
 
 function initialAssetPaths(indexHtml: string): string[] {
@@ -195,7 +219,7 @@ function initialAssetPaths(indexHtml: string): string[] {
     if (!(assetPath.endsWith(".js") || assetPath.endsWith(".css"))) {
       continue;
     }
-    files.push(assetPath.replace(LEADING_SLASH_PATTERN, ""));
+    files.push(posix.normalize(assetPath.replace(LEADING_SLASH_PATTERN, "")));
   }
   return files;
 }
@@ -328,24 +352,25 @@ function isDeferredSqlHighlighterAsset(distDir: string, relativePath: string) {
   });
 }
 
-function collectBundleBudgetStats({
+async function collectBundleBudgetStats({
   distDir = DIST_DIR,
   indexHtmlPath = INDEX_HTML_PATH,
-}: CollectBundleBudgetStatsInput = {}): BundleBudgetStats {
+}: CollectBundleBudgetStatsInput = {}): Promise<BundleBudgetStats> {
   if (!existsSync(indexHtmlPath)) {
     throw new Error("Missing dist/index.html. Run `bun run build` first.");
   }
 
   const indexHtml = readFileSync(indexHtmlPath, "utf-8");
   const files = initialAssetPaths(indexHtml);
-  const initialAssets = files.map((path) => ({
-    path,
-    ...assetSizes(distDir, path),
-  }));
-  const allAssets = allBuildAssets(distDir).map((path) => ({
-    path,
-    ...assetSizes(distDir, path),
-  }));
+  const allAssets = await measureBuildAssets(distDir);
+  const assetsByPath = new Map(allAssets.map((asset) => [asset.path, asset]));
+  const initialAssets = files.map((path) => {
+    const asset = assetsByPath.get(path);
+    if (asset === undefined) {
+      throw new Error(`Missing initial bundle asset: ${path}`);
+    }
+    return asset;
+  });
   const deferredVisualizationAssets = allAssets.filter((asset) =>
     isDeferredVisualizationAsset(distDir, asset.path)
   );
@@ -542,8 +567,7 @@ function check({
   }
 }
 
-function runBundleBudgetCheck(input?: CollectBundleBudgetStatsInput) {
-  const stats = collectBundleBudgetStats(input);
+function runBundleBudgetCheck(stats: BundleBudgetStats) {
   const failures = [
     ...stats.chartContractViolations,
     ...stats.productionContractViolations,
@@ -648,7 +672,7 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
-  runBundleBudgetCheck();
+  runBundleBudgetCheck(await collectBundleBudgetStats());
 }
 
 export { collectBundleBudgetStats, runBundleBudgetCheck };
