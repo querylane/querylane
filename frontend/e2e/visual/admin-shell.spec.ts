@@ -1,9 +1,14 @@
 import {
+  ADMIN_SHELL_FIXTURE,
   LONG_DATABASE_NAME,
   LONG_INSTANCE_NAME,
 } from "../../src/test/fixtures/console-resource-fixtures";
 import { expect, test } from "../tests/base";
-import { openAdminShell } from "./console-resource-fixtures";
+import {
+  DATABASE_URL,
+  mockConsoleResources,
+  openAdminShell,
+} from "./console-resource-fixtures";
 import { expectActiveElement } from "./focus";
 
 // The real app shell (sidebar, header, overlays) around the database overview.
@@ -106,6 +111,29 @@ for (const { name, width } of [
   test.describe(`${name} shell`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ height: 900, width });
+    });
+
+    test("keeps the full database tooltip inside the viewport", async ({
+      page,
+    }) => {
+      const database = {
+        ...ADMIN_SHELL_FIXTURE.database,
+        displayName:
+          "WWW_WAREHOUSE_MOVEMENT_WEEKLY_SUMMARY_WW_WMS_WAREHOUSE_RAW_VIEW",
+      };
+      await mockConsoleResources(page, {
+        ...ADMIN_SHELL_FIXTURE,
+        database,
+        databases: [database],
+      });
+      await page.goto(DATABASE_URL);
+      await page
+        .getByRole("button", { name: `Database: ${database.displayName}` })
+        .getByText(database.displayName)
+        .hover();
+      const tooltip = page.getByRole("tooltip");
+      await expect(tooltip).toHaveText(database.displayName);
+      await expect(tooltip).toBeInViewport({ ratio: 1 });
     });
 
     test("keeps a compact header without the desktop sidebar", async ({

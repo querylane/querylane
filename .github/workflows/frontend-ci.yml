@@ -364,7 +364,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           QUALITY_BASE_REF: origin/${{ github.base_ref }}
-        run: bun run scripts/run-react-doctor-ci.ts
+        run: bun run doctor --publish
 
   gate:
     name: Frontend Quality Gate

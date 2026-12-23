@@ -42,7 +42,7 @@ test("animation frames use the runner's fake timers", () => {
     requestAnimationFrame(callback);
     expect(callback).not.toHaveBeenCalled();
     rs.advanceTimersByTime(16);
-    expect(callback).toHaveBeenCalledOnce();
+    expect(callback).toHaveBeenCalledTimes(1);
   } finally {
     rs.useRealTimers();
   }

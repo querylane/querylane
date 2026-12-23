@@ -1,210 +1,110 @@
 #!/usr/bin/env bun
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import process from "node:process";
-import { isNonEmptyString } from "../src/lib/value-guards";
+import { z } from "zod";
 
-interface LighthouseAudit {
-  displayValue?: unknown;
-  numericValue?: unknown;
-}
-
-interface LighthouseCategory {
-  score?: unknown;
-}
-
-interface LighthouseReportLike {
-  audits?: unknown;
-  categories?: unknown;
-  fetchTime?: unknown;
-  finalDisplayedUrl?: unknown;
-  finalUrl?: unknown;
-  requestedUrl?: unknown;
-}
-
-interface LighthouseSummaryRow {
-  accessibility: string;
-  bestPractices: string;
-  cumulativeLayoutShift: string;
-  fetchedAt: string;
-  firstContentfulPaint: string;
-  interactive: string;
-  largestContentfulPaint: string;
-  performance: string;
-  seo: string;
-  speedIndex: string;
-  totalBlockingTime: string;
-  url: string;
-}
-
-const DEFAULT_REPORT_DIR = "dist/lighthouse";
+const DEFAULT_REPORT_DIR = join(
+  import.meta.dirname,
+  "..",
+  "test-results/lighthouse"
+);
 const SCORE_SCALE = 100;
+const manifestSchema = z
+  .array(
+    z.object({
+      jsonPath: z.string().endsWith(".report.json"),
+    })
+  )
+  .nonempty();
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+const audit = z.object({
+  displayValue: z.string().trim().min(1).optional(),
+  numericValue: z.number().nonnegative(),
+});
+const category = z.object({ score: z.number().min(0).max(1) });
+// Require the same metrics as lighthouserc.cjs. A missing score is not a pass.
+const reportSchema = z.object({
+  audits: z.object({
+    "cumulative-layout-shift": audit,
+    "first-contentful-paint": audit,
+    interactive: audit,
+    "largest-contentful-paint": audit,
+    "speed-index": audit,
+    "total-blocking-time": audit,
+  }),
+  categories: z.object({
+    accessibility: category,
+    "best-practices": category,
+    performance: category,
+    seo: category,
+  }),
+  fetchTime: z.iso.datetime(),
+  finalDisplayedUrl: z.url().optional(),
+  finalUrl: z.url().optional(),
+  requestedUrl: z.url(),
+});
+
+function formatCategory({ score }: z.infer<typeof category>) {
+  return Math.round(score * SCORE_SCALE);
 }
 
-function getString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0
-    ? value
-    : undefined;
+function formatAudit({ displayValue, numericValue }: z.infer<typeof audit>) {
+  return displayValue ?? String(numericValue);
 }
 
-function getNumericScore(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
+function summaryRow(report: z.infer<typeof reportSchema>) {
+  const { audits, categories } = report;
+  const cells = [
+    report.finalDisplayedUrl ?? report.finalUrl ?? report.requestedUrl,
+    formatCategory(categories.performance),
+    formatCategory(categories.accessibility),
+    formatCategory(categories["best-practices"]),
+    formatCategory(categories.seo),
+    formatAudit(audits["first-contentful-paint"]),
+    formatAudit(audits["largest-contentful-paint"]),
+    formatAudit(audits["speed-index"]),
+    formatAudit(audits["total-blocking-time"]),
+    formatAudit(audits.interactive),
+    formatAudit(audits["cumulative-layout-shift"]),
+  ];
+  return `| ${cells.join(" | ")} |`;
 }
 
-function readAudit(
-  report: LighthouseReportLike,
-  auditId: string
-): LighthouseAudit | undefined {
-  if (!isRecord(report.audits)) {
-    return undefined;
-  }
-
-  const audit = report.audits[auditId];
-  return isRecord(audit) ? audit : undefined;
-}
-
-function readCategory(
-  report: LighthouseReportLike,
-  categoryId: string
-): LighthouseCategory | undefined {
-  if (!isRecord(report.categories)) {
-    return undefined;
-  }
-
-  const category = report.categories[categoryId];
-  return isRecord(category) ? category : undefined;
-}
-
-function formatCategoryScore(report: LighthouseReportLike, categoryId: string) {
-  const score = getNumericScore(readCategory(report, categoryId)?.score);
-  if (score === undefined) {
-    return "-";
-  }
-
-  return String(Math.round(score * SCORE_SCALE));
-}
-
-function formatAuditValue(report: LighthouseReportLike, auditId: string) {
-  const audit = readAudit(report, auditId);
-  const displayValue = getString(audit?.displayValue);
-  if (isNonEmptyString(displayValue)) {
-    return displayValue;
-  }
-
-  const numericValue = getNumericScore(audit?.numericValue);
-  if (numericValue === undefined) {
-    return "-";
-  }
-
-  return String(numericValue);
-}
-
-function getReportUrl(report: LighthouseReportLike) {
-  return (
-    getString(report.finalDisplayedUrl) ??
-    getString(report.finalUrl) ??
-    getString(report.requestedUrl) ??
-    "unknown URL"
-  );
-}
-
-function toSummaryRow(report: LighthouseReportLike): LighthouseSummaryRow {
-  return {
-    accessibility: formatCategoryScore(report, "accessibility"),
-    bestPractices: formatCategoryScore(report, "best-practices"),
-    cumulativeLayoutShift: formatAuditValue(report, "cumulative-layout-shift"),
-    fetchedAt: getString(report.fetchTime) ?? "-",
-    firstContentfulPaint: formatAuditValue(report, "first-contentful-paint"),
-    interactive: formatAuditValue(report, "interactive"),
-    largestContentfulPaint: formatAuditValue(
-      report,
-      "largest-contentful-paint"
-    ),
-    performance: formatCategoryScore(report, "performance"),
-    seo: formatCategoryScore(report, "seo"),
-    speedIndex: formatAuditValue(report, "speed-index"),
-    totalBlockingTime: formatAuditValue(report, "total-blocking-time"),
-    url: getReportUrl(report),
-  };
-}
-
-function summarizeLighthouseReports(reports: readonly unknown[]) {
-  const rows = reports.flatMap((report) =>
-    isRecord(report) ? [toSummaryRow(report)] : []
-  );
-
-  if (rows.length === 0) {
-    return [
-      "## Lighthouse Performance",
-      "",
-      "No Lighthouse report JSON files were found.",
-    ].join("\n");
-  }
-
-  const markdown = [
+function summarizeLighthouseReports(
+  reports: readonly z.infer<typeof reportSchema>[]
+) {
+  return [
     "## Lighthouse Performance",
     "",
     "Local Lighthouse snapshot using actual local Chrome timings, not throttled simulation. Bundle budgets remain the deterministic size guardrail.",
     "",
     "| URL | Perf | A11y | Best practices | SEO | FCP | LCP | Speed index | TBT | TTI | CLS |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-  ];
-
-  for (const row of rows) {
-    markdown.push(
-      `| ${row.url} | ${row.performance} | ${row.accessibility} | ${row.bestPractices} | ${row.seo} | ${row.firstContentfulPaint} | ${row.largestContentfulPaint} | ${row.speedIndex} | ${row.totalBlockingTime} | ${row.interactive} | ${row.cumulativeLayoutShift} |`
-    );
-  }
-
-  markdown.push(
+    ...reports.map((report) => summaryRow(report)),
     "",
-    "Targets: scored Lighthouse categories must be 100/100; FCP ≤ 0.5 s; LCP ≤ 1.2 s; Speed index ≤ 0.7 s; TBT ≤ 50 ms; TTI ≤ 1.0 s; CLS ≤ 0.01."
-  );
+    "Targets: scored Lighthouse categories must be 100/100; FCP ≤ 0.5 s; LCP ≤ 1.2 s; Speed index ≤ 0.7 s; TBT ≤ 50 ms; TTI ≤ 1.0 s; CLS ≤ 0.01.",
+  ].join("\n");
+}
 
-  return markdown.join("\n");
+function readJson(path: string): unknown {
+  return JSON.parse(readFileSync(path, "utf8"));
 }
 
 function loadLighthouseReports(reportDir: string) {
-  if (!existsSync(reportDir)) {
-    return [];
-  }
-
-  return readdirSync(reportDir, { withFileTypes: true })
-    .flatMap((entry) =>
-      entry.isFile() && entry.name.endsWith(".report.json")
-        ? [join(reportDir, entry.name)]
-        : []
-    )
-    .toSorted()
-    .flatMap((path) => {
-      try {
-        return [JSON.parse(readFileSync(path, "utf-8")) as unknown];
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(`Skipping invalid Lighthouse report ${path}: ${message}`);
-        return [];
-      }
-    });
-}
-
-function runLighthouseSummaryCli(argv: readonly string[]) {
-  const reportDir = argv[2] ?? DEFAULT_REPORT_DIR;
-  console.log(summarizeLighthouseReports(loadLighthouseReports(reportDir)));
+  // LHCI rewrites the manifest but retains older timestamped report files.
+  const manifest = manifestSchema.parse(
+    readJson(join(reportDir, "manifest.json"))
+  );
+  return manifest.map(({ jsonPath }) =>
+    reportSchema.parse(readJson(join(reportDir, basename(jsonPath))))
+  );
 }
 
 if (import.meta.main) {
-  runLighthouseSummaryCli(process.argv);
+  const reports = loadLighthouseReports(process.argv[2] ?? DEFAULT_REPORT_DIR);
+  console.log(summarizeLighthouseReports(reports));
 }
 
-export type { LighthouseSummaryRow };
-export {
-  loadLighthouseReports,
-  runLighthouseSummaryCli,
-  summarizeLighthouseReports,
-};
+export { loadLighthouseReports, summarizeLighthouseReports };

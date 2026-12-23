@@ -4,15 +4,15 @@
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@types/node": "26.6.5",
-    "blume": "2.2.7",
+    "blume": "2.3.0",
     "es-module-lexer": "3.0.2",
-    "node-html-parser": "9.0.7"
+    "node-html-parser": "9.0.20"
   },
   "packageManager": "bun@1.4.4",
   "private": true,
   "scripts": {
     "docs:api:generate": "buf generate --template buf.openapi.gen.yaml && bun scripts/finalize-openapi.ts",
-    "docs:audit": "blume audit",
+    "docs:audit": "blume audit --strict",
     "docs:build": "blume build --strict",
     "docs:check": "blume check --strict",
     "docs:dev": "blume dev",
@@ -28,7 +28,7 @@
   },
   "type": "module",
   "patchedDependencies": {
-    "blume@2.2.7": "patches/blume@2.2.7.patch"
+    "blume@2.3.0": "patches/blume@2.3.0.patch"
   },
   "overrides": {
     "@tailwindcss/typography@0.5.20>postcss-selector-parser": "6.1.5",

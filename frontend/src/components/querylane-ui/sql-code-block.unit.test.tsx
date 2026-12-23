@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "@rstest/core";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { SqlCodeBlock } from "@/components/querylane-ui/sql-code-block";
 
 afterEach(() => {
@@ -16,10 +16,11 @@ SELECT 'active' AS status;`;
 
     const { container } = render(<SqlCodeBlock sql={sql} />);
 
-    await waitFor(() => {
-      expect(
-        container.querySelector("[data-syntax-highlighter]")
-      ).not.toBeNull();
+    expect(container.querySelector("code.language-sql")?.textContent).toBe(sql);
+
+    // Wait for the lazy chunk itself, not a polling deadline on a cold worker.
+    await act(async () => {
+      await import("./sql-syntax-highlight-content");
     });
     const code = container.querySelector(
       'code.language-sql[data-syntax-highlighter="shiki"]'

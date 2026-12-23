@@ -290,6 +290,24 @@ test.describe("database overview", () => {
     );
   });
 
+  test("query insights fills phones, scales on tablets and caps on desktop", async ({
+    page,
+  }) => {
+    await mockConsoleResources(page, { queryInsights: queryInsights() });
+    await page.goto(DATABASE_URL);
+    await page.getByRole("button", { exact: true, name: "Insights" }).click();
+    const drawer = page.getByRole("dialog", { name: "Query insights" });
+    await expect(drawer).toBeVisible();
+
+    // At 1280px the 80vw rule and the 64rem cap coincide.
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await expect(drawer).toHaveCSS("width", "1024px");
+    await page.setViewportSize({ height: 900, width: 960 });
+    await expect(drawer).toHaveCSS("width", "768px");
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await expect(drawer).toHaveCSS("width", "390px");
+  });
+
   test("query insights drawer and its active filters", async ({ page }) => {
     await mockConsoleResources(page, { queryInsights: queryInsights() });
     await page.goto(DATABASE_URL);

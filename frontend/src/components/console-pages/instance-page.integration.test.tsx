@@ -13,6 +13,7 @@ import * as reactQueryActual from "@tanstack/react-query" with {
   rstest: "importActual",
 };
 import {
+  act,
   cleanup,
   fireEvent,
   render as renderReact,
@@ -640,7 +641,11 @@ async function renderInstanceConfiguration() {
       section="configuration"
     />
   );
-  await screen.findByRole("button", { name: "Save changes" });
+  // Wait for the actual split point instead of racing a cold module load.
+  await act(async () => {
+    await import("./instance-configuration-section");
+  });
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
   return result;
 }
 
