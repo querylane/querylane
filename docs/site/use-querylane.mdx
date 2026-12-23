@@ -71,7 +71,7 @@ Statement-level insights require `pg_stat_statements` and sufficient statistics 
 
 ### PostgreSQL 19 operations
 
-Connect to a PostgreSQL 19 instance to see cumulative lock counters in **Activity**, table scores and eligibility in **Query insights**, and replay and promotion details in the **Replication** health check. These diagnostics do not require upgrading other instances or Querylane's meta database.
+Connect to a PostgreSQL 19 instance to see cumulative lock counters in **Activity**, table scores and eligibility in **Query insights**, and replay and promotion details in the **Replication** health check. These diagnostics do not require upgrading other instances or Querylane's meta database. See [PostgreSQL compatibility](/postgresql-compatibility) for the tested PostgreSQL 14–19 matrix, privilege visibility rules, and diagnostic availability states.
 
 In **Explain Analyze**, select a scan operation to see **Scan I/O** when PostgreSQL reports it. Plain **Explain** does not execute the statement. If your administrator already loads [pg_plan_advice](https://www.postgresql.org/docs/19/pgplanadvice.html) in Querylane's database sessions, expand **Planner advice** to see generated advice separately from supplied advice and feedback. Querylane does not load the library or apply advice.
 
