@@ -13,10 +13,9 @@ project_name: querylane
 
 before:
   hooks:
-    # A developer's frontend/.env points the UI at a dev backend, and the build
-    # config loads it unconditionally; refuse instead of shipping that URL.
-    # (CI checkouts and the Docker context never contain it.)
-    - sh -c 'for f in frontend/.env frontend/.env.local frontend/.env.production frontend/.env.production.local; do if [ -e "$f" ]; then echo "$f would be baked into the release UI; move it aside for this build." >&2; exit 1; fi; done'
+    # A developer's frontend/.env or PUBLIC_API_BASE_URL points the UI at an
+    # alternate backend origin; refuse instead of baking it into the release UI.
+    - ./scripts/check-embedded-ui-env.sh
     # One frontend build, embedded into every binary via -tags embed_frontend.
     - sh -c "cd frontend && bun install --frozen-lockfile --ignore-scripts && bun run build"
     - rm -rf backend/frontend/dist

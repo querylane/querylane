@@ -1,0 +1,44 @@
+version: 3
+
+tasks:
+  prepare-frontend:
+    desc: Build the frontend bundle and stage it for Go embedding
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - ./scripts/check-embedded-ui-env.sh
+      - cd "{{.FRONTEND_ROOT}}" && bun install --frozen-lockfile --ignore-scripts && bun run build
+      - rm -rf "{{.BACKEND_ROOT}}/frontend/dist"
+      - cp -R "{{.FRONTEND_ROOT}}/dist" "{{.BACKEND_ROOT}}/frontend/dist"
+
+  build:
+    desc: Build a standalone CLI with the embedded Web UI (build/bin/querylane)
+    dir: "{{.BACKEND_ROOT}}"
+    vars:
+      CLI_VERSION:
+        sh: bun -p 'JSON.parse(require("node:fs").readFileSync("{{.FRONTEND_ROOT}}/package.json", "utf8")).version + "-dev"'
+    cmds:
+      - task: prepare-frontend
+      - mkdir -p "{{.ROOT_DIR}}/build/bin"
+      - >-
+        CGO_ENABLED=0 go build -trimpath -tags embed_frontend
+        -ldflags "-s -w -X main.version={{.CLI_VERSION}} -X github.com/querylane/querylane/backend/service/console.GitBranch={{.BRANCH_SLUG}}"
+        -o "{{.ROOT_DIR}}/build/bin/querylane" .
+
+  snapshot:
+    desc: Build local GoReleaser snapshot archives and Linux packages without publishing
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - ./scripts/check-embedded-ui-env.sh
+      - goreleaser release --snapshot --clean
+
+  test:
+    desc: Run packaging tests and build + smoke-test the standalone CLI binary
+    dir: "{{.ROOT_DIR}}"
+    vars:
+      CLI_VERSION:
+        sh: bun -p 'JSON.parse(require("node:fs").readFileSync("{{.FRONTEND_ROOT}}/package.json", "utf8")).version + "-dev"'
+    cmds:
+      - python3 scripts/smoke-cli.test.py -v
+      - bun test scripts/render-homebrew-formula.test.ts
+      - task: build
+      - python3 scripts/smoke-cli.py build/bin/querylane "{{.CLI_VERSION}}"
