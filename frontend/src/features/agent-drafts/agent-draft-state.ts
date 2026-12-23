@@ -9,16 +9,21 @@ interface UiActivity {
   reason: string;
   source: string;
 }
+
 interface AgentDraftState {
   activity: UiActivity[];
   approvalGuard: ((action: AgentAction) => boolean) | null;
   clearDraft: (() => void) | null;
+  reviewPending: boolean;
 }
+
 const useAgentDraftStore = create<AgentDraftState>()(() => ({
   activity: [],
+  reviewPending: false,
   approvalGuard: null,
   clearDraft: null,
 }));
 
 export type { UiActivity };
+
 export { useAgentDraftStore };

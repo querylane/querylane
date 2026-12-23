@@ -1,17 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { dataExplorerSearchSchema } from "@/features/data-explorer/data-explorer-route-search";
+import { preloadSelectedTableDetail } from "@/features/data-explorer/objects/lazy-table-detail";
 import { DatabaseExplorerRoute } from "@/routes/instances/$instanceId/databases/$databaseId/database-explorer-page";
-import { preloadSelectedTableDetail } from "@/routes/instances/$instanceId/databases/$databaseId/database-explorer-preload";
 
 export const Route = createFileRoute(
   "/instances/$instanceId/databases/$databaseId/explorer"
 )({
+  beforeLoad: ({ search }) => {
+    preloadSelectedTableDetail(search);
+  },
   component: DatabaseExplorerRoute,
   loader: async ({ context, deps, params }) => {
-    preloadSelectedTableDetail(deps);
     const { explorerRouteDataQueries, prefetchRouteData } = await import(
-      "@/lib/route-data-prefetch"
+      "@/lib/routes/data-prefetch"
     );
+
     prefetchRouteData(
       context,
       explorerRouteDataQueries({

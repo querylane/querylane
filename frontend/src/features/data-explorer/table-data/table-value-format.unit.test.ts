@@ -1,31 +1,28 @@
 import { create } from "@bufbuild/protobuf";
 import { NullValue } from "@bufbuild/protobuf/wkt";
 import { describe, expect, test } from "@rstest/core";
-import {
-  type FormattedCell,
-  formatTableCell,
-} from "@/features/data-explorer/table-data/table-value-format";
+import type { FormattedCell } from "@/features/data-explorer/table-data/table-value-format";
+import { formatTableCell } from "@/features/data-explorer/table-data/table-value-format";
+import type { TableValue } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   TableCellSchema,
   TableResultColumnSchema,
-  type TableValue,
   TableValueSchema,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import { DataType } from "@/protogen/querylane/console/v1alpha1/table_pb";
 
-function column(dataType = DataType.STRING, rawType = "text") {
-  return create(TableResultColumnSchema, {
+const column = (dataType = DataType.STRING, rawType = "text") =>
+  create(TableResultColumnSchema, {
     columnName: "value",
     dataType,
     rawType,
   });
-}
 
-function cell(
+const cell = (
   kind: TableValue["kind"],
   options: { fullSizeBytes?: bigint; truncated?: boolean } = {}
-) {
-  return create(TableCellSchema, {
+) =>
+  create(TableCellSchema, {
     ...(options.fullSizeBytes === undefined
       ? {}
       : { fullSizeBytes: options.fullSizeBytes }),
@@ -34,7 +31,6 @@ function cell(
       : { truncated: options.truncated }),
     value: create(TableValueSchema, { kind }),
   });
-}
 
 describe("formatTableCell", () => {
   test("treats missing and explicit null cells as SQL NULL", () => {
@@ -46,6 +42,7 @@ describe("formatTableCell", () => {
     } satisfies FormattedCell;
 
     expect(formatTableCell(undefined, column())).toEqual(expected);
+
     expect(
       formatTableCell(
         cell({ case: "nullValue", value: NullValue.NULL_VALUE }),
@@ -72,12 +69,11 @@ describe("formatTableCell", () => {
     expect(
       formatTableCell(cell({ case: "int64Value", value: 42n }), column())
     ).toMatchObject({ display: "42", kind: "number" });
+
     expect(
-      formatTableCell(
-        cell({ case: "doubleValue", value: 12.345_678_9 }),
-        column()
-      )
-    ).toMatchObject({ display: "12.345679", kind: "number" });
+      formatTableCell(cell({ case: "doubleValue", value: 2 / 3 }), column())
+    ).toMatchObject({ display: "0.666667", kind: "number" });
+
     expect(
       formatTableCell(
         cell({ case: "numericValue", value: "1234567890.123456789" }),
@@ -96,6 +92,7 @@ describe("formatTableCell", () => {
         column(DataType.BINARY)
       )
     ).toMatchObject({ display: "‹120.6 KB›", isTruncated: true });
+
     expect(
       formatTableCell(
         cell({ case: "bytesValue", value: new Uint8Array() }),
@@ -187,12 +184,14 @@ test("formats empty timestamps, JSON values, and byte values without full size",
   expect(
     formatTableCell(cell({ case: "timestampValue", value: "" }), column())
   ).toMatchObject({ display: "", kind: "timestamp" });
+
   expect(
     formatTableCell(
       cell({ case: "jsonValue", value: '{"ok":true}' }, { truncated: true }),
       column(DataType.JSON)
     )
   ).toMatchObject({ display: '{"ok":true}', isTruncated: true, kind: "json" });
+
   expect(
     formatTableCell(
       cell({

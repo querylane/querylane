@@ -14,12 +14,6 @@ interface KeyboardShortcutConflictCandidate {
   scope: KeyboardShortcutScope;
 }
 
-interface KeyboardShortcutConflict {
-  binding: string;
-  ids: string[];
-  scope: KeyboardShortcutScope;
-}
-
 type KeyboardShortcutGroup =
   "Data grid" | "General" | "Navigation" | "SQL workbench";
 
@@ -30,21 +24,21 @@ interface KeyboardShortcutDefinition extends KeyboardShortcutConflictCandidate {
   kind: "handled" | "native";
 }
 
-function keyboardShortcutBindingKey(binding: KeyboardShortcutBinding): string {
-  return binding
+const keyboardShortcutBindingKey = (binding: KeyboardShortcutBinding) =>
+  binding
     .map((stroke) => {
       const modifiers = [
         stroke.primary ? "mod" : null,
         stroke.shift ? "shift" : null,
       ].filter(Boolean);
+
       return [...modifiers, stroke.key.toLowerCase()].join("+");
     })
     .join(" ");
-}
 
-function findKeyboardShortcutConflicts(
+const findKeyboardShortcutConflicts = (
   candidates: readonly KeyboardShortcutConflictCandidate[]
-): KeyboardShortcutConflict[] {
+) => {
   const bindings = new Map<
     string,
     { binding: string; ids: string[]; scope: KeyboardShortcutScope }
@@ -55,6 +49,7 @@ function findKeyboardShortcutConflicts(
       const bindingKey = keyboardShortcutBindingKey(binding);
       const identity = `${candidate.scope}:${bindingKey}`;
       const existing = bindings.get(identity);
+
       if (existing) {
         existing.ids.push(candidate.id);
       } else {
@@ -68,7 +63,7 @@ function findKeyboardShortcutConflicts(
   }
 
   return [...bindings.values()].filter(({ ids }) => ids.length > 1);
-}
+};
 
 const KEYBOARD_SHORTCUTS = [
   {
@@ -332,22 +327,10 @@ if (import.meta.env.DEV && KEYBOARD_SHORTCUT_CONFLICTS.length > 0) {
   const conflictSummary = KEYBOARD_SHORTCUT_CONFLICTS.map(
     ({ binding, ids, scope }) => `${scope}:${binding} (${ids.join(", ")})`
   ).join("; ");
+
   throw new Error(`Keyboard shortcut conflicts: ${conflictSummary}`);
 }
 
-type KeyboardShortcutId = (typeof KEYBOARD_SHORTCUTS)[number]["id"];
+export type { KeyboardShortcutGroup, KeyboardShortcutScope };
 
-export type {
-  KeyboardShortcutBinding,
-  KeyboardShortcutConflictCandidate,
-  KeyboardShortcutDefinition,
-  KeyboardShortcutGroup,
-  KeyboardShortcutId,
-  KeyboardShortcutScope,
-  KeyboardShortcutStroke,
-};
-export {
-  findKeyboardShortcutConflicts,
-  KEYBOARD_SHORTCUTS,
-  keyboardShortcutBindingKey,
-};
+export { KEYBOARD_SHORTCUTS, keyboardShortcutBindingKey };

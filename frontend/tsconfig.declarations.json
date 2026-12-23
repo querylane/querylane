@@ -11,5 +11,5 @@
     "allowJs": false,
     "checkJs": false
   },
-  "include": ["scripts/perf-budgets.ts", "src/lib/value-guards.ts"]
+  "include": ["quality/performance/perf-budgets.ts", "src/lib/value-guards.ts"]
 }

@@ -440,7 +440,7 @@ This is where the UI sends a server `filter`, and it requires **splitting the da
 - **Facets cost:** no count RPC is needed in this iteration. Existing bounded summary responses drive
   kind availability and counts; filtered table responses never overwrite that state.
 
-Honor `frontend/AGENTS.md`: keep the `useTransport` and `useQuery` pattern in `role.ts`; build requests
+Honor `frontend/AGENTS.md`: keep the `useTransport` and `useQuery` pattern in `hooks/api/role/`; build requests
 with `create(Schema, …)`; keep `filter` and `pageToken` in client state and the query key.
 
 ## 8. Testing plan
@@ -533,7 +533,7 @@ assertions for `rawsql`, focused adapter assertions for `jet`, and no `-short` g
   `openRoleDatabaseSession` and its call sites.
 - `storage/catalog/`: mark the §5.8 fields `Filterable` and pass canonical AIP filters directly to the
   shared engine; no catalog-specific pre-parser or compatibility rewrite remains.
-- `frontend/src/features/data-explorer/data-explorer-catalog-filter.ts`: emit `name:"..."` and escape
+- `frontend/src/features/data-explorer/catalog/filter.ts`: emit `name:"..."` and escape
   backslashes plus double quotes for the selected string delimiter.
 - `proto/…/role.proto`: replace the "Reserved for future … rejects non-empty filters" comments on the
   enabled requests with the supported filters; update existing `database/schema/table/view` comments
@@ -541,9 +541,9 @@ assertions for `rawsql`, focused adapter assertions for `jet`, and no `-short` g
 
 **Frontend (F1/F2):**
 - `lib/paginate-all.ts`: add `paginateUpTo(maxRows)`.
-- `hooks/api/role.ts`: cap role summaries, expose single-page filtered role/grant queries, and keep filters
+- `hooks/api/role/`: cap role summaries, expose single-page filtered role/grant queries, and keep filters
   in their query keys.
-- `lib/aip-filter.ts`: quote user values and compose catalog, role-kind, owned-object, and grant filters.
+- `lib/domain/aip-filter.ts`: quote user values and compose catalog, role-kind, owned-object, and grant filters.
 - Role/grant views: preserve summary/facet inputs while filtered requests supply table rows and partial states.
 - Explorer and command palette: send `name:"..."` filters; the palette limits result sets.
 

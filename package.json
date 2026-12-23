@@ -20,7 +20,7 @@
     "docs:eval": "blume eval --agent codex --json",
     "docs:package": "bun scripts/docs-package.ts",
     "docs:test": "bun test scripts/docs-*.test.ts",
-    "docs:test:browser": "bun run --cwd frontend test:docs",
+    "docs:test:browser": "env -u NO_COLOR NODE_OPTIONS=--disable-warning=DEP0205 bun run --cwd frontend playwright test --config=e2e/docs.config.ts",
     "docs:test:content": "bun test scripts/docs-content.test.ts",
     "docs:test:runtime": "bun test scripts/docs-runtime.spec.ts",
     "docs:validate": "blume validate --strict",

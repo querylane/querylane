@@ -1,0 +1,26 @@
+import type { AutovacuumTablePriority } from "@/protogen/querylane/console/v1alpha1/database_pb";
+
+const scoreFormatter = new Intl.NumberFormat(undefined, {
+  maximumSignificantDigits: 4,
+});
+
+export const autovacuumEligibility = (table: AutovacuumTablePriority) => {
+  if (table.forWraparound) {
+    return "Wraparound prevention";
+  }
+
+  if (table.doVacuum && table.doAnalyze) {
+    return "Vacuum and analyze eligible";
+  }
+
+  if (table.doVacuum) {
+    return "Vacuum eligible";
+  }
+
+  return table.doAnalyze ? "Analyze eligible" : "Not currently eligible";
+};
+
+export const formatAutovacuumScore = (value: number) =>
+  Number.isFinite(value) && value >= 0
+    ? scoreFormatter.format(value)
+    : "Unknown";

@@ -67,4 +67,5 @@ const QUERYLANE_LOGO_PALETTES: Record<
 };
 
 export type { QuerylaneLogoPalette, QuerylaneLogoProps, QuerylaneLogoVariant };
+
 export { QUERYLANE_LOGO_PALETTES };

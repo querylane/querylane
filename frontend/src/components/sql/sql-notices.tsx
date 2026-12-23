@@ -1,7 +1,11 @@
 "use client";
 
 import { TriangleExclamationPoint } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/feedback/alert";
 
 interface SqlNoticesProps {
   headingLevel?: 2 | 3 | 4;
@@ -14,13 +18,12 @@ interface VisibleSqlNotice {
   text: string;
 }
 
-function buildVisibleSqlNotices(
-  notices: readonly string[]
-): VisibleSqlNotice[] {
+const buildVisibleSqlNotices = (notices: readonly string[]) => {
   const visibleNotices: VisibleSqlNotice[] = [];
 
   for (const notice of notices) {
     const text = notice.trim();
+
     if (text.length === 0) {
       continue;
     }
@@ -29,23 +32,28 @@ function buildVisibleSqlNotices(
   }
 
   return visibleNotices;
-}
+};
 
-export function SqlNotices({
+const headingTags = { 2: "h2", 3: "h3", 4: "h4" } as const;
+
+export const SqlNotices = ({
   headingLevel = 2,
   notices,
   title = "Database notices",
-}: SqlNoticesProps) {
+}: SqlNoticesProps) => {
   const visibleNotices = buildVisibleSqlNotices(notices);
+
   if (visibleNotices.length === 0) {
     return null;
   }
 
+  const Heading = headingTags[headingLevel];
+
   return (
     <Alert>
       <TriangleExclamationPoint aria-hidden="true" className="size-4" />
-      <AlertTitle aria-level={headingLevel} role="heading">
-        {title}
+      <AlertTitle>
+        <Heading>{title}</Heading>
       </AlertTitle>
       <AlertDescription>
         <ul
@@ -59,4 +67,4 @@ export function SqlNotices({
       </AlertDescription>
     </Alert>
   );
-}
+};

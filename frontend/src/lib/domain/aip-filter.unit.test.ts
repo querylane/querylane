@@ -3,7 +3,7 @@ import {
   buildGrantFilter,
   buildOwnedFilter,
   buildRoleFilter,
-} from "@/lib/domain/aip-filter";
+} from "@/lib/domain/role-filter";
 
 describe("AIP filter builders", () => {
   test("combines owned-object kind and escaped name filters", () => {
@@ -36,15 +36,19 @@ describe("AIP filter builders", () => {
     expect(buildRoleFilter({ query: " report ", type: "super" })).toBe(
       'role_name:"report" AND is_system_role = false AND attributes.is_superuser = true'
     );
+
     expect(buildRoleFilter({ query: "", type: "repl" })).toBe(
       "is_system_role = false AND attributes.is_superuser = false AND attributes.can_replicate = true AND attributes.can_login = true"
     );
+
     expect(buildRoleFilter({ query: "", type: "group" })).toBe(
       "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = false"
     );
+
     expect(buildRoleFilter({ query: "", type: "login" })).toBe(
       "is_system_role = false AND attributes.is_superuser = false AND attributes.can_login = true AND attributes.can_replicate = false"
     );
+
     expect(buildRoleFilter({ query: "", type: "builtin" })).toBe(
       "is_system_role = true"
     );

@@ -4,13 +4,13 @@ import type {
   ConfigMethod,
   WizardPhase,
 } from "@/components/onboarding-wizard/types";
-import type { AppUiError } from "@/lib/ui-error-types";
+import type { AppUiError } from "@/lib/errors/types";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
-import {
-  type EmbeddedSetupConfig,
-  type SetupProgressEvent,
-  StepState,
+import type {
+  EmbeddedSetupConfig,
+  SetupProgressEvent,
 } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
+import { StepState } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 
 interface OnboardingWizardSessionState {
   configureError: AppUiError | null;
@@ -54,12 +54,7 @@ const DEFAULT_WIZARD_SESSION_STATE: OnboardingWizardSessionState = {
   watchNotice: null,
 };
 
-function getConfigurePhaseForMethod(
-  method: ConfigMethod | null
-): Extract<
-  WizardPhase,
-  "configure_embedded" | "configure_ui" | "configure_yaml" | "method_selection"
-> {
+const getConfigurePhaseForMethod = (method: ConfigMethod | null) => {
   if (method === "ui_configured") {
     return "configure_ui";
   }
@@ -73,36 +68,37 @@ function getConfigurePhaseForMethod(
   }
 
   return "method_selection";
-}
+};
 
-function getProgressPhaseForMethod(
-  method: ConfigMethod | null
-): Extract<WizardPhase, "progress_running" | "progress_waiting_for_config"> {
+const getProgressPhaseForMethod = (method: ConfigMethod | null) => {
   if (method === "manual_yaml") {
     return "progress_waiting_for_config";
   }
 
   return "progress_running";
-}
+};
 
-function upsertProgressEvent(
+const upsertProgressEvent = (
   events: SetupProgressEvent[],
   incoming: SetupProgressEvent
-) {
+) => {
   const existingIndex = events.findIndex(
     (event) => event.stepId === incoming.stepId
   );
+
   if (existingIndex === -1) {
     return [...events, incoming];
   }
 
   const updated = [...events];
-  updated[existingIndex] = incoming;
-  return updated;
-}
 
-export function createOnboardingWizardStore() {
-  return create<OnboardingWizardStore>()((set, get) => ({
+  updated[existingIndex] = incoming;
+
+  return updated;
+};
+
+const createOnboardingWizardStore = () =>
+  create<OnboardingWizardStore>()((set, get) => ({
     ...DEFAULT_WIZARD_SESSION_STATE,
 
     applyProgressEvent: (event) => {
@@ -195,7 +191,5 @@ export function createOnboardingWizardStore() {
       }));
     },
   }));
-}
 
 export const useOnboardingWizardStore = createOnboardingWizardStore();
-export { DEFAULT_WIZARD_SESSION_STATE };

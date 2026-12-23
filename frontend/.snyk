@@ -6,7 +6,7 @@ ignore:
     - '@lhci/cli@0.15.1 > @lhci/utils@0.15.1 > lighthouse@12.6.1 > puppeteer-core@24.43.1 > @puppeteer/browsers@2.13.2 > proxy-agent@6.5.0 > pac-proxy-agent@7.2.0 > get-uri@6.0.5 > basic-ftp@5.3.1':
         reason: >-
           Not reachable in current frontend commands: Client.list requires FTP
-          directory input. lighthouserc.cjs audits the loopback mock; no FTP/PAC
+          directory input. lighthouse.config.cjs audits the loopback mock; no FTP/PAC
           URL is configured or exposed to UI inputs. Re-triage if these
           input/feature assumptions change.
         expires: 2027-01-20T00:00:00.000Z
@@ -115,8 +115,8 @@ ignore:
     - '@lhci/cli@0.15.1 > compression@1.8.1':
         reason: >-
           Not reachable in current frontend commands: Only LHCI fallback-server
-          uses this middleware. lighthouserc.cjs instead starts
-          scripts/lighthouse-mock-server.ts; Querylane UI does not serve Express
+          uses this middleware. lighthouse.config.cjs instead starts
+          quality/performance/lighthouse/server.ts; Querylane UI does not serve Express
           responses. Re-triage if these input/feature assumptions change.
         expires: 2027-01-20T00:00:00.000Z
         created: 2026-10-22T14:28:53.652Z
@@ -538,7 +538,7 @@ ignore:
     - '@changesets/cli@2.31.1 > @changesets/apply-release-plan@7.1.1 > @changesets/config@3.1.4 > @changesets/get-dependents-graph@2.1.4 > @manypkg/get-packages@1.1.3 > read-yaml-file@1.1.0 > js-yaml@3.15.1':
         reason: >-
           Not reachable in current frontend commands: LHCI config is checked-in
-          lighthouserc.cjs; Changesets reads repository release notes. No
+          lighthouse.config.cjs; Changesets reads repository release notes. No
           browser/RPC-controlled YAML merge document reaches this loader.
           Re-triage if these input/feature assumptions change.
         expires: 2027-01-20T00:00:00.000Z
@@ -546,7 +546,7 @@ ignore:
     - '@changesets/cli@2.31.1 > @changesets/get-release-plan@4.0.16 > @changesets/read@0.6.7 > @changesets/parse@0.4.3 > js-yaml@4.3.1':
         reason: >-
           Not reachable in current frontend commands: LHCI config is checked-in
-          lighthouserc.cjs; Changesets reads repository release notes. No
+          lighthouse.config.cjs; Changesets reads repository release notes. No
           browser/RPC-controlled YAML merge document reaches this loader.
           Re-triage if these input/feature assumptions change.
         expires: 2027-01-20T00:00:00.000Z
@@ -554,7 +554,7 @@ ignore:
     - '@lhci/cli@0.15.1 > @lhci/utils@0.15.1 > js-yaml@3.15.1':
         reason: >-
           Not reachable in current frontend commands: LHCI config is checked-in
-          lighthouserc.cjs; Changesets reads repository release notes. No
+          lighthouse.config.cjs; Changesets reads repository release notes. No
           browser/RPC-controlled YAML merge document reaches this loader.
           Re-triage if these input/feature assumptions change.
         expires: 2027-01-20T00:00:00.000Z

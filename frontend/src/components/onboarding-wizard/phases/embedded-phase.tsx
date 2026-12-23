@@ -6,38 +6,44 @@ import {
 } from "lucide-react";
 import { useOnboardingWizardControllerContext } from "@/components/onboarding-wizard/hooks/use-onboarding-wizard-controller-context";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/alert";
-import { Button } from "@/components/querylane-ui/button";
+} from "@/components/ui/querylane/feedback/alert";
 import { EmbeddedSetupConfigSchema } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
-export function EmbeddedPhase() {
+export const EmbeddedPhase = () => {
   const onboardingState = useSetupStore((state) => state.onboardingState);
+
   const startProgress = useOnboardingWizardStore(
     (state) => state.startProgress
   );
+
   const setSubmittedEmbeddedConfig = useOnboardingWizardStore(
     (state) => state.setSubmittedEmbeddedConfig
   );
+
   const { goBackToMethodSelection } = useOnboardingWizardControllerContext();
+
   const embeddedDataPath =
     onboardingState?.embeddedDataPath ?? "~/.querylane/pgdata";
-  // Embedded setup is normally only offered when the home directory is
-  // writable; treat a non-writable home defensively as "no persistence".
+
   const persistenceAvailable = onboardingState?.isHomeWritable ?? true;
+
   const handleContinue = () => {
     setSubmittedEmbeddedConfig(
       createProto(EmbeddedSetupConfigSchema, {
         mode: persistenceAvailable ? "persistent" : "ephemeral",
       })
     );
+
     startProgress();
   };
+
   return (
     <WizardPage
       description="Run a Querylane-managed embedded PostgreSQL instance locally. Querylane will start it, initialize the metadata schema, and persist the configuration for later boots."
@@ -89,8 +95,7 @@ export function EmbeddedPhase() {
                 : "Ephemeral: data is cleared on shutdown"}
             </div>
             <div>Data path</div>
-            {/* Mono has a larger x-height than the sans face — one size down
-                keeps the path visually level with the 14px sans values. */}
+
             <div className="min-w-0 font-mono text-xs leading-5 break-all text-white/88">
               {embeddedDataPath}
             </div>
@@ -107,4 +112,4 @@ export function EmbeddedPhase() {
       </div>
     </WizardPage>
   );
-}
+};

@@ -8,13 +8,13 @@ import type {
 } from "@/components/onboarding-wizard/types";
 import type { SetupAppDatabaseMutationVariables } from "@/hooks/api/onboarding";
 import { observeTask } from "@/lib/background-task";
-import { isAlreadyConfigured, toConnectError } from "@/lib/connect-errors";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
+import { isAlreadyConfigured, toConnectError } from "@/lib/rpc/connect-errors";
 import {
   buildEmbeddedSetupRequest,
   buildSetupAppDatabaseRequest,
-} from "@/lib/setup-requests";
-import { normalizeAppUiError } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+} from "@/lib/setup/requests";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { PostgresConfig } from "@/protogen/querylane/console/v1alpha1/instance_pb";
 import type {
@@ -56,13 +56,14 @@ interface ResolveSetupFailureOptions {
   failedEvent: SetupProgressEvent | null;
 }
 
-function resolveSetupFailureAction({
+const resolveSetupFailureAction = ({
   error,
   failedEvent,
-}: ResolveSetupFailureOptions): SetupFailureResolution {
+}: ResolveSetupFailureOptions) => {
   const connectError = toConnectError(error);
+
   if (isAlreadyConfigured(connectError)) {
-    return { action: "success" };
+    return { action: "success" } satisfies SetupFailureResolution;
   }
 
   const failureContext = {
@@ -73,6 +74,7 @@ function resolveSetupFailureAction({
         ? undefined
         : failedEvent?.stepId,
   } as const;
+
   if (connectError.code === Code.InvalidArgument) {
     return {
       action: "configure",
@@ -80,11 +82,12 @@ function resolveSetupFailureAction({
         ...failureContext,
         source: "setup",
       }),
-    };
+    } satisfies SetupFailureResolution;
   }
 
   const fallbackError =
     error instanceof Error ? error : new Error(SETUP_FAILURE_FALLBACK_MESSAGE);
+
   return {
     action: "error_summary",
     streamError: normalizeAppUiError(
@@ -96,10 +99,10 @@ function resolveSetupFailureAction({
         source: failedEvent ? "setup_stream" : "setup",
       }
     ),
-  };
-}
+  } satisfies SetupFailureResolution;
+};
 
-async function executeSetupRequest({
+const executeSetupRequest = async ({
   controller,
   runSetupMutation,
   selectedMethod,
@@ -113,7 +116,7 @@ async function executeSetupRequest({
   selectedMethod: "embedded" | "ui_configured";
   submittedEmbeddedConfig: EmbeddedSetupConfig | null;
   submittedPostgresConfig: PostgresConfig | null;
-}) {
+}) => {
   const request =
     selectedMethod === "ui_configured" && submittedPostgresConfig
       ? buildSetupAppDatabaseRequest(submittedPostgresConfig)
@@ -132,9 +135,9 @@ async function executeSetupRequest({
     request,
     signal: controller.signal,
   });
-}
+};
 
-function useSetupExecution({
+const useSetupExecution = ({
   getFailedEvent,
   onSuccess,
   phase,
@@ -145,8 +148,9 @@ function useSetupExecution({
   setStreamFailure,
   submittedEmbeddedConfig,
   submittedPostgresConfig,
-}: SetupExecutionOptions) {
+}: SetupExecutionOptions) => {
   const setupAbortRef = useRef<AbortController | null>(null);
+
   const setupRequestOptionsRef = useRef({
     phase,
     runSetupMutation,
@@ -154,39 +158,39 @@ function useSetupExecution({
     submittedEmbeddedConfig,
     submittedPostgresConfig,
   });
+
   const setupRunning = shouldAutoRunSetup(phase, selectedMethod);
 
   const abortSetup = () => {
     setupAbortRef.current?.abort();
   };
 
-  const handleSetupSuccess = useEffectEvent(function notifySetupSuccess() {
+  const handleSetupSuccess = useEffectEvent(() => {
     onSuccess();
   });
 
-  const handleSetupFailure = useEffectEvent(function resolveSetupFailure(
-    error: unknown
-  ) {
+  const handleSetupFailure = useEffectEvent((requestError: unknown) => {
     const resolution = resolveSetupFailureAction({
-      error,
+      error: requestError,
       failedEvent: getFailedEvent(),
     });
 
     if (resolution.action === "success") {
       onSuccess();
+
       return;
     }
 
     if (resolution.action === "configure") {
       setConfigureValidationError(resolution.configureError);
+
       return;
     }
 
     setStreamFailure(resolution.streamError);
   });
 
-  // keep setup inputs current without restarting execution
-  useEffect(function syncSetupExecutionOptions() {
+  const syncSetupExecutionOptions = function syncSetupExecutionOptions() {
     setupRequestOptionsRef.current = {
       phase,
       runSetupMutation,
@@ -194,24 +198,22 @@ function useSetupExecution({
       submittedEmbeddedConfig,
       submittedPostgresConfig,
     };
-  });
+  };
 
-  // execute each explicitly requested setup run
-  useEffect(
-    function executeSetupRun(): (() => void) | undefined {
-      const currentOptions = setupRequestOptionsRef.current;
-      if (
-        setupRunToken === 0 ||
-        !shouldAutoRunSetup(currentOptions.phase, currentOptions.selectedMethod)
-      ) {
-        return undefined;
-      }
+  useEffect(syncSetupExecutionOptions);
 
-      const controller = new AbortController();
+  useEffect(() => {
+    const currentOptions = setupRequestOptionsRef.current;
+    const { selectedMethod: method } = currentOptions;
+    const controller = new AbortController();
+
+    if (
+      setupRunToken !== 0 &&
+      shouldAutoRunSetup(currentOptions.phase, method)
+    ) {
       setupAbortRef.current = controller;
 
-      const method = currentOptions.selectedMethod;
-      async function submitSetup() {
+      const submit = async () => {
         await executeSetupRequest({
           controller,
           runSetupMutation: currentOptions.runSetupMutation,
@@ -219,22 +221,25 @@ function useSetupExecution({
           submittedEmbeddedConfig: currentOptions.submittedEmbeddedConfig,
           submittedPostgresConfig: currentOptions.submittedPostgresConfig,
         });
-        handleSetupSuccess();
-      }
-      observeTask(submitSetup(), (error: unknown) => {
+
         if (!controller.signal.aborted) {
-          handleSetupFailure(error);
+          handleSetupSuccess();
+        }
+      };
+
+      observeTask(submit(), (setupError: unknown) => {
+        if (!controller.signal.aborted) {
+          handleSetupFailure(setupError);
         }
       });
+    }
 
-      return () => {
-        controller.abort();
-      };
-    },
-    [setupRunToken]
-  );
+    return () => {
+      controller.abort();
+    };
+  }, [setupRunToken]);
 
   return { abortSetup, setupRunning };
-}
+};
 
 export { resolveSetupFailureAction, useSetupExecution };

@@ -110,6 +110,7 @@ describe("buildStructureMapModel", () => {
         "key:public.customers.customers_pkey",
       ])
     );
+
     expect(model.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -146,12 +147,14 @@ describe("buildStructureMapModel", () => {
         }),
       ])
     );
+
     expect(
       model.edges.find(
         (edge) =>
           edge.id === "table:public.orders->column:public.orders.customer_id"
       )?.label
     ).toBeUndefined();
+
     expect(
       model.edges.find(
         (edge) =>
@@ -159,6 +162,7 @@ describe("buildStructureMapModel", () => {
           "index:public.orders.orders_customer_id_idx->column:public.orders.customer_id"
       )
     ).toBeUndefined();
+
     expect(
       model.edges.find(
         (edge) =>
@@ -166,12 +170,14 @@ describe("buildStructureMapModel", () => {
           "key:public.orders.orders_customer_id_fkey->column:public.orders.customer_id"
       )
     ).toBeUndefined();
+
     expect(model.summary).toMatchObject({
       foreignKeyCount: 1,
       policyCount: 1,
       tableCount: 2,
       triggerCount: 1,
     });
+
     expect(
       model.nodes.find((node) => node.id === "table:public.orders")?.data
     ).toMatchObject({
@@ -179,12 +185,14 @@ describe("buildStructureMapModel", () => {
       lines: [],
       title: "orders",
     });
+
     expect(
       model.nodes.find((node) => node.id === "column:public.orders.id")?.data
     ).toMatchObject({
       badges: expect.arrayContaining(["COLUMN", "PK"]) as unknown,
       title: "id",
     });
+
     expect(
       model.nodes.find(
         (node) => node.id === "key:public.orders.orders_customer_id_fkey"
@@ -223,6 +231,7 @@ describe("buildStructureMapModel", () => {
         "view:information_schema.tables",
       ])
     );
+
     expect(model.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -232,6 +241,7 @@ describe("buildStructureMapModel", () => {
         }),
       ])
     );
+
     expect(
       model.nodes.find((node) => node.id === "view:information_schema.tables")
         ?.data
@@ -245,6 +255,7 @@ describe("buildStructureMapModel", () => {
       },
       title: "tables",
     });
+
     expect(model.summary.viewCount).toBe(1);
   });
 });

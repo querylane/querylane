@@ -1,21 +1,19 @@
 "use client";
 
-import type { SchemaSummary } from "@/features/data-explorer/data-explorer-model";
-import type {
-  CategoryKey,
-  Selection,
-} from "@/features/data-explorer/data-explorer-types";
-import { ExplorerEmptyState } from "@/features/data-explorer/explorer-empty-state";
-import { ResourceDetail } from "@/features/data-explorer/explorer-resource-detail";
-import { SchemaDetail } from "@/features/data-explorer/explorer-schema-detail";
-import type { SchemaDetailTab } from "@/features/data-explorer/schema-detail-tab";
-import type { TableDetailTab } from "@/features/data-explorer/table-detail-tab";
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import type { SchemaSummary } from "@/features/data-explorer/catalog/items";
+import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
+import type { TableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { ExplorerEmptyState } from "@/features/data-explorer/objects/empty-state";
+import { ResourceDetail } from "@/features/data-explorer/objects/resource-detail";
+import { SchemaDetail } from "@/features/data-explorer/schema/detail";
+import type { SchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import type { catalogSyncNotice } from "@/features/data-explorer/use-data-explorer-state";
-import { parseResourceLeafId } from "@/lib/console-resources";
+import { parseResourceLeafId } from "@/lib/resources/parse";
 import type { Table } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import type { View } from "@/protogen/querylane/console/v1alpha1/view_pb";
 
-export function ExplorerDetailPane({
+export const ExplorerDetailPane = ({
   activeSchema,
   databaseId,
   hasMoreTables,
@@ -49,11 +47,8 @@ export function ExplorerDetailPane({
   onTableTabChange: (tab: TableDetailTab) => void;
   onSelectResource: (category: CategoryKey, name: string) => void;
   onSelectTableInSchema: (schemaName: string, name: string) => void;
-  // Unfiltered schema-overview protos (not narrowed by the sidebar search) —
-  // used for the schema inventory + header aggregates.
   overviewTables: Table[];
   overviewViews: View[];
-  // Sidebar-filtered protos — used only to resolve the selected resource.
   rawTables: Table[];
   rawViews: View[];
   schemas: SchemaSummary[];
@@ -66,11 +61,20 @@ export function ExplorerDetailPane({
   tableTab: string | undefined;
   viewsError: unknown;
   viewsLoading: boolean;
-}) {
+}) => {
   if (!activeSchema) {
     return <ExplorerEmptyState hasError={Boolean(selectedResourceError)} />;
   }
+
   if (selection.kind === "schema") {
+    const selectTable = (name: string) => {
+      onSelectResource("tables", name);
+    };
+
+    const selectView = (name: string) => {
+      onSelectResource("views", name);
+    };
+
     return (
       <SchemaDetail
         activeTab={schemaTab}
@@ -78,13 +82,9 @@ export function ExplorerDetailPane({
         hasMoreTables={hasMoreTables}
         hasMoreViews={hasMoreViews}
         instanceId={instanceId}
-        onSelectTable={(name) => {
-          onSelectResource("tables", name);
-        }}
+        onSelectTable={selectTable}
         onSelectTableInSchema={onSelectTableInSchema}
-        onSelectView={(name) => {
-          onSelectResource("views", name);
-        }}
+        onSelectView={selectView}
         onTabChange={onSchemaTabChange}
         owner={activeSchema.owner}
         schemaName={activeSchema.name}
@@ -99,6 +99,7 @@ export function ExplorerDetailPane({
       />
     );
   }
+
   const selectedTable =
     selection.category === "tables"
       ? rawTables.find(
@@ -107,6 +108,7 @@ export function ExplorerDetailPane({
             selection.name
         )
       : undefined;
+
   const selectedView =
     selection.category === "views"
       ? rawViews.find(
@@ -115,9 +117,13 @@ export function ExplorerDetailPane({
             selection.name
         )
       : undefined;
-  if (Boolean(selectedResourceError) && !(selectedTable || selectedView)) {
+
+  const resourceRequestFailed = Boolean(selectedResourceError);
+
+  if (resourceRequestFailed && !(selectedTable || selectedView)) {
     return <ExplorerEmptyState hasError={true} />;
   }
+
   return (
     <ResourceDetail
       category={selection.category}
@@ -131,4 +137,4 @@ export function ExplorerDetailPane({
       view={selectedView}
     />
   );
-}
+};

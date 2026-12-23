@@ -42,7 +42,7 @@ export type ProtoformMessageFormatter = (
   fallback: string
 ) => string;
 
-export function formatProtoformMessage({
+export const formatProtoformMessage = ({
   formatter,
   code,
   params,
@@ -52,6 +52,4 @@ export function formatProtoformMessage({
   code: ProtoformMessageCode;
   params: ProtoformMessageParams;
   fallback: string;
-}): string {
-  return formatter?.(code, params, fallback) ?? fallback;
-}
+}) => formatter?.(code, params, fallback) ?? fallback;

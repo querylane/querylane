@@ -1,8 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-function DatabasesLayoutRoute() {
-  return <Outlet />;
-}
+const DatabasesLayoutRoute = () => <Outlet />;
 
 export const Route = createFileRoute("/instances/$instanceId/databases")({
   component: DatabasesLayoutRoute,
