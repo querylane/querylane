@@ -1,5 +1,5 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   describeSqlExecutionError,
   SQL_WORKBENCH_ERROR_CONTEXT,
@@ -69,14 +69,215 @@ interface UseSqlExecutionInput {
 }
 
 type ExecutionPatch = (current: SqlExecution) => SqlExecution;
+type RequestLane = "execute" | "explain";
+type SlotKey = `${RequestLane}:${string}`;
+
+interface RequestSlot {
+  controller: AbortController | null;
+  onRevoke?: (() => void) | undefined;
+  parent: string;
+  token: number;
+}
+
+interface RequestRegistry {
+  nextToken: number;
+  slots: Map<SlotKey, RequestSlot>;
+}
+
+interface ScopedRecord<T> {
+  byTab: Record<string, T>;
+  parent: string;
+}
 
 const EXECUTE_BATCH_SIZE = 500;
 const MS_PER_SECOND = 1000;
 const NANOS_PER_MS = 1_000_000;
+const EMPTY_EXECUTIONS: Record<string, SqlExecution> = {};
+const EMPTY_EXPLAINS: Record<string, SqlExplain> = {};
 
-/** Explains share the controller map with runs under their own key. */
-function explainKey(tabId: string): string {
-  return `explain:${tabId}`;
+function slotKey(lane: RequestLane, tabId: string): SlotKey {
+  return `${lane}:${tabId}`;
+}
+
+function createRequestRegistry(): RequestRegistry {
+  return {
+    nextToken: 0,
+    slots: new Map<SlotKey, RequestSlot>(),
+  };
+}
+
+function claimSlot(
+  registry: RequestRegistry,
+  slot: {
+    key: SlotKey;
+    onRevoke?: () => void;
+    parent: string;
+  }
+): { controller: AbortController; token: number } {
+  registry.nextToken += 1;
+  const token = registry.nextToken;
+  const controller = new AbortController();
+  const previous = registry.slots.get(slot.key);
+  // Install the replacement owner before aborting the superseded controller so
+  // synchronous abort listeners immediately observe that ownership has moved.
+  registry.slots.set(slot.key, {
+    controller,
+    onRevoke: slot.onRevoke,
+    parent: slot.parent,
+    token,
+  });
+  previous?.controller?.abort();
+  return { controller, token };
+}
+
+function ownsSlot(
+  registry: RequestRegistry,
+  key: SlotKey,
+  token: number
+): boolean {
+  return registry.slots.get(key)?.token === token;
+}
+
+/**
+ * Releases the AbortController when a request finishes while keeping its token
+ * installed: React may flush queued stream/settlement updates after `finally`.
+ */
+function releaseController(
+  registry: RequestRegistry,
+  key: SlotKey,
+  token: number
+): void {
+  const slot = registry.slots.get(key);
+  if (slot?.token === token) {
+    slot.controller = null;
+    slot.onRevoke = undefined;
+  }
+}
+
+function abortSlot(registry: RequestRegistry, key: SlotKey): void {
+  const slot = registry.slots.get(key);
+  if (!slot?.controller) {
+    return;
+  }
+  const { controller } = slot;
+  slot.controller = null;
+  // Preserve slot.onRevoke until settlement (releaseController) or revocation
+  // (revokeSlot / revokeParentSlots) so Cancel followed by Close/unmount before
+  // the stream settles still records the cancelled history entry once.
+  controller.abort();
+}
+
+function revokeSlot(
+  registry: RequestRegistry,
+  key: SlotKey,
+  options: { notifyRevoke?: boolean | undefined } = {}
+): void {
+  const previous = registry.slots.get(key);
+  registry.slots.delete(key);
+  if (!previous) {
+    return;
+  }
+  const { controller, onRevoke } = previous;
+  previous.controller = null;
+  previous.onRevoke = undefined;
+  if (options.notifyRevoke === true) {
+    onRevoke?.();
+  }
+  controller?.abort();
+}
+
+function revokeParentSlots(registry: RequestRegistry, parent: string): void {
+  const revoked: {
+    controller: AbortController | null;
+    onRevoke: (() => void) | undefined;
+  }[] = [];
+  for (const [key, slot] of registry.slots) {
+    if (slot.parent === parent) {
+      registry.slots.delete(key);
+      if (slot.controller || slot.onRevoke) {
+        revoked.push({ controller: slot.controller, onRevoke: slot.onRevoke });
+        slot.controller = null;
+        slot.onRevoke = undefined;
+      }
+    }
+  }
+  for (const entry of revoked) {
+    entry.onRevoke?.();
+    entry.controller?.abort();
+  }
+}
+
+function withScopedTab<T>(
+  current: ScopedRecord<T>,
+  entry: { parent: string; tabId: string; value: T }
+): ScopedRecord<T> {
+  const base = current.parent === entry.parent ? current.byTab : {};
+  return {
+    byTab: { ...base, [entry.tabId]: entry.value },
+    parent: entry.parent,
+  };
+}
+
+function withoutScopedTab<T>(
+  current: ScopedRecord<T>,
+  entry: { parent: string; tabId: string }
+): ScopedRecord<T> {
+  if (current.parent !== entry.parent || !(entry.tabId in current.byTab)) {
+    return current;
+  }
+  const { [entry.tabId]: _removed, ...byTab } = current.byTab;
+  return { byTab, parent: entry.parent };
+}
+
+function clearScopedParent<T>(
+  current: ScopedRecord<T>,
+  parent: string
+): ScopedRecord<T> {
+  return current.parent === parent ? { byTab: {}, parent: "" } : current;
+}
+
+function executionErrorOutcome(
+  error: unknown,
+  aborted: boolean
+): { error: AppUiError; status: "error" } | { status: "cancelled" } {
+  if (isCancellation(error) || aborted) {
+    return { status: "cancelled" };
+  }
+  return {
+    error: describeSqlExecutionError(
+      normalizeAppUiError(error, SQL_WORKBENCH_ERROR_CONTEXT)
+    ),
+    status: "error",
+  };
+}
+
+function explainFailure(
+  base: Pick<SqlExplain, "analyze" | "notices" | "startedAt" | "statement">,
+  error: unknown,
+  aborted: boolean
+): SqlExplain {
+  if (isCancellation(error) || aborted) {
+    return { ...base, status: "cancelled" };
+  }
+  return {
+    ...base,
+    error: describeSqlExecutionError(
+      normalizeAppUiError(error, {
+        ...SQL_WORKBENCH_ERROR_CONTEXT,
+        action: "explain",
+      })
+    ),
+    status: "error",
+  };
+}
+
+function isActiveRequest(
+  registry: RequestRegistry,
+  request: { key: SlotKey; signal: AbortSignal; token: number }
+): boolean {
+  return (
+    !request.signal.aborted && ownsSlot(registry, request.key, request.token)
+  );
 }
 
 function isCancellation(error: unknown): boolean {
@@ -170,55 +371,107 @@ function useSqlExecution({
   instanceId,
   onSettled,
 }: UseSqlExecutionInput) {
-  const [executions, setExecutions] = useState<Record<string, SqlExecution>>(
-    {}
-  );
-  const [explains, setExplains] = useState<Record<string, SqlExplain>>({});
-  const controllersRef = useRef(new Map<string, AbortController>());
-  const settledRef = useRef(onSettled);
   const parent = buildDatabaseName(instanceId, databaseId);
+  const [executionStore, setExecutionStore] = useState<
+    ScopedRecord<SqlExecution>
+  >(() => ({ byTab: {}, parent }));
+  const [explainStore, setExplainStore] = useState<ScopedRecord<SqlExplain>>(
+    () => ({ byTab: {}, parent })
+  );
+  const registryRef = useRef<RequestRegistry | null>(null);
+  const settledRef = useRef(onSettled);
+  const executions =
+    executionStore.parent === parent ? executionStore.byTab : EMPTY_EXECUTIONS;
+  const explains =
+    explainStore.parent === parent ? explainStore.byTab : EMPTY_EXPLAINS;
+
+  function getRegistry(): RequestRegistry {
+    registryRef.current ??= createRequestRegistry();
+    return registryRef.current;
+  }
 
   useEffect(function keepSettledHandlerCurrent() {
     settledRef.current = onSettled;
   });
 
-  useEffect(function abortInFlightOnUnmount() {
-    const active = controllersRef.current;
-    return () => {
-      for (const controller of active.values()) {
-        controller.abort();
-      }
-      active.clear();
-    };
-  }, []);
+  // Use layout cleanup so unmount/scope exit revokes ownership synchronously
+  // during commit before any post-commit microtask can settle as success or
+  // advance a multi-statement Run All loop.
+  useLayoutEffect(
+    function abortInFlightOnScopeExit() {
+      return () => {
+        if (registryRef.current) {
+          revokeParentSlots(registryRef.current, parent);
+        }
+        setExecutionStore((current) => clearScopedParent(current, parent));
+        setExplainStore((current) => clearScopedParent(current, parent));
+      };
+    },
+    [parent]
+  );
 
-  function patchExecution(tabId: string, update: ExecutionPatch) {
-    setExecutions((current) => {
-      const existing = current[tabId];
-      return existing ? { ...current, [tabId]: update(existing) } : current;
+  function patchExecution(
+    tabId: string,
+    token: number,
+    update: ExecutionPatch
+  ) {
+    const key = slotKey("execute", tabId);
+    const registry = getRegistry();
+    if (!ownsSlot(registry, key, token)) {
+      return;
+    }
+    setExecutionStore((current) => {
+      if (current.parent !== parent || !ownsSlot(registry, key, token)) {
+        return current;
+      }
+      const existing = current.byTab[tabId];
+      if (!existing) {
+        return current;
+      }
+      return {
+        byTab: { ...current.byTab, [tabId]: update(existing) },
+        parent,
+      };
     });
   }
 
+  function commitExplain(tabId: string, token: number, next: SqlExplain) {
+    const key = slotKey("explain", tabId);
+    const registry = getRegistry();
+    if (!ownsSlot(registry, key, token)) {
+      return;
+    }
+    setExplainStore((current) =>
+      ownsSlot(registry, key, token)
+        ? withScopedTab(current, { parent, tabId, value: next })
+        : current
+    );
+  }
+
   function cancel(tabId: string) {
-    controllersRef.current.get(tabId)?.abort();
+    abortSlot(getRegistry(), slotKey("execute", tabId));
   }
 
   function cancelExplain(tabId: string) {
-    controllersRef.current.get(explainKey(tabId))?.abort();
+    abortSlot(getRegistry(), slotKey("explain", tabId));
   }
 
   async function consumeStream({
     defaultSchema,
+    key,
     rowLimit,
     signal,
     statement,
     tabId,
+    token,
   }: {
     defaultSchema: string | undefined;
+    key: SlotKey;
     rowLimit: number;
     signal: AbortSignal;
     statement: string;
     tabId: string;
+    token: number;
   }): Promise<{ rowCount: number }> {
     const client = createClient(SQLService, longRunningTransport);
     const stream = client.executeQuery(
@@ -232,11 +485,16 @@ function useSqlExecution({
       { signal }
     );
     let tally: RowTally = { received: 0 };
+    const registry = getRegistry();
+    const active = { key, signal, token };
     for await (const response of stream) {
+      if (!isActiveRequest(registry, active)) {
+        break;
+      }
       tally = tallyRows(tally, response);
       const patch = patchForResponse(response);
       if (patch) {
-        patchExecution(tabId, patch);
+        patchExecution(tabId, token, patch);
       }
     }
     return { rowCount: tally.reported ?? tally.received };
@@ -244,14 +502,22 @@ function useSqlExecution({
 
   function settle(
     tabId: string,
-    context: { startedAt: number; statement: string },
+    context: {
+      key: SlotKey;
+      startedAt: number;
+      statement: string;
+      token: number;
+    },
     outcome:
       | { error: AppUiError; status: "error" }
       | { status: "cancelled" }
       | { rowCount: number; status: "success" }
   ): ExecutionStatus {
+    if (!ownsSlot(getRegistry(), context.key, context.token)) {
+      return "cancelled";
+    }
     const finishedAt = Date.now();
-    patchExecution(tabId, (current) => ({
+    patchExecution(tabId, context.token, (current) => ({
       ...current,
       error: outcome.status === "error" ? outcome.error : undefined,
       finishedAt,
@@ -277,38 +543,56 @@ function useSqlExecution({
     statement: string,
     options: { defaultSchema?: string | undefined; rowLimit: number }
   ): Promise<ExecutionStatus> {
-    cancel(tabId);
-    const controller = new AbortController();
-    controllersRef.current.set(tabId, controller);
+    const key = slotKey("execute", tabId);
+    const registry = getRegistry();
     const startedAt = Date.now();
-    const context = { startedAt, statement };
-    setExecutions((current) => ({
-      ...current,
-      [tabId]: initialExecution(statement, options.rowLimit, startedAt),
-    }));
+    const { controller, token } = claimSlot(registry, {
+      key,
+      onRevoke: () => {
+        settledRef.current?.({
+          durationMs: Date.now() - startedAt,
+          startedAt,
+          statement,
+          status: "cancelled",
+        });
+      },
+      parent,
+    });
+    const context = { key, startedAt, statement, token };
+    const initial = initialExecution(statement, options.rowLimit, startedAt);
+    setExecutionStore((current) =>
+      ownsSlot(registry, key, token)
+        ? withScopedTab(current, { parent, tabId, value: initial })
+        : current
+    );
     try {
       const { rowCount } = await consumeStream({
         defaultSchema: options.defaultSchema,
+        key,
         rowLimit: options.rowLimit,
         signal: controller.signal,
         statement,
         tabId,
+        token,
       });
-      return settle(tabId, context, { rowCount, status: "success" });
+      return settle(
+        tabId,
+        context,
+        controller.signal.aborted
+          ? { status: "cancelled" }
+          : { rowCount, status: "success" }
+      );
     } catch (error) {
-      if (isCancellation(error) || controller.signal.aborted) {
-        return settle(tabId, context, { status: "cancelled" });
+      if (!ownsSlot(registry, key, token)) {
+        return "cancelled";
       }
-      return settle(tabId, context, {
-        error: describeSqlExecutionError(
-          normalizeAppUiError(error, SQL_WORKBENCH_ERROR_CONTEXT)
-        ),
-        status: "error",
-      });
+      return settle(
+        tabId,
+        context,
+        executionErrorOutcome(error, controller.signal.aborted)
+      );
     } finally {
-      if (controllersRef.current.get(tabId) === controller) {
-        controllersRef.current.delete(tabId);
-      }
+      releaseController(registry, key, token);
     }
   }
 
@@ -317,9 +601,9 @@ function useSqlExecution({
     statement: string,
     options: { analyze: boolean; defaultSchema?: string | undefined }
   ): Promise<void> {
-    cancelExplain(tabId);
-    const controller = new AbortController();
-    controllersRef.current.set(explainKey(tabId), controller);
+    const key = slotKey("explain", tabId);
+    const registry = getRegistry();
+    const { controller, token } = claimSlot(registry, { key, parent });
     const startedAt = Date.now();
     const base = {
       analyze: options.analyze,
@@ -327,10 +611,7 @@ function useSqlExecution({
       startedAt,
       statement,
     };
-    setExplains((current) => ({
-      ...current,
-      [tabId]: { ...base, status: "running" },
-    }));
+    commitExplain(tabId, token, { ...base, status: "running" });
     const client = createClient(SQLService, longRunningTransport);
     try {
       const response = await client.explainQuery(
@@ -344,49 +625,40 @@ function useSqlExecution({
         },
         { signal: controller.signal }
       );
-      setExplains((current) => ({
-        ...current,
-        [tabId]: {
-          ...base,
-          latencyMs: durationToMs(response.latency),
-          notices: response.notices,
-          rawPlan: response.plan,
-          status: "success",
-        },
-      }));
-    } catch (error) {
-      const cancelled = isCancellation(error) || controller.signal.aborted;
-      const failure: (typeof explains)[string] = cancelled
+      const next: SqlExplain = controller.signal.aborted
         ? { ...base, status: "cancelled" }
         : {
             ...base,
-            error: describeSqlExecutionError(
-              normalizeAppUiError(error, {
-                ...SQL_WORKBENCH_ERROR_CONTEXT,
-                action: "explain",
-              })
-            ),
-            status: "error",
+            latencyMs: durationToMs(response.latency),
+            notices: response.notices,
+            rawPlan: response.plan,
+            status: "success",
           };
-      setExplains((current) => ({ ...current, [tabId]: failure }));
-    } finally {
-      if (controllersRef.current.get(explainKey(tabId)) === controller) {
-        controllersRef.current.delete(explainKey(tabId));
+      commitExplain(tabId, token, next);
+    } catch (error) {
+      if (!ownsSlot(registry, key, token)) {
+        return;
       }
+      commitExplain(
+        tabId,
+        token,
+        explainFailure(base, error, controller.signal.aborted)
+      );
+    } finally {
+      releaseController(registry, key, token);
     }
   }
 
   function clear(tabId: string) {
-    cancel(tabId);
-    cancelExplain(tabId);
-    setExecutions((current) => {
-      const { [tabId]: _removed, ...rest } = current;
-      return rest;
-    });
-    setExplains((current) => {
-      const { [tabId]: _removed, ...rest } = current;
-      return rest;
-    });
+    const registry = getRegistry();
+    // Closing a running tab has no undo: emit its cancelled history entry once
+    // before aborting so the operator can still recover the statement.
+    revokeSlot(registry, slotKey("execute", tabId), { notifyRevoke: true });
+    revokeSlot(registry, slotKey("explain", tabId));
+    setExecutionStore((current) =>
+      withoutScopedTab(current, { parent, tabId })
+    );
+    setExplainStore((current) => withoutScopedTab(current, { parent, tabId }));
   }
 
   return { cancel, cancelExplain, clear, executions, explain, explains, run };
