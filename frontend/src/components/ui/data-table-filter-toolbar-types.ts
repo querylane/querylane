@@ -14,6 +14,7 @@ interface DataTableFilterToolbarProps {
   facets: DataTableFilterFacet[];
   onClearAll: () => void;
   onSearchChange: (value: string) => void;
+  onSearchCommit?: (() => void) | undefined;
   searchPlaceholder?: string | undefined;
   searchValue: string;
 }
