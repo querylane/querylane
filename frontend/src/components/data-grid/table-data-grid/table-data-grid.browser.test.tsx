@@ -1,4 +1,6 @@
-import { NullValue } from "@bufbuild/protobuf/wkt";
+import { create } from "@bufbuild/protobuf";
+import { NullValue, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import "./header-edge-fixture.css";
 import { page } from "@rstest/browser";
 import { cleanup } from "@rstest/browser-react";
@@ -16,13 +18,18 @@ import { TableDataGrid } from "@/components/data-grid/table-data-grid/table-data
 import { PaginationFooter } from "@/components/querylane-ui/pagination-footer";
 import { useTableColumnLayoutSettingsStore } from "@/features/user-settings/table-column-layout-settings";
 import { HIGH_VOLUME_PAGE_SIZE_OPTIONS } from "@/lib/pagination";
+import { BadRequestSchema } from "@/protogen/google/rpc/error_details_pb";
 import {
+  PaginationStrategy,
+  ReadRowsResponseSchema,
+  RowCount_Status,
   type TableCell,
   TableDataService,
   type TableResultColumn,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
   DataType,
+  RowIdentity_Source,
   TableService,
 } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
@@ -406,6 +413,249 @@ test("failed page loads keep prior rows visibly stale without false pagination",
     .toHaveCount(0);
   await expect.element(page.getByText(PAGE_LABEL_RE)).toHaveCount(0);
 });
+
+test("multi-page round trips revisit pages when continuation tokens stay unchanged", async () => {
+  const baseServices = dataGridFixtureServices();
+  const pageData: Record<string, { email: string; id: bigint; next: string }> =
+    {
+      "": { email: "arun.patel@example.com", id: 1001n, next: "T2" },
+      T2: { email: "grace.hopper@example.com", id: 1011n, next: "T3" },
+      T3: { email: "ada.lovelace@example.com", id: 1021n, next: "" },
+    };
+  const requestedTokens: string[] = [];
+  const paginatedServices = {
+    table: baseServices.table,
+    tableData: {
+      readRows: ({ pageToken }: { pageToken: string }) => {
+        requestedTokens.push(pageToken);
+        const entry = pageData[pageToken] ?? pageData[""];
+        if (!entry) {
+          throw new Error(`unexpected pageToken ${pageToken}`);
+        }
+        return create(ReadRowsResponseSchema, {
+          nextPageToken: entry.next,
+          resultSet: {
+            columns: [
+              {
+                columnName: "id",
+                dataType: DataType.INTEGER,
+                rawType: "integer",
+              },
+              {
+                columnName: "email",
+                dataType: DataType.STRING,
+                rawType: "text",
+              },
+            ],
+            observedAt: timestampFromDate(new Date("2026-08-12T09:15:00Z")),
+            paginationStrategy: PaginationStrategy.KEYSET,
+            rowCount: { status: RowCount_Status.AVAILABLE, value: 30n },
+            rowIdentity: {
+              columnNames: ["id"],
+              source: RowIdentity_Source.PRIMARY_KEY,
+            },
+            rows: [
+              {
+                rowKey: `orders/${entry.id}`,
+                values: [
+                  { value: { kind: { case: "int64Value", value: entry.id } } },
+                  {
+                    value: {
+                      kind: { case: "stringValue", value: entry.email },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      },
+    },
+  };
+
+  await renderOrdersGrid(
+    "h-[600px] w-[1120px] rounded-xl border border-border bg-background p-6 text-foreground",
+    paginatedServices
+  );
+
+  const nextButton = page.getByRole("button", { name: "Next page" });
+  const prevButton = page.getByRole("button", { name: "Previous page" });
+
+  // 1 -> 2 -> 3
+  await nextButton.click();
+  await expect
+    .element(page.getByText("grace.hopper@example.com"))
+    .toBeVisible();
+  await expect.element(page.getByText("Page 2 of 3")).toBeVisible();
+
+  await nextButton.click();
+  await expect
+    .element(page.getByText("ada.lovelace@example.com"))
+    .toBeVisible();
+  await expect.element(page.getByText("Page 3 of 3")).toBeVisible();
+  await expect.element(nextButton).toBeDisabled();
+
+  // 3 -> 2 -> 3 via keyboard Enter on Previous so focus retention is proven
+  await prevButton.focus();
+  await expect.element(prevButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .element(page.getByText("grace.hopper@example.com"))
+    .toBeVisible();
+  await expect.element(page.getByText("Page 2 of 3")).toBeVisible();
+  await expect.element(prevButton).toBeFocused();
+  await expect.element(nextButton).toBeEnabled();
+
+  await nextButton.click();
+  await expect
+    .element(page.getByText("ada.lovelace@example.com"))
+    .toBeVisible();
+  await expect.element(page.getByText("Page 3 of 3")).toBeVisible();
+
+  // 3 -> 2 -> 1 -> 2
+  await prevButton.click();
+  await expect
+    .element(page.getByText("grace.hopper@example.com"))
+    .toBeVisible();
+  await expect.element(prevButton).toBeEnabled();
+  await prevButton.click();
+  await expect.element(page.getByText("arun.patel@example.com")).toBeVisible();
+  await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
+  await expect.element(nextButton).toBeEnabled();
+
+  await nextButton.click();
+  await expect
+    .element(page.getByText("grace.hopper@example.com"))
+    .toBeVisible();
+  await expect.element(page.getByText("Page 2 of 3")).toBeVisible();
+  expect(requestedTokens).toEqual(["", "T2", "T3", "T2", "T3", "T2", "", "T2"]);
+});
+
+test.each([
+  {
+    actionName: "Reload from page 1",
+    label: "inline Reload from page 1 button",
+  },
+  { actionName: "Refresh rows", label: "toolbar Refresh rows button" },
+])(
+  "stale page tokens recover cleanly to page 1 via $label",
+  async ({ actionName }) => {
+    const baseServices = dataGridFixtureServices();
+    let generation = 1;
+    const requestedTokens: string[] = [];
+    const staleTokenServices = {
+      table: baseServices.table,
+      tableData: {
+        readRows: ({ pageToken }: { pageToken: string }) => {
+          requestedTokens.push(pageToken);
+          if (pageToken === "gen-1-page-2") {
+            throw new ConnectError(
+              'invalid field "page_token": invalid page token: table storage generation changed',
+              Code.InvalidArgument,
+              undefined,
+              [
+                {
+                  desc: BadRequestSchema,
+                  value: create(BadRequestSchema, {
+                    fieldViolations: [
+                      {
+                        description:
+                          "invalid page token: table storage generation changed",
+                        field: "page_token",
+                      },
+                    ],
+                  }),
+                },
+              ]
+            );
+          }
+          const isPageTwo = pageToken === "gen-2-page-2";
+          return create(ReadRowsResponseSchema, {
+            nextPageToken: isPageTwo ? "" : `gen-${generation}-page-2`,
+            resultSet: {
+              columns: [
+                {
+                  columnName: "id",
+                  dataType: DataType.INTEGER,
+                  rawType: "integer",
+                },
+                {
+                  columnName: "email",
+                  dataType: DataType.STRING,
+                  rawType: "text",
+                },
+              ],
+              observedAt: timestampFromDate(new Date("2026-08-12T09:15:00Z")),
+              paginationStrategy: PaginationStrategy.OFFSET,
+              rowCount: { status: RowCount_Status.AVAILABLE, value: 20n },
+              rowIdentity: {
+                columnNames: [],
+                source: RowIdentity_Source.UNSPECIFIED,
+              },
+              rows: [
+                {
+                  rowKey: isPageTwo ? "orders/2" : "orders/1",
+                  values: [
+                    {
+                      value: {
+                        kind: {
+                          case: "int64Value",
+                          value: isPageTwo ? 2n : 1n,
+                        },
+                      },
+                    },
+                    {
+                      value: {
+                        kind: {
+                          case: "stringValue",
+                          value: isPageTwo
+                            ? "rewritten.page2@example.com"
+                            : "arun.patel@example.com",
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          });
+        },
+      },
+    };
+
+    await renderOrdersGrid(
+      "h-[600px] w-[1120px] rounded-xl border border-border bg-background p-6 text-foreground",
+      staleTokenServices
+    );
+
+    // Simulate a table rewrite before the operator advances to page 2.
+    generation = 2;
+    await page.getByRole("button", { name: "Next page" }).click();
+
+    await expect.element(page.getByText("Page cursor expired")).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          "Showing the last loaded rows until you reload from page 1."
+        )
+      )
+      .toBeVisible();
+    await page.getByRole("button", { name: actionName }).click();
+
+    await expect.element(page.getByText("Page cursor expired")).toHaveCount(0);
+    await expect.element(page.getByText("Page 1 of 2")).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Next page" }))
+      .toBeEnabled();
+
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect
+      .element(page.getByText("rewritten.page2@example.com"))
+      .toBeVisible();
+    await expect.element(page.getByText("Page 2 of 2")).toBeVisible();
+    expect(requestedTokens).toEqual(["", "gen-1-page-2", "", "gen-2-page-2"]);
+  }
+);
 
 test("expanded data grid prioritizes space for rows", async () => {
   await renderOrdersGrid(EXPANDED_GRID_CLASS);
