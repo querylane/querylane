@@ -52,6 +52,13 @@
         "maxCombinators": 5,
         "maxCompounds": 6
       },
+      "nursery/noDuplicateLogicalOperands": {
+        "level": "error",
+        "fix": "unsafe"
+      },
+      "nursery/noExcessiveNestedCalls": {
+        "max": 4
+      },
       "nursery/useConsistentFunctionStyle": {
         "style": "declaration",
         "allowArrowFunctions": true
@@ -216,6 +223,11 @@
       "prefer-arrow-callback": [
         {
           "allowNamedFunctions": true
+        }
+      ],
+      "preserve-caught-error": [
+        {
+          "requireCatchParameter": true
         }
       ],
       "import/consistent-type-specifier-style": [
@@ -464,8 +476,8 @@
     }
   },
   "entrypoints": {
-    "lint": "bun scripts/check-rule-inventory.ts && biome check --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error && bun scripts/check-suppressions.ts",
-    "lint:fix": "biome check --write --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error --fix && bun run lint",
+    "lint": "bun scripts/check-rule-inventory.ts && biome check --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --no-ignore=vcs --report-unused-disable-directives-severity error && bun scripts/check-suppressions.ts",
+    "lint:fix": "biome check --write --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --no-ignore=vcs --report-unused-disable-directives-severity error --fix && bun run lint",
     "doctor": "bun scripts/run-react-doctor.ts",
     "doctor:changed": "react-doctor . -y --scope changed --base ${QUALITY_BASE_REF:-origin/main} --blocking warning --no-respect-inline-disables --supply-chain --no-score",
     "doctor:dead-code": "react-doctor . -y --scope full --no-lint --blocking warning --no-respect-inline-disables --no-score",

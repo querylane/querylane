@@ -135,13 +135,13 @@ function healthSummary(rows: HealthRowModel[]): {
   tone: StatusTone;
 } {
   const errors = rows.filter((row) => row.tone === "error").length;
-  const warnings = rows.filter((row) => row.tone === "warning").length;
   if (errors > 0) {
     return {
       label: errors === 1 ? "1 issue" : `${errors} issues`,
       tone: "error",
     };
   }
+  const warnings = rows.filter((row) => row.tone === "warning").length;
   if (warnings > 0) {
     return {
       label: warnings === 1 ? "1 warning" : `${warnings} warnings`,

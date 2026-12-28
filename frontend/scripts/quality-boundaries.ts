@@ -31,9 +31,7 @@ const biomeExclusions = new Set([
 ]);
 const toolExclusions = new Set([
   ...artifactDirectories.map((directory) => `${directory}/**`),
-  "src/protogen/**",
-  "**/*.gen.ts",
-  "**/*.gen.tsx",
+  ...generatedScopes,
 ]);
 const disabledEngineRoles = new Set(["markdown.linter", "markdown.formatter"]);
 const MINIMUM_BIOME_MAX_SIZE = 1_048_576;

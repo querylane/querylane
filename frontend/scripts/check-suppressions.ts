@@ -267,8 +267,7 @@ function findFileSuppressionViolations({
   return violations;
 }
 
-// Oxlint follows Git ignore patterns even for tracked files. Compare its
-// discovery with the same filesystem walk that checks for suppressions.
+// Check the actual lint command's discovery against the suppression walk.
 function findUnlintedScripts(projectRoot: string, files: readonly string[]) {
   const scripts = files.flatMap((file) => {
     if (!SCRIPT_EXTENSIONS.has(extname(file))) {
@@ -290,6 +289,7 @@ function findUnlintedScripts(projectRoot: string, files: readonly string[]) {
       "--config",
       join(root, "oxlint.config.ts"),
       "--disable-nested-config",
+      "--no-ignore=vcs",
       "--debug=files",
     ],
     { cwd: projectRoot, encoding: "utf8" }
@@ -307,7 +307,7 @@ function findUnlintedScripts(projectRoot: string, files: readonly string[]) {
           {
             path,
             line: 1,
-            pattern: "authored source missing from Oxlint; check Git ignores",
+            pattern: "authored source missing from Oxlint",
           },
         ]
   );

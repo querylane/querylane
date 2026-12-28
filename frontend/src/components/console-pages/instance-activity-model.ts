@@ -108,12 +108,11 @@ function formatActivityDuration(value: bigint | number | undefined): string {
   const minutes = Math.floor(
     (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
   );
-  const seconds = totalSeconds % SECONDS_PER_MINUTE;
-
   if (hours > 0) {
     return `${hours}h ${minutes}m`;
   }
 
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
   if (seconds === 0) {
     return `${minutes}m`;
   }

@@ -170,16 +170,22 @@ function useSidebarHoverReveal({
   enabled: boolean;
   side: "left" | "right";
 }) {
-  const [revealed, setRevealed] = useState(false);
-  const [previousEnabled, setPreviousEnabled] = useState(enabled);
+  const { hoverRevealOpen: revealed, setHoverRevealOpen: setRevealed } =
+    useSidebar();
   const closeTimerRef = useRef<number | undefined>(undefined);
 
-  if (previousEnabled !== enabled) {
-    setPreviousEnabled(enabled);
-    if (!enabled) {
-      setRevealed(false);
-    }
-  }
+  // The panel, footer and tooltips must observe the same reveal in one commit.
+  useEffect(
+    function releaseHoverReveal(): (() => void) | undefined {
+      if (!enabled) {
+        return undefined;
+      }
+      return () => {
+        setRevealed(false);
+      };
+    },
+    [enabled, setRevealed]
+  );
 
   useEffect(
     function revealSidebarFromScreenEdge(): (() => void) | undefined {
@@ -210,7 +216,7 @@ function useSidebarHoverReveal({
         globalThis.window.removeEventListener("pointermove", handlePointerMove);
       };
     },
-    [enabled, revealed, side]
+    [enabled, revealed, setRevealed, side]
   );
 
   useEffect(
@@ -274,10 +280,10 @@ function useSidebarHoverReveal({
         globalThis.window.removeEventListener("blur", handleWindowBlur);
       };
     },
-    [containerRef, enabled, revealed, side]
+    [containerRef, enabled, revealed, setRevealed, side]
   );
 
-  return revealed;
+  return enabled && revealed;
 }
 
 function SidebarProvider({
@@ -393,8 +399,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setHoverRevealOpen, setOpenMobile } =
-    useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const hoverRevealContainerRef = useRef<HTMLDivElement>(null);
   const generatedSidebarId = useId();
   const hoverRevealOpen = useSidebarHoverReveal({
@@ -413,16 +418,6 @@ function Sidebar({
     containerRef: hoverRevealContainerRef,
     hidden: isHiddenOffcanvas,
   });
-
-  useEffect(
-    function syncHoverRevealContext() {
-      setHoverRevealOpen(hoverRevealOpen);
-      return () => {
-        setHoverRevealOpen(false);
-      };
-    },
-    [hoverRevealOpen, setHoverRevealOpen]
-  );
 
   if (collapsible === "none") {
     return (

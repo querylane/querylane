@@ -36,6 +36,7 @@ function SqlSaveQueryDialog({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-md">
         <form
+          method="dialog"
           onSubmit={(event) => {
             event.preventDefault();
             if (trimmed) {

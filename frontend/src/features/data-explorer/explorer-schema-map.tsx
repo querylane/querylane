@@ -604,6 +604,7 @@ function SchemaMapCanvas({
               className="overflow-visible"
               key={edge.id}
               role="img"
+              viewBox={model.viewBox}
             >
               <path
                 className={cn(

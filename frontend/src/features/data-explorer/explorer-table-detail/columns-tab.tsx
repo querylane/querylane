@@ -350,12 +350,11 @@ function ColumnsInventoryTable({
   toolbar: MetadataToolbar;
 }) {
   const [searchValue, setSearchValue] = useState("");
-  const visibleRows = filterColumnRowsBySearch(rows, searchValue);
-
   if (!hasUnfilteredRows) {
     return <TableResourceEmptyState category="columns" toolbar={toolbar} />;
   }
 
+  const visibleRows = filterColumnRowsBySearch(rows, searchValue);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <DataTable

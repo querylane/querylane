@@ -1,5 +1,5 @@
 import { page } from "@rstest/browser";
-import { expect, test } from "@rstest/core";
+import { expect, rs, test } from "@rstest/core";
 import { useState } from "react";
 import { render } from "@/__tests__/render-ui";
 import { KeyboardShortcutsProvider } from "@/components/keyboard-shortcuts";
@@ -84,6 +84,27 @@ test("sdk shortcuts preserve chords, discard interrupted chords, and leave typin
   await expect.element(input).toHaveValue("gd");
   await input.press(primaryShortcut());
   await expect.element(commandsRun()).toHaveText("2");
+});
+
+test("checks chord expiry at the second keystroke without another render", async () => {
+  await render(<ShortcutHarness />);
+  const body = page.locator("body");
+  const start = Date.now();
+  const clock = rs.spyOn(Date, "now").mockReturnValue(start);
+  try {
+    await body.press("g");
+    clock.mockReturnValue(start + 1001);
+    await body.press("d");
+    await expect.element(commandsRun()).toHaveText("0");
+
+    // A fresh chord is still valid exactly at the one-second boundary.
+    await body.press("g");
+    clock.mockReturnValue(start + 2001);
+    await body.press("d");
+    await expect.element(commandsRun()).toHaveText("1");
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("page shortcuts pause for a modal and resume after dismissal", async () => {

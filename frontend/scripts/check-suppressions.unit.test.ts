@@ -250,25 +250,45 @@ describe("suppression check file coverage", () => {
 });
 
 describe("suppression guard file-system bypasses", () => {
-  test("rejects a tracked source file hidden from Oxlint by Git ignores", () => {
+  test("lints tracked source even when a Git ignore matches its directory", () => {
     const root = mkdtempSync(join(tmpdir(), "querylane-discovery-"));
     try {
       const path = "src/features/logs/launcher.ts";
       mkdirSync(join(root, "src/features/logs"), { recursive: true });
       writeFileSync(join(root, ".gitignore"), "logs\n");
-      writeFileSync(join(root, "src/visible.ts"), "export {};\n");
-      writeFileSync(join(root, path), "export const ready = true;\n");
+      writeFileSync(
+        join(root, "src/visible.ts"),
+        "export const visible = true;\n"
+      );
+      writeFileSync(join(root, path), "debugger;\n");
       // A pre-commit hook can export the caller's Git index and repository.
       const git = (args: string[]) =>
         spawnSync("git", args, { cwd: root, env: {} });
       expect(git(["init", "--quiet"]).status).toBe(0);
       expect(git(["add", "-f", path]).status).toBe(0);
-      const hidden = check(root);
-      expect(hidden.status).toBe(1);
-      expect(hidden.stderr).toContain(path);
-      writeFileSync(join(root, ".gitignore"), "/logs\n");
-      const visible = check(root);
-      expect(visible.status, visible.stderr).toBe(0);
+      const frontend = join(import.meta.dirname, "..");
+      const lint = () =>
+        spawnSync(
+          join(frontend, "node_modules/.bin/oxlint"),
+          [
+            "--config",
+            join(frontend, "oxlint.config.ts"),
+            "--disable-nested-config",
+            "--no-ignore=vcs",
+            "--deny-warnings",
+            "--format=json",
+          ],
+          { cwd: root, encoding: "utf8" }
+        );
+      const rejected = lint();
+      expect(rejected.status, rejected.stderr).toBe(1);
+      expect(rejected.stdout).toContain(path);
+      expect(rejected.stdout).toContain("no-debugger");
+      writeFileSync(join(root, path), "export const ready = true;\n");
+      const valid = lint();
+      expect(valid.status, valid.stdout + valid.stderr).toBe(0);
+      const coverage = check(root);
+      expect(coverage.status, coverage.stderr).toBe(0);
     } finally {
       rmSync(root, { recursive: true });
     }

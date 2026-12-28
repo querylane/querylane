@@ -1,5 +1,5 @@
 import { create as createProto } from "@bufbuild/protobuf";
-import { anyPack, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { anyPack, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   afterEach,
@@ -420,7 +420,7 @@ function connectedInstanceResponse({
           serverInfo: createProto(ServerInfoSchema, {
             maxConnections: 100,
             replicationRole,
-            startedAt: timestampFromDate(new Date(Date.now() - 90 * 60 * 1000)),
+            startedAt: timestampFromMs(Date.now() - 90 * 60 * 1000),
             version:
               "PostgreSQL 17.9 on aarch64-unknown-linux-musl, compiled by gcc, 64-bit",
             versionShort: "17.9",

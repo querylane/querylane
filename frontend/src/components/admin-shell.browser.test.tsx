@@ -378,13 +378,12 @@ test("degraded mode banner starts after the desktop sidebar", async () => {
   const banner = [...document.querySelectorAll("output")].find((item) =>
     item.textContent.includes("Meta database unavailable")
   )?.parentElement;
-  const sidebar = document.querySelector(
-    '[data-querylane-slot="sidebar-container"]'
-  );
-
   if (!(banner instanceof HTMLDivElement)) {
     throw new TypeError("Expected degraded banner element to be mounted");
   }
+  const sidebar = document.querySelector(
+    '[data-querylane-slot="sidebar-container"]'
+  );
   if (!(sidebar instanceof HTMLDivElement)) {
     throw new TypeError("Expected desktop sidebar container to be mounted");
   }

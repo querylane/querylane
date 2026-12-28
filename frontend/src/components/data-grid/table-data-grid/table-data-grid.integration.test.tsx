@@ -43,7 +43,9 @@ import {
   TableCellSchema,
   TableResultColumnSchema,
   TableResultRowSchema,
+  type TableResultSet,
   TableResultSetSchema,
+  type TableValue,
   TableValueSchema,
 } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 import {
@@ -260,19 +262,23 @@ rs.mock("@/components/data-grid/table-data-grid/grid-clipboard", () => ({
   writeClipboardDeferred: writeClipboardDeferredMock,
 }));
 
-function seedRowsQuery(
-  rows:
-    | number
-    | readonly {
-        rowKey: string;
-        value: string;
-      }[] = 1,
-  overrides: {
-    dataUpdatedAt?: number;
-    isFetching?: boolean;
-    isPlaceholderData?: boolean;
-    refetch?: () => Promise<unknown>;
-  } = {}
+function valueCell(kind: TableValue["kind"]) {
+  return create(TableCellSchema, { value: create(TableValueSchema, { kind }) });
+}
+
+interface RowsQueryOverrides {
+  dataUpdatedAt?: number;
+  isFetching?: boolean;
+  isPlaceholderData?: boolean;
+  refetch?: () => Promise<unknown>;
+}
+
+function seedResultSet(
+  resultSet: Pick<TableResultSet, "columns" | "rows">,
+  {
+    mutateAsync,
+    ...query
+  }: RowsQueryOverrides & { mutateAsync?: ReturnType<typeof rs.fn> } = {}
 ) {
   tableApi.useListTableColumnsQuery.mockReturnValue({
     data: create(ListTableColumnsResponseSchema, { columns: [] }),
@@ -281,101 +287,84 @@ function seedRowsQuery(
   });
   tableDataApi.useReadRowsQuery.mockReturnValue({
     data: create(ReadRowsResponseSchema, {
-      resultSet: create(TableResultSetSchema, {
-        columns: [
-          create(TableResultColumnSchema, {
-            columnName: "email",
-            dataType: DataType.STRING,
-            rawType: "text",
-          }),
-        ],
-        rows: (typeof rows === "number"
-          ? Array.from({ length: rows }, (_, index) => ({
-              rowKey: `row-${index}`,
-              value: `user-${index}`,
-            }))
-          : rows
-        ).map((row) =>
-          create(TableResultRowSchema, {
-            rowKey: row.rowKey,
-            values: [
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: row.value },
-                }),
-              }),
-            ],
-          })
-        ),
-      }),
-    }),
-    dataUpdatedAt: overrides.dataUpdatedAt ?? 0,
-    error: null,
-    isFetching: false,
-    isLoading: false,
-    refetch: rs.fn(),
-    ...overrides,
-  });
-  tableDataApi.useReadCellValueMutation.mockReturnValue({
-    isError: false,
-    isPending: false,
-    mutate: rs.fn(),
-  });
-}
-
-function seedRowsQueryWithRawClipboardValues() {
-  tableApi.useListTableColumnsQuery.mockReturnValue({
-    data: create(ListTableColumnsResponseSchema, { columns: [] }),
-    error: null,
-    isError: false,
-  });
-  tableDataApi.useReadRowsQuery.mockReturnValue({
-    data: create(ReadRowsResponseSchema, {
-      resultSet: create(TableResultSetSchema, {
-        columns: [
-          create(TableResultColumnSchema, {
-            columnName: "measurement",
-            dataType: DataType.FLOAT,
-            rawType: "double precision",
-          }),
-          create(TableResultColumnSchema, {
-            columnName: "observed_at",
-            dataType: DataType.TIMESTAMP,
-            rawType: "timestamptz",
-          }),
-        ],
-        rows: [
-          create(TableResultRowSchema, {
-            rowKey: "row-0",
-            values: [
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "doubleValue", value: 1234.567_891_23 },
-                }),
-              }),
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: {
-                    case: "timestampValue",
-                    value: "2024-01-01 12:00:00.123456+00",
-                  },
-                }),
-              }),
-            ],
-          }),
-        ],
-      }),
+      resultSet: create(TableResultSetSchema, resultSet),
     }),
     dataUpdatedAt: 0,
     error: null,
     isFetching: false,
     isLoading: false,
     refetch: rs.fn(),
+    ...query,
   });
   tableDataApi.useReadCellValueMutation.mockReturnValue({
     isError: false,
     isPending: false,
     mutate: rs.fn(),
+    ...(mutateAsync ? { mutateAsync } : {}),
+  });
+}
+
+function seedRowsQuery(
+  rows:
+    | number
+    | readonly {
+        rowKey: string;
+        value: string;
+      }[] = 1,
+  overrides: RowsQueryOverrides = {}
+) {
+  seedResultSet(
+    {
+      columns: [
+        create(TableResultColumnSchema, {
+          columnName: "email",
+          dataType: DataType.STRING,
+          rawType: "text",
+        }),
+      ],
+      rows: (typeof rows === "number"
+        ? Array.from({ length: rows }, (_, index) => ({
+            rowKey: `row-${index}`,
+            value: `user-${index}`,
+          }))
+        : rows
+      ).map((row) =>
+        create(TableResultRowSchema, {
+          rowKey: row.rowKey,
+          values: [valueCell({ case: "stringValue", value: row.value })],
+        })
+      ),
+    },
+    overrides
+  );
+}
+
+function seedRowsQueryWithRawClipboardValues() {
+  seedResultSet({
+    columns: [
+      create(TableResultColumnSchema, {
+        columnName: "measurement",
+        dataType: DataType.FLOAT,
+        rawType: "double precision",
+      }),
+      create(TableResultColumnSchema, {
+        columnName: "observed_at",
+        dataType: DataType.TIMESTAMP,
+        rawType: "timestamptz",
+      }),
+    ],
+    rows: [
+      create(TableResultRowSchema, {
+        rowKey: "row-0",
+        values: [
+          valueCell({ case: "doubleValue", value: 1234.567_891_23 }),
+          valueCell({
+            case: "timestampValue",
+            value: "2024-01-01 12:00:00.123456+00",
+          }),
+        ],
+      }),
+    ],
   });
 }
 
@@ -401,178 +390,98 @@ function seedMeasurementColumnCatalog() {
 }
 
 function seedRowsQueryWithCellSelectionValues() {
-  tableApi.useListTableColumnsQuery.mockReturnValue({
-    data: create(ListTableColumnsResponseSchema, { columns: [] }),
-    error: null,
-    isError: false,
-  });
-  tableDataApi.useReadRowsQuery.mockReturnValue({
-    data: create(ReadRowsResponseSchema, {
-      resultSet: create(TableResultSetSchema, {
-        columns: [
-          create(TableResultColumnSchema, {
-            columnName: "first_name",
-            dataType: DataType.STRING,
-            rawType: "text",
-          }),
-          create(TableResultColumnSchema, {
-            columnName: "last_name",
-            dataType: DataType.STRING,
-            rawType: "text",
-          }),
-        ],
-        rows: [
-          create(TableResultRowSchema, {
-            rowKey: "row-0",
-            values: [
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: "Ada" },
-                }),
-              }),
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: "Lovelace" },
-                }),
-              }),
-            ],
-          }),
-          create(TableResultRowSchema, {
-            rowKey: "row-1",
-            values: [
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: "Grace" },
-                }),
-              }),
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: "Hopper" },
-                }),
-              }),
-            ],
-          }),
+  seedResultSet({
+    columns: [
+      create(TableResultColumnSchema, {
+        columnName: "first_name",
+        dataType: DataType.STRING,
+        rawType: "text",
+      }),
+      create(TableResultColumnSchema, {
+        columnName: "last_name",
+        dataType: DataType.STRING,
+        rawType: "text",
+      }),
+    ],
+    rows: [
+      create(TableResultRowSchema, {
+        rowKey: "row-0",
+        values: [
+          valueCell({ case: "stringValue", value: "Ada" }),
+          valueCell({ case: "stringValue", value: "Lovelace" }),
         ],
       }),
-    }),
-    dataUpdatedAt: 0,
-    error: null,
-    isFetching: false,
-    isLoading: false,
-    refetch: rs.fn(),
-  });
-  tableDataApi.useReadCellValueMutation.mockReturnValue({
-    isError: false,
-    isPending: false,
-    mutate: rs.fn(),
+      create(TableResultRowSchema, {
+        rowKey: "row-1",
+        values: [
+          valueCell({ case: "stringValue", value: "Grace" }),
+          valueCell({ case: "stringValue", value: "Hopper" }),
+        ],
+      }),
+    ],
   });
 }
 
 function seedRowsQueryWithExpandableValues() {
-  tableApi.useListTableColumnsQuery.mockReturnValue({
-    data: create(ListTableColumnsResponseSchema, { columns: [] }),
-    error: null,
-    isError: false,
-  });
-  tableDataApi.useReadRowsQuery.mockReturnValue({
-    data: create(ReadRowsResponseSchema, {
-      resultSet: create(TableResultSetSchema, {
-        columns: [
-          create(TableResultColumnSchema, {
-            columnName: "metadata",
-            dataType: DataType.JSON,
-            rawType: "jsonb",
+  seedResultSet({
+    columns: [
+      create(TableResultColumnSchema, {
+        columnName: "metadata",
+        dataType: DataType.JSON,
+        rawType: "jsonb",
+      }),
+      create(TableResultColumnSchema, {
+        columnName: "tags",
+        dataType: DataType.ARRAY,
+        rawType: "text[]",
+      }),
+    ],
+    rows: [
+      create(TableResultRowSchema, {
+        rowKey: "row-0",
+        values: [
+          valueCell({
+            case: "jsonValue",
+            value: '{"tier":"enterprise","seats":250}',
           }),
-          create(TableResultColumnSchema, {
-            columnName: "tags",
-            dataType: DataType.ARRAY,
-            rawType: "text[]",
-          }),
-        ],
-        rows: [
-          create(TableResultRowSchema, {
-            rowKey: "row-0",
-            values: [
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: {
-                    case: "jsonValue",
-                    value: '{"tier":"enterprise","seats":250}',
-                  },
-                }),
-              }),
-              create(TableCellSchema, {
-                value: create(TableValueSchema, {
-                  kind: {
-                    case: "stringValue",
-                    value: "{demo,querylane,product}",
-                  },
-                }),
-              }),
-            ],
+          valueCell({
+            case: "stringValue",
+            value: "{demo,querylane,product}",
           }),
         ],
       }),
-    }),
-    dataUpdatedAt: 0,
-    error: null,
-    isFetching: false,
-    isLoading: false,
-    refetch: rs.fn(),
-  });
-  tableDataApi.useReadCellValueMutation.mockReturnValue({
-    isError: false,
-    isPending: false,
-    mutate: rs.fn(),
+    ],
   });
 }
 
 function seedRowsQueryWithTruncatedCell(mutateAsync: ReturnType<typeof rs.fn>) {
-  tableApi.useListTableColumnsQuery.mockReturnValue({
-    data: create(ListTableColumnsResponseSchema, { columns: [] }),
-    error: null,
-    isError: false,
-  });
-  tableDataApi.useReadRowsQuery.mockReturnValue({
-    data: create(ReadRowsResponseSchema, {
-      resultSet: create(TableResultSetSchema, {
-        columns: [
-          create(TableResultColumnSchema, {
-            columnName: "notes",
-            dataType: DataType.STRING,
-            mayTruncate: true,
-            rawType: "text",
-          }),
-        ],
-        rows: [
-          create(TableResultRowSchema, {
-            rowKey: "row-0",
-            values: [
-              create(TableCellSchema, {
-                fullSizeBytes: 17n,
-                fullValueToken: "token-notes",
-                truncated: true,
-                value: create(TableValueSchema, {
-                  kind: { case: "stringValue", value: "the com" },
-                }),
-              }),
-            ],
-          }),
-        ],
-      }),
+  const truncated = create(TableCellSchema, {
+    fullSizeBytes: 17n,
+    fullValueToken: "token-notes",
+    truncated: true,
+    value: create(TableValueSchema, {
+      kind: { case: "stringValue", value: "the com" },
     }),
-    dataUpdatedAt: 0,
-    error: null,
-    isFetching: false,
-    isLoading: false,
-    refetch: rs.fn(),
   });
-  tableDataApi.useReadCellValueMutation.mockReturnValue({
-    isError: false,
-    isPending: false,
-    mutate: rs.fn(),
-    mutateAsync,
-  });
+  seedResultSet(
+    {
+      columns: [
+        create(TableResultColumnSchema, {
+          columnName: "notes",
+          dataType: DataType.STRING,
+          mayTruncate: true,
+          rawType: "text",
+        }),
+      ],
+      rows: [
+        create(TableResultRowSchema, {
+          rowKey: "row-0",
+          values: [truncated],
+        }),
+      ],
+    },
+    { mutateAsync }
+  );
 }
 
 function seedRowsQueryError(
@@ -724,18 +633,10 @@ describe("table data grid foreign key references", () => {
               create(TableResultRowSchema, {
                 rowKey: "carrier-214",
                 values: [
-                  create(TableCellSchema, {
-                    value: create(TableValueSchema, {
-                      kind: { case: "int64Value", value: 214n },
-                    }),
-                  }),
-                  create(TableCellSchema, {
-                    value: create(TableValueSchema, {
-                      kind: {
-                        case: "stringValue",
-                        value: "Maersk Logistics",
-                      },
-                    }),
+                  valueCell({ case: "int64Value", value: 214n }),
+                  valueCell({
+                    case: "stringValue",
+                    value: "Maersk Logistics",
                   }),
                 ],
               }),
@@ -757,13 +658,7 @@ describe("table data grid foreign key references", () => {
             rows: [
               create(TableResultRowSchema, {
                 rowKey: "shipment-1",
-                values: [
-                  create(TableCellSchema, {
-                    value: create(TableValueSchema, {
-                      kind: { case: "int64Value", value: 214n },
-                    }),
-                  }),
-                ],
+                values: [valueCell({ case: "int64Value", value: 214n })],
               }),
             ],
           }),
@@ -1271,11 +1166,7 @@ describe("table data grid cell selection full values", () => {
 
   test("resolves truncated values before copying selected cells", async () => {
     const mutateAsync = rs.fn().mockResolvedValue({
-      value: create(TableCellSchema, {
-        value: create(TableValueSchema, {
-          kind: { case: "stringValue", value: "the complete text" },
-        }),
-      }),
+      value: valueCell({ case: "stringValue", value: "the complete text" }),
     });
     seedRowsQueryWithTruncatedCell(mutateAsync);
 
@@ -1329,11 +1220,7 @@ describe("table data grid truncated-cell copy", () => {
   test("resolves truncated cells when copying a row as INSERT", async () => {
     const user = userEvent.setup();
     const mutateAsync = rs.fn().mockResolvedValue({
-      value: create(TableCellSchema, {
-        value: create(TableValueSchema, {
-          kind: { case: "stringValue", value: "the complete text" },
-        }),
-      }),
+      value: valueCell({ case: "stringValue", value: "the complete text" }),
     });
     seedRowsQueryWithTruncatedCell(mutateAsync);
 

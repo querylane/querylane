@@ -1,4 +1,5 @@
 import { anyUnpack } from "@bufbuild/protobuf/wkt";
+import { isOneOf } from "@/lib/value-guards";
 import { ErrorInfoSchema } from "@/protogen/google/rpc/error_details_pb";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 
@@ -13,17 +14,13 @@ const METRIC_KEYS = [
 type MetricKey = (typeof METRIC_KEYS)[number];
 type MetricPartialErrors = Partial<Record<MetricKey, Status>>;
 
-function isMetricKey(value: string | undefined): value is MetricKey {
-  return METRIC_KEYS.some((key) => key === value);
-}
-
 function getMetricKeyFromDetail(
   detail: Status["details"][number]
 ): MetricKey | undefined {
   try {
     const errorInfo = anyUnpack(detail, ErrorInfoSchema);
     const metric = errorInfo?.metadata["metric"];
-    return isMetricKey(metric) ? metric : undefined;
+    return isOneOf(METRIC_KEYS, metric) ? metric : undefined;
   } catch {
     return undefined;
   }

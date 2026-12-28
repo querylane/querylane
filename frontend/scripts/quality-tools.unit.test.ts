@@ -131,11 +131,12 @@ test("rejects oversized authored files instead of passing a skipped scan", () =>
   }
 });
 
-test("keeps Unicode regex rewrites out of safe autofixes", () => {
+test("safe fixes preserve Unicode matching and repeated getter reads", () => {
   const directory = mkdtempSync(join(root, "scripts/quality-probe-"));
-  const file = join(directory, "unicode-safe-fix.ts");
+  const file = join(directory, "safe-fix.ts");
   const source =
-    'export const matches = /k/i.test("K");\nexport const plain = /ready/.test("ready");\n';
+    'export const matches = /k/i.test("K");\nexport const plain = /ready/.test("ready");\n' +
+    "export function read(fallback: boolean, status: { readonly ready: boolean }) { return fallback || status.ready || status.ready; }\n";
   try {
     writeFileSync(file, source);
     const result = spawnSync(
@@ -146,6 +147,7 @@ test("keeps Unicode regex rewrites out of safe autofixes", () => {
     const output = result.stdout + result.stderr;
     expect(result.status, output).toBe(1);
     expect(output).toContain("lint/style/useUnicodeRegex");
+    expect(output).toContain("lint/nursery/noDuplicateLogicalOperands");
     expect(output).toContain("Unsafe fix");
     expect(readFileSync(file, "utf8")).toBe(source);
   } finally {
@@ -170,6 +172,66 @@ const probeManifest = {
 const supportedManifest = { ...probeManifest, engines: { node: ">=26.13.0" } };
 
 const biomeProbes = [
+  {
+    name: "forwarded state setters run from events, not render synchronization",
+    rule: "useReactCompiler",
+    suffix: "tsx",
+    invalid:
+      'import { useEffect } from "react";\nexport function Panel({ open, setOpen }: { open: boolean; setOpen: (value: boolean) => void }) { useEffect(function mirror() { setOpen(open); }, [open, setOpen]); return null; }\n',
+    valid:
+      'import { useEffect } from "react";\nexport function Panel({ setOpen }: { setOpen: (value: boolean) => void }) { useEffect(function listen() { function close() { setOpen(false); } window.addEventListener("blur", close); return () => { window.removeEventListener("blur", close); }; }, [setOpen]); return null; }\n',
+  },
+  {
+    name: "adjacent duplicate checks inside a longer condition",
+    rule: "noDuplicateLogicalOperands",
+    suffix: "ts",
+    invalid:
+      "export function canEdit(admin: boolean, owner: boolean) { return admin || owner || owner; }\n",
+    valid:
+      "export function canEdit(admin: boolean, owner: boolean) { return admin || owner; }\n",
+  },
+  {
+    name: "work deferred until after an early return",
+    rule: "noDeclarationsBeforeEarlyExit",
+    suffix: "ts",
+    invalid:
+      'export function label(ready: boolean, format: () => string) { const name = format(); if (!ready) { return "pending"; } return name; }\n',
+    valid:
+      'export function label(ready: boolean, format: () => string) { if (!ready) { return "pending"; } return format(); }\n',
+  },
+  {
+    name: "at most four nested argument calls",
+    rule: "noExcessiveNestedCalls",
+    suffix: "ts",
+    invalid:
+      "export function render(f: (s: string) => string, s: string) { return f(f(f(f(f(s))))); }\n",
+    valid:
+      "export function render(f: (s: string) => string, s: string) { return f(f(f(f(s)))); }\n",
+  },
+  {
+    name: "explicit non-navigating form submission",
+    rule: "useFormMethod",
+    suffix: "tsx",
+    invalid: "export const editor = <form />;\n",
+    valid: 'export const editor = <form method="dialog" />;\n',
+  },
+  {
+    name: "scalable SVG coordinates",
+    rule: "useSvgViewBox",
+    suffix: "tsx",
+    invalid: 'export const icon = <svg aria-hidden="true" width="24" />;\n',
+    valid:
+      'export const icon = <svg aria-hidden="true" viewBox="0 0 24 24" width="24" />;\n',
+  },
+  {
+    name: "conditional spreads keep an array fallback",
+    rule: "noMisusedSpread",
+    suffix: "ts",
+    invalid:
+      'export function items(ready: boolean) { return [...(ready ? ["ready"] : "")]; }\n',
+    valid:
+      'export function items(ready: boolean) { return [...(ready ? ["ready"] : [])]; }\n',
+  },
   {
     name: "recognized package operating systems",
     rule: "usePackageJsonValidOs",
@@ -922,10 +984,17 @@ const biomeProbes = [
     directory: "src",
     name: "condition-based Playwright assertion",
     suffix: "spec.ts",
-    rule: null,
+    rule: "usePlaywrightWebFirstAssertions",
+    invalid: `${playwrightImports}test("shows content", async ({ page }) => { expect(await page.getByRole("heading").isVisible()).toBe(true); });\n`,
     valid: `${playwrightImports}test("shows content", async ({ page }) => { await expect(page.getByRole("heading")).toBeVisible(); });\n`,
   },
 ];
+
+const biomeDiagnostic = z.object({
+  category: z.string(),
+  location: z.object({ path: z.string() }),
+  severity: z.string(),
+});
 
 function lintBiomeBatch(files: readonly string[], status: 0 | 1) {
   const result = spawnSync(
@@ -947,13 +1016,7 @@ function lintBiomeBatch(files: readonly string[], status: 0 | 1) {
         skipped: z.literal(0),
         unchanged: z.number(),
       }),
-      diagnostics: z.array(
-        z.object({
-          category: z.string(),
-          location: z.object({ path: z.string() }),
-          severity: z.string(),
-        })
-      ),
+      diagnostics: z.array(biomeDiagnostic),
     })
     .parse(JSON.parse(result.stdout));
   expect(report.summary.unchanged).toBe(files.length);
@@ -1361,6 +1424,47 @@ test.each([
 });
 
 const typedOxlintProbes = [
+  {
+    rule: "web-first-fixture-assertions",
+    invalid:
+      'import { expect as verify, test } from "../../e2e/tests/base";\n\ntest("shows content", async ({ page }) => { verify.soft(await page.getByRole("heading").isVisible()).toBe(true); });\n',
+    valid:
+      'import { expect as verify, test } from "../../e2e/tests/base";\n\ntest("shows content", async ({ page }) => { await verify.soft(page.getByRole("heading")).toBeVisible(); });\n',
+  },
+  {
+    rule: "no-array-reverse",
+    invalid:
+      "export function reversed(items: string[]) { return items.reverse(); }\n",
+    valid:
+      "export function reversed(items: string[]) { return items.toReversed(); }\n",
+  },
+  {
+    rule: "related-getter-setter-pairs",
+    invalid:
+      "export interface Box { get value(): string; set value(next: number); }\n",
+    valid:
+      "export interface Box { get value(): string; set value(next: string | number); }\n",
+  },
+  {
+    rule: "no-unexpected-multiline",
+    invalid:
+      "export function read(values: string[]) { const first = values\n[0]; return first; }\n",
+    valid: "export function read(values: string[]) { return values[0]; }\n",
+  },
+  {
+    rule: "prefer-includes",
+    invalid:
+      "export function has(names: string[], name: string) { return names.some((item) => item === name); }\n",
+    valid:
+      "export function has(names: string[], name: string) { return names.includes(name); }\n",
+  },
+  {
+    rule: "preserve-caught-error",
+    invalid:
+      'export function load(read: () => void) { try { read(); } catch { throw new Error("Load failed"); } }\n',
+    valid:
+      'export function load(read: () => void) { try { read(); } catch (error) { throw new Error("Load failed", { cause: error }); } }\n',
+  },
   {
     rule: "no-bad-blocks",
     invalid:

@@ -211,12 +211,12 @@ function ViewNoticeCheck({ view, viewName }: { view: View; viewName: string }) {
       retry: false,
     }
   );
-  const notices = noticesQuery.data?.notices ?? [];
-  const hasVisibleNotices = hasVisibleSqlNotice(notices);
-
   if (!parent) {
     return null;
   }
+
+  const notices = noticesQuery.data?.notices ?? [];
+  const hasVisibleNotices = hasVisibleSqlNotice(notices);
 
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">

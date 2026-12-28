@@ -1,12 +1,12 @@
 {
   "versions": {
-    "@biomejs/biome": "2.6.11",
-    "ultracite": "8.3.2",
-    "oxlint": "1.97.0",
+    "@biomejs/biome": "2.6.12",
+    "ultracite": "8.4.2",
+    "oxlint": "1.100.0",
     "@shadcn/lint": "0.2.5",
     "react-doctor": "0.9.23",
-    "@cloudflare/oxlint-config": "0.3.0",
-    "tsrs": "7.1.0-beta.tsrs8",
+    "@cloudflare/oxlint-config": "0.4.0",
+    "tsrs": "7.1.0",
     "typescript": "7.1.0-dev.20261104.1",
     "react-scan": "0.5.7"
   },
@@ -1622,9 +1622,13 @@
     },
     {
       "rule": "nursery/noOuterScopeInIsolatedFunctions",
-      "decision": "inapplicable",
-      "reason": "The frontend does not author isolated functions using this runtime contract.",
-      "docs": "https://biomejs.dev/linter/rules/no-outer-scope-in-isolated-functions/"
+      "decision": "delegated",
+      "reason": "Our isolated callbacks run in Playwright. Its rule checks both page.evaluate and page.addInitScript without duplicate evaluate diagnostics.",
+      "docs": "https://biomejs.dev/linter/rules/no-outer-scope-in-isolated-functions/",
+      "owner": {
+        "tool": "biome",
+        "rule": "nursery/noPlaywrightUnsafeReferences"
+      }
     },
     {
       "rule": "nursery/noProcessExit",
@@ -2408,8 +2412,8 @@
     },
     {
       "rule": "nursery/useReactCompiler",
-      "decision": "inapplicable",
-      "reason": "Production uses Oxc React Compiler. Its concrete purity, refs, hooks and static-component rules remain enabled.",
+      "decision": "error",
+      "reason": "Catch synchronous effect writes through forwarded state setters. Oxlint catches direct local setters but missed the sidebar's context update.",
       "docs": "https://biomejs.dev/linter/rules/use-react-compiler/"
     },
     {
@@ -4663,14 +4667,116 @@
       "docs": "https://biomejs.dev/linter/rules/use-while-loop-condition/"
     },
     {
-      "rule": "nursery/noArrayForEach",
+      "rule": "nursery/noArrayReverse",
       "decision": "delegated",
-      "reason": "The existing broader noForEach error already requires for...of loops, including array callbacks.",
-      "docs": "https://biomejs.dev/linter/rules/no-array-for-each/",
+      "reason": "Oxlint rejects returned reverse() results, including spread copies, while allowing intentional in-place statements.",
+      "docs": "https://biomejs.dev/linter/rules/no-array-reverse/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "unicorn/no-array-reverse"
+      }
+    },
+    {
+      "rule": "nursery/noDeclarationsBeforeEarlyExit",
+      "decision": "error",
+      "reason": "Defer unused work past early returns. Keep hooks unconditional and review evaluation order before moving calls.",
+      "docs": "https://biomejs.dev/linter/rules/no-declarations-before-early-exit/"
+    },
+    {
+      "rule": "nursery/noDuplicateLogicalOperands",
+      "decision": "error",
+      "reason": "Catch repeated adjacent operands in longer boolean chains. Repeated property reads may invoke getters, so removal is not a safe fix.",
+      "docs": "https://biomejs.dev/linter/rules/no-duplicate-logical-operands/"
+    },
+    {
+      "rule": "nursery/noExcessiveNestedCalls",
+      "decision": "error",
+      "reason": "Bound nested argument calls while allowing schema declarations and composed matchers.",
+      "docs": "https://biomejs.dev/linter/rules/no-excessive-nested-calls/"
+    },
+    {
+      "rule": "nursery/noMisleadingLineBreaks",
+      "decision": "delegated",
+      "reason": "Oxlint already rejects ambiguous call, index, template and division continuations before formatting.",
+      "docs": "https://biomejs.dev/linter/rules/no-misleading-line-breaks/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "eslint/no-unexpected-multiline"
+      }
+    },
+    {
+      "rule": "nursery/noMismatchedAccessorTypes",
+      "decision": "delegated",
+      "reason": "The typed check compares getter and setter contracts, including types behind aliases.",
+      "docs": "https://biomejs.dev/linter/rules/no-mismatched-accessor-types/",
+      "owner": {
+        "tool": "oxlint",
+        "rule": "typescript/related-getter-setter-pairs"
+      }
+    },
+    {
+      "rule": "nursery/noMismatchedArraySpreadFallback",
+      "decision": "delegated",
+      "reason": "The existing spread check rejects a string branch mixed with an array, including either direction of the empty fallback.",
+      "docs": "https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback/",
       "owner": {
         "tool": "biome",
-        "rule": "complexity/noForEach"
+        "rule": "nursery/noMisusedSpread"
       }
+    },
+    {
+      "rule": "nursery/noSolidEarlyReturn",
+      "decision": "inapplicable",
+      "reason": "React uses early returns for loading, empty and error states. Solid component reactivity does not apply.",
+      "docs": "https://biomejs.dev/linter/rules/no-solid-early-return/"
+    },
+    {
+      "rule": "nursery/useAsyncPromiseFunction",
+      "decision": "inapplicable",
+      "reason": "Promise-forwarding adapters preserve identity and synchronous errors. An async wrapper changes both; typed floating and misused promise checks are fatal.",
+      "docs": "https://biomejs.dev/linter/rules/use-async-promise-function/"
+    },
+    {
+      "rule": "nursery/useFormMethod",
+      "decision": "error",
+      "reason": "Require an explicit form method so missing handlers cannot silently append input to the URL.",
+      "docs": "https://biomejs.dev/linter/rules/use-form-method/"
+    },
+    {
+      "rule": "nursery/useGithubActionsWorkflowJobName",
+      "decision": "inapplicable",
+      "reason": "The frontend project contains no GitHub Actions workflow jobs. CI YAML lives at the repository root.",
+      "docs": "https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name/"
+    },
+    {
+      "rule": "nursery/useGithubActionsWorkflowName",
+      "decision": "inapplicable",
+      "reason": "The frontend project contains no GitHub Actions workflows. CI YAML lives at the repository root.",
+      "docs": "https://biomejs.dev/linter/rules/use-github-actions-workflow-name/"
+    },
+    {
+      "rule": "nursery/useGithubActionsWorkflowStepName",
+      "decision": "inapplicable",
+      "reason": "The frontend project contains no GitHub Actions workflow steps. CI YAML lives at the repository root.",
+      "docs": "https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name/"
+    },
+    {
+      "rule": "nursery/usePlaywrightWebFirstAssertions",
+      "decision": "error",
+      "reason": "Use retrying Playwright assertions for locator state instead of one-time boolean snapshots.",
+      "docs": "https://biomejs.dev/linter/rules/use-playwright-web-first-assertions/"
+    },
+    {
+      "rule": "nursery/useSvgViewBox",
+      "decision": "error",
+      "reason": "Keep SVG geometry scalable by requiring nonempty coordinate bounds.",
+      "docs": "https://biomejs.dev/linter/rules/use-svg-view-box/"
+    },
+    {
+      "rule": "nursery/useVueExpose",
+      "decision": "inapplicable",
+      "reason": "There are no Vue setup components in the React frontend.",
+      "docs": "https://biomejs.dev/linter/rules/use-vue-expose/"
     },
     {
       "rule": "nursery/noAwaitInPromiseMethods",
@@ -9363,9 +9469,13 @@
     },
     {
       "rule": "unicorn/max-nested-calls",
-      "decision": "inapplicable",
-      "reason": "Local size/naming heuristics do not establish correctness. Cognitive complexity, block depth, function size and explicit parameter limits enforce understandable units.",
-      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/max-nested-calls.html"
+      "decision": "delegated",
+      "reason": "Biome owns the reviewed depth limit across nested argument calls, including calls inside object literals.",
+      "docs": "https://oxc.rs/docs/guide/usage/linter/rules/unicorn/max-nested-calls.html",
+      "owner": {
+        "tool": "biome",
+        "rule": "nursery/noExcessiveNestedCalls"
+      }
     },
     {
       "rule": "unicorn/new-for-builtins",
@@ -15521,6 +15631,11 @@
       "rule": "querylane/no-manual-memoization",
       "decision": "error",
       "reason": "React Compiler owns memoization. Reject named imports, namespace/default member aliases and destructuring; preserve unrelated namespaces, type-only imports, and passthrough mocks."
+    },
+    {
+      "rule": "querylane/web-first-fixture-assertions",
+      "decision": "error",
+      "reason": "Biome recognizes direct Playwright imports only. Require retrying assertions on locator state for the extended e2e/tests/base fixture too."
     }
   ]
 }

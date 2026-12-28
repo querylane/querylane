@@ -577,8 +577,7 @@ function RoleAccessMapTab(props: RoleDetailViewProps) {
   }
 
   const loading =
-    props.grantsPending ||
-    Object.values(props.facetStates).some((state) => state === "loading");
+    props.grantsPending || Object.values(props.facetStates).includes("loading");
 
   return (
     <div className="flex flex-col gap-4">

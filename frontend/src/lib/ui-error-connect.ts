@@ -121,8 +121,6 @@ function normalizePostgresRecord(
     record["conditionName"] ?? record["condition_name"],
     SAFE_IDENTIFIER_PATTERN
   );
-  const operation = normalizeSafeString(record["operation"], OPERATION_PATTERN);
-
   if (
     !(
       typedDetail ||
@@ -134,6 +132,7 @@ function normalizePostgresRecord(
     return null;
   }
 
+  const operation = normalizeSafeString(record["operation"], OPERATION_PATTERN);
   const rawKind = record["kind"];
   const rawRetryGuidance = record["retryGuidance"] ?? record["retry_guidance"];
 

@@ -4,10 +4,12 @@ import { z } from "zod/mini";
 
 z.config(en());
 
+const apiBaseUrl = z.optional(z.union([z.url(), z.literal("")]));
+
 export const env = createEnv({
   client: {
     PUBLIC_API_BASE_URL: z.pipe(
-      z.optional(z.union([z.url(), z.literal("")])),
+      apiBaseUrl,
       z.transform((value) => value ?? "")
     ),
     PUBLIC_GITHUB_REPO: z.optional(z.string()),

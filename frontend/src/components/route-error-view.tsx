@@ -41,15 +41,6 @@ export function RouteErrorView({
       (state.onboardingState?.configFilePath ?? "") || DEFAULT_CONFIG_FILE_PATH
   );
 
-  const retry = async () => {
-    await waitForNextFrame();
-    await queryClient.refetchQueries({
-      predicate: (query) => query.state.status === "error",
-    });
-    reset();
-    await router.invalidate();
-  };
-
   if (isChunkLoadError(error)) {
     const storage = getChunkLoadSessionStorage();
     const autoReloading = storage
@@ -65,6 +56,14 @@ export function RouteErrorView({
     );
   }
 
+  const retry = async () => {
+    await waitForNextFrame();
+    await queryClient.refetchQueries({
+      predicate: (query) => query.state.status === "error",
+    });
+    reset();
+    await router.invalidate();
+  };
   const uiError = normalizeAppUiError(error, {
     area: "router",
     source: "router",

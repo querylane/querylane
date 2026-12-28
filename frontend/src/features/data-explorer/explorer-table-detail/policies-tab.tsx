@@ -13,9 +13,6 @@ import {
   collectPolicyRoles,
   deriveRlsPreview,
   formatPolicyRoles,
-  isPolicyPageSize,
-  POLICY_PAGE_SIZE_OPTIONS,
-  type PolicyPageSize,
   policyModeLabel,
   policyModePresentation,
 } from "@/features/data-explorer/explorer-table-detail/policies-model";
@@ -29,6 +26,9 @@ import { filterPoliciesByMode } from "@/features/data-explorer/explorer-table-de
 import type { useListTablePoliciesQuery } from "@/hooks/api/table";
 import {
   DEFAULT_PAGE_SIZE,
+  isPageSize,
+  PAGE_SIZE_OPTIONS,
+  type PageSize,
   pageIndexForPageSizeChange,
 } from "@/lib/pagination";
 import { formatPolicyCommand } from "@/lib/protobuf-enums";
@@ -264,7 +264,7 @@ function PoliciesTab({
   const [policySearch, setPolicySearch] = useState("");
   const [modeFilters, setModeFilters] = useState<string[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState<PolicyPageSize>(DEFAULT_PAGE_SIZE);
+  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const toolbar = deriveMetadataToolbar([query]);
   if (query.error) {
     return (
@@ -379,7 +379,7 @@ function PoliciesTab({
               return;
             }
             const nextPageSize = Number(nextValue);
-            if (isPolicyPageSize(nextPageSize)) {
+            if (isPageSize(nextPageSize)) {
               setPageIndex(
                 pageIndexForPageSizeChange({
                   nextPageSize,
@@ -400,7 +400,7 @@ function PoliciesTab({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {POLICY_PAGE_SIZE_OPTIONS.map((size) => (
+            {PAGE_SIZE_OPTIONS.map((size) => (
               <SelectItem key={size} label={String(size)} value={String(size)}>
                 {size}
               </SelectItem>

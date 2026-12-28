@@ -185,10 +185,7 @@ function RunControl({
   onRunAll: () => void;
   statementCount: number;
 }) {
-  const explainDenied = usePermissions().unavailableReason(
-    Permission.SQL_EXPLAIN,
-    "Explaining queries"
-  );
+  const permissions = usePermissions();
   if (isRunning) {
     return (
       <Button onClick={onCancel} size="sm" type="button" variant="destructive">
@@ -197,6 +194,10 @@ function RunControl({
       </Button>
     );
   }
+  const explainDenied = permissions.unavailableReason(
+    Permission.SQL_EXPLAIN,
+    "Explaining queries"
+  );
   return (
     <ButtonGroup aria-label="Run">
       <Button

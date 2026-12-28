@@ -68,7 +68,6 @@ function describeCommandOutcome({
 }): CommandOutcome {
   const tag =
     isNonEmptyString(commandTag) && commandTag.length > 0 ? commandTag : null;
-  const affected = rowsAffected ?? 0;
   if (isNonEmptyString(tag) && SESSION_STATE_TAGS.has(tag)) {
     return {
       description:
@@ -77,6 +76,7 @@ function describeCommandOutcome({
       title: tag,
     };
   }
+  const affected = rowsAffected ?? 0;
   if (affected > 0) {
     return {
       description: `${formatCount(affected)} ${affected === 1 ? "row" : "rows"} affected. PostgreSQL returned no result set.`,

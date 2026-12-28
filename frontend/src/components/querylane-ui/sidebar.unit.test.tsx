@@ -1,12 +1,15 @@
 import { describe, expect, rs, test } from "@rstest/core";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Profiler } from "react";
 import {
   Sidebar,
   SidebarInset,
   SidebarMenuButton,
   SidebarProvider,
+  SidebarTrigger,
 } from "@/components/querylane-ui/sidebar";
+import { useSidebar } from "@/components/querylane-ui/sidebar-context";
 import { Button } from "@/components/ui/button";
 
 function stubDesktopHoverViewport(canHover = true) {
@@ -66,6 +69,7 @@ function renderCollapsedOffcanvasSidebar() {
       </Sidebar>
       <SidebarInset>
         <Button type="button">Main action</Button>
+        <SidebarTrigger aria-label="Toggle navigation" />
       </SidebarInset>
     </SidebarProvider>
   );
@@ -75,7 +79,50 @@ function renderCollapsedOffcanvasSidebar() {
   return sidebarPanel;
 }
 
+function ObservedSidebar() {
+  // AppSidebar reads this flag to choose its expanded or collapsed footer.
+  const { hoverRevealOpen } = useSidebar();
+  return (
+    <Sidebar
+      collapsible="offcanvas"
+      data-context-reveal={hoverRevealOpen ? "open" : "closed"}
+      data-testid="sidebar-panel"
+    />
+  );
+}
+
 describe("sidebar hover reveal", () => {
+  test("commits the panel and its context consumers together", () => {
+    stubDesktopHoverViewport();
+    const profilerId = crypto.randomUUID();
+    const commits: string[][] = [];
+    function recordReveal() {
+      const panel = screen.getByTestId("sidebar-panel");
+      commits.push([
+        panel.getAttribute("data-hover-reveal") ?? "",
+        panel.getAttribute("data-context-reveal") ?? "",
+      ]);
+    }
+    render(
+      <Profiler id={profilerId} onRender={recordReveal}>
+        <SidebarProvider defaultOpen={false}>
+          <ObservedSidebar />
+        </SidebarProvider>
+      </Profiler>
+    );
+    commits.length = 0;
+    act(() => {
+      dispatchPointerMove(8);
+    });
+    act(() => {
+      globalThis.window.dispatchEvent(new Event("blur"));
+    });
+    expect(commits).toEqual([
+      ["open", "open"],
+      ["closed", "closed"],
+    ]);
+  });
+
   test("retracts the temporary reveal after the pointer leaves the sidebar", async () => {
     stubDesktopHoverViewport();
     const sidebarPanel = renderCollapsedOffcanvasSidebar();
@@ -116,9 +163,13 @@ describe("sidebar hover reveal", () => {
     });
   });
 
-  test("pins the off-canvas sidebar open from the edge trigger", async () => {
+  test("pinning and collapsing the sidebar clears the temporary reveal", async () => {
     stubDesktopHoverViewport();
     const sidebarPanel = renderCollapsedOffcanvasSidebar();
+    act(() => {
+      dispatchPointerMove(8);
+    });
+    expect(sidebarPanel.getAttribute("data-hover-reveal")).toBe("open");
 
     await userEvent.click(screen.getByRole("button", { name: "Expand menu" }));
 
@@ -130,5 +181,15 @@ describe("sidebar hover reveal", () => {
     expect(
       screen.getByRole("button", { name: "Hidden navigation" }).tabIndex
     ).toBe(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Toggle navigation" })
+    );
+    await waitFor(() => {
+      expect(sidebarPanel.parentElement?.getAttribute("data-state")).toBe(
+        "collapsed"
+      );
+    });
+    expect(sidebarPanel.getAttribute("data-hover-reveal")).toBe("closed");
+    expect(sidebarPanel.getAttribute("aria-hidden")).toBe("true");
   });
 });

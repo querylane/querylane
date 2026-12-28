@@ -1641,12 +1641,12 @@ test("data explorer definition toolbar keeps refresh reachable when narrow", asy
     .toBeVisible();
   const caption = screen.getByText("Schema document");
   const toolbar = caption.parentElement;
-  const refresh = screen.getByRole("button", { name: "Refresh" });
   if (!toolbar) {
     throw new Error("Expected the definition toolbar to render.");
   }
 
   expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth + 1);
+  const refresh = screen.getByRole("button", { name: "Refresh" });
   expect(refresh.getBoundingClientRect().right).toBeLessThanOrEqual(
     toolbar.getBoundingClientRect().right + 1
   );

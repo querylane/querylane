@@ -21,8 +21,8 @@
     "lighthouse:ci": "bun run scripts/run-lighthouse-ci.ts",
     "lighthouse:public": "LIGHTHOUSE_RUNS=1 LIGHTHOUSE_UPLOAD_TARGET=temporary-public-storage bun run scripts/run-lighthouse-ci.ts",
     "lighthouse:summary": "bun run scripts/lighthouse-summary.ts",
-    "lint": "bun scripts/check-rule-inventory.ts && biome check --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error && bun scripts/check-suppressions.ts",
-    "lint:fix": "biome check --write --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --report-unused-disable-directives-severity error --fix && bun run lint",
+    "lint": "bun scripts/check-rule-inventory.ts && biome check --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --no-ignore=vcs --report-unused-disable-directives-severity error && bun scripts/check-suppressions.ts",
+    "lint:fix": "biome check --write --error-on-warnings . && oxlint --config oxlint.config.ts --type-aware --deny-warnings --disable-nested-config --no-ignore=vcs --report-unused-disable-directives-severity error --fix && bun run lint",
     "perf:check": "bun run scripts/perf-budgets.ts",
     "perf:lighthouse": "bun run build && bun run lighthouse:ci && bun run lighthouse:summary",
     "perf:lighthouse:public": "bun run build && bun run lighthouse:public",
@@ -67,7 +67,7 @@
     "@ts-morph/common@0.27.0>minimatch": "11.0.10",
     "get-uri@8.0.1>basic-ftp": "6.2.6",
     "shadcn@4.23.0>deepmerge": "file:./scripts/config-merge",
-    "ultracite@8.3.2>deepmerge": "file:./scripts/config-merge"
+    "ultracite@8.4.2>deepmerge": "file:./scripts/config-merge"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -117,9 +117,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@changesets/cli": "3.0.3",
-    "@cloudflare/oxlint-config": "0.3.0",
+    "@cloudflare/oxlint-config": "0.4.0",
     "@lhci/cli": "0.17.0",
     "@rsbuild/core": "2.4.0-beta.0",
     "@rsbuild/plugin-react": "2.1.1",
@@ -139,7 +139,7 @@
     "@types/react-dom": "19.3.0",
     "expect-type": "1.4.0",
     "happy-dom": "21.0.4",
-    "oxlint": "1.97.0",
+    "oxlint": "1.100.0",
     "playwright": "1.66.0",
     "playwright-core": "1.66.0",
     "react-doctor": "0.9.23",
@@ -147,10 +147,10 @@
     "rsbuild-plugin-devtools-json": "1.0.1",
     "shadcn": "4.23.0",
     "tailwindcss": "4.3.4",
-    "tsrs": "7.1.0-beta.tsrs8",
+    "tsrs": "7.1.0",
     "tw-animate-css": "1.4.0",
     "typescript": "7.1.0-dev.20261104.1",
-    "ultracite": "8.3.2"
+    "ultracite": "8.4.2"
   },
   "packageManager": "bun@1.4.4",
   "engines": {

@@ -1,3 +1,5 @@
+import { isOneOf } from "@/lib/value-guards";
+
 function pageIndexForPageSizeChange({
   nextPageSize,
   pageIndex,
@@ -24,7 +26,7 @@ const PAGE_SIZE_OPTIONS = [
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 
 function isPageSize(value: number): value is PageSize {
-  return PAGE_SIZE_OPTIONS.some((pageSize) => pageSize === value);
+  return isOneOf(PAGE_SIZE_OPTIONS, value);
 }
 
 const HIGH_VOLUME_PAGE_SIZE_OPTIONS = [

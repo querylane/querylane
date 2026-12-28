@@ -207,11 +207,11 @@ function AccessMapEdgePath({
   selectedNodeId: string | null;
 }) {
   const roleIndex = roleIndexById.get(edge.source);
-  const targetRoleIndex = roleIndexById.get(edge.target) ?? null;
-  const objectIndex = objectIndexById.get(edge.target) ?? null;
   if (roleIndex === undefined) {
     return null;
   }
+  const targetRoleIndex = roleIndexById.get(edge.target) ?? null;
+  const objectIndex = objectIndexById.get(edge.target) ?? null;
   if (targetRoleIndex === null && objectIndex === null) {
     return null;
   }
@@ -538,11 +538,11 @@ function RolesAccessMapCanvas({
 
   function fitZoom() {
     const viewportWidth = viewportRef.current?.clientWidth ?? 0;
-    const viewportHeight = viewportRef.current?.clientHeight ?? 0;
     if (viewportWidth <= 0) {
       setZoom(DEFAULT_ZOOM);
       return;
     }
+    const viewportHeight = viewportRef.current?.clientHeight ?? 0;
     const widthZoom = viewportWidth / CANVAS_WIDTH;
     const heightZoom = viewportHeight > 0 ? viewportHeight / height : MAX_ZOOM;
     setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, widthZoom, heightZoom)));

@@ -87,6 +87,20 @@ test.each([
   },
   {
     config: "oxlint.config.ts",
+    original: '"jsdoc/no-bad-blocks": "error",',
+    replacement: "",
+    rule: "inherited preset disabling malformed JSDoc",
+    message: "Reviewed error rule is not enforced: jsdoc/no-bad-blocks",
+  },
+  {
+    config: "package.json",
+    original: " --no-ignore=vcs",
+    replacement: "",
+    rule: "letting Git ignore files narrow the lint command",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "oxlint.config.ts",
     original: "const MAX_BLOCK_DEPTH = 4;",
     replacement: "const MAX_BLOCK_DEPTH = 99;",
     rule: "weakened depth option",
@@ -375,6 +389,13 @@ test.each([
     original: "ignorePatterns: [",
     replacement: 'ignorePatterns: ["src/features/**",',
     rule: "hidden typed source exclusion",
+    message: "Unreviewed Oxlint exclusion",
+  },
+  {
+    config: "oxlint.config.ts",
+    original: '"src/routeTree.gen.ts"',
+    replacement: '"**/*.gen.ts"',
+    rule: "broadening the generated route exception to every module",
     message: "Unreviewed Oxlint exclusion",
   },
   {

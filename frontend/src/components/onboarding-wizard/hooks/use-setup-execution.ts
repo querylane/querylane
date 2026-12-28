@@ -61,6 +61,10 @@ function resolveSetupFailureAction({
   failedEvent,
 }: ResolveSetupFailureOptions): SetupFailureResolution {
   const connectError = toConnectError(error);
+  if (isAlreadyConfigured(connectError)) {
+    return { action: "success" };
+  }
+
   const failureContext = {
     area: "onboarding-setup",
     stepDisplayName: (failedEvent?.displayName ?? "") || undefined,
@@ -69,13 +73,6 @@ function resolveSetupFailureAction({
         ? undefined
         : failedEvent?.stepId,
   } as const;
-  const fallbackError =
-    error instanceof Error ? error : new Error(SETUP_FAILURE_FALLBACK_MESSAGE);
-
-  if (isAlreadyConfigured(connectError)) {
-    return { action: "success" };
-  }
-
   if (connectError.code === Code.InvalidArgument) {
     return {
       action: "configure",
@@ -86,6 +83,8 @@ function resolveSetupFailureAction({
     };
   }
 
+  const fallbackError =
+    error instanceof Error ? error : new Error(SETUP_FAILURE_FALLBACK_MESSAGE);
   return {
     action: "error_summary",
     streamError: normalizeAppUiError(

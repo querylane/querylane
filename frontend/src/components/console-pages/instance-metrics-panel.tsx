@@ -307,22 +307,15 @@ function TabChart({
     );
   }
 
-  const chartSeries: ChartSeries[] = present.map(({ config }) => ({
-    color: CHART_COLORS[config.colorIndex].color,
-    dotClassName: CHART_COLORS[config.colorIndex].dotClassName,
-    key: String(config.metric),
-    label: config.label,
-  }));
   const dataSeries = present.map(({ config, metricSeries }) => ({
     key: String(config.metric),
     points: decodePoints(metricSeries.points),
   }));
 
-  const unit = present[0]?.metricSeries.unit ?? MetricUnit.UNSPECIFIED;
-
   // The gate judges the current window alone: a comparison overlay must never
   // resurrect a chart whose own window is still empty.
-  if (!hasRenderableSpan(mergeSeriesData(dataSeries))) {
+  const currentRows = mergeSeriesData(dataSeries);
+  if (!hasRenderableSpan(currentRows)) {
     return (
       <EmptyState
         className="h-64 min-h-0"
@@ -333,6 +326,14 @@ function TabChart({
       />
     );
   }
+
+  const unit = present[0]?.metricSeries.unit ?? MetricUnit.UNSPECIFIED;
+  const chartSeries: ChartSeries[] = present.map(({ config }) => ({
+    color: CHART_COLORS[config.colorIndex].color,
+    dotClassName: CHART_COLORS[config.colorIndex].dotClassName,
+    key: String(config.metric),
+    label: config.label,
+  }));
 
   // The previous-period overlay is always drawn (no toggle): on single-series
   // tabs it is the chart's built-in "this time last period" context. Two-series
@@ -353,7 +354,7 @@ function TabChart({
   return (
     <div className="h-64 w-full pt-2">
       <MetricChart
-        data={mergeSeriesData(dataSeries)}
+        data={overlay ? mergeSeriesData(dataSeries) : currentRows}
         formatDetailedValue={(value) => formatMetricValueDetailed(value, unit)}
         formatValue={(value) => formatMetricValue(value, unit)}
         isRefreshing={isRefreshing}
@@ -425,20 +426,6 @@ export function InstanceMetricsPanel({
   range,
   onRangeChange,
 }: InstanceMetricsPanelProps) {
-  const series = seriesByMetric(response);
-  const notice =
-    notices && notices.length > 0 ? (
-      <OverviewCardBody>
-        <p className="text-xs leading-snug text-warning-600 dark:text-warning-400">
-          {notices.join(" · ")}
-        </p>
-      </OverviewCardBody>
-    ) : null;
-  const previousSeries = seriesByMetric(previousResponse);
-  const tabThresholds = new Map<string, ChartThreshold[] | undefined>([
-    ["connections", connectionsThresholds(connectionsLimit)],
-  ]);
-
   if (isPending && !response) {
     return (
       <OverviewCard className={className}>
@@ -468,6 +455,15 @@ export function InstanceMetricsPanel({
     );
   }
 
+  const series = seriesByMetric(response);
+  const notice =
+    notices && notices.length > 0 ? (
+      <OverviewCardBody>
+        <p className="text-xs leading-snug text-warning-600 dark:text-warning-400">
+          {notices.join(" · ")}
+        </p>
+      </OverviewCardBody>
+    ) : null;
   const coverage = assessMetricsCoverage(response);
 
   if (coverage.nascent) {
@@ -492,6 +488,9 @@ export function InstanceMetricsPanel({
       </OverviewCard>
     );
   }
+
+  const previousSeries = seriesByMetric(previousResponse);
+  const thresholds = connectionsThresholds(connectionsLimit);
 
   const anyComparison = METRIC_TABS.some((tab) => {
     const metric = tab.series[0]?.metric;
@@ -534,7 +533,7 @@ export function InstanceMetricsPanel({
                 previousSeries={previousSeries}
                 series={series}
                 tab={tab}
-                thresholds={tabThresholds.get(tab.key)}
+                thresholds={tab.key === "connections" ? thresholds : undefined}
                 windowMs={metricRangeWindowMs(range)}
               />
             </TabsContent>

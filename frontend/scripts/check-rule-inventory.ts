@@ -24,6 +24,8 @@ const RULE_TOOLS = [
   "shadcn",
   "querylane",
 ] as const;
+const ruleMap = z.record(z.string(), z.unknown());
+const groupedRules = z.record(z.string(), ruleMap);
 const ruleEntry = z
   .object({
     rule: z.string().min(1),
@@ -145,16 +147,12 @@ function biomeRuleIds(): string[] {
 }
 
 function assertNativeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
+  const override = z.object({ files: z.array(z.string()), rules: ruleMap });
   const config = z
     .object({
       plugins: z.array(z.string()),
-      rules: z.record(z.string(), z.unknown()),
-      overrides: z.array(
-        z.object({
-          files: z.array(z.string()),
-          rules: z.record(z.string(), z.unknown()),
-        })
-      ),
+      rules: ruleMap,
+      overrides: z.array(override),
     })
     .parse(
       toolJson("oxlint", ["--config", "oxlint.config.ts", "--print-config"])
@@ -229,25 +227,18 @@ async function assertBiomeRuleLevels(entries: z.infer<typeof ruleEntry>[]) {
   // Bun's JSONC loader preserves the actual commented configuration without
   // inventing a second JSON parser or inheriting a preset's default severity.
   const module: unknown = await import(join(ROOT, "biome.jsonc"));
+  const biomeOverride = z.object({
+    includes: z.array(z.string()),
+    linter: z.object({ rules: groupedRules.optional() }).optional(),
+  });
   const config = z
     .object({
       default: z.object({
         linter: z.object({
           enabled: z.boolean().optional(),
-          rules: z.record(z.string(), z.unknown()),
+          rules: ruleMap,
         }),
-        overrides: z.array(
-          z.object({
-            includes: z.array(z.string()),
-            linter: z
-              .object({
-                rules: z
-                  .record(z.string(), z.record(z.string(), z.unknown()))
-                  .optional(),
-              })
-              .optional(),
-          })
-        ),
+        overrides: z.array(biomeOverride),
       }),
     })
     .parse(module).default;
@@ -287,7 +278,7 @@ async function assertPlaywrightPresetRules(rules: Record<string, unknown>) {
     .object({
       default: z.object({
         linter: z.object({
-          rules: z.record(z.string(), z.record(z.string(), z.unknown())),
+          rules: groupedRules,
         }),
       }),
     })
@@ -377,7 +368,7 @@ async function assertDelegatedOwners(
         formatter: z.object({ enabled: z.boolean() }),
         assist: z.object({
           enabled: z.boolean().optional(),
-          actions: z.object({ source: z.record(z.string(), z.unknown()) }),
+          actions: z.object({ source: ruleMap }),
         }),
       }),
     })
@@ -439,11 +430,9 @@ async function checkRuleInventory() {
   ) {
     throw new Error("Reviewed Querylane plugin is not enforced");
   }
+  const configuredRules = new Map(Object.entries(oxlintConfig.rules));
   for (const entry of inventory.querylane) {
-    assertReviewedLevel(
-      entry,
-      new Map(Object.entries(oxlintConfig.rules)).get(entry.rule)
-    );
+    assertReviewedLevel(entry, configuredRules.get(entry.rule));
   }
   await assertBiomeRuleLevels(inventory.biome);
   assertShadcnRuleLevels(inventory.shadcn);

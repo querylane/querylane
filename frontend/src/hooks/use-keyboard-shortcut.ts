@@ -11,7 +11,7 @@ type HandledKeyboardShortcutId = Extract<
 >["id"];
 
 interface KeyboardShortcutRegistration {
-  isChordPending: (prefix: string) => boolean;
+  isChordPending: (prefix: string, now: number) => boolean;
   registerPrefix: (prefix: string) => () => void;
 }
 
@@ -34,7 +34,8 @@ function useKeyboardShortcut(
   const keys = keyboardShortcutBindingKey(binding.slice(-1));
   useShortcut(keys, handler, {
     description: shortcut?.description ?? id,
-    when: () => prefix === "" || registration.isChordPending(prefix),
+    when: () =>
+      prefix === "" || registration.isChordPending(prefix, Date.now()),
   });
   useEffect(
     function registerChordPrefix() {

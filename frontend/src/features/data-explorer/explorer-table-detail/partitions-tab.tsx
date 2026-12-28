@@ -53,6 +53,7 @@ import {
 } from "@/lib/list-layout";
 import {
   DEFAULT_PAGE_SIZE,
+  isPageSize,
   PAGE_SIZE_OPTIONS,
   type PageSize,
   pageIndexForPageSizeChange,
@@ -68,13 +69,6 @@ function partitionShareToneClass(row: PartitionDisplayRow): string {
     return "bg-positive-500";
   }
   return "bg-muted-foreground/45";
-}
-const DEFAULT_PARTITION_PAGE_SIZE = DEFAULT_PAGE_SIZE;
-const PARTITION_PAGE_SIZE_OPTIONS = PAGE_SIZE_OPTIONS;
-type PartitionPageSize = PageSize;
-
-function isPartitionPageSize(value: number): value is PartitionPageSize {
-  return PARTITION_PAGE_SIZE_OPTIONS.some((pageSize) => pageSize === value);
 }
 
 function PartitionSummaryItem({
@@ -299,10 +293,10 @@ function PartitionPaginationFooter({
   hasNext: boolean;
   hasPrevious: boolean;
   onNext: () => void;
-  onPageSizeChange: (value: PartitionPageSize) => void;
+  onPageSizeChange: (value: PageSize) => void;
   onPrevious: () => void;
   pageIndex: number;
-  pageSize: PartitionPageSize;
+  pageSize: PageSize;
   rowCount: number;
 }) {
   const firstRow = rowCount === 0 ? 0 : pageIndex * pageSize + 1;
@@ -318,7 +312,7 @@ function PartitionPaginationFooter({
             return;
           }
           const nextPageSize = Number.parseInt(value, 10);
-          if (isPartitionPageSize(nextPageSize)) {
+          if (isPageSize(nextPageSize)) {
             onPageSizeChange(nextPageSize);
           }
         }}
@@ -328,7 +322,7 @@ function PartitionPaginationFooter({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {PARTITION_PAGE_SIZE_OPTIONS.map((size) => (
+          {PAGE_SIZE_OPTIONS.map((size) => (
             <SelectItem key={size} label={String(size)} value={String(size)}>
               {size}
             </SelectItem>
@@ -411,9 +405,8 @@ function PartitionsTab({
   const toolbar = deriveMetadataToolbar([query]);
   const [partitionSearch, setPartitionSearch] = useState("");
   const [partitionPageIndex, setPartitionPageIndex] = useState(0);
-  const [partitionPageSize, setPartitionPageSize] = useState<PartitionPageSize>(
-    DEFAULT_PARTITION_PAGE_SIZE
-  );
+  const [partitionPageSize, setPartitionPageSize] =
+    useState<PageSize>(DEFAULT_PAGE_SIZE);
 
   if (query.error) {
     return (
@@ -485,13 +478,12 @@ function PartitionsTab({
     currentPartitionPageIndex * partitionPageSize,
     (currentPartitionPageIndex + 1) * partitionPageSize
   );
-  const showPaginationFooter =
-    filteredPartitionRows.length > DEFAULT_PARTITION_PAGE_SIZE;
+  const showPaginationFooter = filteredPartitionRows.length > DEFAULT_PAGE_SIZE;
   function handlePartitionSearchChange(value: string) {
     setPartitionSearch(value);
     setPartitionPageIndex(0);
   }
-  function handlePartitionPageSizeChange(value: PartitionPageSize) {
+  function handlePartitionPageSizeChange(value: PageSize) {
     setPartitionPageIndex(
       pageIndexForPageSizeChange({
         nextPageSize: value,
