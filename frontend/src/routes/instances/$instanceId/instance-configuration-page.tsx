@@ -8,6 +8,7 @@ export function InstanceConfigurationPage() {
   return (
     <BackendInstancePage
       instanceId={instanceId}
+      key={instanceId}
       searchRoute="/instances/$instanceId/configuration"
       section="configuration"
     />

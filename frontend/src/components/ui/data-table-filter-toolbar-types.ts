@@ -12,6 +12,7 @@ interface DataTableFilterToolbarProps {
   className?: string | undefined;
   dataSlot?: string | undefined;
   facets: DataTableFilterFacet[];
+  hideSearchFromAgent?: boolean | undefined;
   onClearAll: () => void;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string | undefined;

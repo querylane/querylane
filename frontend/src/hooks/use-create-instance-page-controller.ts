@@ -30,6 +30,7 @@ import {
   useCreateInstanceMutation,
   useTestInstanceConnectionMutation,
 } from "@/hooks/api/instance";
+import { useInlineMutationOptions } from "@/hooks/use-inline-mutation-options";
 import { useProtoForm } from "@/hooks/use-proto-form/use-proto-form";
 import { handleNavigationResult } from "@/lib/navigation-errors";
 import { normalizeAppUiError } from "@/lib/ui-error";
@@ -129,8 +130,10 @@ export function useCreateInstancePageController(
   const navigate = useNavigate({ from: "/new-instance" });
   const queryClient = useQueryClient();
   const transport = useTransport();
-  const createInstanceMutation = useCreateInstanceMutation();
-  const testInstanceConnectionMutation = useTestInstanceConnectionMutation();
+  const inlineOptions = useInlineMutationOptions();
+  const createInstanceMutation = useCreateInstanceMutation(inlineOptions);
+  const testInstanceConnectionMutation =
+    useTestInstanceConnectionMutation(inlineOptions);
   const initialWorkflow = createInitialWorkflow(initialState);
   const formDefaults = createCreateInstanceDefaultValues(
     initialWorkflow.formState

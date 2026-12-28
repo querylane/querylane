@@ -17,6 +17,7 @@ import {
 } from "react";
 import { useAgentAccessStore } from "@/features/user-settings/agent-access";
 import {
+  BASE_UI_STATE_ATTRIBUTES,
   baseUiState,
   nextUiFrame,
   requireBaseUiTarget,
@@ -44,8 +45,7 @@ interface AdapterState {
 }
 const hasValue = (name: string) =>
   ["input", "select", "combobox"].includes(name);
-const hasChecked = (name: string) =>
-  ["checkbox", "switch", "radio"].includes(name);
+const hasChecked = (name: string) => name === "checkbox" || name === "radio";
 const hasOpen = (name: string) =>
   ["select", "combobox", "popup"].includes(name);
 
@@ -167,7 +167,7 @@ function adapter(name: string, actions: string[], closed = false) {
                   ),
               }
             : {}),
-          ...(hasChecked(name)
+          ...(name === "checkbox"
             ? {
                 setChecked: (checked: unknown) =>
                   run((element) => setBaseUiChecked(element, checked)),
@@ -207,16 +207,18 @@ function adapter(name: string, actions: string[], closed = false) {
             };
             const observer = new MutationObserver(update);
             observer.observe(element, {
-              attributes: true,
-              childList: true,
-              subtree: true,
+              attributeFilter: BASE_UI_STATE_ATTRIBUTES,
             });
-            element.addEventListener("input", update);
-            element.addEventListener("change", update);
+            if (hasValue(name)) {
+              element.addEventListener("input", update);
+              element.addEventListener("change", update);
+            }
             return () => {
               observer.disconnect();
-              element.removeEventListener("input", update);
-              element.removeEventListener("change", update);
+              if (hasValue(name)) {
+                element.removeEventListener("input", update);
+                element.removeEventListener("change", update);
+              }
             };
           },
         }),
@@ -235,7 +237,6 @@ type AdapterKind =
   | "button"
   | "input"
   | "checkbox"
-  | "switch"
   | "select"
   | "combobox"
   | "popup"
@@ -245,7 +246,6 @@ const adapters: Record<AdapterKind, Primitive> = {
   button: adapter("button", ["press", "focus"]),
   input: adapter("input", ["setValue", "focus"]),
   checkbox: adapter("checkbox", ["setChecked", "focus"]),
-  switch: adapter("switch", ["setChecked", "focus"]),
   select: adapter("select", ["setValue", "setOpen", "focus"], true),
   combobox: adapter("combobox", ["setValue", "setOpen", "focus"], true),
   popup: adapter("popup", ["setOpen", "focus"]),
