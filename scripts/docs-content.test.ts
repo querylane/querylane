@@ -312,6 +312,7 @@ test("keeps installation and production setup ahead of product guides", async ()
 				label: "Get started",
 			},
 			"/use-querylane",
+			"/postgresql-compatibility",
 		],
 	});
 
@@ -450,4 +451,29 @@ test("documents automatic embedded setup and full-value exports", async () => {
 	expect(productGuide).not.toContain(
 		"refuses to export selected rows with truncated values",
 	);
+});
+
+test("documents PostgreSQL 14-19 compatibility, diagnostics, and read-first boundaries", async () => {
+	const [compatibility, productGuide, operations] = await Promise.all([
+		readFile(join(root, "docs/site/postgresql-compatibility.mdx"), "utf8"),
+		readFile(join(root, "docs/site/use-querylane.mdx"), "utf8"),
+		readFile(join(root, "docs/site/get-started/operate-querylane.mdx"), "utf8"),
+	]);
+
+	const compatibilityLinkPattern =
+		/\[[^\]]+\]\(\/postgresql-compatibility(?:#[^)]+)?\)/u;
+	expect(productGuide).toMatch(compatibilityLinkPattern);
+	expect(operations).toMatch(compatibilityLinkPattern);
+	for (const expected of [
+		"## Tested PostgreSQL matrix",
+		"pg_stat_autovacuum_scores",
+		"pg_stat_lock",
+		"pg_stat_recovery",
+		"## Not yet enabled operational controls",
+		"REPACK",
+		"pg_plan_advice",
+		"WAIT FOR LSN",
+	]) {
+		expect(compatibility).toContain(expected);
+	}
 });
