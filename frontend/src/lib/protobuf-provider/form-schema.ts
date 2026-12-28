@@ -2,28 +2,25 @@ import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
 import type { FormValues } from "@/lib/core/field-model";
 import type { StandardSchemaV1 } from "@/lib/core/standard-schema";
 
-import {
-  type ProtoFormOptions,
-  validateFormValuesAgainstProtoSchema,
-} from "./hook-runtime.js";
+import type { ProtoFormOptions } from "./conversion/options.js";
+import { validateFormValuesAgainstProtoSchema } from "./validation/validate.js";
 import { createDescriptorAwareStandardSchema } from "./validation-schema.js";
 
-function isFormValueObject(value: unknown): value is FormValues {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const isFormValueObject = (value: unknown): value is FormValues =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-export function createProtoFormSchema<
+export const createProtoFormSchema = <
   Input extends object = FormValues,
   Desc extends DescMessage = DescMessage,
 >(
   desc: Desc,
   options: ProtoFormOptions = {}
-): StandardSchemaV1<Input, MessageShape<Desc>> {
+) => {
   const messageSchema = createDescriptorAwareStandardSchema(desc, options);
 
-  return {
+  const schema: StandardSchemaV1<Input, MessageShape<Desc>> = {
     "~standard": {
-      validate: (value) => {
+      validate: async (value) => {
         if (!isFormValueObject(value)) {
           return {
             issues: [
@@ -31,7 +28,8 @@ export function createProtoFormSchema<
             ],
           };
         }
-        return validateFormValuesAgainstProtoSchema({
+
+        return await validateFormValuesAgainstProtoSchema({
           desc,
           values: value,
           schema: messageSchema,
@@ -42,4 +40,6 @@ export function createProtoFormSchema<
       version: 1,
     },
   };
-}
+
+  return schema;
+};

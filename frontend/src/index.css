@@ -16,7 +16,9 @@
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
 @utility no-scrollbar {
-  scrollbar-width: none;
+  @supports (scrollbar-width: none) {
+    scrollbar-width: none;
+  }
   &::-webkit-scrollbar {
     display: none;
   }
@@ -28,11 +30,12 @@
    shell interactive; animate only page content, never search/filter updates. */
 @supports (view-transition-name: none) {
   :root:active-view-transition-type(page-navigation) {
+    pointer-events: none;
     view-transition-name: none;
   }
 
-  :root:active-view-transition-type(page-navigation)::view-transition {
-    pointer-events: none;
+  :where(:root:active-view-transition-type(page-navigation)) > body {
+    pointer-events: auto;
   }
 
   ::view-transition-group(page-content),

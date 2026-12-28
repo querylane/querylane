@@ -1,5 +1,5 @@
-import { getBlockingRoutePath } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+import { getBlockingRoutePath } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
 
 interface BlockingAppStateDecision {
   blockingError: AppUiError | null;
@@ -20,10 +20,10 @@ interface BlockingAppRouteFacts {
   setupStatus: "boot_error" | "booting" | "onboarding" | "ready" | "verifying";
 }
 
-function decideBlockingAppState({
+const decideBlockingAppState = ({
   currentHref,
   error,
-}: BlockingAppStateFacts): BlockingAppStateDecision {
+}: BlockingAppStateFacts) => {
   const redirectTo = getBlockingRoutePath(error.blockingReason);
 
   return {
@@ -31,8 +31,8 @@ function decideBlockingAppState({
     redirectTo,
     returnTo: redirectTo ? (currentHref ?? null) : null,
     setupRequired: error.blockingReason === "setup_required",
-  };
-}
+  } satisfies BlockingAppStateDecision;
+};
 
 interface BlockingAppNavigateOptions {
   replace: true;
@@ -42,13 +42,14 @@ interface BlockingAppNavigateOptions {
   to: "/access-denied" | "/setup";
 }
 
-function decideBlockingAppRedirect({
+const decideBlockingAppRedirect = ({
   blockingReason,
   currentHref,
   returnTo,
   setupStatus,
-}: BlockingAppRouteFacts): BlockingAppNavigateOptions | null {
+}: BlockingAppRouteFacts) => {
   const blockingRoutePath = getBlockingRoutePath(blockingReason ?? null);
+
   const targetPath =
     blockingRoutePath ?? (setupStatus === "onboarding" ? "/setup" : null);
 
@@ -62,8 +63,9 @@ function decideBlockingAppRedirect({
       returnTo: returnTo ?? currentHref,
     },
     to: targetPath,
-  };
-}
+  } satisfies BlockingAppNavigateOptions | null;
+};
 
 export type { BlockingAppNavigateOptions, BlockingAppStateDecision };
+
 export { decideBlockingAppRedirect, decideBlockingAppState };

@@ -1,33 +1,31 @@
+import type { CategoryKey } from "@/features/data-explorer/catalog/categories";
+import { isCategoryKey } from "@/features/data-explorer/catalog/categories";
+import type { Selection } from "@/features/data-explorer/catalog/resource-selection";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
-import {
-  type CategoryKey,
-  isCategoryKey,
-  type Selection,
-} from "@/features/data-explorer/data-explorer-types";
-import { isSchemaDetailTab } from "@/features/data-explorer/schema-detail-tab";
-import { isTableDetailTab } from "@/features/data-explorer/table-detail-tab";
+import { isTableDetailTab } from "@/features/data-explorer/explorer-table-detail/tab";
+import { isSchemaDetailTab } from "@/features/data-explorer/schema/detail-tab";
 import { isNonEmptyString } from "@/lib/value-guards";
-import {
-  type CatalogSyncMetadata,
-  CatalogSyncStatus,
-} from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
+import type { CatalogSyncMetadata } from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
+import { CatalogSyncStatus } from "@/protogen/querylane/console/v1alpha1/catalog_sync_pb";
 
-function parseCategory(value: string | undefined): CategoryKey | undefined {
-  if (!isNonEmptyString(value)) {
-    return undefined;
-  }
-  return isCategoryKey(value) ? value : undefined;
-}
+const parseCategory = (value: string | undefined) =>
+  isNonEmptyString(value) && isCategoryKey(value) ? value : undefined;
 
-function selectionFromSearch(search: DataExplorerSearch): Selection {
+const selectionFromSearch = (search: DataExplorerSearch) => {
   const category = parseCategory(search.category);
-  if (category && typeof search.name === "string" && search.name.length > 0) {
-    return { category, kind: "resource", name: search.name };
-  }
-  return { kind: "schema" };
-}
 
-function buildExplorerSearch(
+  if (category && typeof search.name === "string" && search.name.length > 0) {
+    return {
+      category,
+      kind: "resource",
+      name: search.name,
+    } satisfies Selection;
+  }
+
+  return { kind: "schema" } satisfies Selection;
+};
+
+const buildExplorerSearch = (
   previous: DataExplorerSearch,
   patch: {
     category?: CategoryKey | undefined;
@@ -36,11 +34,9 @@ function buildExplorerSearch(
     schema?: string | undefined;
     tab?: string | undefined;
   }
-): DataExplorerSearch {
-  return { ...previous, ...patch };
-}
+) => ({ ...previous, ...patch }) satisfies DataExplorerSearch;
 
-function normalizeExplorerDetailTab({
+const normalizeExplorerDetailTab = ({
   hasResourceSelection,
   hasTableSelection,
   tab,
@@ -48,22 +44,21 @@ function normalizeExplorerDetailTab({
   hasResourceSelection: boolean;
   hasTableSelection: boolean;
   tab: DataExplorerSearch["tab"];
-}): DataExplorerSearch["tab"] {
-  if (hasTableSelection && isTableDetailTab(tab)) {
-    return tab === "data" ? undefined : tab;
-  }
-  if (!hasResourceSelection && isSchemaDetailTab(tab)) {
-    return tab === "objects" ? undefined : tab;
-  }
-  return undefined;
-}
+}) => {
+  const hasNonDefaultTableTab =
+    hasTableSelection && isTableDetailTab(tab) && tab !== "data";
 
-function normalizeExplorerSearch(
-  search: DataExplorerSearch
-): DataExplorerSearch {
+  const hasNonDefaultSchemaTab =
+    !hasResourceSelection && isSchemaDetailTab(tab) && tab !== "objects";
+
+  return hasNonDefaultTableTab || hasNonDefaultSchemaTab ? tab : undefined;
+};
+
+const normalizeExplorerSearch = (search: DataExplorerSearch) => {
   const category = parseCategory(search.category);
   const hasResourceSelection = Boolean(category && search.name);
   const hasTableSelection = Boolean(category === "tables" && search.name);
+
   const normalized: DataExplorerSearch = {
     category: undefined,
     name: undefined,
@@ -71,25 +66,32 @@ function normalizeExplorerSearch(
     schema: undefined,
     tab: undefined,
   };
+
   if (isNonEmptyString(search.q?.trim())) {
     normalized.q = search.q;
   }
+
   if (isNonEmptyString(search.schema)) {
     normalized.schema = search.schema;
   }
+
   if (hasResourceSelection) {
     normalized.category = category;
     normalized.name = search.name;
   }
+
   normalized.tab = normalizeExplorerDetailTab({
     hasResourceSelection,
     hasTableSelection,
     tab: search.tab,
   });
+
   return normalized;
-}
-function isExplorerSearchNormalized(search: DataExplorerSearch): boolean {
+};
+
+const isExplorerSearchNormalized = (search: DataExplorerSearch) => {
   const normalized = normalizeExplorerSearch(search);
+
   return (
     normalized.category === search.category &&
     normalized.name === search.name &&
@@ -97,15 +99,14 @@ function isExplorerSearchNormalized(search: DataExplorerSearch): boolean {
     normalized.schema === search.schema &&
     normalized.tab === search.tab
   );
-}
+};
+
 interface CatalogSyncNotice {
   message: string;
   tone: "info" | "warning";
 }
 
-function catalogSyncNotice(
-  metadata: CatalogSyncMetadata | undefined
-): CatalogSyncNotice | null {
+const catalogSyncNotice = (metadata: CatalogSyncMetadata | undefined) => {
   if (!metadata) {
     return null;
   }
@@ -114,25 +115,25 @@ function catalogSyncNotice(
     return {
       message: metadata.syncError || "Showing cached catalog. Refresh failed.",
       tone: "warning",
-    };
+    } satisfies CatalogSyncNotice | null;
   }
 
   if (metadata.syncStatus === CatalogSyncStatus.SYNCING && metadata.isStale) {
     return {
       message: "Refreshing catalog. Showing cached results.",
       tone: "info",
-    };
+    } satisfies CatalogSyncNotice | null;
   }
 
   if (metadata.syncStatus === CatalogSyncStatus.NEVER_SYNCED) {
     return {
       message: "Catalog sync has not completed yet.",
       tone: "info",
-    };
+    } satisfies CatalogSyncNotice | null;
   }
 
   return null;
-}
+};
 
 export {
   buildExplorerSearch,

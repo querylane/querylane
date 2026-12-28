@@ -260,21 +260,24 @@
   padding-inline-start: 0.125rem;
 }
 
-.rdg .rdg-expand-button {
+.rdg .rdg-expand-cell [data-querylane-slot="button"] {
   opacity: 0;
   transition: opacity 0.1s ease-out;
 }
 
 /* Reuse the muted button-hover surface over the highlighted row. */
-.rdg .rdg-expand-button:hover,
-.rdg .rdg-expand-button[aria-expanded="true"] {
+.rdg .rdg-expand-cell [data-querylane-slot="button"]:hover,
+.rdg .rdg-expand-cell [data-querylane-slot="button"][aria-expanded="true"] {
   background-color: var(--muted);
 }
 
-.rdg .rdg-expand-button:focus-visible,
-.rdg .rdg-expand-button[aria-expanded="true"],
-.rdg .rdg-row:hover .rdg-expand-button,
-.rdg .rdg-row[aria-selected="true"] .rdg-expand-button {
+.rdg .rdg-expand-cell [data-querylane-slot="button"]:focus-visible,
+.rdg .rdg-expand-cell [data-querylane-slot="button"][aria-expanded="true"],
+.rdg .rdg-row:hover .rdg-expand-cell [data-querylane-slot="button"],
+.rdg
+  .rdg-row[aria-selected="true"]
+  .rdg-expand-cell
+  [data-querylane-slot="button"] {
   opacity: 1;
 }
 

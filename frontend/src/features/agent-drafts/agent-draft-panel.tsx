@@ -1,18 +1,19 @@
-import { type PrimitiveHandle, usePart } from "@ui-sdk/react/primitive";
-import { useEffect, useRef, useState } from "react";
-import {
-  DraftRevision,
-  DraftRevisions,
-} from "@/components/querylane-ui/draft-revisions";
-import { Button } from "@/components/ui/button";
+import type { PrimitiveHandle } from "@ui-sdk/react/primitive";
+import { usePart } from "@ui-sdk/react/primitive";
+import type { MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/buttons/button";
 import {
   createAgentDraftSession,
   EMPTY_DRAFT_SESSION,
 } from "./agent-draft-session";
 import { useAgentDraftStore } from "./agent-draft-state";
-import { DRAFT_KEYS, type instanceDraft } from "./instance-draft";
+import type { instanceDraft } from "./instance-draft";
+import { DRAFT_KEYS } from "./instance-draft";
+import { DraftRevision, DraftRevisions } from "./revision-picker";
 
 const RECENT_ACTIVITY_COUNT = 10;
+
 const FIELD_NAMES = {
   displayName: "Display name",
   labels: "Labels",
@@ -20,27 +21,31 @@ const FIELD_NAMES = {
   sslNegotiation: "SSL negotiation",
 };
 
-/** Latches true on the first agent revision so the review never vanishes mid-use. */
-function useRevealedOnAgentEdit(entries: readonly { source: string }[]) {
+const useRevealedOnAgentEdit = (entries: readonly { source: string }[]) => {
   const [revealed, setRevealed] = useState(false);
+
   if (!revealed && entries.some((entry) => entry.source === "agent")) {
     setRevealed(true);
   }
-  return revealed;
-}
 
-function AgentDraftPanel({
+  return revealed;
+};
+
+const AgentDraftPanel = ({
   draft,
 }: {
   draft: PrimitiveHandle<typeof instanceDraft>;
-}) {
+}) => {
   const { instance } = draft;
-  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
   const [snapshot, setSnapshot] = useState(EMPTY_DRAFT_SESSION);
+
   const sessionRef = useRef<ReturnType<typeof createAgentDraftSession> | null>(
     null
   );
+
   const activity = useAgentDraftStore((state) => state.activity);
+
   const marker = usePart(
     draft,
     "root",
@@ -48,44 +53,81 @@ function AgentDraftPanel({
     {
       "aria-label": "Instance draft",
       className: "text-sm font-medium",
-      ref: setAnchor,
+      ref: anchorRef,
       children: "Draft activity",
     },
     "div"
   );
-  useEffect(
-    function recordInstanceDraft() {
-      if (!anchor) {
-        return undefined;
-      }
-      const recording = createAgentDraftSession(
-        anchor,
-        () => instance.get(),
-        setSnapshot
-      );
-      sessionRef.current = recording;
-      return () => {
-        sessionRef.current = null;
-        recording.destroy();
-      };
-    },
-    [anchor, instance]
-  );
+
+  const recordInstanceDraft = function recordInstanceDraft() {
+    const anchor = anchorRef.current;
+
+    const recording = anchor
+      ? createAgentDraftSession(anchor, () => instance.get(), setSnapshot)
+      : null;
+
+    sessionRef.current = recording;
+
+    return () => {
+      sessionRef.current = null;
+
+      recording?.destroy();
+    };
+  };
+
+  useLayoutEffect(recordInstanceDraft, [instance]);
+
+  const selectRevision = (value: string) => {
+    sessionRef.current?.select(value);
+  };
+
+  const previewRevision = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      await sessionRef.current?.preview();
+    }
+  };
+
+  const restoreRevision = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      await sessionRef.current?.seek();
+    }
+  };
+
+  const undoAgentEdits = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      await sessionRef.current?.undoAgent();
+    }
+  };
+
+  const keepDraft = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      sessionRef.current?.keep();
+    }
+  };
+
+  const revertPreview = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      await sessionRef.current?.revert();
+    }
+  };
+
+  const clearHistory = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.isTrusted) {
+      sessionRef.current?.clear();
+    }
+  };
+
   const canRestore =
     !(snapshot.busy || draft.state.disabled || snapshot.preview) &&
     snapshot.entries.length > 0;
-  // Mounted from the start so history records every revision and agents can
-  // discover the draft primitive, but people only see the review once an agent
-  // has edited this draft; it then stays for the rest of the form's session.
+
   const revealed = useRevealedOnAgentEdit(snapshot.entries);
+
   return (
     <section
       aria-label={revealed ? "Agent draft review" : undefined}
       className={revealed ? "mt-6 space-y-3 rounded-lg border p-4" : "sr-only"}
     >
-      {/* Never `hidden`: the SDK skips hidden elements, and this marker is
-          how agents find the draft primitive's actions. Before the reveal the
-          section is out of the layout flow so it adds no space. */}
       {marker}
       {revealed ? (
         <div className="space-y-3" data-agent-hidden={true}>
@@ -93,13 +135,11 @@ function AgentDraftPanel({
             Names, labels, and TLS settings only. Credentials, SQL, rows, and
             saved database changes are never recorded here.
           </p>
-          <p className="text-sm" role="status">
-            {snapshot.notice}
-          </p>
+          <output className="block text-sm">{snapshot.notice}</output>
           <DraftRevisions
             aria-label="Draft revision"
             first="0"
-            onValueChange={(value) => sessionRef.current?.select(value)}
+            onValueChange={selectRevision}
             value={snapshot.selected}
           >
             {[
@@ -121,9 +161,7 @@ function AgentDraftPanel({
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={!canRestore}
-              onClick={(event) =>
-                event.isTrusted ? sessionRef.current?.preview() : undefined
-              }
+              onClick={previewRevision}
               size="sm"
               type="button"
               variant="outline"
@@ -132,9 +170,7 @@ function AgentDraftPanel({
             </Button>
             <Button
               disabled={!canRestore}
-              onClick={(event) =>
-                event.isTrusted ? sessionRef.current?.seek() : undefined
-              }
+              onClick={restoreRevision}
               size="sm"
               type="button"
               variant="outline"
@@ -151,9 +187,7 @@ function AgentDraftPanel({
                   )
                 )
               }
-              onClick={(event) =>
-                event.isTrusted ? sessionRef.current?.undoAgent() : undefined
-              }
+              onClick={undoAgentEdits}
               size="sm"
               type="button"
               variant="outline"
@@ -164,11 +198,7 @@ function AgentDraftPanel({
               disabled={
                 snapshot.busy || draft.state.disabled || !snapshot.preview
               }
-              onClick={(event) => {
-                if (event.isTrusted) {
-                  sessionRef.current?.keep();
-                }
-              }}
+              onClick={keepDraft}
               size="sm"
               type="button"
               variant="outline"
@@ -179,9 +209,7 @@ function AgentDraftPanel({
               disabled={
                 snapshot.busy || draft.state.disabled || !snapshot.preview
               }
-              onClick={(event) =>
-                event.isTrusted ? sessionRef.current?.revert() : undefined
-              }
+              onClick={revertPreview}
               size="sm"
               type="button"
               variant="outline"
@@ -194,11 +222,7 @@ function AgentDraftPanel({
                 snapshot.preview ||
                 snapshot.entries.length === 0
               }
-              onClick={(event) => {
-                if (event.isTrusted) {
-                  sessionRef.current?.clear();
-                }
-              }}
+              onClick={clearHistory}
               size="sm"
               type="button"
               variant="ghost"
@@ -224,6 +248,6 @@ function AgentDraftPanel({
       ) : null}
     </section>
   );
-}
+};
 
 export { AgentDraftPanel };

@@ -1,11 +1,9 @@
 import { WATCH_NOTICE_MESSAGE } from "@/components/onboarding-wizard/constants";
-import {
-  useWatchConfigChanges,
-  type WatchErrorReason,
-} from "@/hooks/api/onboarding";
-import type { StepProgressCallback } from "@/lib/setup-requests";
-import { normalizeAppUiError } from "@/lib/ui-error";
-import type { AppUiError } from "@/lib/ui-error-types";
+import type { WatchErrorReason } from "@/hooks/api/onboarding";
+import { useWatchConfigChanges } from "@/hooks/api/onboarding";
+import { normalizeAppUiError } from "@/lib/errors/normalize";
+import type { AppUiError } from "@/lib/errors/types";
+import type { StepProgressCallback } from "@/lib/setup/requests";
 
 interface UseWizardWatchStateOptions {
   enabled: boolean;
@@ -15,14 +13,14 @@ interface UseWizardWatchStateOptions {
   setWatchNotice: (notice: string | null) => void;
 }
 
-export function useWizardWatchState({
+export const useWizardWatchState = ({
   enabled,
   handleProgressEvent,
   onSuccess,
   setStreamFailure,
   setWatchNotice,
-}: UseWizardWatchStateOptions) {
-  return useWatchConfigChanges({
+}: UseWizardWatchStateOptions) =>
+  useWatchConfigChanges({
     enabled,
     onComplete: () => {
       onSuccess();
@@ -35,6 +33,7 @@ export function useWizardWatchState({
             source: "setup_stream",
           })
         );
+
         return;
       }
 
@@ -42,4 +41,3 @@ export function useWizardWatchState({
     },
     onProgress: handleProgressEvent,
   });
-}

@@ -1,24 +1,22 @@
 import { useState } from "react";
-import { Badge } from "@/components/querylane-ui/badge";
-import { SortableHeader } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
-import {
-  TABLE_KEY_KIND_LABELS,
-  type TableKeyRow,
-} from "@/features/data-explorer/explorer-table-detail/keys-model";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
+import { SortableHeader } from "@/components/ui/tables/data-table/sort-header";
+import { uniqueSortedOptions } from "@/features/data-explorer/explorer-table-detail/inventory-options";
+import type { TableKeyRow } from "@/features/data-explorer/explorer-table-detail/keys-model";
+import { TABLE_KEY_KIND_LABELS } from "@/features/data-explorer/explorer-table-detail/keys-model";
 import { deriveMetadataToolbar } from "@/features/data-explorer/explorer-table-detail/metadata";
-import { uniqueSortedOptions } from "@/features/data-explorer/explorer-table-detail/options";
+import { collectQueryErrors } from "@/features/data-explorer/explorer-table-detail/query-state";
 import {
   FacetFilterBar,
   MetadataTabResult,
   TabError,
   TabSkeleton,
 } from "@/features/data-explorer/explorer-table-detail/shared-ui";
-import { collectQueryErrors } from "@/features/data-explorer/table-detail-query-state";
 import type {
   useListTableConstraintsQuery,
   useListTableIndexesQuery,
-} from "@/hooks/api/table";
+} from "@/hooks/api/table/structure";
 
 const keyColumns: DataTableColumnDef<TableKeyRow>[] = [
   {
@@ -62,7 +60,8 @@ const keyColumns: DataTableColumnDef<TableKeyRow>[] = [
     },
   },
 ];
-function KeysTab({
+
+const KeysTab = ({
   constraintsQuery,
   indexesQuery,
   rows,
@@ -70,9 +69,10 @@ function KeysTab({
   constraintsQuery: ReturnType<typeof useListTableConstraintsQuery>;
   indexesQuery: ReturnType<typeof useListTableIndexesQuery>;
   rows: TableKeyRow[] | undefined;
-}) {
+}) => {
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const toolbar = deriveMetadataToolbar([constraintsQuery, indexesQuery]);
+
   const errors = collectQueryErrors(
     {
       endpoint: "ListTableConstraints",
@@ -85,11 +85,13 @@ function KeysTab({
       query: indexesQuery,
     }
   );
+
   if (errors.length > 0) {
     return (
       <TabError errors={errors} onRetry={toolbar.handleRetry} tab="keys" />
     );
   }
+
   if (
     !(constraintsQuery.data && indexesQuery.data) ||
     constraintsQuery.isLoading ||
@@ -98,11 +100,14 @@ function KeysTab({
   ) {
     return <TabSkeleton />;
   }
+
   const kindFilterSet = new Set(kindFilters);
+
   const filteredRows =
     kindFilters.length === 0
       ? rows
       : rows.filter((row) => kindFilterSet.has(row.kind));
+
   return (
     <MetadataTabResult
       category="keys"
@@ -132,6 +137,6 @@ function KeysTab({
       toolbar={toolbar}
     />
   );
-}
+};
 
 export { KeysTab };

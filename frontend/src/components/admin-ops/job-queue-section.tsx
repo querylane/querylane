@@ -7,26 +7,28 @@ import {
   RunnerNameCell,
   TargetCell,
 } from "@/components/admin-ops/job-queue-columns";
-import { AsyncSectionState } from "@/components/async-section-state";
-import { SectionCard } from "@/components/console-pages/console-layout";
-import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/ui/data-table";
-import type { DataTableColumnDef } from "@/components/ui/data-table-model";
+import { SectionCard } from "@/components/console-pages/layout/console-layout";
+import { AsyncSectionState } from "@/components/section-feedback/async-section-state";
+import { Button } from "@/components/ui/buttons/button";
+import { SelectItem } from "@/components/ui/forms/select/options";
+import { SelectContent } from "@/components/ui/forms/select/popup";
 import {
   Select,
-  SelectContent,
-  SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/forms/select/select";
+import { DataTable } from "@/components/ui/tables/data-table/data-table";
+import type { DataTableColumnDef } from "@/components/ui/tables/data-table/model";
 import { useAdminRunnerExecutionsInfiniteQuery } from "@/hooks/api/admin";
+import {
+  deriveJobExecutionStatus,
+  formatRelativeTimestamp,
+} from "@/lib/admin/ops";
 import {
   ALL_RUNNERS_FILTER_VALUE,
   buildRunnerFilter,
-  deriveJobExecutionStatus,
-  formatRelativeTimestamp,
   KNOWN_RUNNER_NAMES,
-} from "@/lib/admin-ops";
+} from "@/lib/admin/runner-filter";
 import { handleAsyncAction } from "@/lib/ui-action";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { AdminRunnerExecution } from "@/protogen/querylane/console/v1alpha1/admin_pb";
@@ -76,26 +78,25 @@ const JOB_QUEUE_COLUMNS: DataTableColumnDef<AdminRunnerExecution>[] = [
   },
 ];
 
-function RunnerFilterSelect({
+const RunnerFilterSelect = ({
   onChange,
   value,
 }: {
   onChange: (value: string) => void;
   value: string;
-}) {
+}) => {
+  const label = value === ALL_RUNNERS_FILTER_VALUE ? "All runners" : value;
+
+  const changeRunner = (next: string | null) => {
+    if (isNonEmptyString(next)) {
+      onChange(next);
+    }
+  };
+
   return (
-    <Select
-      onValueChange={(next) => {
-        if (isNonEmptyString(next)) {
-          onChange(next);
-        }
-      }}
-      value={value}
-    >
+    <Select onValueChange={changeRunner} value={value}>
       <SelectTrigger aria-label="Filter by runner" className="h-8 w-56">
-        <SelectValue>
-          {value === ALL_RUNNERS_FILTER_VALUE ? "All runners" : value}
-        </SelectValue>
+        <SelectValue>{label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL_RUNNERS_FILTER_VALUE}>All runners</SelectItem>
@@ -107,12 +108,13 @@ function RunnerFilterSelect({
       </SelectContent>
     </Select>
   );
-}
+};
 
-export function JobQueueSection() {
+export const JobQueueSection = () => {
   const [selectedRunner, setSelectedRunner] = useState<string>(
     ALL_RUNNERS_FILTER_VALUE
   );
+
   const {
     data,
     error,
@@ -120,10 +122,13 @@ export function JobQueueSection() {
     hasNextPage,
     isFetchingNextPage,
     isPending,
+    isSuccess,
     refetch,
   } = useAdminRunnerExecutionsInfiniteQuery(buildRunnerFilter(selectedRunner));
 
-  const executions = data?.pages.flatMap((page) => page.runnerExecutions) ?? [];
+  const executions = isSuccess
+    ? data.pages.flatMap((page) => page.runnerExecutions)
+    : [];
 
   return (
     <SectionCard
@@ -138,7 +143,7 @@ export function JobQueueSection() {
         />
       ) : (
         <AsyncSectionState
-          hasContent={data !== undefined}
+          hasContent={isSuccess}
           isPending={isPending}
           loadingMessage="Loading job queue…"
         >
@@ -158,7 +163,7 @@ export function JobQueueSection() {
             {hasNextPage ? (
               <Button
                 disabled={isFetchingNextPage}
-                onClick={handleAsyncAction(() => fetchNextPage())}
+                onClick={handleAsyncAction(async () => await fetchNextPage())}
                 size="sm"
                 variant="outline"
               >
@@ -170,4 +175,4 @@ export function JobQueueSection() {
       )}
     </SectionCard>
   );
-}
+};

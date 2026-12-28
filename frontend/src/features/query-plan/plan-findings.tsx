@@ -1,28 +1,33 @@
-import { Button } from "@/components/querylane-ui/button";
+import { Button } from "@/components/ui/querylane/buttons/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/querylane-ui/dropdown-menu";
-import {
-  type PlanNode,
-  planNodeInsights,
-  planNodeTitle,
-} from "@/features/query-plan/explain-plan-model";
+} from "@/components/ui/querylane/overlays/dropdown-menu/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/querylane/overlays/dropdown-menu/items";
+import type { PlanNode } from "./explain-plan-model";
+import { planNodeTitle } from "./explain-plan-model";
+import { planNodeInsights } from "./insights";
 
-function PlanFindings({
+const renderFindings = (menuProps: React.ComponentPropsWithRef<"div">) => (
+  <section aria-label="Plan findings">
+    <div {...menuProps} />
+  </section>
+);
+
+const PlanFindings = ({
   nodes,
   onSelect,
 }: {
   nodes: PlanNode[];
   onSelect: (node: PlanNode) => void;
-}) {
+}) => {
   const findings = nodes
     .toSorted((a, b) => (b.exclusiveMs ?? 0) - (a.exclusiveMs ?? 0))
     .flatMap((node) =>
       planNodeInsights(node).map((insight) => ({ node, ...insight }))
     );
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -41,31 +46,31 @@ function PlanFindings({
       <DropdownMenuContent
         align="end"
         className="w-72 max-w-[calc(100vw-2rem)]"
-        render={(menuProps) => (
-          <section aria-label="Plan findings">
-            <div {...menuProps} />
-          </section>
-        )}
+        render={renderFindings}
       >
-        {findings.map(({ node, label }) => (
-          <DropdownMenuItem
-            closeOnClick={true}
-            key={`${node.id}:${label}`}
-            onClick={() => {
-              onSelect(node);
-            }}
-          >
-            <span className="min-w-0">
-              <span className="block text-xs font-medium">{label}</span>
-              <span className="block max-w-64 truncate text-xs text-muted-foreground">
-                {planNodeTitle(node)}
+        {findings.map(({ node, label }) => {
+          const selectFinding = () => {
+            onSelect(node);
+          };
+
+          return (
+            <DropdownMenuItem
+              closeOnClick={true}
+              key={`${node.id}:${label}`}
+              onClick={selectFinding}
+            >
+              <span className="min-w-0">
+                <span className="block text-xs font-medium">{label}</span>
+                <span className="block max-w-64 truncate text-xs text-muted-foreground">
+                  {planNodeTitle(node)}
+                </span>
               </span>
-            </span>
-          </DropdownMenuItem>
-        ))}
+            </DropdownMenuItem>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+};
 
 export { PlanFindings };

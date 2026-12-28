@@ -7,6 +7,7 @@ describe("parsePostgresArrayLiteral", () => {
       items: [],
       ok: true,
     });
+
     expect(
       parsePostgresArrayLiteral('{alpha,"needs review","comma, value",NULL}')
     ).toEqual({

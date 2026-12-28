@@ -1,0 +1,5 @@
+const ALL_SCHEMAS = "All";
+
+const PERCENT_SCALE = 100;
+
+export { ALL_SCHEMAS, PERCENT_SCALE };

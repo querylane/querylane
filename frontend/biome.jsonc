@@ -36,7 +36,7 @@
       "semicolons": "always",
       "trailingCommas": "es5"
     },
-    "globals": ["__API_BASE_URL__"]
+    "globals": []
   },
   "css": {
     "formatter": {
@@ -86,7 +86,19 @@
         "noDistractingElements": "error",
         "noHeaderScope": "error",
         "noInteractiveElementToNoninteractiveRole": "error",
-        "noLabelWithoutControl": "error",
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": [
+              "Input",
+              "Select",
+              "Textarea",
+              "Checkbox",
+              "Radio"
+            ],
+            "labelComponents": ["Label"]
+          }
+        },
         "noNoninteractiveElementInteractions": "error",
         "noNoninteractiveElementToInteractiveRole": "error",
         "noNoninteractiveTabindex": "error",
@@ -144,7 +156,7 @@
           }
         },
         "noExcessiveNestedTestSuites": "error",
-        "noExtraBooleanCast": "off",
+        "noExtraBooleanCast": "error",
         "noFlatMapIdentity": "error",
         "noForEach": "error",
         "noImplicitCoercions": "error",
@@ -165,11 +177,11 @@
         "noUselessReturn": "error",
         "noUselessStringConcat": "error",
         "noUselessStringRaw": "error",
-        "noUselessSwitchCase": "off",
+        "noUselessSwitchCase": "error",
         "noUselessTernary": "error",
         "noUselessThisAlias": "error",
         "noUselessTypeConstraint": "error",
-        "noUselessUndefined": "off",
+        "noUselessUndefined": "error",
         "noUselessUndefinedInitialization": "error",
         "noVoid": "error",
         "useArrayFind": "error",
@@ -177,7 +189,7 @@
         "useDateNow": "error",
         "useFlatMap": "error",
         "useIndexOf": "error",
-        "useLiteralKeys": "off",
+        "useLiteralKeys": "error",
         "useMaxParams": {
           "level": "error",
           "options": {
@@ -244,10 +256,10 @@
           "level": "error",
           "options": {
             "elements": {
-              "button": "Use <Button> from src/components/ui/button instead.",
-              "input": "Use <Input> from src/components/ui/input instead.",
+              "button": "Use <Button> from src/components/ui/buttons/button instead.",
+              "input": "Use <Input> from src/components/ui/forms/input instead.",
               "select": "Use <Select> or <NativeSelect> from src/components/ui instead.",
-              "textarea": "Use <Textarea> from src/components/ui/textarea instead."
+              "textarea": "Use <Textarea> from src/components/ui/forms/textarea instead."
             }
           }
         },
@@ -261,10 +273,10 @@
           "options": {
             "devDependencies": [
               "**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-              "**/__tests__/**",
+              "**/src/test/*.test-utils.{ts,tsx}",
               "**/e2e/**",
               "**/tests/**",
-              "**/scripts/**",
+              "**/quality/**",
               "**/*.config.{ts,js,mts,cts,mjs,cjs}",
               "**/playwright.config.*",
               "**/rstest.*.{ts,js,mts,cts,mjs,cjs}",
@@ -290,7 +302,7 @@
         "noUnsafeFinally": "error",
         "noUnsafeOptionalChaining": "error",
         "noUnusedFunctionParameters": "error",
-        "noUnusedImports": "error",
+        "noUnusedImports": { "fix": "safe", "level": "error" },
         "noUnusedInstantiation": "error",
         "noUnusedLabels": "error",
         "noUnusedPrivateClassMembers": "error",
@@ -654,8 +666,7 @@
         "useConsistentFunctionStyle": {
           "level": "error",
           "options": {
-            "style": "declaration",
-            "allowArrowFunctions": true
+            "style": "expression"
           }
         },
         "useConsistentObjectKeys": "error",
@@ -673,7 +684,10 @@
         "useNullishCoalescing": "off",
         "usePromiseRejectErrors": "error",
         "useReactCompiler": "error",
-        "useReactFunctionComponentDefinition": "error",
+        "useReactFunctionComponentDefinition": {
+          "level": "error",
+          "options": { "namedComponents": "arrowFunction" }
+        },
         "useReactNamingConvention": "error",
         "useRegexpExec": "error",
         "useStrictBooleanExpressions": "off",
@@ -684,7 +698,7 @@
         "useValidTestTitle": "error",
         "useVueBaseImport": "error",
         "preset": "all",
-        "useTailwindSortedClasses": "error",
+        "useTailwindSortedClasses": { "fix": "safe", "level": "error" },
         "noAccidentalBitwiseOperators": "error",
         "noArgumentsCallerOrCallee": "error",
         "noDoubleComparison": "error",
@@ -809,7 +823,7 @@
         "noDelete": "error",
         "noDynamicNamespaceImportAccess": "error",
         "noImgElement": "error",
-        "noJsxPropsBind": "off",
+        "noJsxPropsBind": "error",
         "noNamespaceImport": "error",
         "noReExportAll": "error",
         "noSyncScripts": "error",
@@ -882,7 +896,7 @@
         "useArrayLiterals": "error",
         "useAsConstAssertion": "error",
         "useAtIndex": "error",
-        "useBlockStatements": "error",
+        "useBlockStatements": { "fix": "safe", "level": "error" },
         "useCollapsedElseIf": "error",
         "useCollapsedIf": "error",
         "useComponentExportOnlyModules": {
@@ -901,7 +915,10 @@
         "useConsistentMemberAccessibility": "error",
         "useConsistentMethodSignatures": "error",
         "useConsistentObjectDefinitions": "error",
-        "useConsistentTypeDefinitions": "error",
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": { "style": "interface" }
+        },
         "useConst": "error",
         "useDefaultParameterLast": "error",
         "useDefaultSwitchClause": "error",
@@ -913,13 +930,19 @@
         "useExponentiationOperator": "error",
         "useExportType": "error",
         "useExportsLast": "error",
-        "useFilenamingConvention": "error",
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": { "requireAscii": true, "filenameCases": ["kebab-case"] }
+        },
         "useForOf": "error",
         "useFragmentSyntax": "error",
         "useGlobalThis": "error",
         "useGraphqlNamingConvention": "error",
         "useGroupedAccessorPairs": "error",
-        "useImportType": "error",
+        "useImportType": {
+          "level": "error",
+          "options": { "style": "separatedType" }
+        },
         "useInputName": "error",
         "useLiteralEnumMembers": "error",
         "useLoneExecutableDefinition": "error",
@@ -992,7 +1015,7 @@
         "useTestHooksInOrder": "error",
         "useTestHooksOnTop": "error",
         "useThisInClassMethods": "error",
-        "useUnicodeRegex": { "level": "error", "fix": "unsafe" },
+        "useUnicodeRegex": { "fix": "unsafe", "level": "error" },
         "useVarsOnTop": "error",
         "useVueConsistentDefinePropsDeclaration": "error",
         "useVueNextTickPromise": "error"
@@ -1057,16 +1080,11 @@
         "noHeadImportInDocument": "error",
         "noImplicitAnyLet": "error",
         "noImportAssign": "error",
-        "noImportCycles": {
-          "level": "error",
-          "options": {
-            "ignoreTypes": true
-          }
-        },
+        "noImportCycles": "error",
         "noImportantInKeyframe": "error",
         "noIrregularWhitespace": "error",
         "noLabelVar": "error",
-        "noLeakedRender": "off",
+        "noLeakedRender": "error",
         "noMisleadingCharacterClass": "error",
         "noMisleadingInstantiator": "error",
         "noMisplacedAssertion": "error",
@@ -1097,7 +1115,7 @@
         "noUndeclaredEnvVars": "error",
         "noUnknownAtRules": "error",
         "noUnknownAttribute": "error",
-        "noUnnecessaryConditions": "off",
+        "noUnnecessaryConditions": "error",
         "noUnsafeDeclarationMerging": "error",
         "noUnsafeNegation": "error",
         "noUnusedExpressions": "error",
@@ -1108,7 +1126,7 @@
         "noWith": "error",
         "useAdjacentOverloadSignatures": "error",
         "useArraySortCompare": "off",
-        "useAwait": "off",
+        "useAwait": "error",
         "useBiomeIgnoreFolder": "error",
         "useDefaultSwitchClauseLast": "error",
         "useDeprecatedDate": "error",
@@ -1123,14 +1141,7 @@
         "useRequiredScripts": {
           "level": "error",
           "options": {
-            "requiredScripts": [
-              "lint",
-              "lint:fix",
-              "quality:gate",
-              "type:check",
-              "build",
-              "test"
-            ]
+            "requiredScripts": ["lint", "format", "typecheck", "build", "test"]
           }
         },
         "useStaticResponseMethods": "error",
@@ -1151,12 +1162,7 @@
         "noReactNativeDeepImports": "error",
         "noReactStringRefs": "error",
         "noUntrustedLicenses": "error",
-        "useBaseline": {
-          "level": "error",
-          "options": {
-            "available": "newly"
-          }
-        },
+        "useBaseline": "error",
         "useExpect": "error",
         "useScopedStyles": "error"
       }
@@ -1205,7 +1211,7 @@
       }
     },
     {
-      "includes": ["scripts/**/*"],
+      "includes": ["quality/**/*"],
       "linter": {
         "rules": {
           "correctness": {
@@ -1215,13 +1221,13 @@
             "noConsole": "off"
           },
           "nursery": {
-            "noProcessExit": "off"
+            "noProcessExit": "error"
           }
         }
       }
     },
     {
-      "includes": ["e2e/**/*", "lighthouserc.*", "rstest.shared.ts"],
+      "includes": ["e2e/**/*", "rstest.shared.ts"],
       "linter": {
         "rules": {
           "correctness": {

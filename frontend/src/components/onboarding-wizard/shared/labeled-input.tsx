@@ -1,8 +1,9 @@
-import { type ComponentProps, useId } from "react";
-import { PasswordInput } from "@/components/password-input";
-import { Input } from "@/components/querylane-ui/input";
-import { Label } from "@/components/querylane-ui/label";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
+import type { ComponentProps } from "react";
+import { useId } from "react";
+import { PasswordInput } from "@/components/form-controls/password-input";
+import { Input } from "@/components/ui/querylane/forms/input";
+import { Label } from "@/components/ui/querylane/forms/label";
 import { isNonEmptyString } from "@/lib/value-guards";
 
 interface LabeledInputProps
@@ -13,7 +14,7 @@ interface LabeledInputProps
   label: string;
 }
 
-export function LabeledInput({
+export const LabeledInput = ({
   className,
   description,
   error,
@@ -22,7 +23,7 @@ export function LabeledInput({
   type = "text",
   ref,
   ...inputProps
-}: LabeledInputProps) {
+}: LabeledInputProps) => {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = isNonEmptyString(error) ? `${inputId}-error` : undefined;
@@ -69,4 +70,4 @@ export function LabeledInput({
       ) : null}
     </div>
   );
-}
+};

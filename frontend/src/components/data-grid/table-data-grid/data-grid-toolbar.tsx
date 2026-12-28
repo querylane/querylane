@@ -1,20 +1,18 @@
+import { cn } from "cn";
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
-import { ColumnsPopover } from "@/components/data-grid/table-data-grid/columns-popover";
-import { FilterPopover } from "@/components/data-grid/table-data-grid/filter-popover";
-import { FilterChips } from "@/components/data-grid/table-data-grid/filter-popover-chips";
-import { SelectionActions } from "@/components/data-grid/table-data-grid/selection-actions";
-import { SortPopover } from "@/components/data-grid/table-data-grid/sort-popover";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { RefreshControl } from "@/components/ui/refresh-control";
-import type {
-  TableFilterLogic,
-  TableFilterRule,
-} from "@/features/data-explorer/table-data/filter-state";
-import type { ExportFormat } from "@/features/data-explorer/table-data/selection-formatters";
-import { cn } from "@/lib/utils";
+import { SortPopover } from "@/components/data-grid/table-data-grid/columns/sort-popover";
+import { ColumnsPopover } from "@/components/data-grid/table-data-grid/columns/visibility";
+import { FilterChips } from "@/components/data-grid/table-data-grid/filter/chips";
+import { FilterPopover } from "@/components/data-grid/table-data-grid/filter/popover";
+import { SelectionActions } from "@/components/data-grid/table-data-grid/selection/actions";
+import { RefreshControl } from "@/components/ui/buttons/refresh-control";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
+import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
+import type { TableFilterRule } from "@/features/data-explorer/table-data/filters/filter-state";
+import type { TableFilterLogic } from "@/features/data-explorer/table-data/filters/logic";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { TableResultColumn } from "@/protogen/querylane/console/v1alpha1/table_data_pb";
 
@@ -54,17 +52,19 @@ interface DataGridToolbarProps {
 
 const NO_FILTER_RULES: TableFilterRule[] = [];
 
-function DataGridExpandToggle({
+const DataGridExpandToggle = ({
   isExpanded,
   onToggleExpanded,
 }: {
   isExpanded: boolean;
   onToggleExpanded: (() => void) | undefined;
-}) {
+}) => {
   if (!onToggleExpanded) {
     return null;
   }
+
   const label = isExpanded ? "Collapse" : "Expand";
+
   return (
     <Button
       aria-label={`${label} data grid`}
@@ -82,18 +82,19 @@ function DataGridExpandToggle({
       {label}
     </Button>
   );
-}
+};
 
-function ActiveSortSummary({ summary }: { summary: string | null }) {
+const ActiveSortSummary = ({ summary }: { summary: string | null }) => {
   if (!isNonEmptyString(summary)) {
     return null;
   }
+
   return (
     <Badge
       aria-label="Active sort summary"
       className="hidden h-8 max-w-[min(34rem,42cqw)] min-w-0 justify-start @3xl/data-grid-toolbar:inline-flex"
       presentation="grid-count"
-      role="group"
+      render={<fieldset />}
       title={`Active sort: ${summary}`}
       variant="outline"
     >
@@ -101,9 +102,9 @@ function ActiveSortSummary({ summary }: { summary: string | null }) {
       <span className="min-w-0 truncate font-mono text-xs">{summary}</span>
     </Badge>
   );
-}
+};
 
-function SelectionSummary({
+const SelectionSummary = ({
   allowSqlExport,
   onClearSelection,
   onCopySelection,
@@ -116,10 +117,11 @@ function SelectionSummary({
   | "onCopySelection"
   | "onExportSelection"
   | "selectedCount"
->) {
+>) => {
   if (selectedCount === 0) {
     return null;
   }
+
   return (
     <>
       <span className="font-medium text-foreground">
@@ -144,9 +146,9 @@ function SelectionSummary({
       />
     </>
   );
-}
+};
 
-function DataGridToolbar({
+const DataGridToolbar = ({
   allowSqlExport = true,
   className,
   columnOrder,
@@ -173,16 +175,18 @@ function DataGridToolbar({
   onToggleExpanded,
   selectedCount,
   sortColumns,
-}: DataGridToolbarProps) {
+}: DataGridToolbarProps) => {
   const [popoverBoundary, setPopoverBoundary] = useState<HTMLDivElement | null>(
     null
   );
+
   const sortSummary =
     sortColumns.length > 0
       ? sortColumns
           .map((sort) => `${sort.columnKey} ${sort.direction}`)
           .join(", ")
       : null;
+
   return (
     <div
       className={cn(
@@ -255,6 +259,6 @@ function DataGridToolbar({
       ) : null}
     </div>
   );
-}
+};
 
 export { DataGridToolbar };

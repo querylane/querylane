@@ -14,4 +14,5 @@ const dataExplorerSearchSchema = z.object({
 type DataExplorerSearch = z.infer<typeof dataExplorerSearchSchema>;
 
 export type { DataExplorerSearch };
+
 export { dataExplorerSearchSchema };

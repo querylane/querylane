@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   AppWindowMac,
   ChevronRight,
@@ -6,23 +7,22 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 import { getMethodLabel } from "@/components/onboarding-wizard/mappers";
+import { SetupFlowExplainer } from "@/components/onboarding-wizard/setup-flow-explainer";
 import { WizardPage } from "@/components/onboarding-wizard/shared/wizard-page";
 import type { ConfigMethod } from "@/components/onboarding-wizard/types";
+import { Radio, RadioGroup } from "@/components/ui/forms/radio";
+import { Button } from "@/components/ui/querylane/buttons/button";
+import { Badge } from "@/components/ui/querylane/content/badge";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/components/querylane-ui/alert";
-import { Badge } from "@/components/querylane-ui/badge";
-import { Button } from "@/components/querylane-ui/button";
-import { SetupFlowExplainer } from "@/components/setup-flow-explainer";
-import { Radio, RadioGroup } from "@/components/ui/radio";
+} from "@/components/ui/querylane/feedback/alert";
 import { formatSetupMethod } from "@/lib/protobuf-enums";
-import { cn } from "@/lib/utils";
 import { isNonEmptyString } from "@/lib/value-guards";
 import type { SetupMethod } from "@/protogen/querylane/console/v1alpha1/onboarding_pb";
 import { useOnboardingWizardStore } from "@/stores/onboarding-wizard-store";
-import { useSetupStore } from "@/stores/setup-store";
+import { useSetupStore } from "@/stores/setup/store";
 
 const METHOD_CONTENT: Record<
   ConfigMethod,
@@ -50,27 +50,30 @@ const METHOD_CONTENT: Record<
   },
 };
 
-function getConfigMethods(
-  availableMethods: readonly SetupMethod[]
-): ConfigMethod[] {
-  return availableMethods.reduce<ConfigMethod[]>((methods, setupMethod) => {
+const getConfigMethods = (availableMethods: readonly SetupMethod[]) => {
+  const methods: ConfigMethod[] = [];
+
+  for (const setupMethod of availableMethods) {
     const method = formatSetupMethod(setupMethod);
+
     if (method) {
       methods.push(method);
     }
-    return methods;
-  }, []);
-}
+  }
 
-function MethodOption({
+  return methods;
+};
+
+const MethodOption = ({
   isSelected,
   method,
 }: {
   isSelected: boolean;
   method: ConfigMethod;
-}) {
+}) => {
   const content = METHOD_CONTENT[method];
   const Icon = content.icon;
+
   return (
     <Radio
       aria-label={getMethodLabel(method)}
@@ -110,22 +113,33 @@ function MethodOption({
       </span>
     </Radio>
   );
-}
+};
 
-export function MethodSelectionPhase() {
+export const MethodSelectionPhase = () => {
   const onboardingState = useSetupStore((state) => state.onboardingState);
+
   const selectedMethod = useOnboardingWizardStore(
     (state) => state.selectedMethod
   );
+
   const selectMethod = useOnboardingWizardStore((state) => state.selectMethod);
+
   const goToConfigure = useOnboardingWizardStore(
     (state) => state.goToConfigure
   );
+
   const availableMethods = onboardingState?.availableMethods ?? [];
   const methods = getConfigMethods(availableMethods);
+
   const manualSetupReason = onboardingState
     ? `Querylane cannot write its configuration to ${onboardingState.configFilePath}, so UI-configured and embedded setup are unavailable. Fix the directory permissions or configure the file manually.`
     : "";
+
+  const chooseMethod = (method: ConfigMethod | null) => {
+    if (method && methods.includes(method)) {
+      selectMethod(method);
+    }
+  };
 
   return (
     <WizardPage
@@ -154,7 +168,12 @@ export function MethodSelectionPhase() {
         variant="setup"
       />
       {onboardingState && !onboardingState.isHomeWritable ? (
-        <Alert className="mb-5" presentation="onboarding-warning" role="status">
+        <Alert
+          aria-live="polite"
+          className="mb-5"
+          presentation="onboarding-warning"
+          role="note"
+        >
           <TriangleExclamationPoint className="text-warning-400" />
           <AlertTitle presentation="onboarding-warning">
             Automatic setup unavailable
@@ -166,11 +185,7 @@ export function MethodSelectionPhase() {
       ) : null}
       <RadioGroup<ConfigMethod>
         aria-label="Setup method"
-        onValueChange={(method) => {
-          if (method && methods.includes(method)) {
-            selectMethod(method);
-          }
-        }}
+        onValueChange={chooseMethod}
         value={selectedMethod}
       >
         {methods.length === 0 ? (
@@ -195,4 +210,4 @@ export function MethodSelectionPhase() {
       </RadioGroup>
     </WizardPage>
   );
-}
+};

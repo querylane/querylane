@@ -18,7 +18,7 @@ import { Route as InstancesInstanceIdConfigurationRouteImport } from './routes/i
 import { Route as InstancesInstanceIdDatabasesRouteRouteImport } from './routes/instances/$instanceId/databases/route';
 import { Route as InstancesInstanceIdRolesRouteRouteImport } from './routes/instances/$instanceId/roles/route';
 import { Route as InstancesInstanceIdRolesIndexRouteImport } from './routes/instances/$instanceId/roles/index';
-import { Route as InstancesInstanceIdRolesRoleIdRouteImport } from './routes/instances/$instanceId/roles/$roleId';
+import { Route as InstancesInstanceIdRolesRoleIdRouteRouteImport } from './routes/instances/$instanceId/roles/$roleId/route';
 import { Route as InstancesInstanceIdDatabasesDatabaseIdIndexRouteImport } from './routes/instances/$instanceId/databases/$databaseId/index';
 import { Route as InstancesInstanceIdDatabasesDatabaseIdExplorerRouteImport } from './routes/instances/$instanceId/databases/$databaseId/explorer';
 import { Route as InstancesInstanceIdDatabasesDatabaseIdExtensionsRouteImport } from './routes/instances/$instanceId/databases/$databaseId/extensions';
@@ -98,8 +98,8 @@ const InstancesInstanceIdRolesIndexRoute =
     path: '/',
     getParentRoute: () => InstancesInstanceIdRolesRouteRoute,
   } as any);
-const InstancesInstanceIdRolesRoleIdRoute =
-  InstancesInstanceIdRolesRoleIdRouteImport.update({
+const InstancesInstanceIdRolesRoleIdRouteRoute =
+  InstancesInstanceIdRolesRoleIdRouteRouteImport.update({
     id: '/$roleId',
     path: '/$roleId',
     getParentRoute: () => InstancesInstanceIdRolesRouteRoute,
@@ -148,7 +148,7 @@ export interface FileRoutesByFullPath {
   '/instances/$instanceId/admin': typeof InstancesInstanceIdAdminRoute;
   '/instances/$instanceId/configuration': typeof InstancesInstanceIdConfigurationRoute;
   '/instances/$instanceId/': typeof InstancesInstanceIdIndexRoute;
-  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRoute;
+  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRouteRoute;
   '/instances/$instanceId/roles/': typeof InstancesInstanceIdRolesIndexRoute;
   '/instances/$instanceId/databases/$databaseId/explorer': typeof InstancesInstanceIdDatabasesDatabaseIdExplorerRoute;
   '/instances/$instanceId/databases/$databaseId/extensions': typeof InstancesInstanceIdDatabasesDatabaseIdExtensionsRoute;
@@ -167,7 +167,7 @@ export interface FileRoutesByTo {
   '/instances/$instanceId/admin': typeof InstancesInstanceIdAdminRoute;
   '/instances/$instanceId/configuration': typeof InstancesInstanceIdConfigurationRoute;
   '/instances/$instanceId': typeof InstancesInstanceIdIndexRoute;
-  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRoute;
+  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRouteRoute;
   '/instances/$instanceId/roles': typeof InstancesInstanceIdRolesIndexRoute;
   '/instances/$instanceId/databases/$databaseId/explorer': typeof InstancesInstanceIdDatabasesDatabaseIdExplorerRoute;
   '/instances/$instanceId/databases/$databaseId/extensions': typeof InstancesInstanceIdDatabasesDatabaseIdExtensionsRoute;
@@ -189,7 +189,7 @@ export interface FileRoutesById {
   '/instances/$instanceId/admin': typeof InstancesInstanceIdAdminRoute;
   '/instances/$instanceId/configuration': typeof InstancesInstanceIdConfigurationRoute;
   '/instances/$instanceId/': typeof InstancesInstanceIdIndexRoute;
-  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRoute;
+  '/instances/$instanceId/roles/$roleId': typeof InstancesInstanceIdRolesRoleIdRouteRoute;
   '/instances/$instanceId/roles/': typeof InstancesInstanceIdRolesIndexRoute;
   '/instances/$instanceId/databases/$databaseId/explorer': typeof InstancesInstanceIdDatabasesDatabaseIdExplorerRoute;
   '/instances/$instanceId/databases/$databaseId/extensions': typeof InstancesInstanceIdDatabasesDatabaseIdExtensionsRoute;
@@ -367,7 +367,7 @@ declare module '@tanstack/react-router' {
       id: '/instances/$instanceId/roles/$roleId';
       path: '/$roleId';
       fullPath: '/instances/$instanceId/roles/$roleId';
-      preLoaderRoute: typeof InstancesInstanceIdRolesRoleIdRouteImport;
+      preLoaderRoute: typeof InstancesInstanceIdRolesRoleIdRouteRouteImport;
       parentRoute: typeof InstancesInstanceIdRolesRouteRoute;
     };
     '/instances/$instanceId/databases/$databaseId/': {
@@ -436,13 +436,14 @@ const InstancesInstanceIdDatabasesRouteRouteWithChildren =
   );
 
 interface InstancesInstanceIdRolesRouteRouteChildren {
-  InstancesInstanceIdRolesRoleIdRoute: typeof InstancesInstanceIdRolesRoleIdRoute;
+  InstancesInstanceIdRolesRoleIdRouteRoute: typeof InstancesInstanceIdRolesRoleIdRouteRoute;
   InstancesInstanceIdRolesIndexRoute: typeof InstancesInstanceIdRolesIndexRoute;
 }
 
 const InstancesInstanceIdRolesRouteRouteChildren: InstancesInstanceIdRolesRouteRouteChildren =
   {
-    InstancesInstanceIdRolesRoleIdRoute: InstancesInstanceIdRolesRoleIdRoute,
+    InstancesInstanceIdRolesRoleIdRouteRoute:
+      InstancesInstanceIdRolesRoleIdRouteRoute,
     InstancesInstanceIdRolesIndexRoute: InstancesInstanceIdRolesIndexRoute,
   };
 

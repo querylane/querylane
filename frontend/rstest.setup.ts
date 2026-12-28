@@ -1,32 +1,21 @@
-import { afterAll, afterEach, rs } from "@rstest/core";
+import { afterAll, afterEach } from "@rstest/core";
 import { cleanup } from "@testing-library/react";
-import {
-  installUnexpectedConsoleIssueGuard,
-  reportTestRuntimeError,
-} from "./test.console-guard";
+import type { Window as HappyWindow } from "happy-dom";
+import "./rstest.console.setup";
+import { reportTestRuntimeError } from "./test.console-guard";
 
-const restoreRealTimers = rs.useRealTimers;
+declare const window: Pick<HappyWindow, "happyDOM">;
 
-installUnexpectedConsoleIssueGuard(afterEach, afterAll);
 if (typeof globalThis.reportError !== "function") {
   Reflect.set(globalThis, "reportError", reportTestRuntimeError);
 }
 
-afterEach(async function resetSharedDomTestEnvironment() {
+afterEach(() => {
   cleanup();
-  rs.restoreAllMocks();
-  rs.unstubAllEnvs();
-  rs.unstubAllGlobals();
-
-  try {
-    restoreRealTimers();
-  } catch {
-    // Rstest throws when fake timers were never installed in the current test.
-  }
 
   document.body.replaceChildren();
-  await Promise.resolve();
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 0);
-  });
+});
+
+afterAll(async () => {
+  await window.happyDOM.waitUntilComplete();
 });

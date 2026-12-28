@@ -1,0 +1,62 @@
+import type { Code } from "@connectrpc/connect";
+import type { UnexpectedResponseInfo } from "@/lib/rpc/unexpected-response";
+import type {
+  PostgreSqlErrorKind,
+  PostgreSqlErrorRetryGuidance,
+} from "@/protogen/querylane/console/v1alpha1/errors_pb";
+import type { AppErrorSource, AppUiErrorContext } from "./context";
+
+type BlockingErrorReason =
+  "permission_denied" | "setup_required" | "unauthenticated";
+
+interface AppUiErrorDetail {
+  debug: unknown;
+  postgres?: AppUiErrorPostgres | undefined;
+  summary: string;
+  type: string;
+}
+
+interface AppUiErrorPostgres {
+  conditionName: string | null;
+  kind: PostgreSqlErrorKind;
+  operation: string | null;
+  retryGuidance: PostgreSqlErrorRetryGuidance;
+  serverFields: Record<string, string>;
+  sqlstate: string | null;
+  sqlstateClass: string | null;
+}
+
+interface AppUiError {
+  blockingReason: BlockingErrorReason | null;
+  code: Code | null;
+  codeLabel: string | null;
+  connectDomain: string | null;
+  connectReason: string | null;
+  context: AppUiErrorContext;
+  details: AppUiErrorDetail[];
+  manualRetryable: boolean;
+  message: string;
+  metadata: Record<string, string[]>;
+  originalError: unknown;
+  postgres: AppUiErrorPostgres | null;
+  rawMessage: string;
+  retryGuidance: string | null;
+  source: AppErrorSource;
+  stack: string | null;
+  summary: string;
+  technicalDetails: string;
+  title: string;
+  unexpectedResponse: UnexpectedResponseInfo | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+export type {
+  AppUiError,
+  AppUiErrorDetail,
+  AppUiErrorPostgres,
+  BlockingErrorReason,
+};
+
+export { isRecord };

@@ -1,0 +1,94 @@
+import { ChevronDown, Copy, Download } from "lucide-react";
+import { Button } from "@/components/ui/buttons/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/overlays/dropdown-menu/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/overlays/dropdown-menu/items";
+import type { ExportFormat } from "@/features/data-explorer/table-data/export/file-details";
+
+interface SelectionActionsProps {
+  allowSql?: boolean | undefined;
+  disabled: boolean;
+  onCopy: (format: ExportFormat) => void;
+  onExport: (format: ExportFormat) => void;
+}
+
+const FORMAT_ITEMS: {
+  format: ExportFormat;
+  label: string;
+}[] = [
+  { format: "csv", label: "CSV" },
+  { format: "sql", label: "SQL (plain literals)" },
+  { format: "json", label: "JSON" },
+];
+
+const SelectionActions = ({
+  allowSql = true,
+  disabled,
+  onCopy,
+  onExport,
+}: SelectionActionsProps) => (
+  <div className="flex items-center gap-1">
+    <FormatDropdown
+      allowSql={allowSql}
+      disabled={disabled}
+      icon={<Copy className="size-3.5" />}
+      label="Copy"
+      onSelect={onCopy}
+    />
+    <FormatDropdown
+      allowSql={allowSql}
+      disabled={disabled}
+      icon={<Download className="size-3.5" />}
+      label="Export"
+      onSelect={onExport}
+    />
+  </div>
+);
+
+interface FormatDropdownProps {
+  allowSql: boolean;
+  disabled: boolean;
+  icon: React.ReactNode;
+  label: string;
+  onSelect: (format: ExportFormat) => void;
+}
+
+const FormatDropdown = ({
+  allowSql,
+  disabled,
+  icon,
+  label,
+  onSelect,
+}: FormatDropdownProps) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      render={
+        <Button disabled={disabled} size="sm" type="button" variant="outline">
+          {icon}
+          {label}
+          <ChevronDown className="size-3 text-muted-foreground" />
+        </Button>
+      }
+    />
+    <DropdownMenuContent align="end" className="w-32">
+      {FORMAT_ITEMS.filter((item) => allowSql || item.format !== "sql").map(
+        (item) => {
+          const selectFormat = () => {
+            onSelect(item.format);
+          };
+
+          return (
+            <DropdownMenuItem key={item.format} onClick={selectFormat}>
+              {item.label}
+            </DropdownMenuItem>
+          );
+        }
+      )}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
+
+export { SelectionActions };

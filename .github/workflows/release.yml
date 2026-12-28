@@ -74,7 +74,7 @@ jobs:
           # Run Changesets inside frontend/ instead of symlinking .changeset to the
           # root: v2 commits through the GitHub API, which rejects symlinks.
           cwd: frontend
-          version-script: bun run changeset:version
+          version-script: bun run changeset version
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -102,7 +102,7 @@ jobs:
             exit 0
           fi
 
-          bun run --cwd frontend changeset:tag
+          bun run --cwd frontend changeset git-tag
           # Verify the tag really exists rather than trusting changeset's output.
           if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
             echo "::error::changeset git-tag did not create ${tag}"
@@ -210,7 +210,7 @@ jobs:
           fi
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/querylane/homebrew-tap.git" tap
           mkdir -p tap/Formula
-          .github/scripts/render-homebrew-formula.sh "$VERSION" dist/checksums.txt > tap/Formula/querylane.rb
+          packaging/homebrew/render-formula.sh "$VERSION" dist/checksums.txt > tap/Formula/querylane.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
