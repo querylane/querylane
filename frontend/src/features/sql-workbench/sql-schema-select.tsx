@@ -233,7 +233,9 @@ function SchemaPicker({
 }: SqlSchemaSelectProps & { field: ReturnType<typeof useFieldControl> }) {
   const [open, setOpen] = useState(false);
   const disabled = field?.disabled === true;
-  const controlProps = { "aria-label": "Default schema", name: field?.name };
+  const controlProps = field
+    ? field.props({ name: field.name })
+    : { "aria-label": "Default schema" };
 
   function choose(next: string | undefined) {
     onChange(next);
@@ -243,7 +245,7 @@ function SchemaPicker({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        {...(field ? field.props(controlProps) : controlProps)}
+        {...controlProps}
         disabled={disabled}
         render={
           <Button

@@ -185,7 +185,6 @@ function ConnectionTestResult({
 }
 
 function InternalStorageSslOptions({
-  contentId,
   modeId,
   onOpenChange,
   onSslModeChange,
@@ -195,7 +194,6 @@ function InternalStorageSslOptions({
   sslNegotiationId,
   sslNegotiationValue,
 }: {
-  contentId: string;
   modeId: string;
   onOpenChange: (open: boolean) => void;
   onSslModeChange: (value: string) => void;
@@ -212,7 +210,6 @@ function InternalStorageSslOptions({
           SSL mode
         </label>
         <CollapsibleTrigger
-          aria-controls={contentId}
           aria-label="Advanced connection options"
           className="group/advanced-connection absolute top-4 right-5 inline-flex items-center"
           presentation="onboarding"
@@ -248,46 +245,44 @@ function InternalStorageSslOptions({
         <p className="text-sm leading-6 text-white/56">
           Choose how Querylane negotiates TLS for its internal storage database.
         </p>
-        {open ? (
-          <CollapsibleContent presentation="spaced">
-            <section aria-label="Advanced connection options" id={contentId}>
-              <div className="space-y-3">
-                <label
-                  className="text-sm font-medium text-white"
-                  htmlFor={sslNegotiationId}
+        <CollapsibleContent presentation="spaced">
+          <section aria-label="Advanced connection options">
+            <div className="space-y-3">
+              <label
+                className="text-sm font-medium text-white"
+                htmlFor={sslNegotiationId}
+              >
+                SSL negotiation
+              </label>
+              <Select
+                onValueChange={(nextValue) => {
+                  if (!isNonEmptyString(nextValue)) {
+                    return;
+                  }
+                  onSslNegotiationChange(nextValue);
+                }}
+                value={sslNegotiationValue}
+              >
+                <SelectTrigger
+                  className="w-full [&_svg]:size-4"
+                  id={sslNegotiationId}
+                  presentation="onboarding"
                 >
-                  SSL negotiation
-                </label>
-                <Select
-                  onValueChange={(nextValue) => {
-                    if (!isNonEmptyString(nextValue)) {
-                      return;
-                    }
-                    onSslNegotiationChange(nextValue);
-                  }}
-                  value={sslNegotiationValue}
+                  <SslNegotiationSelectValue value={sslNegotiationValue} />
+                </SelectTrigger>
+                <SelectContent
+                  className="min-w-[24rem]"
+                  presentation="onboarding"
                 >
-                  <SelectTrigger
-                    className="w-full [&_svg]:size-4"
-                    id={sslNegotiationId}
-                    presentation="onboarding"
-                  >
-                    <SslNegotiationSelectValue value={sslNegotiationValue} />
-                  </SelectTrigger>
-                  <SelectContent
-                    className="min-w-[24rem]"
-                    presentation="onboarding"
-                  >
-                    <SslNegotiationSelectItems />
-                  </SelectContent>
-                </Select>
-                <p className="text-sm text-white/56">
-                  Use direct only when the server expects TLS immediately.
-                </p>
-              </div>
-            </section>
-          </CollapsibleContent>
-        ) : null}
+                  <SslNegotiationSelectItems />
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-white/56">
+                Use direct only when the server expects TLS immediately.
+              </p>
+            </div>
+          </section>
+        </CollapsibleContent>
       </div>
     </Collapsible>
   );
@@ -530,7 +525,6 @@ export function UiConfiguredPhase() {
   const passwordId = useId();
   const sslModeId = useId();
   const sslNegotiationId = useId();
-  const advancedConnectionOptionsId = useId();
   const startProgress = useOnboardingWizardStore(
     (state) => state.startProgress
   );
@@ -751,7 +745,6 @@ export function UiConfiguredPhase() {
               )}
             />
             <InternalStorageSslOptions
-              contentId={advancedConnectionOptionsId}
               modeId={sslModeId}
               onOpenChange={setAdvancedConnectionOptionsOpen}
               onSslModeChange={(value) => {

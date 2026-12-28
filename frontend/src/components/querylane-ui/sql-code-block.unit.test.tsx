@@ -17,6 +17,10 @@ SELECT 'active' AS status;`;
     const { container } = render(<SqlCodeBlock sql={sql} />);
 
     expect(container.querySelector("code.language-sql")?.textContent).toBe(sql);
+    const snippet = container.querySelector("pre");
+    expect(snippet?.textContent).toBe(sql);
+    const copy = screen.getByRole("button", { name: "Copy SQL" });
+    expect(copy.closest("[data-agent-hidden]")?.contains(snippet)).toBe(true);
 
     // Wait for the lazy chunk itself, not a polling deadline on a cold worker.
     await act(async () => {

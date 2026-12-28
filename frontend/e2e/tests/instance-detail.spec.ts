@@ -2,6 +2,7 @@ import type { Page, Route } from "playwright/test";
 import { expect, test } from "./base";
 import { mockExplorerShell, mockTableCatalog } from "./data-explorer-fixtures";
 import {
+  deferRpcError,
   fulfillJson,
   mockApiManagedReadyConsole,
   mockConfigManagedReadyConsole,
@@ -469,6 +470,44 @@ test("instance configuration: saves changed connection fields with field mask", 
   expect(updateBody?.["updateMask"]).toBe("config.host");
 });
 
+for (const method of ["UpdateInstance", "DeleteInstance"]) {
+  test(`instance configuration: ${method} still notifies after leaving the form`, {
+    tag: ["@feat:instances", "@flow:error"],
+  }, async ({ page }) => {
+    await mockReadyAppWithDeletableInstance(page);
+    await page.goto("/instances/production/configuration");
+    const request = await deferRpcError(page, method, "change failed");
+    if (method === "UpdateInstance") {
+      await page.getByRole("textbox", { name: "Host" }).fill("db.internal");
+      await page.getByRole("button", { name: "Save changes" }).click();
+    } else {
+      await page
+        .getByRole("button", { name: "Delete instance" })
+        .first()
+        .click();
+      const dialog = page.getByRole("alertdialog", {
+        name: "Delete instance?",
+      });
+      await dialog
+        .getByLabel("Type instances/production to confirm")
+        .fill("instances/production");
+      await dialog.getByRole("button", { name: "Delete instance" }).click();
+    }
+    await request.started;
+    await page
+      .getByRole("link", { name: "Overview", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Databases", exact: true })
+    ).toBeVisible();
+    request.fail();
+    await expect(
+      page.getByText("change failed", { exact: true })
+    ).toBeVisible();
+  });
+}
+
 test("instance configuration: API error stays inline and keeps form editable", {
   tag: ["@feat:instances", "@flow:error"],
 }, async ({ page }) => {
@@ -481,6 +520,9 @@ test("instance configuration: API error stays inline and keeps form editable", {
   await page.getByRole("textbox", { name: "Host" }).fill("db.internal");
   await page.getByRole("button", { name: "Save changes" }).click();
 
+  await expect(
+    page.getByRole("alert").filter({ hasText: "save failed" })
+  ).toHaveCount(1);
   await expect(
     page.getByRole("main").getByRole("alert").getByText("save failed", {
       exact: true,
@@ -604,6 +646,9 @@ test("instance configuration: delete API error keeps instance page open", {
     .fill("instances/production");
   await dialog.getByRole("button", { name: "Delete instance" }).click();
 
+  await expect(
+    page.getByRole("alert").filter({ hasText: "delete failed" })
+  ).toHaveCount(1);
   await expect(
     page.getByRole("main").getByRole("alert").getByText("delete failed")
   ).toBeVisible();

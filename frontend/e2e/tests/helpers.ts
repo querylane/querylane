@@ -35,6 +35,8 @@ interface MockRole {
   roleName: string;
 }
 
+const INTERNAL_SERVER_ERROR = 500;
+
 export async function fulfillJson(
   route: Route,
   body: Record<string, unknown>,
@@ -111,7 +113,7 @@ export async function mockRpcError({
   page,
   method,
   message,
-  status = 500,
+  status = INTERNAL_SERVER_ERROR,
 }: {
   page: Page;
   method: string;
@@ -125,6 +127,27 @@ export async function mockRpcError({
   await page.route(`**.${method}`, async (route) => {
     await fulfillJson(route, body, status);
   });
+}
+
+export async function deferRpcError(
+  page: Page,
+  method: string,
+  message: string
+) {
+  const started = Promise.withResolvers<void>();
+  const reply = Promise.withResolvers<void>();
+  async function handle(route: Route) {
+    started.resolve();
+    await reply.promise;
+    await fulfillJson(
+      route,
+      { code: "internal", message },
+      INTERNAL_SERVER_ERROR
+    );
+  }
+  await page.route(`**/${method}`, handle);
+  await page.route(`**.${method}`, handle);
+  return { started: started.promise, fail: reply.resolve };
 }
 
 export async function mockEmptyInstanceCatalog(page: Page) {

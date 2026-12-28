@@ -1,10 +1,13 @@
 import { page } from "@rstest/browser";
 import { expect, rs, test } from "@rstest/core";
-import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { render } from "@/__tests__/render-ui";
-import { AgentAccessIntegration } from "@/components/agent-access";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +16,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { isRecord } from "@/lib/value-guards";
-import { requestAgentApproval, useAgentAccessStore } from "./agent-access";
+import { useAgentAccessStore } from "./agent-access";
+import { agent } from "./agent-tools";
+import { useWebMcp } from "./use-web-mcp";
 
 const AGENT_ACCESS_BUTTON = /agent access/iu;
 
@@ -28,20 +33,14 @@ function isActTool(
 }
 
 function AgentAccessFixture() {
+  useWebMcp();
   const [name, setName] = useState("Original");
   return (
-    <>
-      <AgentAccessIntegration />
-      <Input
-        aria-label="Connection name"
-        onValueChange={setName}
-        value={name}
-      />
-    </>
+    <Input aria-label="Connection name" onValueChange={setName} value={name} />
   );
 }
 
-test("webMCP tools register by default, each change needs approval, and revoking unregisters them", async () => {
+test("webMCP tools register by default, edits run immediately, and revoking unregisters them", async () => {
   const previous = Object.getOwnPropertyDescriptor(document, "modelContext");
   const unregisterTool = rs.fn<() => void>();
   const registerTool = rs.fn<
@@ -74,29 +73,25 @@ test("webMCP tools register by default, each change needs approval, and revoking
     if (!actTool) {
       throw new Error("Expected the registered WebMCP act tool");
     }
-    const result = actTool.execute({
+    const rename = {
       steps: [
-        { ref: "Connection name", action: "setValue", args: ["Approved"] },
+        { ref: "Connection name", action: "setValue", args: ["Updated draft"] },
       ],
-    });
-    await expect
-      .element(page.getByRole("dialog", { name: "Approve one agent action?" }))
-      .toBeVisible();
-    await expect
-      .element(page.locator('input[aria-label="Connection name"]'))
-      .toHaveValue("Original");
-    await page.getByRole("button", { name: "Approve action" }).click();
-    const outcome = await result;
+    };
+    const outcome = await actTool.execute(rename);
     expect(isRecord(outcome) && outcome["ok"] === true).toBe(true);
-    await expect
-      .element(page.getByRole("textbox", { name: "Connection name" }))
-      .toHaveValue("Approved");
-    await expect
-      .element(page.getByRole("dialog", { name: "Approve one agent action?" }))
-      .toBeDetached();
+    const input = page.getByRole("textbox", { name: "Connection name" });
+    await expect.element(input).toHaveValue("Updated draft");
+    await expect.element(page.getByRole("dialog")).not.toBeAttached();
     useAgentAccessStore.getState().setEnabled(false);
     await expect.poll(() => unregisterTool.mock.calls.length).toBe(3);
-    expect(useAgentAccessStore.getState().approval).toBeNull();
+    const stale = await actTool.execute({
+      steps: [
+        { ref: "Connection name", action: "setValue", args: ["Stale edit"] },
+      ],
+    });
+    expect(stale).toMatchObject({ ok: false });
+    await expect.element(input).toHaveValue("Updated draft");
   } finally {
     await mounted.unmount();
     useAgentAccessStore.getState().setEnabled(false);
@@ -111,27 +106,21 @@ test("webMCP tools register by default, each change needs approval, and revoking
 function DialogConnectionName() {
   const [name, setName] = useState("Original");
   return (
-    <>
-      <AgentAccessIntegration />
-      <Dialog>
-        <DialogTrigger render={<Button type="button">Edit draft</Button>} />
-        <DialogContent>
-          <DialogTitle>Connection draft</DialogTitle>
-          <Input
-            aria-label="Draft connection name"
-            onValueChange={setName}
-            value={name}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog>
+      <DialogTrigger render={<Button type="button">Edit draft</Button>} />
+      <DialogContent>
+        <DialogTitle>Connection draft</DialogTitle>
+        <Input
+          aria-label="Draft connection name"
+          onValueChange={setName}
+          value={name}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 
-test("agent approval over an open dialog stays usable and restores its focus", async () => {
-  const agent = createAgent({
-    allow: (action, { signal }) => requestAgentApproval(action, signal),
-  });
+test("a WebMCP edit keeps focus in the existing dialog without opening another", async () => {
   useAgentAccessStore.getState().setEnabled(true);
   const mounted = await render(<DialogConnectionName />);
   try {
@@ -143,28 +132,44 @@ test("agent approval over an open dialog stays usable and restores its focus", a
         {
           ref: "Draft connection name",
           action: "setValue",
-          args: ["Approved draft"],
+          args: ["Updated draft"],
         },
       ],
     });
-    const approval = page.getByRole("dialog", {
-      name: "Approve one agent action?",
-    });
-    await expect.element(approval).toBeVisible();
-    await expect
-      .element(page.getByRole("button", { name: "Deny action" }))
-      .toBeFocused();
-    await expect
-      .element(page.locator('input[aria-label="Draft connection name"]'))
-      .toHaveValue("Original");
-    await page.getByRole("button", { name: "Approve action" }).click();
     await expect(result).resolves.toMatchObject({ ok: true });
-    await expect.element(approval).toBeDetached();
+    await expect.element(page.getByRole("dialog")).toHaveCount(1);
     await expect
       .element(page.getByRole("dialog", { name: "Connection draft" }))
       .toBeVisible();
-    await expect.element(input).toHaveValue("Approved draft");
+    await expect.element(input).toHaveValue("Updated draft");
     await expect.element(input).toBeFocused();
+  } finally {
+    await mounted.unmount();
+    useAgentAccessStore.getState().setEnabled(false);
+  }
+});
+
+test("queries can inspect a closed SDK section and restore it without a prompt", async () => {
+  useAgentAccessStore.getState().setEnabled(true);
+  const mounted = await render(
+    <Collapsible>
+      <CollapsibleTrigger>Connection settings</CollapsibleTrigger>
+      <CollapsibleContent>
+        <Input aria-label="Draft region" defaultValue="West" />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+  try {
+    const trigger = page.getByRole("button", { name: "Connection settings" });
+    await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+    const found = await agent.query({ text: "Draft region", closed: true });
+    expect(found).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: "Draft region", value: "West" }),
+      ])
+    );
+    await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect.element(page.getByRole("dialog")).not.toBeAttached();
   } finally {
     await mounted.unmount();
     useAgentAccessStore.getState().setEnabled(false);

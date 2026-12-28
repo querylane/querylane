@@ -73,6 +73,7 @@ import {
   useInstanceMetricsQuery,
   useInstancePreviousMetricsQuery,
 } from "@/hooks/api/metrics";
+import { useInlineMutationOptions } from "@/hooks/use-inline-mutation-options";
 import { useMinimumSpin } from "@/hooks/use-minimum-spin";
 import { observeTask } from "@/lib/background-task";
 import type { DbConnectionStatus } from "@/lib/console-resources";
@@ -1373,8 +1374,9 @@ function BackendInstancePage({
     }
   );
   const isConfigManaged = access.managed;
-  const updateInstanceMutation = useUpdateInstanceMutation();
-  const deleteInstanceMutation = useDeleteInstanceMutation();
+  const inlineOptions = useInlineMutationOptions();
+  const updateInstanceMutation = useUpdateInstanceMutation(inlineOptions);
+  const deleteInstanceMutation = useDeleteInstanceMutation(inlineOptions);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [configFormResetKey, setConfigFormResetKey] = useState(0);
   const [formNotice, setFormNotice] = useState<{

@@ -10,15 +10,36 @@ interface UiActivity {
   source: string;
 }
 interface AgentDraftState {
+  actionGuard: ((action: AgentAction) => boolean) | null;
   activity: UiActivity[];
-  approvalGuard: ((action: AgentAction) => boolean) | null;
   clearDraft: (() => void) | null;
+  loadingDraft: {
+    form: HTMLElement;
+    ready: PromiseWithResolvers<boolean>;
+  } | null;
 }
 const useAgentDraftStore = create<AgentDraftState>()(() => ({
   activity: [],
-  approvalGuard: null,
+  actionGuard: null,
   clearDraft: null,
+  loadingDraft: null,
 }));
 
+// The form is usable before its lazy history chunk arrives. Only WebMCP edits
+// within this form need to wait for the first change to be undoable.
+function bindDraftForm(form: HTMLDivElement | null) {
+  if (!form || useAgentDraftStore.getState().clearDraft) {
+    return undefined;
+  }
+  const loadingDraft = { form, ready: Promise.withResolvers<boolean>() };
+  useAgentDraftStore.setState({ loadingDraft });
+  return () => {
+    if (useAgentDraftStore.getState().loadingDraft === loadingDraft) {
+      useAgentDraftStore.setState({ loadingDraft: null });
+      loadingDraft.ready.resolve(false);
+    }
+  };
+}
+
 export type { UiActivity };
-export { useAgentDraftStore };
+export { bindDraftForm, useAgentDraftStore };
