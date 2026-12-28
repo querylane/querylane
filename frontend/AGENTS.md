@@ -28,6 +28,7 @@ bunx opensrc <owner>/<repo>      # GitHub repository, for example: bunx opensrc 
 - Use `bun run type:check`: native `tsrs`, then the pinned TypeScript 7.1 nightly cross-check.
 - Use Biome/Ultracite, type-aware Oxlint/shadcn, and full React Doctor scans. Keep warnings fatal.
 - Read `quality/README.md` when changing rules, coverage, or tool versions. Fix findings; do not add directives, per-file waivers, nested quality configs, generated-looking authored files, or ignored source paths.
+- For opt-in React render-work profiling (`bun run perf:react-profile` / `bun run perf:react-profile:controls`), follow [docs/frontend/react-render-profiling.md](../docs/frontend/react-render-profiling.md). Keep profiling isolated from normal `dist`.
 - Run `bun run quality:gate` before delivery, plus browser/E2E checks for behavior changes.
 - Do not install ESLint or Prettier alongside these tools.
 - Do not use `rm -rf` except for: node_modules, dist, .next, build, .cache, .turbo, coverage
