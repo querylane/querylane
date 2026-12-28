@@ -14,7 +14,7 @@ The shared console fixture does not allow instance writes by default. Register o
 
 Add one journey per distinct browser risk. Use narrower tests for pure models and individual component interactions, and don't replay the same contract across routes merely because they share an implementation.
 
-The [Explorer benchmark](../docs/performance.md) starts on a ready database overview. It times the click through the route change and visible schema heading, then compresses script and style responses. The report keeps a DOM trace and screencast without capturing an accessibility tree on every action. Other journeys retain full failure tracing.
+The [Explorer benchmarks](../docs/performance.md) use separate browser contexts. One times a direct `orders` link through the first visible row. The other starts on a ready database overview and times the click through the route change and visible schema heading, then compresses script and style responses. The report keeps a DOM trace and screencast without capturing an accessibility tree on every action. Other journeys retain full failure tracing.
 
 ## Running the suites
 
@@ -29,7 +29,7 @@ task test:accessibility
 task test:visual:container          # both themes, CI image
 ```
 
-`task test:e2e:ci` includes accessibility and requires a valid performance sample. A missing, malformed, duplicated or over-budget measurement fails the run. Use `--add-reporter`, not `--reporter`, to keep this check. Use `task test:e2e -- <file>` for a focused journey. `task test:docs` expects a repository-root `bun run docs:build` or a `DOCS_BASE_URL` pointing to one.
+`task test:e2e:ci` includes accessibility and requires valid samples for both Explorer routes. A missing, malformed, duplicated or over-budget measurement fails the run. Use `--add-reporter`, not `--reporter`, to keep this check. Use `task test:e2e -- <file>` for a focused journey. `task test:docs` expects a repository-root `bun run docs:build` or a `DOCS_BASE_URL` pointing to one.
 
 The pinned Linux Playwright image is authoritative. Update approved screenshots only with `task test:visual:update`. Outside Linux, `task test:visual` uses a looser comparison and refuses baseline updates. Local projects share one `ui-preview` process per run. For parallel workspaces, set a free `PLAYWRIGHT_PORT` instead of reusing a preview. Set `PLAYWRIGHT_BASE_URL` to target an explicit external server.
 

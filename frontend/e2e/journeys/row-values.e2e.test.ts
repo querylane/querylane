@@ -8,11 +8,17 @@ import { expect, test } from "./browser.test-utils";
 import {
   mockDefaultReadRows,
   mockExplorerShell,
+  mockPaginatedReadRows,
   mockTableCatalog,
   serveBinaryPreviews,
 } from "./data-explorer.fixture";
 import { mockOverviewSupportData } from "./querylane-rpc.fixture";
-import { mockRpc, mockRpcWith, waitForRpc } from "./rpc-network.test-utils";
+import {
+  mockRpc,
+  mockRpcError,
+  mockRpcWith,
+  waitForRpc,
+} from "./rpc-network.test-utils";
 
 const ORDERS =
   "/instances/production/databases/appdb/explorer?schema=public&category=tables&name=orders";
@@ -29,6 +35,42 @@ test.beforeEach(async ({ page }) => {
   await mockExplorerShell(page);
 
   await mockTableCatalog(page);
+});
+
+test("data explorer: unfiltered rows load after a failed Columns lookup", {
+  tag: ["@feat:data-explorer", "@flow:error"],
+}, async ({ page }) => {
+  const reads = await mockPaginatedReadRows(page);
+
+  const message = "Column details unavailable";
+
+  await mockRpcError({
+    page,
+    method: "TableService/ListTableColumns",
+    message,
+  });
+
+  await page.goto(`${ORDERS}&tab=columns`);
+
+  await expect(page.getByText(message).first()).toBeVisible();
+
+  expect(reads).toHaveLength(0);
+
+  await page.getByRole("tab", { name: "Data", exact: true }).click();
+
+  await expect(
+    page.getByText("ada@example.com", { exact: true })
+  ).toBeVisible();
+
+  expect(reads).toHaveLength(1);
+
+  const refresh = waitForRpc(page, "TableDataService/ReadRows");
+
+  await page.getByRole("button", { name: "Refresh rows" }).click();
+
+  expect(await refresh).toMatchObject({
+    name: "instances/production/databases/appdb/schemas/public/tables/orders",
+  });
 });
 
 test("data explorer: SQL copy and row details resolve a truncated cell", {

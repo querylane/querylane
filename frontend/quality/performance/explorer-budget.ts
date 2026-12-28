@@ -6,12 +6,15 @@ import {
   formatPerformanceBudgetResult,
 } from "./perf-budgets";
 
-const measurement = z.object({
-  readyMs: z.number().positive(),
-  payloadGzipBytes: z.int().positive(),
-});
+const measurement = z.union([
+  z.strictObject({ directReadyMs: z.number().positive() }),
+  z.strictObject({
+    readyMs: z.number().positive(),
+    payloadGzipBytes: z.int().positive(),
+  }),
+]);
 
-const explorerBudgets = (attachments: TestResult["attachments"]) => {
+const readMeasurement = (attachments: TestResult["attachments"]) => {
   const [sample, extra] = attachments.filter(
     ({ name }) => name === EXPLORER_MEASUREMENT
   );
@@ -22,9 +25,20 @@ const explorerBudgets = (attachments: TestResult["attachments"]) => {
     );
   }
 
-  const { readyMs, payloadGzipBytes } = measurement.parse(
-    JSON.parse(sample.body.toString("utf-8"))
-  );
+  return measurement.parse(JSON.parse(sample.body.toString("utf-8")));
+};
+
+const explorerBudgets = (sample: z.infer<typeof measurement>) => {
+  if ("directReadyMs" in sample) {
+    return [
+      evaluatePerformanceBudget(
+        "data-explorer-direct-ready-ms",
+        sample.directReadyMs
+      ),
+    ];
+  }
+
+  const { readyMs, payloadGzipBytes } = sample;
 
   return [
     evaluatePerformanceBudget("data-explorer-overview-click-ms", readyMs),
@@ -35,18 +49,32 @@ const explorerBudgets = (attachments: TestResult["attachments"]) => {
   ];
 };
 
+const evaluateExplorerBudgets = (
+  samples: TestResult["attachments"][],
+  required: boolean
+) => {
+  const measurements = samples.map((sample) => readMeasurement(sample));
+
+  if (
+    required &&
+    measurements.every((sample) => !("directReadyMs" in sample))
+  ) {
+    throw new Error("Missing required Data Explorer direct table benchmark");
+  }
+
+  if (required && measurements.every((sample) => !("readyMs" in sample))) {
+    throw new Error("Missing required Data Explorer overview benchmark");
+  }
+
+  return measurements.flatMap((sample) => explorerBudgets(sample));
+};
+
 const verifyExplorerBudgets = (
   samples: TestResult["attachments"][],
   required: boolean
 ) => {
-  if (required && samples.length === 0) {
-    console.error("Missing required Data Explorer benchmark");
-
-    return false;
-  }
-
   try {
-    const results = samples.flatMap((sample) => explorerBudgets(sample));
+    const results = evaluateExplorerBudgets(samples, required);
 
     for (const result of results) {
       console.log(formatPerformanceBudgetResult(result));
@@ -60,4 +88,4 @@ const verifyExplorerBudgets = (
   }
 };
 
-export { verifyExplorerBudgets };
+export { evaluateExplorerBudgets, verifyExplorerBudgets };

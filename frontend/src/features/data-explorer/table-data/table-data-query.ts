@@ -265,15 +265,20 @@ const useTableDataQuery = ({
     sortColumns: queryState.sortColumns,
   });
 
+  const catalogError = queryState.shouldLoadColumnCatalog
+    ? columnCatalog.error
+    : null;
+
+  const isLoadingCatalog =
+    queryState.shouldLoadColumnCatalog &&
+    columnCatalog.data === undefined &&
+    !columnCatalog.isError;
+
   const rowsQuery = useReadRowsQuery(controller.request, {
     enabled:
       active &&
-      !(
-        (queryState.shouldLoadColumnCatalog &&
-          columnCatalog.data === undefined &&
-          !columnCatalog.isError) ||
-        columnCatalog.error
-      ) &&
+      !isLoadingCatalog &&
+      !catalogError &&
       queryState.invalidFilterRules.length === 0,
     keepPreviousData: true,
   });
@@ -317,7 +322,7 @@ const useTableDataQuery = ({
   ]);
 
   const refetch = async () => {
-    if (columnCatalog.error) {
+    if (catalogError) {
       return await columnCatalog.refetch();
     }
 
@@ -327,14 +332,11 @@ const useTableDataQuery = ({
   return {
     columnCatalog: columnCatalog.data?.columns ?? [],
     controller,
-    error: columnCatalog.error ?? null,
+    error: catalogError,
     filterLogic: queryState.filterLogic,
     filterRules: queryState.filterRules,
     invalidFilterRules: queryState.invalidFilterRules,
-    isLoading:
-      queryState.shouldLoadColumnCatalog &&
-      columnCatalog.data === undefined &&
-      !columnCatalog.isError,
+    isLoading: isLoadingCatalog,
     refetch,
     rowsQuery,
   };

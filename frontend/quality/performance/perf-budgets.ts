@@ -114,6 +114,6 @@ if (import.meta.main) {
   process.exitCode = runPerformanceBudgetCli();
 }
 
-export const EXPLORER_MEASUREMENT = "Data Explorer overview click";
+export const EXPLORER_MEASUREMENT = "Data Explorer performance";
 
 export { evaluatePerformanceBudget, formatPerformanceBudgetResult };

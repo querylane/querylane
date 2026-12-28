@@ -22,41 +22,63 @@ const RUN_BUTTON_NAME_RE = /^Run/u;
 const DEFAULT_SCHEMA_NAME = /^Default schema/u;
 const WORKBENCH_STORAGE_KEY = "querylane.sql-workbench.v1";
 
-test("a missing editor chunk refreshes once before offering manual recovery", async ({
-  page,
-}) => {
-  await mockConsoleResources(page);
+const WORKBENCH_URL = `${DATABASE_URL}/workbench`;
+const CHROMIUM_SESSION_STORAGE_BYTES = 5 * 1024 * 1024;
 
-  const editorChunk = "**/static/js/async/sql-editor.*.js";
-  const url = `${DATABASE_URL}/workbench`;
-  const navigations: string[] = [];
+for (const { recovery, occupied, visits } of [
+  {
+    recovery: "refreshes once before offering manual recovery",
+    occupied: 0,
+    visits: [WORKBENCH_URL, WORKBENCH_URL],
+  },
+  {
+    recovery: "offers manual recovery immediately when session storage is full",
+    occupied: CHROMIUM_SESSION_STORAGE_BYTES - 1,
+    visits: [WORKBENCH_URL],
+  },
+]) {
+  test(`a missing editor chunk ${recovery}`, async ({ page }) => {
+    await mockConsoleResources(page);
 
-  page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-      navigations.push(new URL(request.url()).pathname);
-    }
+    await page.addInitScript((size) => {
+      sessionStorage.setItem("x", "0".repeat(size));
+    }, occupied);
+
+    const editorChunk = "**/static/js/async/sql-editor.*.js";
+    const navigations: string[] = [];
+
+    page.on("request", (request) => {
+      if (
+        request.isNavigationRequest() &&
+        request.frame() === page.mainFrame()
+      ) {
+        navigations.push(new URL(request.url()).pathname);
+      }
+    });
+
+    await page.route(editorChunk, async (route) => {
+      await route.abort();
+    });
+
+    await page.goto(WORKBENCH_URL, { waitUntil: "domcontentloaded" });
+
+    await expect(
+      page.getByText("Automatic refresh paused", { exact: false })
+    ).toBeVisible();
+
+    expect(navigations).toEqual(visits);
+
+    await page.unroute(editorChunk);
+
+    await page.getByRole("button", { name: "Refresh now" }).click();
+
+    await expect(
+      page.getByRole("textbox", { name: "SQL editor" })
+    ).toBeVisible();
+
+    expect(navigations).toEqual([...visits, WORKBENCH_URL]);
   });
-
-  await page.route(editorChunk, async (route) => {
-    await route.abort();
-  });
-
-  await page.goto(url, { waitUntil: "domcontentloaded" });
-
-  await expect(
-    page.getByText("Automatic refresh paused", { exact: false })
-  ).toBeVisible();
-
-  expect(navigations).toEqual([url, url]);
-
-  await page.unroute(editorChunk);
-
-  await page.getByRole("button", { name: "Refresh now" }).click();
-
-  await expect(page.getByRole("textbox", { name: "SQL editor" })).toBeVisible();
-
-  expect(navigations).toEqual([url, url, url]);
-});
+}
 
 test("invalid saved SQL work stays recoverable after creating a new draft", async ({
   page,

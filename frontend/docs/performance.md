@@ -64,11 +64,13 @@ Current route-level coverage:
 | Custom controls have associated labels | Role/name assertions cover custom select, tab, and toolbar controls. |
 | Custom controls have ARIA roles | Role assertions cover tabs, tablists, comboboxes, buttons, and complementary navigation. |
 
-## Explorer click
+## Explorer readiness
 
-[The browser journey](../e2e/journeys/data-explorer-perf.e2e.test.ts) waits for the database overview and its catalog to be visible. It drains pending assets, starts the clock, clicks **Data explorer** and waits for both the route and the schema heading. It stops the timer before compressing the new script and style bodies. This measures what the test observes, not a field percentile or raw transfer bytes.
+[Two browser journeys](../e2e/journeys/data-explorer-perf.e2e.test.ts) start in separate cold browser contexts. The direct link must show the `public.orders` heading and first row within 1,200 ms, including the table detail download and `ReadRows` request.
 
-[The reporter](../quality/performance/explorer-budget.ts) checks every sample after the run. CI requires the benchmark: missing, ambiguous or invalid data fails the job. The performance test keeps a trace even if only the budget fails. To investigate a regression, compare the two builds with the same harness, Chromium version, loopback fixture and fresh browser contexts. Check initial bytes too: moving a download earlier is not a saving.
+The Overview journey waits for the database overview and its catalog to be visible. It drains pending assets, starts the clock, clicks **Data explorer** and waits for both the route and the schema heading. It stops the timer before compressing the new script and style bodies. This measures what the test observes, not a field percentile or raw transfer bytes.
+
+[The reporter](../quality/performance/explorer-budget.ts) checks every sample after the run. CI requires both routes: missing, ambiguous or invalid data fails the job. Each performance test keeps a trace even if only the budget fails. To investigate a regression, compare the two builds with the same harness, Chromium version, loopback fixture and fresh browser contexts. Check initial bytes too: moving a download earlier is not a saving.
 
 The Objects tab needs neither the graph layout nor a grid. Schema map, standard view content and materialized view detail load on demand. A view plan check still requires a click.
 
@@ -82,7 +84,7 @@ For a local comparison, build the same structure model on each revision. Use a s
 
 ## Enforced limits
 
-[Bundle budgets](../quality/bundles/check-bundle-budget.ts) apply to every production build. CI additionally checks the Rsdoctor module graph and runs full React Doctor. The [performance limits](../quality/performance/perf-budgets.ts) for the Explorer click apply in Playwright; the standalone CLI’s build-time and direct-ready thresholds are diagnostic, not additional CI measurements.
+[Bundle budgets](../quality/bundles/check-bundle-budget.ts) apply to every production build. CI additionally checks the Rsdoctor module graph and runs full React Doctor. The [performance limits](../quality/performance/perf-budgets.ts) for both Explorer routes apply in Playwright. The standalone CLI’s build-time threshold is diagnostic.
 
 | Metric | Maximum |
 | --- | ---: |

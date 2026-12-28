@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { RefreshCcw } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/buttons/button";
 import {
   Card,
@@ -28,12 +28,28 @@ export const ChunkLoadRecoveryPage = ({
   containerClassName,
   error,
 }: ChunkLoadRecoveryPageProps) => {
-  const autoReloading = canReloadChunk(error);
+  const [failedReload, setFailedReload] = useState<{ error: unknown } | null>(
+    null
+  );
+
+  const autoReloading = failedReload?.error !== error && canReloadChunk(error);
 
   useEffect(() => {
-    if (autoReloading && reserveChunkLoadReloadAttempt(error)) {
-      reloadPage();
-    }
+    const frame = globalThis.requestAnimationFrame(() => {
+      if (!autoReloading) {
+        return;
+      }
+
+      if (reserveChunkLoadReloadAttempt(error)) {
+        reloadPage();
+      } else {
+        setFailedReload({ error });
+      }
+    });
+
+    return () => {
+      globalThis.cancelAnimationFrame(frame);
+    };
   }, [autoReloading, error]);
 
   return (

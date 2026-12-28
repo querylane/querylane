@@ -6,6 +6,8 @@ import { mockDataExplorerApp } from "./data-explorer.fixture";
 import { mockOverviewSupportData } from "./querylane-rpc.fixture";
 
 const DATABASE_OVERVIEW_URL = "/instances/production/databases/appdb";
+const ORDERS_URL = `${DATABASE_OVERVIEW_URL}/explorer?schema=public&category=tables&name=orders`;
+const ORDERS_HEADING = /public\.orders/u;
 
 const DATA_EXPLORER_URL_RE =
   /\/instances\/production\/databases\/appdb\/explorer/u;
@@ -121,6 +123,36 @@ test.use({
 test.beforeEach(async ({ page }) => {
   await mockOverviewSupportData(page);
 });
+
+test(
+  "perf: direct orders link shows the first row within budget",
+  {
+    lock: "-exclusive-",
+    tag: ["@perf", "@explorer-budget", "@feat:data-explorer"],
+  },
+  async ({ page }, testInfo) => {
+    await mockDataExplorerApp(page);
+
+    const startedAt = performance.now();
+
+    await page.goto(ORDERS_URL);
+
+    await expect(
+      page.getByRole("heading", { name: ORDERS_HEADING })
+    ).toBeVisible();
+
+    await expect(
+      page.getByText("ada@example.com", { exact: true })
+    ).toBeVisible();
+
+    const directReadyMs = performance.now() - startedAt;
+
+    await testInfo.attach(EXPLORER_MEASUREMENT, {
+      body: JSON.stringify({ directReadyMs }),
+      contentType: "application/json",
+    });
+  }
+);
 
 test(
   "perf: database overview opens Data Explorer within payload and latency budgets",
