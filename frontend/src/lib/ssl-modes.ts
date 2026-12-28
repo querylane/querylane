@@ -1,3 +1,5 @@
+import { isOneOf } from "@/lib/value-guards";
+
 const SSL_MODE_OPTIONS = [
   {
     description: "Never use TLS. Connect only over an unencrypted session.",
@@ -65,7 +67,7 @@ function getSslNegotiationOption(
 }
 
 function isDirectSslNegotiationMode(sslMode: string) {
-  return DIRECT_SSL_NEGOTIATION_SSL_MODES.some((mode) => mode === sslMode);
+  return isOneOf(DIRECT_SSL_NEGOTIATION_SSL_MODES, sslMode);
 }
 
 export type {

@@ -283,6 +283,7 @@ function PlanMap({
                 aria-hidden="true"
                 className="absolute inset-0"
                 height={layout.height}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
                 width={layout.width}
               >
                 {layout.positions.flatMap((parent) =>

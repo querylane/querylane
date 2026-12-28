@@ -55,9 +55,13 @@ export default defineConfig({
     "no-negated-condition": "error",
     "typescript/consistent-type-imports": "error",
     "typescript/no-unsafe-class-instance-assignment": "error",
-    "no-warning-comments": "error",
+    "no-warning-comments": [
+      "error",
+      { decoration: ["*"], terms: ["todo", "fixme", "xxx", "@todo"] },
+    ],
     "jsx-a11y/aria-role": "error",
     "querylane/no-manual-memoization": "error",
+    "querylane/web-first-fixture-assertions": "error",
     "no-restricted-imports": "off",
     "no-restricted-globals": "off",
     "jest/consistent-test-it": "off",
@@ -126,6 +130,8 @@ export default defineConfig({
     "jest/valid-expect": "off",
     "jest/valid-expect-in-promise": "off",
     "jest/valid-title": "off",
+    // Ultracite exempts Solid compiler pragmas; this is a React project.
+    "jsdoc/no-bad-blocks": "error",
     "jsdoc/require-template-description": "off",
     "unicorn/no-array-callback-reference": "error",
 
@@ -324,6 +330,7 @@ export default defineConfig({
     ],
   },
   settings: {
+    jsdoc: { tagNamePreference: { todo: false } },
     shadcn: { ui: ["@/components/ui", "@/components/querylane-ui"] },
   },
   overrides: [
@@ -406,6 +413,7 @@ export default defineConfig({
   ],
   ignorePatterns: [
     "node_modules/**",
+    "opensrc/**",
     "dist/**",
     "build/**",
     "out/**",
@@ -414,7 +422,6 @@ export default defineConfig({
     "playwright-report/**",
     "test-results/**",
     "src/protogen/**",
-    "**/*.gen.ts",
-    "**/*.gen.tsx",
+    "src/routeTree.gen.ts",
   ],
 });

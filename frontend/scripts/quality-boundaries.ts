@@ -31,9 +31,7 @@ const biomeExclusions = new Set([
 ]);
 const toolExclusions = new Set([
   ...artifactDirectories.map((directory) => `${directory}/**`),
-  "src/protogen/**",
-  "**/*.gen.ts",
-  "**/*.gen.tsx",
+  ...generatedScopes,
 ]);
 const disabledEngineRoles = new Set(["markdown.linter", "markdown.formatter"]);
 const MINIMUM_BIOME_MAX_SIZE = 1_048_576;
@@ -71,7 +69,7 @@ const trueCompilerOptions = [
   "useUnknownInCatchVariables",
   "isolatedModules",
   "verbatimModuleSyntax",
-];
+] as const;
 const falseCompilerOptions = [
   "allowUnreachableCode",
   "allowUnusedLabels",
@@ -540,9 +538,7 @@ function assertDeclarationCompleteness(
   }
 }
 
-async function assertQualityBoundaries(
-  root: string
-): Promise<ReadonlySet<string>> {
+async function assertToolBoundaries(root: string) {
   const inventory = boundaryInventorySchema.parse(
     readConfig(root, "quality/rule-inventory.json")
   );
@@ -562,10 +558,17 @@ async function assertQualityBoundaries(
     inventory.overrideExceptions.oxlint
   );
   assertDoctor(doctor);
+}
+
+function assertCompilerContracts(root: string) {
   for (const project of compilerProjects) {
     assertCompiler(root, project);
   }
-  return new Set(trueCompilerOptions);
 }
 
-export { assertQualityBoundaries, ruleSeverity };
+export {
+  assertCompilerContracts,
+  assertToolBoundaries,
+  ruleSeverity,
+  trueCompilerOptions,
+};

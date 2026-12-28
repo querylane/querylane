@@ -96,7 +96,7 @@ function InstanceHealthRow({ row }: { row: HealthRowModel }) {
                 <dt className="text-xs text-muted-foreground group-data-[tone=error]/health-check:text-destructive/80">
                   {entry.label}
                 </dt>
-                <dd className="min-w-0 [overflow-wrap:anywhere] wrap-break-word text-(length:--text-caption) text-foreground tabular-nums group-data-[tone=error]/health-check:text-destructive">
+                <dd className="min-w-0 wrap-break-word text-(length:--text-caption) text-foreground tabular-nums group-data-[tone=error]/health-check:text-destructive">
                   {entry.value}
                 </dd>
               </div>
@@ -135,13 +135,13 @@ function healthSummary(rows: HealthRowModel[]): {
   tone: StatusTone;
 } {
   const errors = rows.filter((row) => row.tone === "error").length;
-  const warnings = rows.filter((row) => row.tone === "warning").length;
   if (errors > 0) {
     return {
       label: errors === 1 ? "1 issue" : `${errors} issues`,
       tone: "error",
     };
   }
+  const warnings = rows.filter((row) => row.tone === "warning").length;
   if (warnings > 0) {
     return {
       label: warnings === 1 ? "1 warning" : `${warnings} warnings`,

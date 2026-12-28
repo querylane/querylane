@@ -1,5 +1,5 @@
 import { create as createProto } from "@bufbuild/protobuf";
-import { anyPack, timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { anyPack, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   afterEach,
@@ -13,6 +13,7 @@ import * as reactQueryActual from "@tanstack/react-query" with {
   rstest: "importActual",
 };
 import {
+  act,
   cleanup,
   fireEvent,
   render as renderReact,
@@ -419,7 +420,7 @@ function connectedInstanceResponse({
           serverInfo: createProto(ServerInfoSchema, {
             maxConnections: 100,
             replicationRole,
-            startedAt: timestampFromDate(new Date(Date.now() - 90 * 60 * 1000)),
+            startedAt: timestampFromMs(Date.now() - 90 * 60 * 1000),
             version:
               "PostgreSQL 17.9 on aarch64-unknown-linux-musl, compiled by gcc, 64-bit",
             versionShort: "17.9",
@@ -640,7 +641,11 @@ async function renderInstanceConfiguration() {
       section="configuration"
     />
   );
-  await screen.findByRole("button", { name: "Save changes" });
+  // Wait for the actual split point instead of racing a cold module load.
+  await act(async () => {
+    await import("./instance-configuration-section");
+  });
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
   return result;
 }
 

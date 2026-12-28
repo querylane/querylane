@@ -12,7 +12,7 @@ import {
   formatSslNegotiation,
 } from "@/lib/protobuf-enums";
 import { formatInsightMs } from "@/lib/query-insights";
-import { isNonEmptyString } from "@/lib/value-guards";
+import { isNonEmptyString, isOneOf } from "@/lib/value-guards";
 import { ErrorInfoSchema } from "@/protogen/google/rpc/error_details_pb";
 import type { Status } from "@/protogen/google/rpc/status_pb";
 import type {
@@ -61,17 +61,13 @@ const HEALTH_CHECK_KEYS = [
 type HealthCheckKey = (typeof HEALTH_CHECK_KEYS)[number];
 type HealthCheckPartialReasons = Partial<Record<HealthCheckKey, string>>;
 
-function isHealthCheckKey(value: string | undefined): value is HealthCheckKey {
-  return HEALTH_CHECK_KEYS.some((key) => key === value);
-}
-
 function getHealthCheckKeyFromDetail(
   detail: Status["details"][number]
 ): HealthCheckKey | undefined {
   try {
     const errorInfo = anyUnpack(detail, ErrorInfoSchema);
     const check = errorInfo?.metadata["check"];
-    return isHealthCheckKey(check) ? check : undefined;
+    return isOneOf(HEALTH_CHECK_KEYS, check) ? check : undefined;
   } catch {
     return undefined;
   }

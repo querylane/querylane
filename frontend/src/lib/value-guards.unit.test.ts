@@ -1,5 +1,10 @@
 import { describe, expect, test } from "@rstest/core";
-import { isNonEmptyString, isRecord, isUnknownArray } from "@/lib/value-guards";
+import {
+  isNonEmptyString,
+  isOneOf,
+  isRecord,
+  isUnknownArray,
+} from "@/lib/value-guards";
 
 describe("isNonEmptyString", () => {
   test.each(["connection", " ", "0"])(
@@ -19,6 +24,15 @@ describe("isNonEmptyString", () => {
     { value: {} },
   ])("rejects a missing, empty, or nonstring value $value", ({ value }) => {
     expect(isNonEmptyString(value)).toBe(false);
+  });
+});
+
+describe("isOneOf", () => {
+  test("matches exact numeric and string options without coercion", () => {
+    expect(isOneOf([10, 25, 50], 25)).toBe(true);
+    expect(isOneOf([10, 25, 50], "25")).toBe(false);
+    expect(isOneOf(["objects", "map"], "map")).toBe(true);
+    expect(isOneOf(["objects", "map"], undefined)).toBe(false);
   });
 });
 

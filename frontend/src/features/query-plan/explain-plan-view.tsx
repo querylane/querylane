@@ -126,6 +126,7 @@ function TopologyRail({
   selected: boolean;
 }) {
   const depth = continuations.length;
+  const width = (depth + 1) * LANE_WIDTH;
   const x = depth * LANE_WIDTH + LANE_WIDTH / 2;
   const center = ROW_HEIGHT / 2;
   const paths = continuations.flatMap((continues, index) =>
@@ -146,7 +147,8 @@ function TopologyRail({
       aria-hidden="true"
       className="shrink-0 overflow-visible text-border"
       height={ROW_HEIGHT}
-      width={(depth + 1) * LANE_WIDTH}
+      viewBox={`0 0 ${width} ${ROW_HEIGHT}`}
+      width={width}
     >
       <path
         d={paths.join(" ")}

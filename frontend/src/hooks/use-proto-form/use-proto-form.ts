@@ -425,9 +425,9 @@ function restoreDefaultSection(
     return;
   }
   form.setValue(name, defaultValue, {
-    shouldDirty: !(options?.keepDirty === true),
+    shouldDirty: options?.keepDirty !== true,
   });
-  if (!(options?.keepError === true)) {
+  if (options?.keepError !== true) {
     form.clearErrors(name);
   }
 }

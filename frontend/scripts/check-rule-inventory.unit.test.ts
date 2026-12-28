@@ -43,10 +43,38 @@ function addAuthoredDeclaration(root: string, extension?: string): void {
 
 test.each([
   {
+    config: "quality/rule-inventory.json",
+    original: '"versions": {',
+    replacement: '"versions": {}, "omittedVersions": {',
+    rule: "removed version pins",
+    message: "versions",
+  },
+  {
+    config: "biome.jsonc",
+    original: '"useUnicodeRegex": { "level": "error", "fix": "unsafe" }',
+    replacement: '"useUnicodeRegex": "error"',
+    rule: "unreviewed regex fix classification",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "package.json",
+    original: '"doctor:changed": "react-doctor . -y',
+    replacement: '"doctor:changed": "echo',
+    rule: "no-op changed Doctor scan",
+    message: "Reviewed quality options changed",
+  },
+  {
     config: "biome.jsonc",
     original: '"root": true',
     replacement: '"root": false',
     rule: "inactive nested project scanner",
+    message: "Reviewed quality options changed",
+  },
+  {
+    config: "biome.jsonc",
+    original: '"globals": ["__API_BASE_URL__"]',
+    replacement: '"globals": ["__API_BASE_URL__", "expect"]',
+    rule: "unreviewed JavaScript global",
     message: "Reviewed quality options changed",
   },
   {
@@ -56,6 +84,20 @@ test.each([
     rule: "narrowed JavaScript import validation",
     message:
       "Reviewed rule scope is not enforced: correctness/noUnresolvedImports",
+  },
+  {
+    config: "oxlint.config.ts",
+    original: '"jsdoc/no-bad-blocks": "error",',
+    replacement: "",
+    rule: "inherited preset disabling malformed JSDoc",
+    message: "Reviewed error rule is not enforced: jsdoc/no-bad-blocks",
+  },
+  {
+    config: "package.json",
+    original: " --no-ignore=vcs",
+    replacement: "",
+    rule: "letting Git ignore files narrow the lint command",
+    message: "Reviewed quality options changed",
   },
   {
     config: "oxlint.config.ts",
@@ -347,6 +389,13 @@ test.each([
     original: "ignorePatterns: [",
     replacement: 'ignorePatterns: ["src/features/**",',
     rule: "hidden typed source exclusion",
+    message: "Unreviewed Oxlint exclusion",
+  },
+  {
+    config: "oxlint.config.ts",
+    original: '"src/routeTree.gen.ts"',
+    replacement: '"**/*.gen.ts"',
+    rule: "broadening the generated route exception to every module",
     message: "Unreviewed Oxlint exclusion",
   },
   {

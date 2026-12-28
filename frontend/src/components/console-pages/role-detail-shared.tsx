@@ -73,7 +73,7 @@ function capabilityTileClass(cap: Capability): string {
   return cn(
     "flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors",
     cap.on && cap.danger === true && "border-warning-500/30 bg-warning-500/5",
-    cap.on && !(cap.danger === true) && "border-border bg-muted/30",
+    cap.on && cap.danger !== true && "border-border bg-muted/30",
     !cap.on && "border-dashed border-border/50"
   );
 }
@@ -85,7 +85,7 @@ function capabilityIconClass(cap: Capability): string {
       cap.danger === true &&
       "bg-warning-500/15 text-warning-600 dark:text-warning-400",
     cap.on &&
-      !(cap.danger === true) &&
+      cap.danger !== true &&
       "bg-positive-500/15 text-positive-600 dark:text-positive-400",
     !cap.on && "bg-muted text-muted-foreground/40"
   );

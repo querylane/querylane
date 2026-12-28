@@ -1,3 +1,5 @@
+import { isOneOf } from "@/lib/value-guards";
+
 const TABLE_DETAIL_TAB_VALUES = [
   "data",
   "columns",
@@ -13,7 +15,7 @@ const TABLE_DETAIL_TAB_VALUES = [
 type TableDetailTab = (typeof TABLE_DETAIL_TAB_VALUES)[number];
 
 function isTableDetailTab(value: string | undefined): value is TableDetailTab {
-  return TABLE_DETAIL_TAB_VALUES.some((tab) => tab === value);
+  return isOneOf(TABLE_DETAIL_TAB_VALUES, value);
 }
 
 export type { TableDetailTab };

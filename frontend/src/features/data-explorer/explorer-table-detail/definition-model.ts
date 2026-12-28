@@ -169,10 +169,10 @@ function partitionSql({
   metadata: TablePartitionMetadata | undefined;
   qualifiedTableName: string;
 }) {
-  const lines: string[] = [];
   if (!metadata) {
     return "";
   }
+  const lines: string[] = [];
   for (const partition of metadata.childPartitions) {
     lines.push(
       `CREATE TABLE ${formatTableResourceName(

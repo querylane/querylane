@@ -8,6 +8,24 @@ import {
 import { e2eEnv } from "./env";
 import { CI_REPORTERS } from "./reporters";
 
+// Baselines are captured on Linux (CI and `test:visual:update` both use the
+// official Playwright image). macOS and Windows font rendering drifts, so local
+// runs get a looser threshold and may not rewrite baselines.
+const CANONICAL_SCREENSHOT_PLATFORM = "linux";
+const isCanonicalScreenshotPlatform =
+  platform === CANONICAL_SCREENSHOT_PLATFORM;
+const UPDATE_SNAPSHOTS_ARGUMENT_PATTERN =
+  /^(?<capture1>-u|--update-snapshots)(?<capture2>=|$)/u;
+if (
+  !isCanonicalScreenshotPlatform &&
+  argv.some((argument) => UPDATE_SNAPSHOTS_ARGUMENT_PATTERN.test(argument))
+) {
+  throw new Error(
+    `Screenshot baselines are Linux-only. Current platform: ${platform}. ` +
+      "Run `bun run test:visual:update` to update them in the Playwright container."
+  );
+}
+
 const DEFAULT_PORT = 4173;
 const EXPECT_TIMEOUT_MS = 5000;
 const ACTION_TIMEOUT_MS = 5000;
@@ -16,15 +34,7 @@ const LOCAL_TEST_TIMEOUT_MS = 10_000;
 const CI_TEST_TIMEOUT_MS = 45_000;
 const WEB_SERVER_TIMEOUT_MS = 120_000;
 const SCREENSHOT_MISMATCH_THRESHOLD = 0.02;
-// Baselines are captured on Linux (CI and `test:visual:update` both use the
-// official Playwright image). macOS and Windows font rendering drifts, so local
-// runs get a looser threshold and may not rewrite baselines.
-const CANONICAL_SCREENSHOT_PLATFORM = "linux";
 const LOCAL_VISUAL_MISMATCH_THRESHOLD = 0.05;
-const isCanonicalScreenshotPlatform =
-  platform === CANONICAL_SCREENSHOT_PLATFORM;
-const UPDATE_SNAPSHOTS_ARGUMENT_PATTERN =
-  /^(?<capture1>-u|--update-snapshots)(?<capture2>=|$)/u;
 const LOCAL_WORKERS = 2;
 // GitHub-hosted ubuntu-latest runners have 4 vCPUs; Playwright defaults to half.
 const CI_WORKERS = 4;
@@ -39,16 +49,6 @@ const useExternalServer = Boolean(
 const serverCommand = e2eEnv.QUERYLANE_E2E_SKIP_BUILD
   ? `bun run preview --host 127.0.0.1 --port ${PORT}`
   : `QUERYLANE_VISUAL_HARNESS=1 bunx rsbuild build && bun run preview --host 127.0.0.1 --port ${PORT}`;
-
-if (
-  !isCanonicalScreenshotPlatform &&
-  argv.some((argument) => UPDATE_SNAPSHOTS_ARGUMENT_PATTERN.test(argument))
-) {
-  throw new Error(
-    `Screenshot baselines are Linux-only. Current platform: ${platform}. ` +
-      "Run `bun run test:visual:update` to update them in the Playwright container."
-  );
-}
 
 const webServer = {
   command: serverCommand,

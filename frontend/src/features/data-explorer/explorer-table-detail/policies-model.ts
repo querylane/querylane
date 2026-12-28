@@ -1,4 +1,3 @@
-import { PAGE_SIZE_OPTIONS, type PageSize } from "@/lib/pagination";
 import { formatPolicyCommand } from "@/lib/protobuf-enums";
 import type { TablePolicy } from "@/protogen/querylane/console/v1alpha1/table_pb";
 import {
@@ -37,20 +36,14 @@ function collectPolicyRoles(policies: TablePolicy[]) {
   const seen = new Set<string>();
   for (const policy of policies) {
     for (const role of policyRoles(policy)) {
-      if (!seen.has(role)) {
-        seen.add(role);
-        roles.push(role);
+      if (seen.has(role)) {
+        continue;
       }
+      seen.add(role);
+      roles.push(role);
     }
   }
   return roles.length > 0 ? roles : ["public"];
-}
-
-const POLICY_PAGE_SIZE_OPTIONS = PAGE_SIZE_OPTIONS;
-type PolicyPageSize = PageSize;
-
-function isPolicyPageSize(value: number): value is PolicyPageSize {
-  return POLICY_PAGE_SIZE_OPTIONS.some((pageSize) => pageSize === value);
 }
 
 function policyAppliesToRole(policy: TablePolicy, role: string) {
@@ -212,13 +205,11 @@ function deriveRlsPreview({
   };
 }
 
-export type { PolicyPageSize, RlsPreviewModel };
+export type { RlsPreviewModel };
 export {
   collectPolicyRoles,
   deriveRlsPreview,
   formatPolicyRoles,
-  isPolicyPageSize,
-  POLICY_PAGE_SIZE_OPTIONS,
   policyModeLabel,
   policyModePresentation,
 };

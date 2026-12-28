@@ -14,6 +14,7 @@ import {
   StreamRowsStatsSchema,
   TableCellSchema,
   TableDataService,
+  type TableResultColumn,
   TableResultColumnSchema,
   TableResultRowSchema,
   TableValueSchema,
@@ -81,6 +82,27 @@ function cell(value: string) {
   });
 }
 
+function metadata(columns: TableResultColumn[]) {
+  return create(StreamRowsResponseSchema, {
+    event: {
+      case: "metadata",
+      value: create(StreamRowsMetadataSchema, { columns }),
+    },
+  });
+}
+
+function emailBatch() {
+  const row = create(TableResultRowSchema, {
+    values: [cell("1"), cell("one@example.com")],
+  });
+  return create(StreamRowsResponseSchema, {
+    event: {
+      case: "batch",
+      value: create(StreamRowsBatchSchema, { rows: [row] }),
+    },
+  });
+}
+
 interface SaveFilePickerOptions {
   suggestedName: string;
   types: {
@@ -125,24 +147,8 @@ describe("buildStreamRowsExportPayload", () => {
   test("formats streamed metadata and batches with the existing export formatter", async () => {
     const columns = [column("id"), column("email")];
     const stream = streamOf(
-      create(StreamRowsResponseSchema, {
-        event: {
-          case: "metadata",
-          value: create(StreamRowsMetadataSchema, { columns }),
-        },
-      }),
-      create(StreamRowsResponseSchema, {
-        event: {
-          case: "batch",
-          value: create(StreamRowsBatchSchema, {
-            rows: [
-              create(TableResultRowSchema, {
-                values: [cell("1"), cell("one@example.com")],
-              }),
-            ],
-          }),
-        },
-      }),
+      metadata(columns),
+      emailBatch(),
       create(StreamRowsResponseSchema, {
         event: {
           case: "stats",
@@ -181,24 +187,8 @@ describe("buildStreamRowsExportPayload", () => {
   test("streams formatted chunks directly to a file sink when available", async () => {
     const columns = [column("id"), column("email")];
     const stream = streamOf(
-      create(StreamRowsResponseSchema, {
-        event: {
-          case: "metadata",
-          value: create(StreamRowsMetadataSchema, { columns }),
-        },
-      }),
-      create(StreamRowsResponseSchema, {
-        event: {
-          case: "batch",
-          value: create(StreamRowsBatchSchema, {
-            rows: [
-              create(TableResultRowSchema, {
-                values: [cell("1"), cell("one@example.com")],
-              }),
-            ],
-          }),
-        },
-      }),
+      metadata(columns),
+      emailBatch(),
       create(StreamRowsResponseSchema, {
         event: {
           case: "stats",
@@ -227,7 +217,7 @@ describe("buildStreamRowsExportPayload", () => {
     expect(
       fileSink.write.mock.calls.some(([chunks]) => chunks.length === 0)
     ).toBe(false);
-    expect(fileSink.close).toHaveBeenCalledOnce();
+    expect(fileSink.close).toHaveBeenCalledTimes(1);
   });
 
   test("preserves the export error when file sink abort also fails", async () => {
@@ -245,18 +235,11 @@ describe("buildStreamRowsExportPayload", () => {
         exportFormat: "csv",
         fileSink,
         resourceName: RESOURCE,
-        stream: streamOf(
-          create(StreamRowsResponseSchema, {
-            event: {
-              case: "metadata",
-              value: create(StreamRowsMetadataSchema, { columns }),
-            },
-          })
-        ),
+        stream: streamOf(metadata(columns)),
       })
     ).rejects.toThrow("write failed");
 
-    expect(fileSink.abort).toHaveBeenCalledOnce();
+    expect(fileSink.abort).toHaveBeenCalledTimes(1);
     expect(fileSink.close).not.toHaveBeenCalled();
   });
 });
@@ -306,12 +289,7 @@ describe("exportStreamRows", () => {
         service(TableDataService, {
           streamRows: () =>
             streamOf(
-              create(StreamRowsResponseSchema, {
-                event: {
-                  case: "metadata",
-                  value: create(StreamRowsMetadataSchema, { columns }),
-                },
-              }),
+              metadata(columns),
               create(StreamRowsResponseSchema, {
                 event: {
                   case: "stats",

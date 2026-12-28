@@ -1,3 +1,5 @@
+import lighthouse from "../../lighthouserc.cjs";
+import { LIGHTHOUSE_MOCK_RESPONSES } from "../../scripts/lighthouse-mock-server";
 import { isNonEmptyString } from "../../src/lib/value-guards";
 import { expect, test } from "./base";
 import {
@@ -242,11 +244,24 @@ test("data explorer: table detail tabs show catalog metadata", {
 test("data explorer: Lighthouse route covers manual accessibility contracts", {
   tag: ["@feat:data-explorer", "@a11y"],
 }, async ({ checkAccessibility, page }) => {
-  await gotoExplorer(page, "?schema=public&category=tables&name=orders");
+  // Use the measured route and grants, not the all-permissions test fixture.
+  const [target] = lighthouse.ci.collect.url;
+  if (!isNonEmptyString(target)) {
+    throw new Error("Missing Lighthouse target");
+  }
+  const { pathname, search } = new URL(target);
+  await Promise.all(
+    Object.entries(LIGHTHOUSE_MOCK_RESPONSES).map(([method, body]) =>
+      mockRpc(page, method, body)
+    )
+  );
+  await page.goto(pathname + search);
+  await expect(page).toHaveURL(EXPLORER_URL_RE);
 
   await expect(
     page.getByRole("heading", { name: ORDERS_HEADING_RE })
   ).toBeVisible();
+  await expect(page.getByText("ada@example.com")).toBeVisible();
 
   await checkAccessibility();
   await expect(page.getByRole("main")).toBeVisible();

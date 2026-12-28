@@ -179,10 +179,10 @@ function KeyboardShortcutsProvider({
     };
   }
 
-  function isChordPending(prefix: string) {
+  function isChordPending(prefix: string, now: number) {
     return (
       pendingRef.current?.prefix === prefix &&
-      pendingRef.current.expiresAt >= Date.now()
+      pendingRef.current.expiresAt >= now
     );
   }
 

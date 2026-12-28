@@ -116,33 +116,25 @@ const sqlWorkspaceSchema = z
       }
     )
   );
+const historyEntrySchema = z.object({
+  durationMs: z.number().check(z.gte(0)),
+  errorSummary: z.optional(z.string()),
+  id: z.string().check(z.minLength(1)),
+  rowCount: z.optional(z.number().check(z.gte(0))),
+  startedAt: z.number(),
+  statement: z.string(),
+  status: z.enum(["ok", "error", "cancelled"]),
+});
+const savedQuerySchema = z.object({
+  createdAt: z.number(),
+  id: z.string().check(z.minLength(1)),
+  name: z.string(),
+  statement: z.string(),
+  updatedAt: z.number(),
+});
 const persistedWorkbenchSchema: ZodMiniType<PersistedSqlWorkbench> = z.object({
-  history: z.record(
-    z.string(),
-    z.array(
-      z.object({
-        durationMs: z.number().check(z.gte(0)),
-        errorSummary: z.optional(z.string()),
-        id: z.string().check(z.minLength(1)),
-        rowCount: z.optional(z.number().check(z.gte(0))),
-        startedAt: z.number(),
-        statement: z.string(),
-        status: z.enum(["ok", "error", "cancelled"]),
-      })
-    )
-  ),
-  savedQueries: z.record(
-    z.string(),
-    z.array(
-      z.object({
-        createdAt: z.number(),
-        id: z.string().check(z.minLength(1)),
-        name: z.string(),
-        statement: z.string(),
-        updatedAt: z.number(),
-      })
-    )
-  ),
+  history: z.record(z.string(), z.array(historyEntrySchema)),
+  savedQueries: z.record(z.string(), z.array(savedQuerySchema)),
   workspaces: z.record(z.string(), sqlWorkspaceSchema),
 });
 const storedWorkbenchSchema = z.object({

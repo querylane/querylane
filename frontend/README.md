@@ -36,11 +36,10 @@ If you clear Bun's shared cache, reinstall to restore the links.
 - `bun run build` - build production assets
 - `bun run preview` - preview the production build
 - `bun run quality:gate` - run the standard full local gate with React Doctor, typecheck, build, unit tests, and integration tests
-- `bun run quality:changed` - run changed-file Ultracite, React Doctor, typecheck, and changed Rstest suites against `QUALITY_BASE_REF` (defaults to `origin/main`)
+- `bun run quality:changed` - run full lint and type checks, plus changed-file Doctor and Rstest checks against `QUALITY_BASE_REF` (defaults to `origin/main`)
 - `bun run type:check` - run the TypeScript project build check used by local hooks and CI
-- `bun run doctor` - run React Doctor against the whole frontend
-- `bun run doctor:full` - run React Doctor against the whole frontend
-- `bun run doctor:audit` - run full React Doctor with inline suppressions ignored
+- `bun run doctor` - run the same full React Doctor scan as CI; warnings and incomplete local analysis fail
+- `bun run doctor:changed` - check changed files for faster feedback, not as a substitute for the full scan
 - `bun run test:unit` - run unit tests with Rstest and Happy DOM
 - `bun run test:integration` - run integration tests with Rstest and Happy DOM
 - `bun run test:unit:watch` - run unit tests in Rstest watch mode
@@ -51,9 +50,8 @@ If you clear Bun's shared cache, reinstall to restore the links.
 - `bun run test:visual:update` - regenerate Linux visual baselines in the Playwright container
 - `bun run test:accessibility` - run dedicated Playwright accessibility checks with axe-core
 - `bun run perf:lighthouse` - build and generate local Lighthouse HTML/JSON reports
-- `bun run lint` - run canonical Biome checks
-- `bun run lint:changed` - run canonical Biome checks only on changed frontend files
-- `bun run lint:fix` - apply canonical Biome fixes
+- `bun run lint` - check rule coverage, Biome, type-aware Oxlint and suppression policy
+- `bun run lint:fix` - apply safe Biome and Oxlint fixes, then run the full lint check
 
 ## Agent-friendly test output
 

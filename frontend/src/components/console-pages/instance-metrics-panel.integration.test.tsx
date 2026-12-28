@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { afterEach, describe, expect, rs, test } from "@rstest/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ChartRow, ChartSeries } from "@/components/charts/chart-context";
 import { InstanceMetricsPanel } from "@/components/console-pages/instance-metrics-panel";
 import { DEFAULT_METRIC_RANGE, type MetricRange } from "@/lib/metrics";
 import {
@@ -15,7 +16,8 @@ rs.mock("@/components/charts/metric-time-chart", () => ({
   MetricTimeChart: MockMetricTimeChart,
 }));
 
-const DAY_SECONDS = 24 * 3600;
+const HOUR_SECONDS = 3600;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
 const DAY_INTERVAL = {
   endTime: { nanos: 0, seconds: BigInt(DAY_SECONDS) },
   startTime: { nanos: 0, seconds: 0n },
@@ -50,19 +52,30 @@ function nascentResponse(): QueryMetricsResponse {
   });
 }
 
-/** A connections series with `previousAvailable` and enough points to draw. */
-function fullResponse(previousAvailable: boolean): QueryMetricsResponse {
+function hourResponse(
+  startSeconds: number,
+  values: [number, number, number],
+  previousAvailable = false
+): QueryMetricsResponse {
+  const startTime = { nanos: 0, seconds: BigInt(startSeconds) };
   return create(QueryMetricsResponseSchema, {
-    interval: DAY_INTERVAL,
+    interval: {
+      startTime,
+      endTime: { nanos: 0, seconds: BigInt(startSeconds + HOUR_SECONDS) },
+    },
     series: [
       {
-        delta: { currentValue: 12, percentChange: 8, previousAvailable },
+        delta: {
+          currentValue: values[2],
+          percentChange: 8,
+          previousAvailable,
+        },
         kind: MetricKind.GAUGE,
         metric: MetricId.CONNECTIONS_TOTAL,
         points: {
-          startTime: { nanos: 0, seconds: 0n },
+          startTime,
           step: { nanos: 0, seconds: 1800n },
-          values: Array.from({ length: 49 }, () => 12),
+          values,
         },
         unit: MetricUnit.COUNT,
       },
@@ -70,10 +83,9 @@ function fullResponse(previousAvailable: boolean): QueryMetricsResponse {
   });
 }
 
-/** Exactly three finite points — the drawable floor. */
-
 function renderPanel(overrides: {
   onRangeChange?: (rangeHours: number) => void;
+  previousResponse?: QueryMetricsResponse;
   range?: MetricRange;
   response: QueryMetricsResponse;
 }) {
@@ -84,6 +96,7 @@ function renderPanel(overrides: {
       isPending={false}
       isRefreshing={false}
       onRangeChange={onRangeChange}
+      previousResponse={overrides.previousResponse}
       range={overrides.range ?? DEFAULT_METRIC_RANGE}
       response={overrides.response}
     />
@@ -96,8 +109,18 @@ afterEach(() => {
 });
 
 describe("instance metrics panel comparison overlay", () => {
+  test("keeps the current samples in time order without a comparison", async () => {
+    renderPanel({ response: hourResponse(HOUR_SECONDS, [11, 10, 12]) });
+    fireEvent.click(screen.getByRole("tab", { name: CONNECTIONS_TAB_PATTERN }));
+    const chart = await screen.findByTestId("metric-time-chart");
+    expect(chart.textContent).toBe("11;10;12");
+  });
+
   test("draws the previous-period overlay automatically, with no toggle", async () => {
-    renderPanel({ response: fullResponse(true) });
+    renderPanel({
+      response: hourResponse(HOUR_SECONDS, [11, 10, 12], true),
+      previousResponse: hourResponse(0, [9, 7, 8]),
+    });
 
     // The overlay is always on: there is no switch and no toggle label to hunt
     // for, on any tab.
@@ -107,7 +130,8 @@ describe("instance metrics panel comparison overlay", () => {
 
     // And the old header-level "vs previous" button stays gone.
     expect(screen.queryByRole("button", { name: "vs previous" })).toBeNull();
-    await screen.findByTestId("metric-time-chart");
+    const chart = await screen.findByTestId("metric-time-chart");
+    expect(chart.textContent).toBe("11,9;10,7;12,8");
   });
 });
 
@@ -128,6 +152,13 @@ describe("instance metrics panel nascent coverage", () => {
   });
 });
 
-function MockMetricTimeChart() {
-  return <div data-testid="metric-time-chart" />;
+function MockMetricTimeChart({
+  data,
+  series,
+}: {
+  data: ChartRow[];
+  series: ChartSeries[];
+}) {
+  const rows = data.map((row) => series.map(({ key }) => row[key]).join(","));
+  return <div data-testid="metric-time-chart">{rows.join(";")}</div>;
 }
