@@ -77,6 +77,14 @@ test.each(["line", "area", "stacked"] as const)(
     );
     const chart = page.getByRole("img", { name: "Metric time series" });
     await expect.element(chart).toBeVisible();
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
     const before = plotGeometry();
     const read = page.getByRole("button", { name: "Read", exact: true });
     await read.focus();

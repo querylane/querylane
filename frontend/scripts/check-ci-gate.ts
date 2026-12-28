@@ -9,6 +9,7 @@ const REQUIRED_JOBS = [
   "e2e",
   "visual",
   "build",
+  "build-redact",
 ];
 
 function frontendChanged(changes: unknown): boolean {

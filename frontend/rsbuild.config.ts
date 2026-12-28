@@ -9,6 +9,8 @@ import { createEnv } from "@t3-oss/env-core";
 import { tanstackRouter } from "@tanstack/router-plugin/rspack";
 import { pluginDevtoolsJson } from "rsbuild-plugin-devtools-json";
 import { z } from "zod";
+import packageJson from "./package.json" with { type: "json" };
+import { resolveRenderer } from "./rsbuild.aliases.ts";
 import {
   createBuildCacheDigest,
   createPreconnectOrigins,
@@ -26,13 +28,16 @@ const RSPACK_BUILD_DEPENDENCIES = [
   path.resolve(import.meta.dirname, "bun.lock"),
   path.resolve(import.meta.dirname, "index.html"),
   path.resolve(import.meta.dirname, "package.json"),
+  ...Object.values(packageJson.patchedDependencies).map((patch) =>
+    path.resolve(import.meta.dirname, patch)
+  ),
   path.resolve(import.meta.dirname, "postcss.config.mjs"),
   path.resolve(import.meta.dirname, "tsconfig.json"),
   path.resolve(import.meta.dirname, "tsconfig.ui.json"),
 ];
 type RsdoctorPluginOptions = NonNullable<
   ConstructorParameters<
-    typeof RsdoctorRspackPlugin<typeof bundleContractRules>
+    typeof RsdoctorRspackPlugin<typeof buildBundleContractRules>
   >[0]
 >;
 
@@ -61,12 +66,16 @@ const reactPerformanceMode = resolveReactPerformanceMode({
   isProduction,
 });
 
+const rendererConfig = resolveRenderer(env);
+const buildBundleContractRules = bundleContractRules(rendererConfig.renderer);
+
 const buildCacheDigest = [
   ...createBuildCacheDigest({
     env,
     rsdoctorEnabled: enableRsdoctor,
   }),
   reactPerformanceMode.buildCacheKey,
+  rendererConfig.buildCacheKey,
   `visual-harness:${String(enableVisualHarness)}`,
 ];
 const preconnectOrigins = createPreconnectOrigins({
@@ -90,7 +99,7 @@ const rsdoctorPluginOptions = {
     treeShaking: true,
   },
   linter: {
-    extends: bundleContractRules,
+    extends: buildBundleContractRules,
     rules: {
       // The app itself is intentionally split by TanStack Router route chunks;
       // Rsdoctor models local src files as the Querylane frontend package and
@@ -217,6 +226,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
+      ...rendererConfig.aliases,
     },
   },
   source: {
