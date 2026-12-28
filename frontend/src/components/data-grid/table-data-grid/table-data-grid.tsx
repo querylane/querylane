@@ -1,13 +1,8 @@
 "use client";
 
 import { create } from "@bufbuild/protobuf";
-import type { ReactNode } from "react";
 import { Suspense, useState } from "react";
 import type { SortColumn } from "react-data-grid";
-import type {
-  RenderOpenReferencedTableLink,
-  TableForeignKeyReference,
-} from "@/components/data-grid/table-data-grid/cell/reference-state";
 import {
   useSelectedTableColumns,
   useTableColumnLayout,
@@ -39,19 +34,7 @@ import {
   useDataGridRefreshState,
   useReadCellValueFetcher,
 } from "./table/live-rows";
-
-interface TableDataGridProps {
-  active: boolean;
-  allowSqlExport?: boolean | undefined;
-  children?: (state: {
-    grid: ReactNode;
-    lastFetchedLabel: string;
-  }) => ReactNode;
-  foreignKeyReferences?: readonly TableForeignKeyReference[] | undefined;
-  initialPageSize?: number | undefined;
-  name: string;
-  renderOpenReferencedTableLink?: RenderOpenReferencedTableLink | undefined;
-}
+import type { TableDataGridProps } from "./table-data-grid-types";
 
 const DEFAULT_PAGE_SIZE = 50;
 
@@ -365,7 +348,8 @@ const TableDataGrid = ({
       <>
         {children({
           grid,
-          lastFetchedLabel: active ? refreshState.lastFetchedLabel : "",
+          lastFetchedLabel: refreshState.lastFetchedLabel,
+          status: gridLoading ? "loading" : "ready",
         })}
       </>
     );

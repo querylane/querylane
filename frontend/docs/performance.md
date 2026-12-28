@@ -76,6 +76,8 @@ The Objects tab needs neither the graph layout nor a grid. Schema map, standard 
 
 On a cold link, the setup check starts alongside route loading. Table links load the shell and the selected panel in parallel. Data and metadata share the shell, but opening Constraints doesn't require the grid renderer. Focusing or hovering a tab can warm its code, never its data. Only the authorized Data tab requests rows, with the saved sort and projection on its first request. Metadata tabs report their own freshness.
 
+Loaded tabs switch in one render. On a cold switch, the previous panel stays visible but inert until the selected panel’s code and data are ready. The loader appears only if that takes more than 200 ms. Switching tables drops the old panel immediately.
+
 ## Database and role maps
 
 [Layout](../src/features/database-visualization/flow/layout.ts) records the earliest visible parent while indexing edges. Sorting a rank now looks up parent order instead of filtering the whole edge list per comparison. A [weak cache](../src/features/database-visualization/flow/react-flow-graph.ts) reuses layouts for the same nodes, edges, density and direction. Selection does not trigger a new layout. Dropping the source arrays lets the browser reclaim the layout.

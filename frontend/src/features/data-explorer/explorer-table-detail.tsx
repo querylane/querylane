@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Table2 } from "lucide-react";
-import { Suspense, useDeferredValue, useState } from "react";
+import { Suspense, useState } from "react";
+import type { TableGridPanel } from "@/components/data-grid/table-data-grid/table-data-grid-types";
 import { buttonVariants } from "@/components/ui/buttons/variants";
 import { Tabs, TabsContent } from "@/components/ui/querylane/layout/tabs";
 import type { DataExplorerSearch } from "@/features/data-explorer/data-explorer-route-search";
@@ -25,10 +26,12 @@ import {
 import {
   preloadTablePanel,
   TableMetadataPanel,
+  usePanelCodePending,
 } from "@/features/data-explorer/objects/table-panels";
 import { HeaderStat } from "@/features/data-explorer/objects/tag-styles";
 import { AuthorizedTableGrid } from "@/features/data-explorer/table-data/authorized-table-grid";
 import { useTableMetadata } from "@/features/data-explorer/table-metadata/queries";
+import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import {
   formatBytes,
   normalizeEstimatedRowCount,
@@ -90,27 +93,25 @@ const TableDetailHeader = ({
   );
 };
 
-const TableDetail = ({
-  databaseId,
-  initialTab = "data",
-  instanceId,
-  onTabChange,
-  schemaName,
-  table,
-  tableName,
-}: {
+interface TableIdentity {
   databaseId: string;
-  initialTab?: string | undefined;
   instanceId: string;
-  onTabChange?: ((tab: TableDetailTab) => void) | undefined;
   schemaName: string;
   table: TableProto | undefined;
   tableName: string;
+}
+
+const TableDetail = ({
+  initialTab = "data",
+  onTabChange,
+  ...identity
+}: TableIdentity & {
+  initialTab?: string | undefined;
+  onTabChange?: ((tab: TableDetailTab) => void) | undefined;
 }) => {
+  const { databaseId, instanceId, schemaName, tableName } = identity;
   const resolvedUrlTab = resolveTableTab(initialTab);
   const [activeTab, setActiveTab] = useState<TableDetailTab>(resolvedUrlTab);
-  const deferredTab = useDeferredValue(activeTab);
-
   const [previousUrlTab, setPreviousUrlTab] = useState(resolvedUrlTab);
 
   if (previousUrlTab !== resolvedUrlTab) {
@@ -123,6 +124,8 @@ const TableDetail = ({
     if (next === null || !isTableDetailTab(next)) {
       return;
     }
+
+    preloadTablePanel(next);
 
     setActiveTab(next);
 
@@ -138,32 +141,8 @@ const TableDetail = ({
 
   const metadata = useTableMetadata(tableResourceName);
 
-  const {
-    columnsQuery,
-    constraintsQuery,
-    indexesQuery,
-    policiesQuery,
-    triggersQuery,
-    partitionMetadataQuery,
-  } = metadata.definition;
-
-  const metadataLabel =
-    activeTab === "data"
-      ? undefined
-      : metadataLastFetchedLabel(Object.values(metadata[activeTab]));
-
-  const columnCount = columnsQuery.data?.columns.length;
-
-  const keyRows =
-    constraintsQuery.data && indexesQuery.data
-      ? deriveTableKeyRows(
-          constraintsQuery.data.constraints,
-          indexesQuery.data.indexes
-        )
-      : undefined;
-
   const foreignKeyReferences = deriveForeignKeyReferences(
-    constraintsQuery.data?.constraints
+    metadata.definition.constraintsQuery.data?.constraints
   );
 
   const renderOpenReferencedTableLink = (
@@ -197,6 +176,97 @@ const TableDetail = ({
     );
   };
 
+  return (
+    <AuthorizedTableGrid
+      active={activeTab === "data"}
+      foreignKeyReferences={foreignKeyReferences}
+      key={tableResourceName}
+      name={tableResourceName}
+      renderOpenReferencedTableLink={renderOpenReferencedTableLink}
+    >
+      {(rows) => (
+        <TableSurface
+          activeTab={activeTab}
+          identity={identity}
+          metadata={metadata}
+          onTabChange={handleTabChange}
+          rows={rows}
+        />
+      )}
+    </AuthorizedTableGrid>
+  );
+};
+
+const useVisibleTablePanel = (
+  activeTab: TableDetailTab,
+  metadata: ReturnType<typeof useTableMetadata>,
+  gridStatus: TableGridPanel["status"]
+) => {
+  const [panel, setPanel] = useState(activeTab);
+  const unavailable = activeTab === "data" && gridStatus === "unavailable";
+  const codePending = usePanelCodePending(unavailable ? undefined : activeTab);
+
+  const dataPending =
+    activeTab === "data"
+      ? gridStatus === "loading"
+      : Object.values(metadata[activeTab]).some((query) => query.isLoading);
+
+  const loading = codePending || dataPending;
+
+  const showLoading = useDelayedFlag(panel !== activeTab && loading, {
+    minDurationMs: 0,
+  });
+
+  if (panel !== activeTab && (!loading || showLoading)) {
+    setPanel(activeTab);
+  }
+
+  return { panel, loading };
+};
+
+const TableSurface = ({
+  activeTab,
+  identity,
+  metadata,
+  onTabChange,
+  rows,
+}: {
+  activeTab: TableDetailTab;
+  identity: TableIdentity;
+  metadata: ReturnType<typeof useTableMetadata>;
+  onTabChange: (value: string | null) => void;
+  rows: TableGridPanel;
+}) => {
+  const { panel, loading } = useVisibleTablePanel(
+    activeTab,
+    metadata,
+    rows.status
+  );
+
+  const {
+    columnsQuery,
+    constraintsQuery,
+    indexesQuery,
+    policiesQuery,
+    triggersQuery,
+    partitionMetadataQuery,
+  } = metadata.definition;
+
+  const lastFetchedLabel =
+    panel === "data"
+      ? rows.lastFetchedLabel
+      : metadataLastFetchedLabel(Object.values(metadata[panel]));
+
+  const columnCount = columnsQuery.data?.columns.length;
+
+  const keyRows =
+    constraintsQuery.data && indexesQuery.data
+      ? deriveTableKeyRows(
+          constraintsQuery.data.constraints,
+          indexesQuery.data.indexes
+        )
+      : undefined;
+
   const tabCounts: Record<TableDetailTab, number | undefined> = {
     columns: columnCount,
     constraints: constraintsQuery.data?.constraints.length,
@@ -212,88 +282,63 @@ const TableDetail = ({
   };
 
   return (
-    <AuthorizedTableGrid
-      active={activeTab === "data"}
-      foreignKeyReferences={foreignKeyReferences}
-      key={tableResourceName}
-      name={tableResourceName}
-      renderOpenReferencedTableLink={renderOpenReferencedTableLink}
-    >
-      {({ grid, lastFetchedLabel }) => (
-        <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-          <TableDetailHeader
-            columnCount={columnCount}
-            lastFetchedLabel={metadataLabel ?? lastFetchedLabel}
-            schemaName={schemaName}
-            table={table}
-            tableName={tableName}
-          />
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <TableDetailHeader
+        columnCount={columnCount}
+        lastFetchedLabel={lastFetchedLabel}
+        schemaName={identity.schemaName}
+        table={identity.table}
+        tableName={identity.tableName}
+      />
 
-          <Tabs
-            className="min-h-0 w-full min-w-0 flex-1 flex-col"
-            onValueChange={handleTabChange}
-            presentation="flush"
-            value={activeTab}
-          >
-            <ObjectDetailTabsBar>
-              {TABLE_DETAIL_TABS.map(({ label, value }) => {
-                const prepareTab = () => {
-                  if (value !== activeTab && canPreloadRouteCode()) {
-                    preloadTablePanel(value);
-                  }
-                };
+      <Tabs
+        aria-busy={loading}
+        className="min-h-0 w-full min-w-0 flex-1 flex-col"
+        onValueChange={onTabChange}
+        presentation="flush"
+        value={activeTab}
+      >
+        <ObjectDetailTabsBar>
+          {TABLE_DETAIL_TABS.map(({ label, value }) => {
+            const prepareTab = () => {
+              if (value !== activeTab && canPreloadRouteCode()) {
+                preloadTablePanel(value);
+              }
+            };
 
-                return (
-                  <ObjectDetailTabTrigger
-                    count={tabCounts[value]}
-                    key={value}
-                    label={label}
-                    onIntent={prepareTab}
-                    value={value}
-                  />
-                );
-              })}
-            </ObjectDetailTabsBar>
+            return (
+              <ObjectDetailTabTrigger
+                count={tabCounts[value]}
+                key={value}
+                label={label}
+                onIntent={prepareTab}
+                value={value}
+              />
+            );
+          })}
+        </ObjectDetailTabsBar>
 
-            <TabsContent presentation="object-fill" value="data">
-              {deferredTab === "data" ? (
-                grid
-              ) : (
-                <div className="p-3">
-                  <TabSkeleton />
-                </div>
-              )}
-            </TabsContent>
+        <TabsContent
+          inert={panel !== activeTab}
+          key={panel}
+          presentation={panel === "data" ? "object-fill" : "object-padded"}
+          value={activeTab}
+        >
+          {panel === "data" ? (
+            rows.grid
+          ) : (
             <Suspense fallback={<TabSkeleton />}>
-              {TABLE_DETAIL_TABS.map(({ value }) =>
-                value === "data" ? null : (
-                  <TabsContent
-                    key={value}
-                    presentation="object-padded"
-                    value={value}
-                  >
-                    {value === deferredTab ? (
-                      <TableMetadataPanel
-                        databaseId={databaseId}
-                        instanceId={instanceId}
-                        keyRows={keyRows}
-                        metadata={metadata}
-                        schemaName={schemaName}
-                        tab={value}
-                        table={table}
-                        tableName={tableName}
-                      />
-                    ) : (
-                      <TabSkeleton />
-                    )}
-                  </TabsContent>
-                )
-              )}
+              <TableMetadataPanel
+                {...identity}
+                keyRows={keyRows}
+                metadata={metadata}
+                tab={panel}
+              />
             </Suspense>
-          </Tabs>
-        </div>
-      )}
-    </AuthorizedTableGrid>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 };
 
