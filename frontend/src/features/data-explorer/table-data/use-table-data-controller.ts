@@ -1,6 +1,8 @@
 import { create, toJsonString } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import type { SortColumn } from "react-data-grid";
+import { BadRequestSchema } from "@/protogen/google/rpc/error_details_pb";
 import {
   CellValueMode,
   type ReadRowsRequest,
@@ -32,6 +34,7 @@ interface TableDataController {
   goPrev: () => void;
   pageSize: number;
   request: ReadRowsRequest;
+  resetPagination: () => void;
   setPageSize: (next: number) => void;
   setSortColumns: (next: SortColumn[]) => void;
   sortColumns: SortColumn[];
@@ -76,6 +79,9 @@ function useTableDataController({
     pageTokenState.queryShapeKey === queryShapeKey
       ? pageTokenState
       : resetPageTokenState(queryShapeKey);
+  if (pageTokenState.queryShapeKey !== queryShapeKey) {
+    setPageTokenState(activePageTokenState);
+  }
 
   const orderBy = sortColumns.map((value) => toRowOrder(value));
 
@@ -132,10 +138,10 @@ function useTableDataController({
         prev.queryShapeKey === queryShapeKey
           ? prev
           : resetPageTokenState(queryShapeKey);
-      const tokens = pushPageToken(base.tokens, fromIndex, token);
-      if (tokens === base.tokens) {
-        return base;
+      if (base.currentPageIndex !== fromIndex) {
+        return prev;
       }
+      const tokens = pushPageToken(base.tokens, fromIndex, token);
       return {
         currentPageIndex: fromIndex + 1,
         queryShapeKey,
@@ -145,15 +151,35 @@ function useTableDataController({
   }
 
   function goPrev() {
+    const fromIndex = activePageTokenState.currentPageIndex;
+    if (fromIndex <= 0) {
+      return;
+    }
     setPageTokenState(function movePrevForShape(prev) {
       const base =
         prev.queryShapeKey === queryShapeKey
           ? prev
           : resetPageTokenState(queryShapeKey);
+      if (base.currentPageIndex !== fromIndex || base.currentPageIndex <= 0) {
+        return prev;
+      }
       return {
         ...base,
-        currentPageIndex: Math.max(0, base.currentPageIndex - 1),
+        currentPageIndex: fromIndex - 1,
       };
+    });
+  }
+
+  function resetPagination() {
+    setPageTokenState(function resetTokensForShape(prev) {
+      if (
+        prev.queryShapeKey === queryShapeKey &&
+        prev.currentPageIndex === 0 &&
+        prev.tokens === INITIAL_TOKEN_STACK
+      ) {
+        return prev;
+      }
+      return resetPageTokenState(queryShapeKey);
     });
   }
 
@@ -163,6 +189,7 @@ function useTableDataController({
     goPrev,
     pageSize,
     request,
+    resetPagination,
     setPageSize,
     setSortColumns,
     sortColumns,
@@ -214,4 +241,23 @@ function pushPageToken(
   return next;
 }
 
-export { MAX_SORT_COLUMNS, pushPageToken, useTableDataController };
+function isInvalidPageTokenError(error: unknown): boolean {
+  if (!(error instanceof ConnectError) || error.code !== Code.InvalidArgument) {
+    return false;
+  }
+  for (const badRequest of error.findDetails(BadRequestSchema)) {
+    for (const violation of badRequest.fieldViolations) {
+      if (violation.field === "page_token" || violation.field === "pageToken") {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export {
+  isInvalidPageTokenError,
+  MAX_SORT_COLUMNS,
+  pushPageToken,
+  useTableDataController,
+};

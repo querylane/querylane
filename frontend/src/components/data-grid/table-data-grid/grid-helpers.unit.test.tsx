@@ -132,13 +132,21 @@ afterEach(() => {
 describe("grid helpers", () => {
   test("builds page labels from zero-based page index", () => {
     expect(
-      buildPageLabel({ pageIndex: 0, pageSize: 50, rowCount: undefined })
+      buildPageLabel({
+        hasNextPage: false,
+        pageIndex: 0,
+        pageSize: 50,
+        rowCount: undefined,
+        rowsReturned: 1,
+      })
     ).toBe("Page 1");
     expect(
       buildPageLabel({
+        hasNextPage: true,
         pageIndex: 1,
         pageSize: 50,
         rowCount: { status: RowCount_Status.AVAILABLE, value: 125n },
+        rowsReturned: 50,
       })
     ).toBe("Page 2 of 3");
   });
@@ -146,12 +154,39 @@ describe("grid helpers", () => {
   test("marks estimated page totals", () => {
     expect(
       buildPageLabel({
+        hasNextPage: true,
         pageIndex: 0,
         pageSize: 25,
         rowCount: { status: RowCount_Status.ESTIMATED, value: 100n },
+        rowsReturned: 25,
       })
     ).toBe("Page 1 of ≈4");
   });
+
+  test.each([RowCount_Status.AVAILABLE, RowCount_Status.ESTIMATED])(
+    "omits a total contradicted by the cursor (row count status %i)",
+    (status) => {
+      const rowCount = { status, value: 25n };
+      expect(
+        buildPageLabel({
+          hasNextPage: true,
+          pageIndex: 0,
+          pageSize: 50,
+          rowCount,
+          rowsReturned: 1,
+        })
+      ).toBe("Page 1");
+      expect(
+        buildPageLabel({
+          hasNextPage: false,
+          pageIndex: 1,
+          pageSize: 50,
+          rowCount,
+          rowsReturned: 1,
+        })
+      ).toBe("Page 2");
+    }
+  );
 
   test("renders a plain cell when a composite foreign key filter is incomplete", () => {
     const carrierColumn = testColumn("carrier_id", DataType.INTEGER, "int4");
