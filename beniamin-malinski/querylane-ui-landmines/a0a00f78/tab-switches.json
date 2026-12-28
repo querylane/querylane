@@ -1,0 +1,285 @@
+{
+  "commit": "a0a00f788c1fde40a6d6fb1287f476726c92381b",
+  "environment": "Production build of Querylane with a disposable PostgreSQL 18 database and synthetic shipments. 1440 x 900 CSS pixels.",
+  "source": "Live DOM changes sampled on clicks, mutations and animation frames. Identical states collapsed. Clock restarts at each tab click. These are individual observations, not a latency guarantee.",
+  "columns": [
+    "millisecondsSinceClick",
+    "event",
+    "selectedTabAndCount",
+    "panelContentSample",
+    "loadingPlaceholdersInMain",
+    "visiblePanels",
+    "displayedFreshness"
+  ],
+  "requestColumns": [
+    "operation",
+    "durationMs"
+  ],
+  "requestsIncluded": [
+    "ReadRows",
+    "ReadCellValue",
+    "ExecuteQuery"
+  ],
+  "recordedSwitches": {
+    "path": "Constraints → Keys → Data",
+    "events": [
+      [
+        0,
+        "click",
+        "Constraints9",
+        "Search constraints…",
+        0,
+        1,
+        "Last fetched 8:11:02 PM"
+      ],
+      [
+        13,
+        "DOM",
+        "Keys3",
+        "Search keys…",
+        0,
+        1,
+        "Last fetched 8:11:02 PM"
+      ],
+      [
+        0,
+        "click",
+        "Keys3",
+        "Search keys…",
+        0,
+        1,
+        "Last fetched 8:11:02 PM"
+      ],
+      [
+        5,
+        "DOM",
+        "Data",
+        "Search keys… inert",
+        0,
+        1,
+        "Last fetched 8:11:02 PM"
+      ],
+      [
+        62,
+        "DOM",
+        "Data",
+        "QL-30181TPEIn transit120",
+        0,
+        1,
+        "Last fetched 8:12:02 PM"
+      ]
+    ],
+    "requestsThroughKeys": [],
+    "requestsThroughData": [
+      [
+        "ReadRows",
+        33
+      ]
+    ]
+  },
+  "separateWalkthrough": {
+    "path": "Opened on Data. Visited each metadata tab in order and returned to Data.",
+    "events": [
+      [
+        0,
+        "click",
+        "Data",
+        "QL-30181TPEIn transit120",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        8,
+        "DOM",
+        "Columns5",
+        "QL-30181TPEIn transit120 inert",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        29,
+        "DOM",
+        "Columns5",
+        "Search columns…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Columns5",
+        "Search columns…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        8,
+        "DOM",
+        "Keys3",
+        "Search keys…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Keys3",
+        "Search keys…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        7,
+        "DOM",
+        "Partitions",
+        "Table is not partitioned\nPartiti",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Partitions",
+        "Table is not partitioned\nPartiti",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        10,
+        "DOM",
+        "Indexes1",
+        "Search indexes…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Indexes1",
+        "Search indexes…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        8,
+        "DOM",
+        "Constraints9",
+        "Search constraints…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Constraints9",
+        "Search constraints…",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        6,
+        "DOM",
+        "Policies0",
+        "No policies\nRow-level security p",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Policies0",
+        "No policies\nRow-level security p",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        5,
+        "DOM",
+        "Triggers0",
+        "No triggers\nNo triggers are atta",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        0,
+        "click",
+        "Triggers0",
+        "No triggers\nNo triggers are atta",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        12,
+        "DOM",
+        "Definition",
+        "Schema document\n·\ngenerated live",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        120,
+        "frame",
+        "Definition",
+        "Schema document\n·\ngenerated live",
+        0,
+        1,
+        "Last fetched 8:15:32 PM"
+      ],
+      [
+        0,
+        "click",
+        "Definition",
+        "Schema document\n·\ngenerated live",
+        0,
+        1,
+        "Last fetched 8:15:32 PM"
+      ],
+      [
+        20,
+        "DOM",
+        "Data",
+        "QL-30181TPEIn transit120",
+        0,
+        1,
+        "Last fetched 8:14:15 PM"
+      ],
+      [
+        58,
+        "frame",
+        "Data",
+        "QL-30181TPEIn transit120",
+        0,
+        1,
+        "Last fetched 8:15:39 PM"
+      ]
+    ],
+    "requestsIncludingInitialNavigation": [
+      [
+        "ReadRows",
+        53
+      ],
+      [
+        "ReadRows",
+        29
+      ]
+    ]
+  },
+  "note": "The holding panel is inert, not interactive. Changing the table is a new resource: in the full recording Invoices shows its own loading state instead of showing Shipments rows under the Invoices heading."
+}
