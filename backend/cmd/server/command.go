@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -41,8 +42,7 @@ func (cmd *StartCmd) Run(g *config.Globals) error {
 
 	configManager, err := config.NewConfigManager(context.Background(), defaultConfig(), options...)
 	if err != nil {
-		logger.Error("failed to create config manager", slog.Any("error", err))
-		return err
+		return fmt.Errorf("creating config manager: %w", err)
 	}
 	defer configManager.Stop()
 
@@ -56,32 +56,16 @@ func (cmd *StartCmd) Run(g *config.Globals) error {
 		"config_persisted", configManager.ConfigPersisted(),
 		"config_path", configManager.ConfigFilePath())
 
-	// 3. Setup server with context cancellation
-	ctx, cancel := context.WithCancel(context.Background())
+	// 3. Setup server with signal-aware context cancellation
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-
-	// Setup signal handling to cancel context and log when we actually receive a signal
-	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, os.Interrupt, syscall.SIGTERM)
-
-	go func() {
-		<-signalChan
-		slog.InfoContext(ctx, "received signal")
-		cancel()
-	}()
 
 	ctrl := NewController(configManager)
 	// CLI flags take precedence over the configured listen address.
 	ctrl.SetListenOverrides(cmd.Host, cmd.Port)
 
-	// 4. Start server. The server will watch for context cancellation and initiate
-	// a clean server shutdown and stops all its own managed dependencies.
-	err = ctrl.Run(ctx)
-	if err != nil {
-		// If we return the error here, it will be logged by the CLI again, possibly in
-		// a different logging format, more suitable for the normal commands.
-		slog.ErrorContext(ctx, "server stopped with an error", slog.Any("error", err))
-	}
-
-	return nil
+	// 4. Start server. The server watches for context cancellation and initiates
+	// a clean shutdown of its managed dependencies. Returning terminal errors lets
+	// Kong report them once and exit with a non-zero status code.
+	return ctrl.Run(ctx)
 }
