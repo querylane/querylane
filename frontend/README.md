@@ -49,6 +49,8 @@ If you clear Bun's shared cache, reinstall to restore the links.
 - `bun run test:visual` - run Playwright visual regression tests in light and dark
 - `bun run test:visual:update` - regenerate Linux visual baselines in the Playwright container
 - `bun run test:accessibility` - run dedicated Playwright accessibility checks with axe-core
+- `bun run perf:react-profile` - collect or compare isolated opt-in React render-work profiles (see [docs/frontend/react-render-profiling.md](../docs/frontend/react-render-profiling.md))
+- `bun run perf:react-profile:controls` - run synthetic React profiling capability and normal-output isolation controls
 - `bun run perf:lighthouse` - build and generate local Lighthouse HTML/JSON reports
 - `bun run lint` - check rule coverage, Biome, type-aware Oxlint and suppression policy
 - `bun run lint:fix` - apply safe Biome and Oxlint fixes, then run the full lint check
