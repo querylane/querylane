@@ -40,6 +40,7 @@ import { summarizeStatement } from "@/features/sql-workbench/sql-workbench-forma
 import {
   type SqlTab,
   scopeKey,
+  useSqlPersistenceWarning,
   useSqlWorkbenchStore,
 } from "@/features/sql-workbench/sql-workbench-store";
 import { SqlWorkbenchToolbar } from "@/features/sql-workbench/sql-workbench-toolbar";
@@ -250,6 +251,7 @@ function SqlWorkbench({
   scope: string;
   tabs: SqlTab[];
 }) {
+  const persistenceWarning = useSqlPersistenceWarning();
   const history = useSqlWorkbenchStore(
     (state) => state.history[scope] ?? NO_ENTRIES
   );
@@ -358,13 +360,15 @@ function SqlWorkbench({
   }
 
   function saveActiveTab(name: string) {
-    store.saveQuery(scope, {
+    const { persisted } = store.saveQuery(scope, {
       name,
       statement: activeTab.text,
       tabId: activeTab.id,
     });
     setSaveOpen(false);
-    toast.success("Query saved", { description: name });
+    if (persisted) {
+      toast.success("Query saved", { description: name });
+    }
   }
 
   return (
@@ -396,6 +400,7 @@ function SqlWorkbench({
           execution.clear(tabId);
           store.closeTab(scope, tabId);
         }}
+        persistenceWarning={persistenceWarning}
         runningTabIds={runningTabIds}
         tabs={tabs}
       />

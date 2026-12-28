@@ -1,4 +1,5 @@
 import { toast } from "@ui-sdk/react/toast";
+import { useSyncExternalStore } from "react";
 import { en } from "zod/locales";
 import { type ZodMiniType, z } from "zod/mini";
 import { create } from "zustand";
@@ -8,7 +9,7 @@ import {
   type StorageValue,
 } from "zustand/middleware";
 import { captureException } from "@/lib/diagnostics";
-import { isNonEmptyString } from "@/lib/value-guards";
+import { isNonEmptyString, isRecord } from "@/lib/value-guards";
 
 z.config(en());
 
@@ -77,7 +78,7 @@ interface SqlWorkbenchState {
   saveQuery: (
     scope: string,
     input: { name: string; statement: string; tabId?: string | undefined }
-  ) => string;
+  ) => { id: string; persisted: boolean };
   setActiveTab: (scope: string, tabId: string) => void;
   updateTabSchema: (
     scope: string,
@@ -146,8 +147,87 @@ const STORAGE_KEY = "querylane.sql-workbench.v1";
 // Every keystroke updates the tab text; writing the whole workbench to
 // localStorage once typing pauses keeps serialization off the keystroke path.
 const PERSIST_DELAY_MS = 250;
+const RECOVERY_BLOCKED_TOAST_ID = "sql-workbench-recovery-blocked";
+const WRITE_FAILURE_TOAST_ID = "sql-workbench-write-failed";
+const IN_MEMORY_SQL_TITLE = "SQL changes are only stored in memory";
 const MAX_HISTORY_ENTRIES = 100;
 const DEFAULT_TAB_TITLE_PREFIX = "Query";
+
+type StorageFailureReason = "quota" | "unavailable" | "unknown";
+type PersistenceWarningReason = StorageFailureReason | "recovery-blocked";
+
+interface SqlPersistenceWarning {
+  description: string;
+  reason: PersistenceWarningReason;
+}
+
+const RECOVERY_BLOCKED_DESCRIPTION =
+  "Keep this browser tab open and copy your SQL elsewhere. Browser storage could not keep a recovery copy.";
+
+const WRITE_FAILURE_DESCRIPTIONS: Record<StorageFailureReason, string> = {
+  quota:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage is full — clear query history or close unused query tabs to save again.",
+  unavailable:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage is blocked or unavailable in this browser context.",
+  unknown:
+    "Keep this browser tab open and copy your SQL elsewhere. Browser storage could not save your latest SQL changes.",
+};
+
+let activePersistenceWarning: SqlPersistenceWarning | null = null;
+const persistenceWarningListeners = new Set<() => void>();
+
+function setPersistenceWarning(next: SqlPersistenceWarning | null) {
+  if (
+    activePersistenceWarning?.reason === next?.reason &&
+    activePersistenceWarning?.description === next?.description
+  ) {
+    return;
+  }
+  activePersistenceWarning = next;
+  for (const listener of persistenceWarningListeners) {
+    listener();
+  }
+}
+
+function subscribePersistenceWarning(listener: () => void): () => void {
+  persistenceWarningListeners.add(listener);
+  return () => {
+    persistenceWarningListeners.delete(listener);
+  };
+}
+
+function getPersistenceWarningSnapshot(): SqlPersistenceWarning | null {
+  return activePersistenceWarning;
+}
+
+function useSqlPersistenceWarning(): SqlPersistenceWarning | null {
+  return useSyncExternalStore(
+    subscribePersistenceWarning,
+    getPersistenceWarningSnapshot,
+    getPersistenceWarningSnapshot
+  );
+}
+
+function storageErrorName(error: unknown): string | undefined {
+  if (error instanceof Error) {
+    return error.name;
+  }
+  if (isRecord(error) && typeof error["name"] === "string") {
+    return error["name"];
+  }
+  return undefined;
+}
+
+function classifyStorageError(error: unknown): StorageFailureReason {
+  const name = storageErrorName(error);
+  if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
+    return "quota";
+  }
+  if (name === "SecurityError") {
+    return "unavailable";
+  }
+  return "unknown";
+}
 
 const ID_RADIX = 36;
 const ID_RANDOM_START = 2;
@@ -223,63 +303,207 @@ function nextActiveTabAfterClose({
   return neighbour?.id ?? activeTabId;
 }
 
+function parseStoredWorkbench(
+  raw: string
+): StorageValue<PersistedSqlWorkbench> {
+  const parsed: unknown = JSON.parse(raw);
+  const { state, version } = storedWorkbenchSchema.parse(parsed);
+  return version === undefined ? { state } : { state, version };
+}
+
+function getBrowserLocalStorage(): Storage {
+  const storage: Storage | undefined = globalThis.localStorage;
+  if (storage === undefined) {
+    throw new DOMException("Browser storage is unavailable", "SecurityError");
+  }
+  return storage;
+}
+
 /**
  * localStorage, written once updates pause. A pending write is flushed when
  * the page is hidden so closing the tab mid-typing keeps the draft.
  */
-function debouncedLocalStorage(): PersistStorage<PersistedSqlWorkbench> {
+function debouncedLocalStorage(): PersistStorage<PersistedSqlWorkbench> & {
+  flush: () => boolean;
+  retryUnreadKey: () => void;
+} {
   let recoveryWriteBlocked = false;
+  let recoveryBlockedReported = false;
+  let readFailureError: unknown;
+  let writeFailureReason: StorageFailureReason | undefined;
+  let reportedExceptionReason: StorageFailureReason | undefined;
   let pending:
     | { name: string; value: StorageValue<PersistedSqlWorkbench> }
     | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function flush() {
-    clearTimeout(timer);
-    if (recoveryWriteBlocked) {
-      pending = undefined;
-      reportInMemorySqlWork();
-      return;
-    }
-    if (pending) {
-      localStorage.setItem(pending.name, JSON.stringify(pending.value));
-      pending = undefined;
+  function clearWriteFailure() {
+    reportedExceptionReason = undefined;
+    setPersistenceWarning(null);
+    if (writeFailureReason !== undefined) {
+      writeFailureReason = undefined;
+      toast.dismiss(WRITE_FAILURE_TOAST_ID);
     }
   }
 
-  if (typeof globalThis !== "undefined") {
+  function reportWriteFailure(error: unknown) {
+    const reason = classifyStorageError(error);
+    const description = WRITE_FAILURE_DESCRIPTIONS[reason];
+    setPersistenceWarning({ description, reason });
+    if (reportedExceptionReason !== reason) {
+      reportedExceptionReason = reason;
+      captureException(error);
+    }
+    if (writeFailureReason === reason) {
+      return;
+    }
+    writeFailureReason = reason;
+    toast.error(IN_MEMORY_SQL_TITLE, {
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      id: WRITE_FAILURE_TOAST_ID,
+      onDismiss: () => {
+        if (writeFailureReason === reason) {
+          writeFailureReason = undefined;
+        }
+      },
+    });
+  }
+
+  function clearRecoveryBlocked() {
+    recoveryWriteBlocked = false;
+    if (activePersistenceWarning?.reason === "recovery-blocked") {
+      setPersistenceWarning(null);
+    }
+    if (recoveryBlockedReported) {
+      recoveryBlockedReported = false;
+      toast.dismiss(RECOVERY_BLOCKED_TOAST_ID);
+    }
+  }
+
+  function reportRecoveryBlocked() {
+    setPersistenceWarning({
+      description: RECOVERY_BLOCKED_DESCRIPTION,
+      reason: "recovery-blocked",
+    });
+    if (recoveryBlockedReported) {
+      return;
+    }
+    recoveryBlockedReported = true;
+    toast.error(IN_MEMORY_SQL_TITLE, {
+      description: RECOVERY_BLOCKED_DESCRIPTION,
+      duration: Number.POSITIVE_INFINITY,
+      id: RECOVERY_BLOCKED_TOAST_ID,
+      onDismiss: () => {
+        recoveryBlockedReported = false;
+      },
+    });
+  }
+
+  // A manual Save may recover from a transient read failure, but it must
+  // never replace a workspace we did not load.
+  function retryUnreadKey() {
+    if (readFailureError === undefined) {
+      return;
+    }
+    try {
+      if (getBrowserLocalStorage().getItem(STORAGE_KEY) === null) {
+        readFailureError = undefined;
+      }
+    } catch (error) {
+      readFailureError = error;
+    }
+  }
+
+  function flush() {
+    clearTimeout(timer);
+    timer = undefined;
+    if (readFailureError !== undefined) {
+      pending = undefined;
+      reportWriteFailure(readFailureError);
+      return false;
+    }
+    if (recoveryWriteBlocked) {
+      pending = undefined;
+      reportRecoveryBlocked();
+      return false;
+    }
+    if (!pending) {
+      return false;
+    }
+    try {
+      getBrowserLocalStorage().setItem(
+        pending.name,
+        JSON.stringify(pending.value)
+      );
+    } catch (error) {
+      reportWriteFailure(error);
+      return false;
+    }
+    pending = undefined;
+    clearWriteFailure();
+    return true;
+  }
+
+  if (
+    typeof globalThis !== "undefined" &&
+    typeof globalThis.addEventListener === "function"
+  ) {
     globalThis.addEventListener("pagehide", flush);
   }
   return {
+    flush,
+    retryUnreadKey,
     getItem: (name) => {
-      const raw = localStorage.getItem(name);
+      let raw: string | null;
+      try {
+        raw = getBrowserLocalStorage().getItem(name);
+      } catch (error) {
+        readFailureError = error;
+        reportWriteFailure(error);
+        return null;
+      }
+      readFailureError = undefined;
       if (raw === null) {
-        recoveryWriteBlocked = false;
+        clearRecoveryBlocked();
+        clearWriteFailure();
         return null;
       }
       try {
-        const parsed: unknown = JSON.parse(raw);
-        const { state, version } = storedWorkbenchSchema.parse(parsed);
-        recoveryWriteBlocked = false;
-        return version === undefined ? { state } : { state, version };
+        const value = parseStoredWorkbench(raw);
+        clearRecoveryBlocked();
+        clearWriteFailure();
+        return value;
       } catch (error) {
         // A mounted workbench creates a fresh workspace automatically. Keep the
         // rejected bytes separately before that first write can replace them.
         recoveryWriteBlocked = true;
-        localStorage.setItem(`${name}.recovery`, raw);
-        recoveryWriteBlocked = false;
+        getBrowserLocalStorage().setItem(`${name}.recovery`, raw);
+        clearRecoveryBlocked();
         throw error;
       }
     },
     removeItem: (name) => {
       pending = undefined;
       clearTimeout(timer);
-      localStorage.removeItem(name);
-      recoveryWriteBlocked = false;
+      timer = undefined;
+      try {
+        getBrowserLocalStorage().removeItem(name);
+      } catch (error) {
+        reportWriteFailure(error);
+        return;
+      }
+      readFailureError = undefined;
+      clearRecoveryBlocked();
+      clearWriteFailure();
     },
     setItem: (name, value) => {
+      if (readFailureError !== undefined) {
+        reportWriteFailure(readFailureError);
+        return;
+      }
       if (recoveryWriteBlocked) {
-        reportInMemorySqlWork();
+        reportRecoveryBlocked();
         return;
       }
       pending = { name, value };
@@ -289,14 +513,7 @@ function debouncedLocalStorage(): PersistStorage<PersistedSqlWorkbench> {
   };
 }
 
-function reportInMemorySqlWork() {
-  toast.error("SQL changes are only stored in memory", {
-    id: "sql-workbench-recovery-blocked",
-    duration: Number.POSITIVE_INFINITY,
-    description:
-      "Keep this tab open and copy your SQL elsewhere. Browser storage could not keep a recovery copy.",
-  });
-}
+const workbenchStorage = debouncedLocalStorage();
 
 const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
   persist(
@@ -417,6 +634,7 @@ const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
         }));
       },
       saveQuery: (scope, input) => {
+        workbenchStorage.retryUnreadKey();
         const now = Date.now();
         const query: SavedQuery = {
           createdAt: now,
@@ -441,7 +659,7 @@ const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
               }))
             : {}),
         }));
-        return query.id;
+        return { id: query.id, persisted: workbenchStorage.flush() };
       },
       savedQueries: {},
       setActiveTab: (scope, tabId) => {
@@ -482,7 +700,7 @@ const useSqlWorkbenchStore = create<SqlWorkbenchState>()(
         savedQueries: state.savedQueries,
         workspaces: state.workspaces,
       }),
-      storage: debouncedLocalStorage(),
+      storage: workbenchStorage,
       onRehydrateStorage: () => (_state, error) => {
         if (error !== undefined) {
           toast.error("Saved SQL work could not be loaded", {
@@ -503,7 +721,13 @@ export type {
   HistoryStatus,
   SavedQuery,
   SqlHistoryEntry,
+  SqlPersistenceWarning,
   SqlTab,
   SqlWorkspace,
 };
-export { MAX_HISTORY_ENTRIES, scopeKey, useSqlWorkbenchStore };
+export {
+  MAX_HISTORY_ENTRIES,
+  scopeKey,
+  useSqlPersistenceWarning,
+  useSqlWorkbenchStore,
+};
