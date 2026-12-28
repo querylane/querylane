@@ -6,6 +6,7 @@ import (
 	"github.com/querylane/querylane/backend/cmd/migrate"
 	"github.com/querylane/querylane/backend/cmd/server"
 	"github.com/querylane/querylane/backend/config"
+	"github.com/querylane/querylane/backend/service/console"
 )
 
 // version is set at build time with -ldflags "-X main.version=<version>".
@@ -18,7 +19,15 @@ type CLI struct {
 	Migrate migrate.Command `cmd:"" help:"Database migration operations"`
 }
 
+func syncBuildVersion() {
+	if version != "" {
+		console.Version = version
+	}
+}
+
 func main() {
+	syncBuildVersion()
+
 	cli := CLI{}
 	ctx := kong.Parse(&cli,
 		kong.Name("querylane"),
